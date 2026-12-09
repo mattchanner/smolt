@@ -1,0 +1,18 @@
+// Arithmetic, local variables and loop control in tight loops.
+fun run() {
+  let sum = 0;
+  for (let i = 0; i < 2000000; i++) {
+    if (i % 3 == 0) continue;
+    sum = sum + i * 2 - 1;
+  }
+  let j = 0;
+  while (true) {
+    j++;
+    if (j >= 1000000) break;
+  }
+  return sum + j;
+}
+
+let start = clock();
+print run();
+print clock() - start;

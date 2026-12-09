@@ -1,14 +1,7 @@
-﻿using Lox.Parser;
-
 namespace Lox.Runtime;
 
+/// <summary>Receives diagnostics from the scanner, parser and resolver.</summary>
 public interface IReporter
 {
-    ParseError Error(Token token, string message);
-
-    void Error(int line, string message);
-
-    void RuntimeError(RuntimeError error);
-
-    string Stringify(object? value);
+    void Report(Diagnostic diagnostic);
 }

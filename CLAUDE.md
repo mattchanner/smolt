@@ -1,0 +1,98 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A tree-walking interpreter for a Lox dialect, written in C# (.NET 10), following the structure of *Crafting Interpreters* (jlox), with extensions. Projects in `Lox.Lang.sln` (shared settings in `Directory.Build.props`):
+
+- `Lox/` — the language: scanner, parser, resolver, interpreter, plus a CLI/REPL.
+- `LoxEditor/` — Avalonia 12 desktop editor (AvaloniaEdit, CommunityToolkit.Mvvm): tabs, live error underlines, Structure tree, Output and Problems panels, run/stop.
+- `Lox.Tests/` — xUnit (v2) tests that run Lox source end to end through `LoxRunner`.
+- `LoxEditor.Tests/` — xUnit v3 + Avalonia.Headless tests for the view model and main window.
+- `benchmarks/` — `.lox` scripts that print their own timings.
+
+## Commands
+
+```bash
+dotnet build Lox.Lang.sln
+dotnet test Lox.Lang.sln
+dotnet test Lox.Tests --filter "FullyQualifiedName~Base_calls"     # a single test
+dotnet run --project Lox -- path/to/script.lox                     # run a file
+dotnet run --project Lox                                           # REPL: input runs at each empty line
+dotnet run --project LoxEditor -- optional/file.lox                # the editor
+dotnet run -c Release --project Lox -- benchmarks/fib.lox          # benchmark (always Release)
+```
+
+If a build fails with MSB3021/MSB3027 "file is locked by LoxEditor", the editor is running. Close it, or build elsewhere with `--artifacts-path .artifacts` (gitignored). Don't use the temp folder for that: executables there are blocked from running.
+
+`MainWindowTests` saves a rendered screenshot, `main-window.png`, to `LOX_SCREENSHOT_DIR` (or the test bin folder). Read it to check UI changes visually.
+
+CLI exit codes: `65` for syntax or scope errors, `70` for runtime errors, `64` for bad usage.
+
+## Dialect differences from book Lox
+
+Keywords are renamed in the scanner, but the `TokenType` names were kept: `let` → `VAR`, `self` → `THIS`, `base` → `SUPER`. Code that looks up these names as strings (Resolver scopes, `LoxFunction.Bind`, `Interpreter.VisitSuper`) must use `self`/`base`.
+
+Extensions:
+- `break`/`continue`.
+- Lambdas: arrow functions `(a, b) => a + b` (the expression is returned), `x => x * 2`, `() => 1` and `(x) => { ...; return ...; }`, plus the older `lambda (a, b) { ... }`. The parser spots an arrow by looking ahead for `(` names `)` `=>` (`Parser.IsArrowAhead`), so `(x)` alone is still a grouping. An expression body is desugared to a `ReturnStmt` inside an ordinary `LambdaExpression`, so nothing after the parser needs to know about arrows.
+- Pipelines: `x |> f` is `f(x)` and `x |> f(a)` is `f(x, a)`. `|>` binds looser than `or` and chains left to right. `Parser.Pipe` turns it into an ordinary `CallExpr` (with the `|>` as its paren token when there are no parentheses), so nothing after the parser knows about pipes. Signature help skips the piped parameter when a `|>` comes just before the callee. An arrow lambda on the right needs parentheses, or its body takes the rest of the chain.
+- Lists `[1, 2]`, with `+` to concatenate or append. Indexing (`IndexExpr`/`IndexSetExpr`) works on lists, maps and strings: `x[i]` reads, `x[i] = v` writes (not strings), and `x[i]++`/`--` evaluate the target and index once. A list index out of range or not whole is a runtime error; a missing map key reads as `nil`; a string index gives a one-character string.
+- String escapes `\n \t \r \" \\` (others are a syntax error). Collections print strings quoted and escaped (`LoxObject.Repr`).
+- Standard library (`Lox/Runtime/Library/`): methods on strings, lists, sets and maps; `Set(...)` and `Map(...)` (printed `Set {1, 2}`, `Map {"a": 1}`, insertion-ordered, compared by content, `set + set` is union and `set - set` difference); the `Random` and `File` modules; and `str`, `num`, `type`, `input`. Sets and maps hash keys by content, so a list changed after being used as a key can't be found again.
+- `%` (same precedence as `*`) and `^` (right-associative, binds tighter than `*` but looser than unary minus, so `-2 ^ 2` is `-4`).
+- Prefix and postfix `++`/`--`, on variables and list items.
+- Other built-ins: `clock()` and `Math`, which exposes `System.Math` by reflection: methods in camelCase (`Math.sqrt`), overloads chosen by argument count (`Math.round(x)`, `Math.round(x, 2)`), and constants under their .NET names (`Math.PI`).
+
+`+` with a string on either side converts the other operand to its printed form (`"n=" + 1` is `"n=1"`); a list on the left appends instead. `==` is exact for numbers (`0.1 + 0.2 == 0.3` is false). Lists print as `[1, "two", nil]`, with strings quoted. Booleans print as `true`/`false`. Numbers parse and print with the invariant culture.
+
+## Architecture
+
+`LoxLang` (`Lox/LoxLang.cs`) is the entry point: `Scanner` → `Parser` → `Resolver` → `Interpreter`.
+
+- **`LoxLang`** takes output and error `TextWriter`s and records every error as a `Diagnostic`, with kind Syntax, Semantic or Runtime, plus line, column and length. `Run` keeps globals between calls (REPL) and `Reset` clears them. `LoxLang.Analyze(source)` scans, parses and resolves without running, which is what the editor uses for live errors and the tree. Every run and analysis happens on a dedicated thread with a 512 MB stack, so deep recursion hits `Interpreter.MaxCallDepth` ("Stack overflow." runtime error) instead of crashing the process.
+- **AST** (`Lox/Ast/Ast.cs`) is hand-written classes using the visitor pattern. A new node needs its visitor method implemented in **all three visitors**: `Interpreter`, `Resolver` and `LoxEditor/Editor/SyntaxTreeBuilder.cs`.
+- **Resolver writes resolution data onto the AST.** Each scope node (`BlockStmt`, `ForStatement`, `FunctionStmt`, `LambdaExpression`, via `IScopeNode`) gets a `SlotCount`. Each local declaration gets a `Slot`, and each variable reference (`VariableReference` subclasses) gets a `Depth` and `Slot`. Depth −1 means global. **Every scope the resolver pushes must have exactly one matching `Environment` created at runtime**, including the one-slot `base` scope (`Interpreter.VisitClass`) and `self` scope (`LoxFunction.Bind`), and the `for` loop's own scope. A mismatch shows up as wrong values or null reads, not as an error.
+- **Environments** (`Lox/Runtime/Environment.cs`) are fixed arrays of slots. Globals are a separate name → `GlobalCell` map; a variable reference caches its cell on first use, and redefining a global reuses the cell.
+- **Control flow** doesn't use exceptions. Statement visitors return `Interpreter.Completion` (Normal / Break / Continue / Return), and the return value is passed through a field. Only `RuntimeError` is thrown.
+- **Values**: `LoxObject` is an immutable tagged value: a type, a `double`, and an object reference. Values are shared between variables, lists and AST literals, so **never mutate one**; operators return new values. `LoxObject` operators throw `RuntimeError` without a token, and the interpreter attaches the operator or call token (`RuntimeError.WithToken`) so errors report a line. When you add a throw site, pass a token if one is available.
+- **Parser recovery** is tuned for code being typed, and editor features depend on it. Never consuming a `}` while skipping a broken statement keeps the enclosing function (and its scope) in the tree. In addition:
+  - A missing `;`, `)` or `]` at the end of a line, before `}` or at the end of the file is reported (a `;` is reported *after* the line's last token) and assumed, so the statement is kept.
+  - A missing operand becomes an `ErrorExpr`. It is only produced alongside a syntax error, so it never runs (`Interpreter.VisitError` throws if it ever did).
+  - Half-written function and class headers are kept, with no body.
+  - Before parsing, braces are matched (`FindUnclosedBraces`): a `}` that starts a line closes the innermost `{` whose line is indented no further. A `{` left unmatched is closed at the first line indented no further than its own, and reported at the `{`. A real `}` always closes a block, so this only applies to braces that are actually missing.
+  - `Parser.Report` drops a second error at the same token, so one mistake gives one error.
+- **Callables** implement `ILoxCallable` (`Arity`, `Call(Interpreter, LoxObject[])`). `ILoxCallable.Variadic` (-1) skips the arity check.
+
+### Tooling (`Lox/Tooling/`)
+
+- `LoxLang.Analyze` also returns the tokens and a `SymbolTable`, built by the `Resolver` when one is passed in (the interpreter's run path passes none, so it costs nothing there). The table holds declarations (`Symbol`), nested `SymbolScope`s with source `SourceSpan`s from the parser, and a map from every identifier token to its symbol; globals are linked by name after resolution so uses before a later declaration still resolve. With syntax errors, the partial tree is still resolved for symbols, but its scope errors are not reported.
+- The resolver also records, for tooling: each variable's initializer, function/method parameters and return values, class fields (from `self.x = ...` in methods; the first assignment is the declaration), each class scope's `Owner`, and every `a.b` / `base.b` as a `MemberAccess`. Member access tokens are *not* in the token → symbol map; they are resolved on demand through type inference.
+- `//` comments are collected by the `Scanner` (`AnalysisResult.Comments`). Own-line comments directly above a declaration (no blank line between) are its documentation.
+- `LanguageService` (a partial class: core, `.Types.cs`, `.Navigation.cs`) answers completions, hover, go-to-definition, signature help, find references and rename for a 1-based line/column.
+  - Type inference (`.Types.cs`) is a best guess: it follows variable initializers, constructor calls, `self`, field assignments and function returns to an `InferredType` (instance of a class, class, function, lambda, list, `Math`). Parameters are unknown. Cycles are cut by the `inferring` set. Fields hide methods in lookups, as at runtime.
+  - Code being typed often doesn't parse, so the receiver left of a `.` (or the callee before a `(`) is found by walking tokens back (`ChainStart`) and re-parsing just that chain with the real `Parser`. The tokens are the analysis's own objects, so resolved names keep their symbols; unresolved ones are looked up by name in the visible scope.
+  - References to a method or field only include accesses whose receiver type is inferred; rename uses the same set.
+- Built-in globals are defined once in `Runtime/Builtins.cs` and shared by the interpreter and tooling. Library methods are `NativeMethod`s grouped into `NativeType`s (`Library.String`, `.List`, `.Set`, `.Map`, `.Random`, `.File`); one definition drives the runtime (`Interpreter.VisitGet`), completion, hover and signature help. A method's signatures (e.g. `slice(start)`, `slice(start, end)`) also set the argument counts it accepts, and its `ResultKind` lets type inference follow results (`s.split(",").` completes list methods). Lox callbacks are called through `Native.Callback`, which checks their arity.
+- `input()` reads `Interpreter.Input` (the `TextReader` given to `LoxLang`, `Console.In` by default). `File` paths are relative to `LoxLang.BaseDirectory`: the script's folder in the CLI and the editor, the current directory otherwise. Random state is per interpreter (`Interpreter.Random`).
+
+### LoxEditor
+
+- MVVM: `MainWindowViewModel` holds documents, output, problems, references, recent scripts, the editor zoom and the tree; `MainWindow` implements `IDialogService` (file pickers, unsaved-changes dialog, `PromptDialog`) and connects the AvaloniaEdit `TextEditor`: caret, navigation and `DiagnosticRenderer` squiggles.
+- Completion: `MainWindow` opens AvaloniaEdit's `CompletionWindow` on `.`, on the first letter of a word, or on Ctrl+Space; `( . ; , )` accept the selection. Hover uses the text view's `PointerHover`. F12 goes to definition, Shift+F12 fills the References panel, F2 renames (all edits in one `BeginUpdate`/`EndUpdate`, so one undo). Signature help is AvaloniaEdit's `OverloadInsightWindow` fed by `LoxOverloadProvider`; it opens on `(` or `,` and is refreshed or closed by `MainWindow` as the caret moves. The status bar shows what the name at the caret is. `MainWindowViewModel.CurrentLanguage()` reuses the last analysis if the text is unchanged, otherwise analyses on the spot.
+- Editing conveniences live in `Views/MainWindow.Editing.cs`, with the text logic in `Editor/EditorCommands.cs` (pure functions on strings and `TextDocument`, unit-tested without a window):
+  - Find and replace (AvaloniaEdit `SearchPanel`, Ctrl+F / Ctrl+H) and toggle comment (Ctrl+/).
+  - Auto-closing brackets and quotes. Only single typed characters trigger it, so pasted text isn't changed. Typing a closer steps over the same closer, and Backspace in an empty pair removes both.
+  - Indentation via `LoxIndentationStrategy`; Enter between `{}` opens an indented line.
+  - Bracket highlighting (`BracketHighlightRenderer`) and folding. Folding comes from `LanguageService.GetFoldingRanges`, and there is one `FoldingManager` per document, reinstalled on `Editor.DocumentChanged`.
+  - Window shortcuts that the text area would otherwise swallow (Ctrl+Tab, zoom, find, comment) are handled in a window-level tunnel `KeyDown`, not XAML `KeyBinding`s. Zoom applies to the script only.
+- The workspace also does the following:
+  - **Session restore:** the saved scripts that were open are reopened, along with the window size, position and panel sizes (`RememberSession` on close; `WindowLayout`).
+  - **Changes on disk:** these are checked when the window is activated. Unedited scripts reload, edited ones ask first (once per change), and a deleted script is marked unsaved.
+  - **Clickable errors:** errors in Output that name a line go there when clicked.
+  - **Drag and drop:** dropped files open.
+- In headless window tests, call `Dispatcher.UIThread.RunJobs()` after `Show()` and focus `editor.TextArea` (not the `TextEditor`) before sending keys, or key presses go nowhere.
+- Settings (recent scripts, zoom, session) are saved through `ISettingsStore`. The app uses `JsonSettingsStore.ForCurrentUser()` (`%AppData%/LoxEditor/settings.json`). `MainWindow()` with no arguments, and so every test, uses `MemorySettingsStore`, so tests never touch the real settings. Zoom changes `EditorFontSize`, which is bound to the `TextEditor`; Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel drive it.
+- Edits trigger analysis after a 300 ms debounce. Each run uses a fresh `LoxLang` on a background thread with a `CancellationToken` (Stop button). Output goes through `BufferedTextWriter`, which is drained on a timer and capped at `MaxOutputLines`. `input()` goes through `ScriptInput`: the script's thread asks the view model (`RequestInput`, on the UI thread) and blocks until the input bar under Output is submitted or the run is stopped. The unfinished output line becomes the bar's prompt.
+- Highlighting rules are in `LoxEditor/Assets/Lox.xshd`; the welcome script is `Assets/welcome.lox`. Both are embedded resources. Colours and button styles are in `App.axaml` and `Views/Styles.axaml`.

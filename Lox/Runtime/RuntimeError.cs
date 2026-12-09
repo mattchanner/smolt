@@ -1,4 +1,4 @@
-﻿using Lox.Parser;
+using Lox.Parser;
 
 namespace Lox.Runtime;
 
@@ -13,5 +13,8 @@ public class RuntimeError : Exception
         Token = token;
     }
 
+    /// <summary>Where the error happened; null until the interpreter attributes it.</summary>
     public Token? Token { get; }
+
+    public RuntimeError WithToken(Token token) => Token == null ? new RuntimeError(token, Message) : this;
 }

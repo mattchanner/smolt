@@ -1,0 +1,20 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+
+namespace LoxEditor.Tests;
+
+internal static class Screenshots
+{
+    /// <summary>Saves the window as a PNG for visual review, in LOX_SCREENSHOT_DIR or the test folder.</summary>
+    public static void SaveScreenshotForReview(this Window window, string fileName)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        WriteableBitmap? frame = window.CaptureRenderedFrame();
+        if (frame == null) return;
+
+        string directory = Environment.GetEnvironmentVariable("LOX_SCREENSHOT_DIR") ?? AppContext.BaseDirectory;
+        using FileStream file = File.Create(Path.Combine(directory, fileName));
+        frame.Save(file, PngBitmapEncoderOptions.Default);
+    }
+}

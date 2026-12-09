@@ -1,0 +1,401 @@
+using Lox.Ast;
+using Lox.Parser;
+using Lox.Runtime;
+
+namespace Lox.Tooling;
+
+internal enum TypeKind
+{
+    Unknown,
+    List,
+    String,
+    Set,
+    Map,
+    Math,
+
+    /// <summary>A standard library module such as Random, in <see cref="InferredType.Module"/>.</summary>
+    Module,
+
+    /// <summary>An instance of the class in <see cref="InferredType.Symbol"/>.</summary>
+    Instance,
+
+    /// <summary>The class in <see cref="InferredType.Symbol"/> itself.</summary>
+    Class,
+
+    /// <summary>The function or method in <see cref="InferredType.Symbol"/>.</summary>
+    Function,
+
+    /// <summary>The lambda in <see cref="InferredType.Lambda"/>.</summary>
+    Lambda
+}
+
+/// <summary>What a value statically appears to be. Only a best guess: Lox is dynamically typed.</summary>
+/// <remarks>For a list made by a literal, <see cref="Literal"/> is that literal, so an item's type can be guessed from its items.</remarks>
+internal readonly record struct InferredType(
+    TypeKind Kind, Symbol? Symbol = null, LambdaExpression? Lambda = null, ListExpr? Literal = null, NativeType? Module = null)
+{
+    public static readonly InferredType Unknown = new(TypeKind.Unknown);
+
+    /// <summary>How hover describes the type, or null if there's nothing useful to say.</summary>
+    public string? Description => Kind switch
+    {
+        TypeKind.Instance => $"{Symbol!.Name} instance",
+        TypeKind.List => "list",
+        TypeKind.String => "string",
+        TypeKind.Set => "set",
+        TypeKind.Map => "map",
+        _ => null
+    };
+}
+
+/// <summary>
+/// Lightweight type inference: follows variable initializers, constructor calls, 'self',
+/// field assignments and function returns far enough to know which class a value is an
+/// instance of. Anything else, such as a parameter, is unknown.
+/// </summary>
+public sealed partial class LanguageService
+{
+    // Symbols whose type is being worked out, to stop on cycles like "let a = b; let b = a;".
+    private readonly HashSet<Symbol> inferring = [];
+
+    private InferredType TypeOf(Expr? expr) => expr switch
+    {
+        ListExpr list => new InferredType(TypeKind.List, Literal: list),
+        LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
+        BinaryExpr { Operator.Type: TokenType.PLUS } plus => TypeOfSum(TypeOf(plus.Left), TypeOf(plus.Right)),
+        IndexExpr index => TypeOf(index.Object) switch
+        {
+            { Literal: { } literal } => FirstKnown(literal.Items),
+            { Kind: TypeKind.String } => new InferredType(TypeKind.String),
+            _ => InferredType.Unknown
+        },
+        IndexSetExpr indexSet => TypeOf(indexSet.Value),
+        GroupingExpr grouping => TypeOf(grouping.Expression),
+        AssignmentExpr assignment => TypeOf(assignment.Value),
+        LambdaExpression lambda => new InferredType(TypeKind.Lambda, Lambda: lambda),
+        VariableExpr variable => TypeOfName(variable.Name),
+        ThisExpr self => EnclosingClass(self.Keyword) is { } owner
+            ? new InferredType(TypeKind.Instance, owner)
+            : InferredType.Unknown,
+        SuperExpr super => SuperclassAt(super.Keyword) is { } baseClass && FindMember(baseClass, super.Method.Lexeme) is { } method
+            ? TypeOfSymbol(method)
+            : InferredType.Unknown,
+        CallExpr call => CallResult(call),
+        GetExpr get => MemberOf(TypeOf(get.Object), get.Name.Lexeme) is { } member
+            ? TypeOfSymbol(member)
+            : InferredType.Unknown,
+        _ => InferredType.Unknown
+    };
+
+    private InferredType TypeOfName(Token name)
+    {
+        Symbol? symbol = SymbolFor(name);
+        if (symbol != null)
+            return TypeOfSymbol(symbol);
+
+        if (name.Lexeme == Builtins.Math.Name)
+            return new InferredType(TypeKind.Math);
+
+        return Builtins.Find(name.Lexeme)?.Module is { } module
+            ? new InferredType(TypeKind.Module, Module: module)
+            : InferredType.Unknown;
+    }
+
+    private static InferredType TypeOfSum(InferredType left, InferredType right) => (left.Kind, right.Kind) switch
+    {
+        (TypeKind.List, _) => new InferredType(TypeKind.List),
+        (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
+        (TypeKind.String, _) or (_, TypeKind.String) => new InferredType(TypeKind.String),
+        _ => InferredType.Unknown
+    };
+
+    /// <summary>The standard library methods a value has: string, list, set and map methods, or a module's.</summary>
+    internal static NativeType? NativeTypeOf(InferredType type) => type.Kind switch
+    {
+        TypeKind.String => Library.String,
+        TypeKind.List => Library.List,
+        TypeKind.Set => Library.Set,
+        TypeKind.Map => Library.Map,
+        TypeKind.Module => type.Module,
+        _ => null
+    };
+
+    /// <summary>The standard library method a callee names, such as list.map or input.</summary>
+    private NativeMethod? NativeCallee(Expr callee, out InferredType receiver)
+    {
+        receiver = InferredType.Unknown;
+        if (callee is GetExpr get)
+        {
+            receiver = TypeOf(get.Object);
+            return NativeTypeOf(receiver)?.Find(get.Name.Lexeme);
+        }
+
+        return callee is VariableExpr variable && SymbolFor(variable.Name) == null
+            ? Builtins.Find(variable.Name.Lexeme)?.Function
+            : null;
+    }
+
+    private InferredType CallResult(CallExpr call)
+    {
+        if (NativeCallee(call.Callee, out InferredType receiver) is not { } native)
+            return ResultOf(TypeOf(call.Callee));
+
+        return native.Returns switch
+        {
+            ResultKind.String => new InferredType(TypeKind.String),
+            ResultKind.List => new InferredType(TypeKind.List),
+            ResultKind.Set => new InferredType(TypeKind.Set),
+            ResultKind.Map => new InferredType(TypeKind.Map),
+            ResultKind.Same => receiver,
+            _ => InferredType.Unknown
+        };
+    }
+
+    private InferredType TypeOfSymbol(Symbol symbol)
+    {
+        switch (symbol.Kind)
+        {
+            case SymbolKind.Class:
+                return new InferredType(TypeKind.Class, symbol);
+            case SymbolKind.Function or SymbolKind.Method:
+                return new InferredType(TypeKind.Function, symbol);
+            case SymbolKind.Variable or SymbolKind.Field when inferring.Add(symbol):
+                try
+                {
+                    return symbol.Kind == SymbolKind.Variable
+                        ? TypeOf(symbol.Initializer)
+                        : FirstKnown(symbol.Assignments);
+                }
+                finally
+                {
+                    inferring.Remove(symbol);
+                }
+            default:
+                return InferredType.Unknown;
+        }
+    }
+
+    /// <summary>What calling a value returns.</summary>
+    private InferredType ResultOf(InferredType callee)
+    {
+        if (callee.Kind == TypeKind.Class)
+            return new InferredType(TypeKind.Instance, callee.Symbol);
+
+        if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
+            return InferredType.Unknown;
+
+        try
+        {
+            return FirstKnown(callee.Symbol!.Returns);
+        }
+        finally
+        {
+            inferring.Remove(callee.Symbol!);
+        }
+    }
+
+    private InferredType FirstKnown(IEnumerable<Expr> values)
+    {
+        foreach (Expr value in values)
+        {
+            InferredType type = TypeOf(value);
+            if (type.Kind != TypeKind.Unknown)
+                return type;
+        }
+
+        return InferredType.Unknown;
+    }
+
+    /// <summary>The class whose method contains a token, which is what 'self' means there.</summary>
+    private Symbol? EnclosingClass(Token token)
+    {
+        for (SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column); scope != null; scope = scope.Parent)
+        {
+            if (scope.Kind == ScopeKind.Class)
+                return scope.Owner;
+        }
+
+        return null;
+    }
+
+    /// <summary>The superclass of the class around a token, which is what 'base' means there.</summary>
+    private Symbol? SuperclassAt(Token token) => EnclosingClass(token) is { } owner ? SuperclassOf(owner) : null;
+
+    private Symbol? SuperclassOf(Symbol classSymbol) =>
+        classSymbol.Superclass is { } name && SymbolFor(name) is { Kind: SymbolKind.Class } superclass
+            ? superclass
+            : null;
+
+    /// <summary>A class followed by its superclasses, stopping if the chain loops.</summary>
+    private IEnumerable<Symbol> ClassChain(Symbol classSymbol)
+    {
+        HashSet<Symbol> seen = [];
+        for (Symbol? current = classSymbol; current != null && seen.Add(current); current = SuperclassOf(current))
+            yield return current;
+    }
+
+    /// <summary>
+    /// A member of a class or its superclasses. Fields come first, as at runtime,
+    /// where an instance's fields hide methods of the same name.
+    /// </summary>
+    private Symbol? FindMember(Symbol classSymbol, string name)
+    {
+        List<Symbol> chain = ClassChain(classSymbol).ToList();
+        return chain.SelectMany(c => c.Fields).FirstOrDefault(f => f.Name == name)
+               ?? chain.SelectMany(c => c.Members).FirstOrDefault(m => m.Name == name);
+    }
+
+    private Symbol? MemberOf(InferredType receiver, string name) =>
+        receiver.Symbol != null && receiver.Kind is TypeKind.Instance or TypeKind.Class
+            ? FindMember(receiver.Symbol, name)
+            : null;
+
+    /// <summary>The fields and methods (other than 'init') of a class and its superclasses.</summary>
+    private IEnumerable<Symbol> MembersOf(Symbol classSymbol)
+    {
+        HashSet<string> seen = [];
+        List<Symbol> chain = ClassChain(classSymbol).ToList();
+
+        foreach (Symbol member in chain.SelectMany(c => c.Fields).Concat(chain.SelectMany(c => c.Members)))
+        {
+            if (member.Name != "init" && seen.Add(member.Name))
+                yield return member;
+        }
+    }
+
+    // ---- Receivers ----
+
+    /// <summary>
+    /// The type of the value left of the '.' before a member name. Uses the parsed
+    /// access when there is one, otherwise re-parses the text before the '.'.
+    /// </summary>
+    private InferredType MemberReceiverType(Token member, int index)
+    {
+        MemberAccess? access = symbols.MemberAccessAt(member);
+        if (access == null)
+            return ReceiverType(index - 1);
+
+        InferredType type = TypeOf(access.Object);
+        return access.ViaBase && type.Kind == TypeKind.Class ? type with { Kind = TypeKind.Instance } : type;
+    }
+
+    /// <summary>The type of the value left of the '.' token at an index.</summary>
+    private InferredType ReceiverType(int dot)
+    {
+        if (dot < 1)
+            return InferredType.Unknown;
+
+        Token before = tokens[dot - 1];
+        if (before.Type == TokenType.SUPER)
+            return SuperclassAt(before) is { } superclass
+                ? new InferredType(TypeKind.Instance, superclass)
+                : InferredType.Unknown;
+
+        return TypeOf(ParseChain(dot - 1));
+    }
+
+    /// <summary>
+    /// Parses the call-and-property chain ending at a token, such as "c.grow(1)" or "self.shape".
+    /// The code around it may not parse while it is being typed, so this works from the tokens.
+    /// The tokens are the analysis's own, so names that were resolved keep their symbols.
+    /// </summary>
+    private Expr? ParseChain(int end)
+    {
+        int start = ChainStart(end);
+        if (start < 0)
+            return null;
+
+        Token last = tokens[end];
+        List<Token> chain = [.. tokens.Skip(start).Take(end - start + 1)];
+        chain.Add(new Token(TokenType.SEMICOLON, ";", null, last.Line, last.Column + last.Lexeme.Length));
+        chain.Add(new Token(TokenType.EOF, "", null, last.Line, last.Column + last.Lexeme.Length));
+
+        LoxLang.DiagnosticCollector errors = new();
+        List<Stmt> statements = new Parser.Parser(chain, errors).Parse();
+
+        return errors.Diagnostics.Count == 0 && statements is [ExpressionStmt { Expr: var expr }] ? expr : null;
+    }
+
+    /// <returns>The index of the chain's first token, or -1 if the token can't end one.</returns>
+    private int ChainStart(int end)
+    {
+        int i = end;
+        while (true)
+        {
+            Token token = tokens[i];
+            switch (token.Type)
+            {
+                case TokenType.RIGHT_PAREN:
+                {
+                    int open = MatchingOpen(i);
+                    if (open < 0)
+                        return -1;
+
+                    // "f(...)" is a call, so the chain continues with its callee; otherwise a grouping starts it.
+                    if (open > 0 && tokens[open - 1].Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.THIS)
+                    {
+                        i = open - 1;
+                        continue;
+                    }
+
+                    return open;
+                }
+
+                case TokenType.RIGHT_SQUARE:
+                {
+                    int open = MatchingOpen(i);
+                    if (open < 0)
+                        return -1;
+
+                    // "list[...]" is an index, so the chain continues with the list; otherwise a list literal starts it.
+                    if (open > 0 && tokens[open - 1].Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.THIS)
+                    {
+                        i = open - 1;
+                        continue;
+                    }
+
+                    return open;
+                }
+
+                case TokenType.IDENTIFIER:
+                    if (i >= 2 && tokens[i - 1].Type == TokenType.DOT)
+                    {
+                        if (tokens[i - 2].Type == TokenType.SUPER)
+                            return i - 2;
+
+                        i -= 2;
+                        continue;
+                    }
+
+                    return i;
+
+                case TokenType.THIS or TokenType.STRING or TokenType.NUMBER:
+                    return i;
+
+                default:
+                    return -1;
+            }
+        }
+    }
+
+    /// <summary>The opening bracket matching the closing one at an index, or -1.</summary>
+    private int MatchingOpen(int close)
+    {
+        int depth = 0;
+        for (int i = close; i >= 0; i--)
+        {
+            switch (tokens[i].Type)
+            {
+                case TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE:
+                    depth++;
+                    break;
+                case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
+                    if (--depth == 0)
+                        return i;
+                    break;
+            }
+        }
+
+        return -1;
+    }
+}

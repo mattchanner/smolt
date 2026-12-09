@@ -9,7 +9,7 @@ public enum TokenType
 
     // One or two character tokens.
     BANG, BANG_EQUAL,
-    EQUAL, EQUAL_EQUAL,
+    EQUAL, EQUAL_EQUAL, ARROW, PIPE,
     GREATER, GREATER_EQUAL,
     LESS, LESS_EQUAL,
     PLUS_PLUS, MINUS_MINUS,
