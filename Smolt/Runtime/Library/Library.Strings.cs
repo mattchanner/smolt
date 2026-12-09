@@ -1,0 +1,76 @@
+namespace Smolt.Runtime;
+
+/// <summary>
+/// The standard library's method tables, shared by the interpreter and the editor's tooling.
+/// Adding a method here is all it takes: completion, hover and signature help pick it up.
+/// </summary>
+public static partial class Library
+{
+    private static NativeMethod Method(string name, string documentation, ResultKind returns, NativeBody body, params string[] signatures) =>
+        new(name, documentation, returns, body, signatures);
+
+    private static SmoltObject Bool(bool value) => SmoltObject.FromBool(value);
+
+    private static string Text(SmoltObject self) => self.GetString();
+
+    public static NativeType String { get; } = new("String", "Text. Strings can't be changed: methods return new strings.",
+    [
+        Method("length", "Returns the number of characters.", ResultKind.Number,
+            (_, s, _) => new SmoltObject(Text(s).Length), "length()"),
+        Method("upper", "Returns the string in upper case.", ResultKind.String,
+            (_, s, _) => new SmoltObject(Text(s).ToUpperInvariant()), "upper()"),
+        Method("lower", "Returns the string in lower case.", ResultKind.String,
+            (_, s, _) => new SmoltObject(Text(s).ToLowerInvariant()), "lower()"),
+        Method("trim", "Returns the string without spaces, tabs and newlines at either end.", ResultKind.String,
+            (_, s, _) => new SmoltObject(Text(s).Trim()), "trim()"),
+        Method("contains", "Returns true if the text appears in the string.", ResultKind.Bool,
+            (_, s, a) => Bool(Text(s).Contains(a[0].GetString(), StringComparison.Ordinal)), "contains(text)"),
+        Method("startsWith", "Returns true if the string starts with the text.", ResultKind.Bool,
+            (_, s, a) => Bool(Text(s).StartsWith(a[0].GetString(), StringComparison.Ordinal)), "startsWith(text)"),
+        Method("endsWith", "Returns true if the string ends with the text.", ResultKind.Bool,
+            (_, s, a) => Bool(Text(s).EndsWith(a[0].GetString(), StringComparison.Ordinal)), "endsWith(text)"),
+        Method("indexOf", "Returns the position where the text first appears, or -1.", ResultKind.Number,
+            (_, s, a) => new SmoltObject(Text(s).IndexOf(a[0].GetString(), StringComparison.Ordinal)), "indexOf(text)"),
+        Method("substring", "Returns the characters from start up to, but not including, end (or to the end of the string).", ResultKind.String,
+            (_, s, a) => new SmoltObject(Substring(Text(s), a)), "substring(start)", "substring(start, end)"),
+        Method("split", "Splits the string at each separator and returns the pieces as a list.", ResultKind.List,
+            (_, s, a) => Strings(Split(Text(s), a[0].GetString())), "split(separator)"),
+        Method("chars", "Returns the characters as a list of one-character strings.", ResultKind.List,
+            (_, s, _) => Strings(Text(s).Select(c => c.ToString())), "chars()"),
+        Method("replace", "Returns the string with every occurrence of old replaced by new.", ResultKind.String,
+            (_, s, a) => new SmoltObject(Replace(Text(s), a[0].GetString(), a[1].GetString())), "replace(old, new)"),
+        Method("repeat", "Returns the string repeated count times.", ResultKind.String,
+            (_, s, a) => new SmoltObject(Repeat(Text(s), Native.Whole(a[0], "count"))), "repeat(count)")
+    ]);
+
+    /// <summary>The character at an index, as a one-character string: "abc"[1] is "b".</summary>
+    public static SmoltObject CharAt(string text, SmoltObject index)
+    {
+        double value = index.GetNumber();
+        if (value < 0 || value >= text.Length || value != Math.Floor(value))
+            throw new RuntimeError($"String index {index} is out of range (length {text.Length}).");
+
+        return new SmoltObject(text[(int)value].ToString());
+    }
+
+    private static string Substring(string text, SmoltObject[] arguments)
+    {
+        int start = Native.Position(arguments[0], text.Length, "start");
+        int end = arguments.Length > 1 ? Native.Position(arguments[1], text.Length, "end") : text.Length;
+        if (end < start)
+            throw new RuntimeError($"The end {end} is before the start {start}.");
+
+        return text[start..end];
+    }
+
+    private static IEnumerable<string> Split(string text, string separator) =>
+        separator.Length == 0 ? text.Select(c => c.ToString()) : text.Split(separator);
+
+    private static string Replace(string text, string old, string replacement) =>
+        old.Length == 0 ? throw new RuntimeError("The text to replace can't be empty.") : text.Replace(old, replacement, StringComparison.Ordinal);
+
+    private static string Repeat(string text, int count) =>
+        count < 0 ? throw new RuntimeError("The count can't be negative.") : string.Concat(Enumerable.Repeat(text, count));
+
+    private static SmoltObject Strings(IEnumerable<string> values) => new(new SmoltList(values.Select(v => new SmoltObject(v))));
+}

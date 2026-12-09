@@ -1,0 +1,212 @@
+using System.Globalization;
+using System.Runtime.ExceptionServices;
+
+using Smolt.Ast;
+using Smolt.Parser;
+using Smolt.Runtime;
+using Smolt.Tooling;
+
+namespace Smolt;
+
+/// <summary>
+/// The tokens, statements and static diagnostics (syntax and scope errors) for a source text.
+/// Statements may be partial when there are syntax errors. Symbols is null unless requested.
+/// </summary>
+public record AnalysisResult(
+    IReadOnlyList<Token> Tokens,
+    List<Stmt> Statements,
+    IReadOnlyList<Diagnostic> Diagnostics,
+    SymbolTable? Symbols)
+{
+    /// <summary>The source's '//' comments, used as documentation for the declarations below them.</summary>
+    public IReadOnlyList<Comment> Comments { get; init; } = [];
+
+    public bool HasErrors => Diagnostics.Count > 0;
+}
+
+/// <summary>
+/// Entry point for running Smolt: scans, parses, resolves and interprets source text,
+/// writing program output and error messages to the supplied writers and recording
+/// every error in <see cref="Diagnostics"/>.
+/// Global state persists between <see cref="Run"/> calls (REPL style) until <see cref="Reset"/>.
+/// Not thread-safe: run one program at a time per instance.
+/// </summary>
+public sealed class SmoltLang
+{
+    // Deep Smolt recursion needs a deep native stack; work runs on a dedicated thread.
+    private const int StackSize = 512 * 1024 * 1024;
+
+    private readonly Interpreter interpreter = new();
+    private readonly TextWriter? output;
+    private readonly TextWriter? errors;
+    private readonly TextReader? input;
+    private readonly List<Diagnostic> diagnostics = [];
+
+    /// <summary>Writes to whatever Console.Out / Console.Error are at the time of each run.</summary>
+    public SmoltLang() : this(null, null)
+    {
+    }
+
+    /// <param name="input">Where input() reads from; Console.In when null.</param>
+    public SmoltLang(TextWriter? output, TextWriter? errors, TextReader? input = null)
+    {
+        this.output = output;
+        this.errors = errors;
+        this.input = input;
+    }
+
+    /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
+    public string? BaseDirectory { get; set; }
+
+    private TextWriter Output => output ?? Console.Out;
+    private TextWriter Errors => errors ?? Console.Error;
+
+    /// <summary>Errors from the most recent <see cref="Run"/>.</summary>
+    public IReadOnlyList<Diagnostic> Diagnostics => diagnostics;
+
+    public bool HasError => diagnostics.Any(d => d.Kind != DiagnosticKind.Runtime);
+
+    public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
+
+    /// <summary>Clears all global state and diagnostics.</summary>
+    public void Reset()
+    {
+        interpreter.Reset();
+        diagnostics.Clear();
+    }
+
+    public void Run(string source, CancellationToken cancellationToken = default)
+    {
+        diagnostics.Clear();
+
+        RunWithLargeStack(() =>
+        {
+            AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+            foreach (Diagnostic diagnostic in analysis.Diagnostics)
+                Report(diagnostic);
+
+            if (analysis.HasErrors)
+                return;
+
+            try
+            {
+                interpreter.Input = input ?? Console.In;
+                interpreter.BaseDirectory = BaseDirectory;
+                interpreter.Interpret(analysis.Statements, Output, cancellationToken);
+            }
+            catch (RuntimeError error)
+            {
+                Token? token = error.Token;
+                Report(new Diagnostic(
+                    DiagnosticKind.Runtime,
+                    token?.Line ?? 0,
+                    token?.Column ?? 0,
+                    token?.Lexeme.Length ?? 0,
+                    error.Message));
+            }
+            finally
+            {
+                Output.Flush();
+            }
+        });
+    }
+
+    /// <summary>
+    /// The script's global variables and their current values, such as after a run. Functions,
+    /// classes and untouched built-ins are left out. Don't call this while a run is in progress.
+    /// </summary>
+    public IReadOnlyList<VariableNode> InspectGlobals()
+    {
+        List<(string, SmoltObject)> variables = [];
+        foreach (string name in interpreter.Globals.Names)
+        {
+            interpreter.Globals.TryGet(name, out SmoltObject value);
+            bool builtIn = Builtins.Find(name) is { } builtin && ReferenceEquals(builtin.Value, value);
+            if (!builtIn && !value.IsCallable)
+                variables.Add((name, value));
+        }
+
+        return VariableNode.Inspect(variables);
+    }
+
+    /// <summary>Reports syntax and scope errors without running anything.</summary>
+    public IReadOnlyList<Diagnostic> Check(string source) => Analyze(source).Diagnostics;
+
+    /// <summary>
+    /// Scans, parses and resolves source text without running it, and builds its symbol table.
+    /// Even with syntax errors, whatever parsed is resolved so tooling has symbols to work with.
+    /// </summary>
+    public static AnalysisResult Analyze(string source)
+    {
+        AnalysisResult? result = null;
+        RunWithLargeStack(() => result = AnalyzeOnCurrentThread(source, collectSymbols: true));
+        return result!;
+    }
+
+    private static AnalysisResult AnalyzeOnCurrentThread(string source, bool collectSymbols)
+    {
+        DiagnosticCollector collector = new();
+
+        Scanner scanner = new(source, collector);
+        List<Token> tokens = scanner.ScanTokens();
+        List<Stmt> statements = new Parser.Parser(tokens, collector).Parse();
+
+        bool syntaxErrors = collector.Diagnostics.Count > 0;
+        SymbolTable? symbols = collectSymbols ? new SymbolTable() : null;
+
+        if (!syntaxErrors || collectSymbols)
+        {
+            // Scope errors in a partial tree are mostly noise, so only report them for clean parses.
+            IReporter reporter = syntaxErrors ? new DiagnosticCollector() : collector;
+            new Resolver(reporter, symbols).Resolve(statements);
+            symbols?.LinkGlobals();
+        }
+
+        return new AnalysisResult(tokens, statements, collector.Diagnostics, symbols)
+        {
+            Comments = scanner.Comments
+        };
+    }
+
+    private void Report(Diagnostic diagnostic)
+    {
+        diagnostics.Add(diagnostic);
+        Errors.WriteLine(diagnostic.ToString());
+    }
+
+    private static void RunWithLargeStack(Action action)
+    {
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        CultureInfo uiCulture = CultureInfo.CurrentUICulture;
+        ExceptionDispatchInfo? failure = null;
+
+        Thread thread = new(() =>
+        {
+            CultureInfo.CurrentCulture = culture;
+            CultureInfo.CurrentUICulture = uiCulture;
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+            }
+        }, StackSize)
+        {
+            Name = "Smolt",
+            IsBackground = true
+        };
+
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+    }
+
+    internal sealed class DiagnosticCollector : IReporter
+    {
+        public List<Diagnostic> Diagnostics { get; } = [];
+
+        public void Report(Diagnostic diagnostic) => Diagnostics.Add(diagnostic);
+    }
+}

@@ -1,0 +1,403 @@
+// Welcome to Smolt Editor: a tour of everything the language can do.
+// Press F5 to run it and Shift+F5 to stop. Output appears below.
+//
+// While you read, try the editor:
+//   hover a name to see what it is, F12 to jump to its declaration,
+//   Shift+F12 to list its uses, F2 to rename it, Ctrl+Space to complete,
+//   Ctrl+F to find, Ctrl+/ to comment lines, Ctrl+plus/minus to zoom.
+// Mistakes are underlined as you type and listed under Problems.
+// The Outline (left) lists classes, functions and variables. After a run,
+// Variables (right) shows what each global holds, even if the script failed.
+
+// ---------------------------------------------------------------
+// Values
+// ---------------------------------------------------------------
+print "--- Values ---";
+print 42;              // numbers are all double precision
+print 3.75;
+print "text";          // strings use double quotes
+print "say \"hi\"\tand\\or";  // escapes: \" \\ \n \t
+print true;            // booleans: true and false
+print nil;             // the absence of a value
+
+// '+' joins strings, converting the other side to text.
+print "answer = " + 42 + ", " + true;
+
+// ---------------------------------------------------------------
+// Variables and scope
+// ---------------------------------------------------------------
+print "--- Variables and scope ---";
+let greeting = "hello";
+let unset;             // starts as nil
+print unset;
+greeting = greeting + " world";
+print greeting;
+
+{
+  // A block makes a new scope; this 'greeting' hides the outer one.
+  let greeting = "inner";
+  print greeting;
+}
+print greeting;        // the outer one is untouched
+
+// ---------------------------------------------------------------
+// Operators
+// ---------------------------------------------------------------
+print "--- Operators ---";
+print 7 + 3 * 2;       // 13: '*' binds tighter than '+'
+print (7 + 3) * 2;     // 20
+print 10 / 4;          // 2.5
+print 7 % 3;           // 1: remainder
+print 2 ^ 10;          // 1024: power
+print 2 ^ 3 ^ 2;       // 512: '^' groups right to left, so 2 ^ 9
+print -2 ^ 2;          // -4: the power applies before the minus
+print 3 < 5 and 5 <= 5;
+print 1 != 2;
+print 0.1 + 0.2 == 0.3; // false: numbers compare exactly
+
+// 'and' and 'or' stop early and return one of their operands.
+// Only nil and false count as false; 0 and "" are true.
+print nil or "fallback";
+print 0 and "zero is true";
+print !nil;
+
+// ++ and -- work on variables, before or after.
+let count = 5;
+print count++;         // 5: the value before adding
+print count;           // 6
+print --count;         // 5: the value after subtracting
+
+// ---------------------------------------------------------------
+// Control flow
+// ---------------------------------------------------------------
+print "--- Control flow ---";
+let temperature = 18;
+if (temperature > 25) {
+  print "hot";
+} else if (temperature > 15) {
+  print "mild";
+} else {
+  print "cold";
+}
+
+// while repeats while its condition is true.
+let n = 1;
+while (n < 100) {
+  n = n * 3;
+}
+print "first power of 3 over 100: " + n;
+
+// for has a start, a condition and a step.
+let odds = "";
+for (let i = 0; i < 10; i++) {
+  if (i % 2 == 0) continue;  // skip to the next step
+  if (i > 7) break;          // leave the loop
+  odds = odds + i + " ";
+}
+print "odd numbers below 8: " + odds;
+
+// ---------------------------------------------------------------
+// Functions
+// ---------------------------------------------------------------
+print "--- Functions ---";
+
+// Comments right above a declaration become its documentation:
+// hover 'hypotenuse' below to see this text.
+fun hypotenuse(a, b) {
+  return Math.sqrt(a ^ 2 + b ^ 2);
+}
+print hypotenuse(3, 4);
+
+// Functions can call themselves.
+fun factorial(k) {
+  if (k <= 1) return 1;
+  return k * factorial(k - 1);
+}
+print "10! = " + factorial(10);
+
+// A function with no 'return' gives nil.
+fun shout(text) {
+  print text + "!";
+}
+print shout("hey");
+
+// Functions remember the variables around them (closures).
+fun makeCounter() {
+  let total = 0;
+  fun increment() {
+    total = total + 1;
+    return total;
+  }
+  return increment;
+}
+let counter = makeCounter();
+counter();
+counter();
+print "counter reached " + counter();
+
+// ---------------------------------------------------------------
+// Lambdas (arrow functions) and functions as values
+// ---------------------------------------------------------------
+print "--- Lambdas ---";
+
+// A lambda is a function without a name. With an expression after
+// '=>', that expression is the result: no braces or 'return' needed.
+let square = (x) => x * x;
+let add = (a, b) => a + b;
+let half = n => n / 2;          // one parameter needs no parentheses
+let answer = () => 42;          // no parameters
+print square(9);
+print add(2, 3);
+print half(9);
+print answer();
+print square;
+
+// For more than one statement, use braces and 'return'.
+let classify = (n) => {
+  if (n < 0) return "negative";
+  if (n == 0) return "zero";
+  return "positive";
+};
+print classify(-3);
+
+// Functions are values: pass them to other functions.
+fun applyTwice(f, value) {
+  return f(f(value));
+}
+print applyTwice(square, 3);                 // 81
+print applyTwice((s) => s + "!", "wow");
+
+// A lambda can capture variables, and return another lambda.
+let adder = (amount) => (x) => x + amount;
+let addTen = adder(10);
+print addTen(5);
+
+// The older 'lambda' keyword form still works:
+let cube = lambda (x) { return x * x * x; };
+print cube(3);
+
+// ---------------------------------------------------------------
+// Pipelines
+// ---------------------------------------------------------------
+print "--- Pipelines ---";
+// x |> f is f(x), and x |> f(a) is f(x, a): the value on the left
+// becomes the first argument. Steps run left to right, so a chain
+// reads in the order things happen.
+fun clamp(n, low, high) { return Math.min(Math.max(n, low), high); }
+
+print 3 |> square;                           // 9
+print 250 |> clamp(0, 100);                  // 100
+print "12.5"
+  |> num
+  |> square
+  |> clamp(0, 150)
+  |> addTen;                                 // 160
+print -4 |> ((x) => x * x);                  // a lambda needs parentheses
+
+// ---------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------
+print "--- Lists ---";
+let items = [3, "two", nil, true];
+print items;
+print "count: " + items.count();
+print "first: " + items[0];      // positions start at 0
+items[2] = "three";              // change an item in place
+print items;
+
+let grid = [[1, 2], [3, 4]];
+grid[1][0] = 30;                 // lists of lists index twice
+print grid[1];
+
+let votes = [0, 0];
+votes[1]++;                      // ++ and -- work on items too
+votes[1]++;
+print votes;
+
+items.add(99);                   // add to the end
+print "removed: " + items.remove(1);
+print items;
+
+print [1, 2] + [3, 4];           // '+' with a list joins lists...
+print [1, 2] + 3;                // ...or appends a single item
+print [1, [2, 3]] == [1, [2, 3]]; // lists compare by contents
+
+// Lists and lambdas together. map, filter and the rest return new
+// lists; sort and reverse change the list itself.
+let numbers = [1, 2, 3, 4, 5, 6];
+print numbers.map(square);
+print numbers.filter((x) => x % 2 == 0);
+print numbers.reduce((total, x) => total + x, 0);
+print numbers.any((x) => x > 5) + " " + numbers.all((x) => x > 0);
+print numbers.find((x) => x * x > 10);
+print numbers.slice(1, 3);        // items 1 and 2
+print numbers.contains(4) + " " + numbers.indexOf(4);
+print numbers.map((x) => x * 10).join(", ");
+print [3, 1, 2].sort();
+print ["pear", "fig", "apple"].sort((a, b) => a.length() - b.length());
+numbers.insert(0, 0);
+print numbers.reverse();
+
+// ---------------------------------------------------------------
+// Strings
+// ---------------------------------------------------------------
+print "--- Strings ---";
+let title = "  The Smolt Tour  ".trim();
+print title.length();
+print title.upper() + " / " + title.lower();
+print title[4];                  // one character, as a string
+print title.substring(4, 7);     // from 4 up to (not including) 7
+print title.contains("Smolt") + " " + title.startsWith("The") + " " + title.indexOf("Tour");
+print "a,b,c".split(",");
+print "hello".chars();
+print title.replace("Tour", "Guide");
+print "=".repeat(10);
+
+// Converting: str() to text, num() to a number (nil if it isn't one),
+// and type() names the kind of value.
+print str(12) + str(true);
+print num("41.5") + 0.5;
+print num("abc");
+print type(1) + " " + type("a") + " " + type([]) + " " + type(square);
+
+// ---------------------------------------------------------------
+// Sets
+// ---------------------------------------------------------------
+print "--- Sets ---";
+let odd = Set([1, 3, 5, 7, 9]);
+let primes = Set([2, 3, 5, 7]);
+print odd.contains(3) + " " + primes.count();
+print odd.union(primes);                 // or odd + primes
+print odd.intersect(primes);
+print odd.difference(primes);            // or odd - primes
+print odd.symmetricDifference(primes);
+print Set([3, 5]).isSubsetOf(odd) + " " + odd.isDisjointFrom(Set([2, 4]));
+print Set("mississippi".chars());        // duplicates disappear
+let seen = Set();
+print seen.add("x") + " " + seen.add("x"); // add says whether it was new
+
+// ---------------------------------------------------------------
+// Maps
+// ---------------------------------------------------------------
+print "--- Maps ---";
+let ages = Map();
+ages["ada"] = 36;                // write with map[key] = value
+ages["alan"] = 41;
+ages["ada"]++;
+print ages["ada"];
+print ages["nobody"];            // a missing key gives nil...
+print ages.get("nobody", 0);     // ...or a default you choose
+print ages.has("alan") + " " + ages.count();
+print ages.keys();
+print ages;
+
+// Counting words: a classic job for a map.
+let counts = Map();
+"the cat and the hat".split(" ").forEach((word) => {
+  counts[word] = counts.get(word, 0) + 1;
+});
+print counts;
+counts.forEach((word, n) => { if (n > 1) print word + " appears " + n + " times"; });
+
+// ---------------------------------------------------------------
+// Classes
+// ---------------------------------------------------------------
+print "--- Classes ---";
+
+// A shape with a name; subclasses supply area().
+class Shape {
+  // 'init' runs when a Shape is made; 'self' is the new instance.
+  init(name) {
+    self.name = name;
+  }
+
+  describe() {
+    return self.name + " with area " + self.area();
+  }
+}
+
+// '<' inherits from another class.
+class Circle < Shape {
+  init(radius) {
+    base.init("Circle");   // 'base' calls the superclass's version
+    self.radius = radius;
+  }
+
+  area() {
+    return Math.round(Math.PI * self.radius ^ 2, 2);
+  }
+}
+
+class Square < Shape {
+  init(side) {
+    base.init("Square");
+    self.side = side;
+  }
+
+  area() {
+    return self.side ^ 2;
+  }
+
+  // Methods can return self, so calls chain.
+  grow(by) {
+    self.side = self.side + by;
+    return self;
+  }
+}
+
+let shapes = [Circle(1.5), Square(3)];
+for (let i = 0; i < shapes.count(); i++) {
+  print shapes[i].describe();
+}
+
+let box = Square(2);
+print box.grow(1).grow(2).describe();
+
+// Fields can be added to any instance at any time.
+box.label = "big box";
+print box.label;
+
+// A method taken from an instance remembers its 'self'.
+let describeBox = box.describe;
+print describeBox();
+print box;
+print Square;
+
+// ---------------------------------------------------------------
+// Built-ins
+// ---------------------------------------------------------------
+print "--- Built-ins ---";
+
+// Math has .NET's System.Math functions in camelCase, plus its constants.
+// Some come in several forms; the number of arguments picks one.
+print Math.sqrt(2);
+print Math.round(Math.E, 3);
+print Math.round(2.5);        // 2: halves round to the even number, as in .NET
+print Math.max(4, 11);
+print Math.abs(-7);
+print Math.floor(9.99);
+
+// Random numbers. seed() makes them the same on every run.
+Random.seed(7);
+print Random.between(1, 6) + " " + Random.choice(["heads", "tails"]);
+print Random.shuffle([1, 2, 3, 4, 5]);
+print Random.next() < 1;
+
+// File reads and writes text files, relative to the script's folder:
+//   File.write("notes.txt", "one\ntwo");
+//   print File.lines("notes.txt");    // ["one", "two"]
+//   File.append, File.read and File.exists work the same way.
+
+// input() reads a line typed by the user; in the editor a box opens under
+// the output. Try it: remove the // from the next line and run again.
+// print "Hello, " + input("What's your name? ");
+
+// clock() is the time in seconds, handy for timing code.
+fun fib(k) {
+  if (k < 2) return k;
+  return fib(k - 1) + fib(k - 2);
+}
+
+let start = clock();
+print "fib(25) = " + fib(25);
+print "took " + Math.round((clock() - start) * 1000) + " ms";

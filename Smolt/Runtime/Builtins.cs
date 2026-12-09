@@ -1,0 +1,48 @@
+namespace Smolt.Runtime;
+
+/// <summary>A global defined by the interpreter rather than by the script.</summary>
+/// <param name="Signature">The first signature, or the name for a value such as Math.</param>
+public sealed record Builtin(string Name, string Signature, string Documentation, SmoltObject Value)
+{
+    /// <summary>For a global function from the standard library: its signatures and result.</summary>
+    public NativeMethod? Function { get; init; }
+
+    /// <summary>For a module such as Random or File: its methods.</summary>
+    public NativeType? Module { get; init; }
+
+    public static Builtin For(NativeMethod function) =>
+        new(function.Name, function.Signatures[0], function.Documentation, new SmoltObject(function.Bind(SmoltObject.Nil)))
+        {
+            Function = function
+        };
+
+    public static Builtin For(NativeType module) =>
+        new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module)))
+        {
+            Module = module
+        };
+}
+
+/// <summary>The globals every program starts with. Used by the interpreter and by tooling.</summary>
+public static class Builtins
+{
+    public static SmoltNativeInstance Math { get; } = new(typeof(System.Math), "Math");
+
+    public static IReadOnlyList<Builtin> All { get; } =
+    [
+        new("clock", "clock()", "Returns the number of seconds since 1 January 1970 (UTC), with a fractional part.",
+            new SmoltObject(new Clock())),
+        new("Math", "Math", "Maths functions and constants from .NET's System.Math, e.g. Math.sqrt(2) or Math.PI.",
+            new SmoltObject(Math)),
+        Builtin.For(Library.Str),
+        Builtin.For(Library.Num),
+        Builtin.For(Library.Type),
+        Builtin.For(Library.Input),
+        Builtin.For(Library.NewSet),
+        Builtin.For(Library.NewMap),
+        Builtin.For(Library.Random),
+        Builtin.For(Library.File)
+    ];
+
+    public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
+}
