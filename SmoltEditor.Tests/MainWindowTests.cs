@@ -36,6 +36,21 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void Window_has_the_logo_as_its_icon_and_in_its_header()
+    {
+        MainWindow window = new();
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(window.Icon);
+        LogoMark logo = window.FindControl<LogoMark>("HeaderLogo")!;
+        Assert.True(logo.IsVisible);
+        Assert.True(logo.Bounds.Width > 0);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Typing_a_dot_after_Math_opens_member_completion()
     {
         MainWindow window = new();

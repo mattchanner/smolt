@@ -3,7 +3,9 @@
         xmlns:vm="using:SmoltEditor.ViewModels"
         xmlns:smolt="using:Smolt"
         xmlns:ae="using:AvaloniaEdit"
+        xmlns:views="using:SmoltEditor.Views"
         x:Class="SmoltEditor.Views.MainWindow"
+        Icon="/Assets/smolt.ico"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding WindowTitle}"
         Width="1280" Height="820" MinWidth="760" MinHeight="480"
@@ -27,9 +29,13 @@
 
     <!-- Header: wordmark, file actions, open documents, run controls -->
     <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
-      <TextBlock Grid.Column="0" Text="smolt" FontSize="20" FontWeight="Bold"
-                 Foreground="{StaticResource AccentBrush}"
-                 VerticalAlignment="Center" Margin="16,0,10,2" />
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="12,0,10,0"
+                  VerticalAlignment="Center">
+        <views:LogoMark x:Name="HeaderLogo" Width="26" Height="26" />
+        <TextBlock Text="smolt" FontSize="20" FontWeight="Bold"
+                   Foreground="{StaticResource AccentBrush}"
+                   VerticalAlignment="Center" Margin="0,0,0,2" />
+      </StackPanel>
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,10,0">
         <Button Classes="tool" Command="{Binding NewDocumentCommand}" ToolTip.Tip="New script (Ctrl+N)">
