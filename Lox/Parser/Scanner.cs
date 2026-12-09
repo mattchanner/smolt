@@ -1,4 +1,7 @@
-﻿using Lox.Runtime;
+using System.Text;
+﻿using System.Globalization;
+
+using Lox.Runtime;
 
 namespace Lox.Parser;
 
@@ -27,11 +30,19 @@ public class Scanner(string source, IReporter reporter)
         { "continue", TokenType.CONTINUE }
     };
 
+    /// <summary>The language's reserved words.</summary>
+    public static IReadOnlyCollection<string> Keywords => keywords.Keys;
+
     private readonly List<Token> tokens = [];
+    private readonly List<Comment> comments = [];
+
+    /// <summary>The '//' comments seen by <see cref="ScanTokens"/>, in order.</summary>
+    public IReadOnlyList<Comment> Comments => comments;
 
     private int start = 0;
     private int current = 0;
     private int line = 1;
+    private int lineStart = 0;
 
     public List<Token> ScanTokens()
     {
@@ -41,7 +52,7 @@ public class Scanner(string source, IReporter reporter)
             ScanToken();
         }
 
-        tokens.Add(new Token(TokenType.EOF, "", null, line));
+        tokens.Add(new Token(TokenType.EOF, "", null, line, current - lineStart + 1));
         return tokens;
     }
 
@@ -84,7 +95,7 @@ public class Scanner(string source, IReporter reporter)
                 AddToken(Match('=') ? TokenType.BANG_EQUAL : TokenType.BANG);
                 break;
             case '=':
-                AddToken(Match('=') ? TokenType.EQUAL_EQUAL : TokenType.EQUAL);
+                AddToken(Match('=') ? TokenType.EQUAL_EQUAL : Match('>') ? TokenType.ARROW : TokenType.EQUAL);
                 break;
             case '<':
                 AddToken(Match('=') ? TokenType.LESS_EQUAL : TokenType.LESS);
@@ -97,6 +108,9 @@ public class Scanner(string source, IReporter reporter)
                 {
                     while (Peek() != '\n' && !IsAtEnd())
                         Advance();
+
+                    bool ownLine = tokens.Count == 0 || tokens[^1].Line != line;
+                    comments.Add(new Comment(line, start - lineStart + 1, source[start..current], ownLine));
                 }
                 else
                 {
@@ -109,10 +123,13 @@ public class Scanner(string source, IReporter reporter)
             case '\t':
                 break;
             case '\n':
-                line++;
+                NewLine();
                 break;
             case '"':
                 String();
+                break;
+            case '|' when Match('>'):
+                AddToken(TokenType.PIPE);
                 break;
             default:
                 if (IsDigit(c))
@@ -125,7 +142,7 @@ public class Scanner(string source, IReporter reporter)
                 }
                 else
                 {
-                    reporter.Error(line, $"Unexpected character '{c}'");
+                    Error($"Unexpected character '{c}'.");
                 }
                 break;
         }
@@ -158,12 +175,12 @@ public class Scanner(string source, IReporter reporter)
 
         AddToken(
             TokenType.NUMBER,
-            new LoxObject(double.Parse(source.Substring(start, current - start))));
+            new LoxObject(double.Parse(source.AsSpan(start, current - start), CultureInfo.InvariantCulture)));
     }
 
     private bool IsAlphanumeric(char c) => IsAlpha(c) || IsDigit(c);
 
-    private bool IsDigit(char c) => char.IsDigit(c);
+    private static bool IsDigit(char c) => c is >= '0' and <= '9';
 
     private bool IsAlpha(char c)
     {
@@ -174,28 +191,56 @@ public class Scanner(string source, IReporter reporter)
 
     private void String()
     {
+        int startLine = line;
+        int startColumn = start - lineStart + 1;
+        StringBuilder value = new();
         while (Peek() != '"' && !IsAtEnd())
         {
-            if (Peek() == '\n')
-                line++;
-            Advance();
+            char c = Advance();
+            if (c == '\n')
+                NewLine();
+
+            if (c != '\\' || IsAtEnd())
+            {
+                value.Append(c);
+                continue;
+            }
+
+            char escaped = Advance();
+            switch (escaped)
+            {
+                case 'n': value.Append('\n'); break;
+                case 't': value.Append('\t'); break;
+                case 'r': value.Append('\r'); break;
+                case '"': value.Append('"'); break;
+                case '\\': value.Append('\\'); break;
+                default:
+                    if (escaped == '\n')
+                        NewLine();
+
+                    reporter.Report(new Diagnostic(DiagnosticKind.Syntax, line, current - 1 - lineStart, 2,
+                        $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\" or \\\\."));
+                    value.Append(escaped);
+                    break;
+            }
         }
 
         if (IsAtEnd())
         {
-            reporter.Error(line, "Unterminated string.");
+            reporter.Report(new Diagnostic(
+                DiagnosticKind.Syntax, startLine, startColumn, 1, "Unterminated string."));
             return;
         }
 
         Advance();
 
-        string value = source.Substring(start + 1, current - 2 - start);
-        AddToken(TokenType.STRING, new LoxObject(value));
+        string text = source.Substring(start, current - start);
+        tokens.Add(new Token(TokenType.STRING, text, new LoxObject(value.ToString()), startLine, startColumn));
     }
 
     private char PeekNext()
     {
-        if (current + 1 > source.Length) return '\0';
+        if (current + 1 >= source.Length) return '\0';
         return source[current + 1];
     }
 
@@ -227,6 +272,18 @@ public class Scanner(string source, IReporter reporter)
     private void AddToken(TokenType type, LoxObject? literal)
     {
         string text = source.Substring(start, current - start);
-        tokens.Add(new Token(type, text, literal, line));
+        tokens.Add(new Token(type, text, literal, line, start - lineStart + 1));
+    }
+
+    private void NewLine()
+    {
+        line++;
+        lineStart = current;
+    }
+
+    private void Error(string message)
+    {
+        reporter.Report(new Diagnostic(
+            DiagnosticKind.Syntax, line, start - lineStart + 1, current - start, message));
     }
 }

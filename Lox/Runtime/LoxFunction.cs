@@ -1,46 +1,29 @@
-﻿using Lox.Ast;
+using Lox.Ast;
 
 namespace Lox.Runtime;
 
-public class LoxFunction(FunctionStmt function, Environment closure, bool isInitializer) : ILoxCallable
+public class LoxFunction(FunctionStmt function, Environment? closure, bool isInitializer) : ILoxCallable
 {
     public int Arity => function.Parameters.Count;
 
+    /// <summary>Returns a copy of the method with 'self' bound, in its own one-slot scope.</summary>
     public LoxFunction Bind(LoxInstance instance)
     {
-        Environment environment = new(closure);
-        environment.Define("self", new LoxObject(instance));
+        Environment environment = new(closure, 1);
+        environment.Values[0] = new LoxObject(instance);
         return new LoxFunction(function, environment, isInitializer);
     }
 
-    public LoxObject? Call(Interpreter interpreter, List<LoxObject?> arguments)
+    public LoxObject Call(Interpreter interpreter, LoxObject[] arguments)
     {
-        Environment env = new Environment(closure);
+        Environment env = new(closure, function.SlotCount);
+        Array.Copy(arguments, env.Values, arguments.Length);
 
-        for (int i = 0; i < function.Parameters.Count; i++)
-        {
-            env.Define(function.Parameters[i].Lexeme, arguments[i]);
-        }
+        LoxObject result = interpreter.ExecuteFunctionBody(function.Body, env);
 
-        try
-        {
-            interpreter.ExecuteBlock(function.Body, env);
-        }
-        catch (ReturnException re)
-        {
-            // If there is a return within the init method, make sure that "self" is returned
-            // rather than nil
-            if (isInitializer)
-                return closure.GetAt(0, "self");
-
-            return re.Value;
-        }
-
-        return null;
+        // An initializer always returns the instance, even after a bare 'return;'.
+        return isInitializer ? closure!.Values[0]! : result;
     }
 
-    public override string ToString()
-    {
-        return $"<fn {function.Name.Lexeme}>";
-    }
+    public override string ToString() => $"<fn {function.Name.Lexeme}>";
 }

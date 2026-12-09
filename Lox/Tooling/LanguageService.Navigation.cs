@@ -1,0 +1,253 @@
+using Lox.Ast;
+using Lox.Parser;
+using Lox.Runtime;
+
+namespace Lox.Tooling;
+
+/// <param name="Label">The call as it would be written, e.g. "area(width, height)".</param>
+public record SignatureInfo(string Label, IReadOnlyList<string> Parameters, string? Documentation = null);
+
+/// <param name="Signatures">More than one for overloaded built-ins such as Math.round.</param>
+/// <param name="ActiveSignature">The overload that fits the arguments typed so far.</param>
+/// <param name="ActiveParameter">The 0-based argument the caret is in.</param>
+public record SignatureHelp(IReadOnlyList<SignatureInfo> Signatures, int ActiveSignature, int ActiveParameter);
+
+/// <param name="Locations">Every occurrence to replace; empty when there is an error.</param>
+/// <param name="Error">Why the rename can't be done, or null.</param>
+/// <summary>A region the editor can fold: from a '{' to its '}', 1-based.</summary>
+public record FoldingRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
+
+public record RenameResult(IReadOnlyList<SourceLocation> Locations, string? Error)
+{
+    public static RenameResult Failed(string error) => new([], error);
+}
+
+public sealed partial class LanguageService
+{
+    // ---- Folding ----
+
+    /// <summary>Every '{' ... '}' pair that spans more than one line, in source order. Unclosed braces don't fold.</summary>
+    public IReadOnlyList<FoldingRange> GetFoldingRanges()
+    {
+        List<FoldingRange> ranges = [];
+        Stack<Token> open = new();
+        foreach (Token token in tokens)
+        {
+            if (token.Type == TokenType.LEFT_BRACE)
+            {
+                open.Push(token);
+            }
+            else if (token.Type == TokenType.RIGHT_BRACE && open.TryPop(out Token? start) && token.Line > start.Line)
+            {
+                ranges.Add(new FoldingRange(start.Line, start.Column, token.Line, token.Column));
+            }
+        }
+
+        return ranges.OrderBy(r => r.StartLine).ThenBy(r => r.StartColumn).ToList();
+    }
+
+    // ---- Signature help ----
+
+    /// <summary>The signature of the call the caret is inside, or null when it isn't in a call's arguments.</summary>
+    public SignatureHelp? GetSignatureHelp(int line, int column)
+    {
+        int last = -1;
+        for (int i = 0; i < tokens.Count && tokens[i].Type != TokenType.EOF && IsBefore(tokens[i], line, column); i++)
+            last = i;
+
+        int paren = UnclosedParen(last, out int argument);
+        if (paren < 1)
+            return null;
+
+        Token callee = tokens[paren - 1];
+
+        // "fun f(" and "if (" aren't calls; nor is a method's own declaration.
+        if (callee.Type is not (TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.THIS)
+            || paren >= 2 && tokens[paren - 2].Type == TokenType.FUN
+            || callee.Type == TokenType.IDENTIFIER && ReferenceEquals(symbols.SymbolAt(callee)?.Declaration, callee))
+            return null;
+
+        IReadOnlyList<SignatureInfo> signatures = SignaturesOf(ParseChain(paren - 1), callee);
+        if (signatures.Count == 0)
+            return null;
+
+        // In "x |> f(a, |", x is the first argument, so the caret is one parameter further on.
+        int chainStart = ChainStart(paren - 1);
+        if (chainStart > 0 && tokens[chainStart - 1].Type == TokenType.PIPE)
+            argument++;
+
+        int active = IndexOfFirst(signatures, s => s.Parameters.Count > argument);
+        return new SignatureHelp(signatures, active < 0 ? signatures.Count - 1 : active, argument);
+    }
+
+    /// <summary>
+    /// Walks back from a token to the '(' that is still open there, counting the commas
+    /// between them that separate arguments of that call.
+    /// </summary>
+    /// <returns>The index of the '(', or -1.</returns>
+    private int UnclosedParen(int from, out int commas)
+    {
+        commas = 0;
+        int depth = 0;
+        for (int i = from; i >= 0; i--)
+        {
+            switch (tokens[i].Type)
+            {
+                case TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE:
+                    depth++;
+                    break;
+                case TokenType.LEFT_PAREN when depth == 0:
+                    return i;
+                case TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE or TokenType.SEMICOLON when depth == 0:
+                    return -1;
+                case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
+                    depth--;
+                    break;
+                case TokenType.COMMA when depth == 0:
+                    commas++;
+                    break;
+            }
+        }
+
+        return -1;
+    }
+
+    private IReadOnlyList<SignatureInfo> SignaturesOf(Expr? callee, Token name)
+    {
+        InferredType type = TypeOf(callee);
+        switch (type.Kind)
+        {
+            case TypeKind.Class:
+            {
+                Symbol? init = ClassChain(type.Symbol!).SelectMany(c => c.Members).FirstOrDefault(m => m.Name == "init");
+                IReadOnlyList<string> parameters = init?.Parameters ?? [];
+                return [new SignatureInfo(Call(type.Symbol!.Name, parameters), parameters,
+                    DocFor(init?.Declaration) ?? DocFor(type.Symbol.Declaration))];
+            }
+
+            case TypeKind.Function:
+                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters), type.Symbol.Parameters,
+                    DocFor(type.Symbol.Declaration))];
+
+            case TypeKind.Lambda:
+            {
+                List<string> parameters = type.Lambda!.Parameters.Select(p => p.Lexeme).ToList();
+                return [new SignatureInfo(Call(name.Lexeme, parameters), parameters)];
+            }
+        }
+
+        // Built-ins: Math functions, standard library methods and global functions such as clock.
+        if (callee is GetExpr get && TypeOf(get.Object).Kind == TypeKind.Math
+            && Builtins.Math.FindMember(get.Name.Lexeme) is { IsConstant: false } native)
+            return native.Signatures.Select(s => ParseSignature(s, "From .NET System.Math.")).ToList();
+
+        if (callee != null && NativeCallee(callee, out _) is { } method)
+            return method.Signatures.Select(s => ParseSignature(s, method.Documentation)).ToList();
+
+        if (callee is VariableExpr variable && SymbolFor(variable.Name) == null
+            && Builtins.Find(variable.Name.Lexeme) is { } builtin && builtin.Signature.Contains('('))
+            return [ParseSignature(builtin.Signature, builtin.Documentation)];
+
+        return [];
+    }
+
+    private static string Call(string name, IEnumerable<string> parameters) => $"{name}({string.Join(", ", parameters)})";
+
+    /// <summary>Reads the parameter names from a signature such as "Math.round(a, digits)".</summary>
+    private static SignatureInfo ParseSignature(string signature, string? documentation)
+    {
+        int open = signature.IndexOf('('), close = signature.LastIndexOf(')');
+        string inside = open >= 0 && close > open ? signature[(open + 1)..close] : "";
+        List<string> parameters = inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        return new SignatureInfo(signature, parameters, documentation);
+    }
+
+    private static int IndexOfFirst<T>(IReadOnlyList<T> items, Func<T, bool> predicate)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (predicate(items[i]))
+                return i;
+        }
+
+        return -1;
+    }
+
+    // ---- References ----
+
+    /// <summary>
+    /// Every occurrence of the name at a position, declaration included, in source order.
+    /// For a field or method, accesses count when their receiver is known to be an
+    /// instance of the class (or a subclass); accesses on values of unknown type are missed.
+    /// </summary>
+    public IReadOnlyList<SourceLocation> FindReferences(int line, int column)
+    {
+        Symbol? symbol = SymbolAtPosition(line, column);
+        return symbol == null ? [] : ReferencesOf(symbol);
+    }
+
+    private IReadOnlyList<SourceLocation> ReferencesOf(Symbol symbol)
+    {
+        IEnumerable<Token> found;
+        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field)
+        {
+            found = symbols.MemberAccesses
+                .Where(a => a.Name.Lexeme == symbol.Name && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) == symbol)
+                .Select(a => a.Name)
+                .Prepend(symbol.Declaration!);
+        }
+        else
+        {
+            found = symbols.ReferencesTo(symbol);
+        }
+
+        return found
+            .Distinct(ReferenceEqualityComparer.Instance)
+            .Cast<Token>()
+            .OrderBy(t => t.Line).ThenBy(t => t.Column)
+            .Select(LocationOf)
+            .ToList();
+    }
+
+    // ---- Rename ----
+
+    /// <summary>Works out every place to change to rename the name at a position, or why it can't be renamed.</summary>
+    public RenameResult Rename(int line, int column, string newName)
+    {
+        if (newName.Length == 0 || !(char.IsAsciiLetter(newName[0]) || newName[0] == '_') || !newName.All(IsIdentifierChar))
+            return RenameResult.Failed($"'{newName}' isn't a valid name: use letters, digits and '_', not starting with a digit.");
+
+        if (Scanner.Keywords.Contains(newName))
+            return RenameResult.Failed($"'{newName}' is a keyword.");
+
+        Token? token = TokenAt(line, column);
+        if (token?.Type != TokenType.IDENTIFIER)
+            return RenameResult.Failed("Put the caret on a name to rename it.");
+
+        Symbol? symbol = SymbolAtPosition(line, column);
+        if (symbol == null)
+        {
+            return RenameResult.Failed(Builtins.Find(token.Lexeme) != null
+                ? $"'{token.Lexeme}' is built-in, so it can't be renamed."
+                : $"'{token.Lexeme}' isn't declared anywhere this editor can see.");
+        }
+
+        if (newName != symbol.Name && IsTaken(symbol, newName) is { } where)
+            return RenameResult.Failed($"'{newName}' is already declared {where}.");
+
+        return new RenameResult(ReferencesOf(symbol), null);
+    }
+
+    /// <returns>Where the new name would clash, or null if it's free.</returns>
+    private string? IsTaken(Symbol symbol, string newName)
+    {
+        if (symbol.Owner is { } owner)
+            return FindMember(owner, newName) != null ? $"in class {owner.Name}" : null;
+
+        SymbolScope? scope = symbols.ScopeOf(symbol);
+        if (scope != null && scope.Symbols.Any(s => s.Name == newName))
+            return scope.Kind == ScopeKind.Global ? "as a global" : "in the same scope";
+
+        return null;
+    }
+}

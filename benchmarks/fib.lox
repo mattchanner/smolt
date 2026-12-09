@@ -1,0 +1,9 @@
+// Recursive calls and returns.
+fun fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+
+let start = clock();
+print fib(27);
+print clock() - start;

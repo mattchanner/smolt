@@ -298,3 +298,6 @@ etc/bicep/keyvault/beta-ds2/keyvault.workers.secrets.csv
 etc/bicep/keyvault/load-testing/keyvault.perf.secrets.csv
 etc/bicep/keyvault/uat/keyvault.perf.secrets.csv
 etc/bicep/keyvault/uat/keyvault.workers.secrets.csv
+
+# Alternative build output (dotnet build --artifacts-path .artifacts)
+.artifacts/
