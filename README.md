@@ -1,0 +1,257 @@
+# Smolt
+
+Smolt is a small, dynamically typed scripting language with a desktop editor, written in C# on .NET 10.
+
+It started life as Lox, the language from Robert Nystrom's [*Crafting Interpreters*](https://craftinginterpreters.com/), and still has the book's shape: a scanner, a recursive-descent parser, a resolver and a tree-walking interpreter. Since then it has grown its own syntax, a standard library and an editor, so it got its own name. A smolt is a young salmon at the stage where it leaves the river for the sea; lox is smoked salmon.
+
+```js
+class Order {
+  init(item, qty, price) {
+    self.item = item;
+    self.qty = qty;
+    self.price = price;
+  }
+
+  total() { return self.qty * self.price; }
+}
+
+let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)];
+
+let spend = Map();
+orders.forEach((o) => { spend[o.item] = spend.get(o.item, 0) + o.total(); });
+print spend;                                    // Map {"tea": 10.5, "cake": 4}
+
+fun cheaperThan(list, limit) { return list.filter((o) => o.total() < limit); }
+
+let cheap = orders |> cheaperThan(5) |> ((list) => list.map((o) => o.item));
+print Set(cheap);                               // Set {"cake", "tea"}
+print "items: " + orders.map((o) => o.item).join(", ");
+```
+
+## Getting started
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
+dotnet run --project Smolt -- script.smolt         # run a script
+dotnet run --project Smolt                         # a REPL: each entry runs at an empty line
+dotnet test Smolt.sln                              # the tests
+```
+
+Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
+
+The command-line runner exits with `65` for a syntax or scope error, `70` for a runtime error and `64` for bad usage, so scripts can be used from build tools.
+
+## The language
+
+### Values and types
+
+| Type | Examples | Notes |
+|---|---|---|
+| number | `42`, `3.75` | All numbers are 64-bit floating point. |
+| string | `"text"`, `"say \"hi\"\n"` | Escapes: `\n \t \r \" \\`. Strings can't be changed. |
+| boolean | `true`, `false` | |
+| nil | `nil` | The absence of a value. |
+| list | `[1, "two", nil]` | Ordered, indexed from 0. |
+| set | `Set([1, 2])` | Unique values. |
+| map | `Map([["a", 1]])` | Keys to values. |
+| function | `fun f() {}`, `(x) => x * 2` | Functions are values. |
+| class, instance | `class Shape {}`, `Shape()` | |
+
+`type(value)` names a value's type as a string.
+
+**Truthiness.** Only `nil` and `false` are false. `0`, `""` and `[]` are all true. `and` and `or` stop early and return one of their operands, so `name or "anonymous"` gives a default.
+
+**Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. Numbers compare exactly, so `0.1 + 0.2 == 0.3` is false, as in most languages.
+
+**Text and `+`.** `+` adds numbers. If either side is a string, the other side is converted to its printed form, so `"total: " + 3` is `"total: 3"`. With a list on the left, `+` joins two lists or appends an item. With two sets, it's their union.
+
+### Variables and scope
+
+```js
+let count = 0;           // 'let' declares; a variable without a value starts as nil
+count = count + 1;
+count++;                 // ++ and -- work on variables and on list and map items
+
+{
+  let count = "inner";   // a block makes a new scope
+}
+```
+
+Scope is lexical, and the resolver checks it before anything runs. Using a local variable in its own initializer, or declaring the same name twice in one scope, is an error found before the script starts.
+
+### Operators
+
+From loosest to tightest:
+
+| Operators | |
+|---|---|
+| `=` | assignment (right to left) |
+| `\|>` | pipeline (left to right) |
+| `or`, `and` | logical, stopping early |
+| `==` `!=` | equality |
+| `<` `<=` `>` `>=` | comparison of numbers, or of strings |
+| `+` `-` | |
+| `*` `/` `%` | `%` is the remainder |
+| `-x` `!x` `++x` `--x` | prefix |
+| `^` | power, right to left: `2 ^ 3 ^ 2` is `2 ^ 9` |
+| `x++` `x--` | postfix |
+| `f()` `a.b` `a[i]` | calls, properties, indexing |
+
+`^` binds tighter than a minus sign in front of it, so `-2 ^ 2` is `-4`, as in maths.
+
+### Control flow
+
+```js
+if (score > 90) print "great"; else print "ok";
+
+while (n < 100) n = n * 2;
+
+for (let i = 0; i < 10; i++) {
+  if (i % 2 == 0) continue;
+  if (i > 7) break;
+  print i;
+}
+```
+
+### Functions and lambdas
+
+```js
+fun fib(n) {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+
+let square = (x) => x * x;             // an expression body is returned
+let add = (a, b) => a + b;
+let twice = x => x * 2;                // one parameter needs no parentheses
+let positive = (n) => {                // a block body uses 'return'
+  if (n < 0) return 0;
+  return n;
+};
+```
+
+Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x; }` form from the original dialect still works.
+
+### The pipeline operator
+
+`x |> f` is `f(x)`, and `x |> f(a, b)` is `f(x, a, b)`: the value on the left becomes the **first argument** of the call on the right. A chain reads in the order things happen:
+
+```js
+fun clamp(n, low, high) { return Math.min(Math.max(n, low), high); }
+
+let result = "12.5"
+  |> num               // num("12.5")
+  |> square            // square(12.5)
+  |> clamp(0, 150);    // clamp(156.25, 0, 150)
+print result;          // 150
+```
+
+This is the Elixir style of pipe rather than the F# one. F#'s `x |> f a` relies on every function being curried, which would clash with Smolt's argument-count checks and make errors much harder to understand. Putting the value first needs nothing new at runtime: the parser rewrites each pipe into an ordinary call. Methods already chain with `.`, so pipes are mostly for standalone functions. An arrow lambda on the right needs parentheses, `x |> ((n) => n + 1)`, or its body would take in the rest of the chain.
+
+### Classes
+
+```js
+class Shape {
+  init(name) { self.name = name; }               // 'init' runs when an instance is made
+  describe() { return self.name + " with area " + self.area(); }
+}
+
+class Circle < Shape {                           // '<' inherits
+  init(radius) {
+    base.init("Circle");                         // 'base' calls the superclass's version
+    self.radius = radius;
+  }
+
+  area() { return Math.PI * self.radius ^ 2; }
+}
+
+let c = Circle(2);
+print c.describe();
+let describe = c.describe;                       // a method taken from an instance keeps its 'self'
+```
+
+Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name.
+
+### Lists, sets and maps
+
+```js
+let xs = [3, 1, 2];
+xs[0] = 10;                       // read and write by index
+xs.add(4);
+print xs.sort();                  // [1, 2, 4, 10]: sort and reverse change the list
+print xs.map((x) => x * 2);       // map, filter, slice... return new lists
+print xs.reduce((a, b) => a + b, 0);
+
+let seen = Set(["a", "b"]);
+print seen.add("a");              // false: it was already there
+print seen.union(Set(["c"]));     // also intersect, difference, symmetricDifference,
+                                  // isSubsetOf, isSupersetOf, isDisjointFrom; a + b, a - b
+
+let ages = Map();
+ages["ada"] = 36;
+ages["ada"]++;
+print ages["nobody"];             // nil: a missing key isn't an error
+print ages.get("nobody", 0);      // or give a default
+```
+
+Sets and maps keep the order things were added, so printing them is predictable. They compare values by content, so `[1, 2]` can be a set item or map key. If you change a list after using it as a key, though, it can no longer be found, as with mutable keys in other languages.
+
+### Strings
+
+Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace` and `repeat`. `s[i]` gives a one-character string. All of them return new strings, because strings never change.
+
+### Built-ins
+
+| | |
+|---|---|
+| `print value;` | A statement, not a function: prints the value and a new line. |
+| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
+| `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
+| `Math` | Everything in .NET's `System.Math`, in camelCase: `Math.sqrt(2)`, `Math.round(x, 2)`, `Math.PI`. |
+| `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
+| `File` | `read`, `lines`, `write`, `append` and `exists`. Relative paths start from the script's folder. |
+| `clock()` | Seconds since 1970, for timing code. |
+
+### Errors
+
+Mistakes are reported with a line number, and the parser keeps going after one, so a single run lists every syntax error in the script. Runtime errors such as calling a function with the wrong number of arguments, adding a number to `nil` or indexing past the end of a list stop the script with a message saying what went wrong and where.
+
+Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works.
+
+## Design notes
+
+- **Familiar over clever.** The syntax is C-like, so anyone who has written JavaScript, C# or Java can read it straight away. Keywords were changed where the book's choices were less common: `let` rather than `var`, `self` rather than `this`, `base` rather than `super`.
+- **One way to do common things, with built-in methods rather than global functions.** Values carry their own methods (`list.map`, `s.upper()`), and the editor can offer them after a `.`. The pipeline operator covers chains of standalone functions.
+- **Values don't change behind your back.** Numbers, strings, booleans and `nil` are immutable. Lists, sets, maps and instances are shared by reference, and methods say clearly whether they change the receiver (`sort`, `reverse`, `add`) or return something new (`map`, `filter`, `union`).
+- **Forgiving where it's harmless, strict where it isn't.** A missing map key reads as `nil` and `+` turns values into text for you. An out-of-range list index, the wrong number of arguments or a type mismatch is an error straight away.
+- **No exceptions for control flow.** `break`, `continue` and `return` are passed back as ordinary values through the interpreter. Only real errors throw, which keeps loops and calls fast.
+- **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
+- **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `;` or `)` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
+
+## The editor
+
+`SmoltEditor` is an Avalonia desktop app:
+
+- **Editing:** syntax highlighting, error underlines as you type, completion after `.` and as you type a name, signature help, hover information, go to definition (F12), find references (Shift+F12), rename (F2), find and replace, auto-closing brackets and quotes, bracket matching, folding, and zoom.
+- **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
+- **Outline**, left of the script: its classes, functions and variables, following the cursor. Click one to go to it.
+- **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.
+- **Workspace:** tabs, recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
+
+## Project layout
+
+| Folder | |
+|---|---|
+| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `SmoltEditor/` | The Avalonia editor. |
+| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. |
+| `SmoltEditor.Tests/` | Headless UI tests of the editor. |
+| `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
+
+`CLAUDE.md` describes the architecture in more depth.
+
+## Licence
+
+See [LICENSE](LICENSE).

@@ -1,0 +1,380 @@
+using Smolt.Parser;
+using Smolt.Runtime;
+
+namespace Smolt.Tooling;
+
+public enum CompletionKind
+{
+    Keyword,
+    Variable,
+    Parameter,
+    Function,
+    Class,
+    Method,
+    Field,
+    Constant,
+    Builtin
+}
+
+/// <param name="Detail">A one-line description, e.g. "fun fib(n)".</param>
+public record CompletionItem(string Label, CompletionKind Kind, string Detail, string? Documentation = null);
+
+/// <param name="ReplaceStartColumn">Where the word being completed starts; a chosen item replaces the text from here to the caret.</param>
+/// <param name="IsMemberCompletion">True after a '.', when the items are members of the value on the left.</param>
+public record CompletionResult(IReadOnlyList<CompletionItem> Items, int ReplaceStartColumn, bool IsMemberCompletion)
+{
+    public static CompletionResult None(int column) => new([], column, false);
+}
+
+/// <param name="Title">What the token is, e.g. "fun fib(n)".</param>
+/// <param name="Documentation">More detail, e.g. where it was declared.</param>
+public record HoverInfo(string Title, string? Documentation);
+
+/// <summary>A 1-based position and length in the source.</summary>
+public record SourceLocation(int Line, int Column, int Length);
+
+/// <summary>
+/// Answers editor questions about a script — completions, hover text, definitions, signature
+/// help, references and renames — from one analysis of its text. Positions are 1-based lines
+/// and columns. For completion and signature help, the column is the caret position (before
+/// that character); for the others, it is the character under the pointer or caret.
+/// </summary>
+public sealed partial class LanguageService
+{
+    private readonly string[] lines;
+    private readonly IReadOnlyList<Token> tokens;
+    private readonly SymbolTable symbols;
+    private readonly Dictionary<int, Comment> ownLineComments = new();
+
+    public LanguageService(string source, AnalysisResult analysis)
+    {
+        Analysis = analysis;
+        lines = source.Replace("\r\n", "\n").Split('\n');
+        tokens = analysis.Tokens;
+        symbols = analysis.Symbols ?? throw new ArgumentException("Analysis has no symbol table.", nameof(analysis));
+
+        foreach (Comment comment in analysis.Comments)
+        {
+            if (comment.OwnLine)
+                ownLineComments[comment.Line] = comment;
+        }
+    }
+
+    public static LanguageService Create(string source) => new(source, SmoltLang.Analyze(source));
+
+    public AnalysisResult Analysis { get; }
+
+    // ---- Tokens ----
+
+    /// <summary>The token covering the character at a position, if any.</summary>
+    public Token? TokenAt(int line, int column)
+    {
+        foreach (Token token in tokens)
+        {
+            if (token.Line == line && column >= token.Column && column < token.Column + token.Lexeme.Length
+                && token.Type != TokenType.EOF)
+                return token;
+
+            if (token.Line > line)
+                break;
+        }
+
+        return null;
+    }
+
+    private int IndexOf(Token token) => IndexWhere(t => ReferenceEquals(t, token));
+
+    private int IndexWhere(Func<Token, bool> predicate)
+    {
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            if (predicate(tokens[i]))
+                return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>True when the token at an index is the name in 'object.name' or 'base.name'.</summary>
+    private bool IsMemberName(int index) => index > 0 && tokens[index - 1].Type == TokenType.DOT;
+
+    private static SourceLocation LocationOf(Token token) => new(token.Line, token.Column, token.Lexeme.Length);
+
+    // ---- Completion ----
+
+    public CompletionResult GetCompletions(int line, int column)
+    {
+        if (line < 1 || line > lines.Length)
+            return CompletionResult.None(column);
+
+        string text = lines[line - 1];
+        int caret = Math.Clamp(column - 1, 0, text.Length);
+
+        if (IsInStringOrComment(text, caret))
+            return CompletionResult.None(column);
+
+        int wordStart = caret;
+        while (wordStart > 0 && IsIdentifierChar(text[wordStart - 1]))
+            wordStart--;
+
+        int replaceStartColumn = wordStart + 1;
+
+        // The '.' is at 0-based index wordStart - 1, which is 1-based column wordStart.
+        if (wordStart > 0 && text[wordStart - 1] == '.')
+            return new CompletionResult(MemberCompletions(line, wordStart), replaceStartColumn, true);
+
+        return new CompletionResult(ScopeCompletions(line, column), replaceStartColumn, false);
+    }
+
+    private static bool IsIdentifierChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
+
+    /// <summary>Scans a line up to the caret, tracking strings and '//' comments.</summary>
+    private static bool IsInStringOrComment(string text, int caret)
+    {
+        bool inString = false;
+        for (int i = 0; i < caret; i++)
+        {
+            char c = text[i];
+            if (inString && c == '\\')
+                i++;
+            else if (c == '"')
+                inString = !inString;
+            else if (!inString && c == '/' && i + 1 < text.Length && text[i + 1] == '/' && i + 1 < caret)
+                return true;
+        }
+
+        return inString;
+    }
+
+    /// <param name="dotColumn">1-based column of the '.'.</param>
+    private IReadOnlyList<CompletionItem> MemberCompletions(int line, int dotColumn)
+    {
+        int dot = IndexWhere(t => t.Line == line && t.Column == dotColumn && t.Type == TokenType.DOT);
+        if (dot < 0)
+            return [];
+
+        InferredType receiver = ReceiverType(dot);
+        switch (receiver.Kind)
+        {
+            case TypeKind.Math:
+                return Builtins.Math.Members
+                    .Select(m => new CompletionItem(
+                        m.Name,
+                        m.IsConstant ? CompletionKind.Constant : CompletionKind.Method,
+                        m.Signatures[0],
+                        m.Signatures.Count > 1 ? string.Join("\n", m.Signatures) : null))
+                    .ToList();
+
+            case TypeKind.List or TypeKind.String or TypeKind.Set or TypeKind.Map or TypeKind.Module:
+                return NativeTypeOf(receiver)!.Methods
+                    .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
+                    .ToList();
+
+            case TypeKind.Instance or TypeKind.Class:
+                return MembersOf(receiver.Symbol!)
+                    .Select(m => new CompletionItem(
+                        m.Name,
+                        m.Kind == SymbolKind.Field ? CompletionKind.Field : CompletionKind.Method,
+                        m.Signature,
+                        DocFor(m.Declaration)))
+                    .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+            default:
+                return [];
+        }
+    }
+
+    private IReadOnlyList<CompletionItem> ScopeCompletions(int line, int column)
+    {
+        List<CompletionItem> items = [];
+        HashSet<string> seen = [];
+
+        foreach (Symbol symbol in VisibleSymbols(line, column))
+        {
+            if (seen.Add(symbol.Name))
+                items.Add(new CompletionItem(symbol.Name, KindOf(symbol), symbol.Signature, DocFor(symbol.Declaration)));
+        }
+
+        foreach (Builtin builtin in Builtins.All)
+        {
+            if (seen.Add(builtin.Name))
+                items.Add(new CompletionItem(builtin.Name, CompletionKind.Builtin, builtin.Signature, builtin.Documentation));
+        }
+
+        bool inClass = false, inSubclass = false;
+        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        {
+            inClass |= scope.Kind == ScopeKind.Class;
+            inSubclass |= scope.Kind == ScopeKind.Base;
+        }
+
+        foreach (string keyword in Scanner.Keywords)
+        {
+            if (keyword == "self" && !inClass || keyword == "base" && !inSubclass)
+                continue;
+
+            if (seen.Add(keyword))
+                items.Add(new CompletionItem(keyword, CompletionKind.Keyword, keyword, KeywordDocs.For(keyword)));
+        }
+
+        return items.OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Names visible at a position, innermost first. Locals count only once declared;
+    /// globals are visible everywhere, since functions can refer to later globals.
+    /// </summary>
+    private IEnumerable<Symbol> VisibleSymbols(int line, int column)
+    {
+        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        {
+            foreach (Symbol symbol in scope.Symbols)
+            {
+                if (scope.Kind == ScopeKind.Global || IsBefore(symbol.Declaration!, line, column))
+                    yield return symbol;
+            }
+        }
+    }
+
+    private static bool IsBefore(Token token, int line, int column) =>
+        token.Line < line || token.Line == line && token.Column + token.Lexeme.Length <= column;
+
+    private static CompletionKind KindOf(Symbol symbol) => symbol.Kind switch
+    {
+        SymbolKind.Parameter => CompletionKind.Parameter,
+        SymbolKind.Function => CompletionKind.Function,
+        SymbolKind.Class => CompletionKind.Class,
+        SymbolKind.Method => CompletionKind.Method,
+        SymbolKind.Field => CompletionKind.Field,
+        SymbolKind.Builtin => CompletionKind.Builtin,
+        _ => CompletionKind.Variable
+    };
+
+    // ---- Hover ----
+
+    public HoverInfo? GetHover(int line, int column)
+    {
+        Token? token = TokenAt(line, column);
+        if (token == null)
+            return null;
+
+        switch (token.Type)
+        {
+            case TokenType.NUMBER:
+                return new HoverInfo($"number {token.Literal}", null);
+
+            case TokenType.STRING:
+                int length = token.Literal?.AsString()?.Length ?? 0;
+                return new HoverInfo(length == 1 ? "string, 1 character" : $"string, {length} characters", null);
+
+            case TokenType.IDENTIFIER:
+                return IdentifierHover(token);
+
+            case TokenType.THIS when EnclosingClass(token) is { } owner:
+                return new HoverInfo($"self: {owner.Name} instance", KeywordDocs.For("self"));
+        }
+
+        string? keywordDoc = KeywordDocs.For(token.Lexeme);
+        return keywordDoc == null ? null : new HoverInfo(token.Lexeme, keywordDoc);
+    }
+
+    private HoverInfo IdentifierHover(Token token)
+    {
+        int index = IndexOf(token);
+        if (IsMemberName(index))
+            return MemberHover(token, index);
+
+        Symbol? symbol = SymbolFor(token);
+        if (symbol != null)
+        {
+            string title = symbol.Signature;
+            if (symbol.Kind == SymbolKind.Variable && TypeOfSymbol(symbol).Description is { } type)
+                title += $": {type}";
+
+            return new HoverInfo(title, Describe(symbol));
+        }
+
+        Builtin? builtin = Builtins.Find(token.Lexeme);
+        if (builtin != null)
+            return new HoverInfo(builtin.Function is { } function ? string.Join("\n", function.Signatures) : builtin.Signature, builtin.Documentation);
+
+        return new HoverInfo(token.Lexeme, "This name is not declared in this script.");
+    }
+
+    private HoverInfo MemberHover(Token member, int index)
+    {
+        InferredType receiver = MemberReceiverType(member, index);
+
+        if (receiver.Kind == TypeKind.Math && Builtins.Math.FindMember(member.Lexeme) is { } native)
+            return new HoverInfo(string.Join("\n", native.Signatures), "From .NET System.Math.");
+
+        if (NativeTypeOf(receiver)?.Find(member.Lexeme) is { } method)
+            return new HoverInfo(string.Join("\n", method.Signatures), method.Documentation);
+
+        if (MemberOf(receiver, member.Lexeme) is { } symbol)
+            return new HoverInfo(symbol.Signature, Describe(symbol));
+
+        return new HoverInfo($"property {member.Lexeme}", "A field or method; which one is only known when the script runs.");
+    }
+
+    private string Describe(Symbol symbol)
+    {
+        int line = symbol.Declaration?.Line ?? 0;
+        string where = symbol.Kind switch
+        {
+            SymbolKind.Field => $"First assigned on line {line}.",
+            SymbolKind.Method => $"Declared on line {line}.",
+            _ when symbol.IsGlobal => $"Declared on line {line} (global).",
+            _ => $"Declared on line {line}."
+        };
+
+        string? doc = DocFor(symbol.Declaration);
+        return doc == null ? where : doc + "\n\n" + where;
+    }
+
+    /// <summary>
+    /// The '//' comment lines directly above a declaration's line, without their slashes.
+    /// A blank line or code in between means they aren't its documentation.
+    /// </summary>
+    private string? DocFor(Token? declaration)
+    {
+        if (declaration == null)
+            return null;
+
+        List<string> docLines = [];
+        for (int line = declaration.Line - 1; ownLineComments.TryGetValue(line, out Comment? comment); line--)
+        {
+            string text = comment.Text[2..];
+            docLines.Insert(0, (text.StartsWith(' ') ? text[1..] : text).TrimEnd());
+        }
+
+        return docLines.Count == 0 ? null : string.Join("\n", docLines);
+    }
+
+    // ---- Definition ----
+
+    /// <summary>Where the name at a position is declared; null for built-ins and non-names.</summary>
+    public SourceLocation? GetDefinition(int line, int column)
+    {
+        Token? declaration = SymbolAtPosition(line, column)?.Declaration;
+        return declaration == null ? null : LocationOf(declaration);
+    }
+
+    /// <summary>The symbol named by the identifier at a position: a variable, function, class or member.</summary>
+    private Symbol? SymbolAtPosition(int line, int column)
+    {
+        Token? token = TokenAt(line, column);
+        if (token?.Type != TokenType.IDENTIFIER)
+            return null;
+
+        int index = IndexOf(token);
+        return IsMemberName(index)
+            ? MemberOf(MemberReceiverType(token, index), token.Lexeme)
+            : SymbolFor(token);
+    }
+
+    /// <summary>The symbol a name token refers to, looked up by name if it wasn't resolved (e.g. mid-edit).</summary>
+    private Symbol? SymbolFor(Token name) =>
+        symbols.SymbolAt(name) ?? VisibleSymbols(name.Line, name.Column).FirstOrDefault(s => s.Name == name.Lexeme);
+}

@@ -1,0 +1,108 @@
+using Smolt.Ast;
+using Smolt.Parser;
+
+namespace Smolt.Tooling;
+
+public enum OutlineKind
+{
+    Class,
+    Method,
+    Field,
+    Function,
+    Variable
+}
+
+/// <summary>A declaration in the outline: a class, method, field, function or global variable.</summary>
+/// <param name="Detail">Parameters "(a, b)", a superclass "&lt; Base", or a variable's inferred type.</param>
+/// <param name="Line">Where the name is, 1-based.</param>
+/// <param name="StartLine">The first line of the declaration, including its body.</param>
+/// <param name="EndLine">The last line of the declaration, including its body.</param>
+public sealed record OutlineItem(
+    string Name,
+    OutlineKind Kind,
+    string Detail,
+    int Line,
+    int Column,
+    int StartLine,
+    int EndLine,
+    IReadOnlyList<OutlineItem> Children)
+{
+    /// <summary>The innermost item whose lines include a line, or null.</summary>
+    public static OutlineItem? At(IReadOnlyList<OutlineItem> items, int line)
+    {
+        OutlineItem? found = null;
+        for (IReadOnlyList<OutlineItem> level = items; ;)
+        {
+            OutlineItem? inner = level.LastOrDefault(i => i.StartLine <= line && line <= i.EndLine);
+            if (inner == null)
+                return found;
+
+            found = inner;
+            level = inner.Children;
+        }
+    }
+}
+
+public sealed partial class LanguageService
+{
+    /// <summary>The script's classes, functions and global variables, for an outline of the script.</summary>
+    public IReadOnlyList<OutlineItem> GetOutline() => OutlineOf(Analysis.Statements, topLevel: true);
+
+    private List<OutlineItem> OutlineOf(IEnumerable<Stmt> statements, bool topLevel)
+    {
+        List<OutlineItem> items = [];
+        foreach (Stmt statement in statements)
+        {
+            switch (statement)
+            {
+                case ClassStmt @class:
+                    items.Add(ClassItem(@class));
+                    break;
+                case FunctionStmt function:
+                    items.Add(FunctionItem(function, OutlineKind.Function));
+                    break;
+                case VarStmt variable when topLevel:
+                    items.Add(VariableItem(variable));
+                    break;
+            }
+        }
+
+        return items;
+    }
+
+    private OutlineItem ClassItem(ClassStmt @class)
+    {
+        Symbol? symbol = SymbolFor(@class.Name);
+        List<OutlineItem> children = (symbol?.Fields ?? [])
+            .Where(f => f.Declaration != null)
+            .Select(f => new OutlineItem(f.Name, OutlineKind.Field, "", f.Declaration!.Line, f.Declaration.Column,
+                f.Declaration.Line, f.Declaration.Line, []))
+            .Concat(@class.Methods.Select(m => FunctionItem(m, OutlineKind.Method)))
+            .ToList();
+
+        string detail = @class.Superclass is { } superclass ? $"< {superclass.Name.Lexeme}" : "";
+        return Item(@class.Name, OutlineKind.Class, detail, @class.Span, children);
+    }
+
+    private OutlineItem FunctionItem(FunctionStmt function, OutlineKind kind) =>
+        Item(function.Name, kind, Parameters(function.Parameters), function.Span, OutlineOf(function.Body, topLevel: false));
+
+    private OutlineItem VariableItem(VarStmt variable)
+    {
+        if (variable.Initializer is LambdaExpression lambda)
+            return Item(variable.Name, OutlineKind.Function, Parameters(lambda.Parameters), lambda.Span, []);
+
+        string detail = SymbolFor(variable.Name) is { } symbol ? TypeOfSymbol(symbol).Description ?? "" : "";
+        return Item(variable.Name, OutlineKind.Variable, detail, default, []);
+    }
+
+    private static string Parameters(IEnumerable<Token> parameters) => $"({string.Join(", ", parameters.Select(p => p.Lexeme))})";
+
+    /// <param name="span">The body's extent; a default span means just the name's line.</param>
+    private static OutlineItem Item(Token name, OutlineKind kind, string detail, SourceSpan span, IReadOnlyList<OutlineItem> children)
+    {
+        int start = span.StartLine > 0 ? Math.Min(span.StartLine, name.Line) : name.Line;
+        int end = Math.Max(span.EndLine, name.Line);
+        return new OutlineItem(name.Lexeme, kind, detail, name.Line, name.Column, start, end, children);
+    }
+}
