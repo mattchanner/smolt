@@ -119,7 +119,7 @@
       </StackPanel>
     </Grid>
 
-    <!-- Body: outline, editor and variables above; output and problems below -->
+    <!-- Body: outline on the left and variables on the right, full height; between them the editor, with output and problems below it -->
     <Grid Grid.Row="1" x:Name="BodyGrid" RowDefinitions="*,1,230" ColumnDefinitions="220,1,*,1,270">
 
       <ae:TextEditor Grid.Row="0" Grid.Column="2" x:Name="Editor"
@@ -135,7 +135,7 @@
                      VerticalScrollBarVisibility="Auto" />
 
       <!-- Left: the script's classes, functions and variables, following the caret. -->
-      <DockPanel Grid.Row="0" Grid.Column="0" Background="{StaticResource ChromeBrush}">
+      <DockPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" Background="{StaticResource ChromeBrush}">
         <TextBlock DockPanel.Dock="Top" Classes="panelTitle" Text="Outline" />
         <Panel>
           <TreeView x:Name="OutlineTree" Classes="outline" ItemsSource="{Binding Outline}"
@@ -161,11 +161,11 @@
         </Panel>
       </DockPanel>
 
-      <GridSplitter Grid.Row="0" Grid.Column="1" ResizeDirection="Columns" />
-      <GridSplitter Grid.Row="0" Grid.Column="3" ResizeDirection="Columns" />
+      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" ResizeDirection="Columns" />
+      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" ResizeDirection="Columns" />
 
       <!-- Right: the global variables of the last run. -->
-      <Border Grid.Row="0" Grid.Column="4" Background="{StaticResource ChromeBrush}">
+      <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" Background="{StaticResource ChromeBrush}">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Classes="panelTitle" Text="Variables" />
           <TextBlock DockPanel.Dock="Top" Classes="panelNote" Text="{Binding VariablesNote}"
@@ -191,9 +191,9 @@
         </DockPanel>
       </Border>
 
-      <GridSplitter Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ResizeDirection="Rows" />
+      <GridSplitter Grid.Row="1" Grid.Column="2" ResizeDirection="Rows" />
 
-      <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Background="{StaticResource ChromeBrush}">
+      <Grid Grid.Row="2" Grid.Column="2" Background="{StaticResource ChromeBrush}">
         <TabControl Classes="panel" SelectedIndex="{Binding SelectedPanel}">
           <TabItem Header="Output">
             <DockPanel>

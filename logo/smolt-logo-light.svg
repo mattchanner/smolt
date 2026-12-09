@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 128" role="img" aria-label="Smolt">
+  <rect width="128" height="128" rx="28" fill="#121A24" />
+  <g transform="translate(0 2)">
+  <defs>
+    <!-- A smolt is a young salmon turning silver as it leaves for the sea:
+         teal at the tail, silver at the head, its parr marks fading. -->
+    <linearGradient id="lightbody" x1="44" y1="0" x2="116" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#36AE9C" />
+      <stop offset="0.5" stop-color="#6FD3C1" />
+      <stop offset="1" stop-color="#E8F7F3" />
+    </linearGradient>
+  </defs>
+  <path d="M47 56 L13 34 Q24 62 13 90 L47 68 Z" fill="#36AE9C" />
+  <path d="M116 62 C104 38 70 33 44 55 L44 69 C70 91 104 86 116 62 Z" fill="url(#lightbody)" />
+  <g fill="#1B6B62">
+    <ellipse cx="58" cy="62" rx="4.2" ry="9" opacity="0.6" />
+    <ellipse cx="72" cy="62" rx="4.2" ry="9.5" opacity="0.38" />
+    <ellipse cx="86" cy="62" rx="4.2" ry="9" opacity="0.18" />
+  </g>
+  <circle cx="101" cy="57" r="3.8" fill="#121A24" />
+  </g>
+  <text x="152" y="86" fill="#18212D"
+        font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif"
+        font-size="76" font-weight="700" letter-spacing="-2">smolt</text>
+</svg>
