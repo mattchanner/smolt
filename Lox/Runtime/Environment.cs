@@ -1,75 +1,63 @@
-﻿using Lox.Parser;
-
 namespace Lox.Runtime;
 
-public class Environment
+/// <summary>
+/// A local scope at runtime: a fixed array of slots, laid out by the Resolver.
+/// Globals live separately in <see cref="Globals"/>.
+/// </summary>
+public sealed class Environment(Environment? enclosing, int slotCount)
 {
-    private readonly Dictionary<string, LoxObject?> values = new();
+    private static readonly LoxObject?[] NoSlots = [];
 
-    private readonly Environment? enclosing;
+    // Unassigned slots are null and read as nil.
+    public readonly LoxObject?[] Values = slotCount == 0 ? NoSlots : new LoxObject?[slotCount];
 
-    public Environment() => enclosing = null;
-
-    public Environment(Environment enclosing) => this.enclosing = enclosing;
-
-    public Environment? Enclosing => enclosing;
-
-    public void Reset()
-    {
-        values.Clear();
-    }
-
-    public void Define(string name, LoxObject? value)
-        => values[name] = value;
-
-    public void AssignAt(int distance, Token name, LoxObject? value)
-    {
-        Environment ancestor = Ancestor(distance);
-        ancestor.values[name.Lexeme] = value;
-    }
-
-    public void Assign(Token name, LoxObject? value)
-    {
-        if (values.ContainsKey(name.Lexeme))
-        {
-            values[name.Lexeme] = value;
-            return;
-        }
-
-        if (enclosing != null)
-        {
-            enclosing.Assign(name, value);
-            return;
-        }
-
-        throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
-    }
-
-    public LoxObject? GetAt(int distance, string name)
-    {
-        var env = Ancestor(distance);
-        return env.values[name];
-    }
+    public Environment? Enclosing { get; } = enclosing;
 
     public Environment Ancestor(int distance)
     {
-        Environment? environment = this;
+        Environment environment = this;
         for (int i = 0; i < distance; i++)
+            environment = environment.Enclosing!;
+
+        return environment;
+    }
+}
+
+/// <summary>Holds a global's value; AST nodes cache the cell after the first lookup.</summary>
+internal sealed class GlobalCell(LoxObject value)
+{
+    public LoxObject Value = value;
+}
+
+/// <summary>Global variables, looked up by name.</summary>
+public sealed class Globals
+{
+    private readonly Dictionary<string, GlobalCell> cells = new();
+
+    public void Clear() => cells.Clear();
+
+    /// <summary>Defines or redefines a global. Redefinition keeps the same cell, so cached lookups stay valid.</summary>
+    public void Define(string name, LoxObject value)
+    {
+        if (cells.TryGetValue(name, out GlobalCell? cell))
+            cell.Value = value;
+        else
+            cells[name] = new GlobalCell(value);
+    }
+
+    internal GlobalCell? Find(string name) => cells.GetValueOrDefault(name);
+
+    public bool TryGet(string name, out LoxObject value)
+    {
+        if (cells.TryGetValue(name, out GlobalCell? cell))
         {
-            environment = environment!.enclosing;
+            value = cell.Value;
+            return true;
         }
 
-        return environment!;
+        value = LoxObject.Nil;
+        return false;
     }
 
-    public LoxObject? Get(Token name)
-    {
-        if (values.TryGetValue(name.Lexeme, out LoxObject? value))
-            return value;
-
-        if (enclosing != null)
-            return enclosing.Get(name);
-
-        throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
-    }
+    public IEnumerable<string> Names => cells.Keys;
 }

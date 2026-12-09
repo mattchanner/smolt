@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LoxEditor.Views.PromptDialog"
+        Width="380" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource ChromeBrush}">
+  <StackPanel Margin="22" Spacing="12">
+    <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="14" />
+    <TextBox x:Name="Input" FontFamily="{StaticResource CodeFont}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+      <Button x:Name="OkButton" Classes="run" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

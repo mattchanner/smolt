@@ -1,0 +1,82 @@
+using System.Text.Json;
+
+namespace LoxEditor.Services;
+
+/// <summary>What the editor remembers between sessions.</summary>
+public sealed record EditorSettings
+{
+    public const double DefaultFontSize = 14;
+
+    /// <summary>Full paths, most recent first.</summary>
+    public List<string> RecentFiles { get; init; } = [];
+
+    public double EditorFontSize { get; init; } = DefaultFontSize;
+
+    /// <summary>The saved scripts that were open when the editor last closed, in tab order.</summary>
+    public List<string> OpenFiles { get; init; } = [];
+
+    /// <summary>Which of <see cref="OpenFiles"/> was selected.</summary>
+    public string? SelectedFile { get; init; }
+
+    public WindowLayout? Layout { get; init; }
+}
+
+/// <summary>The window's size and position, and the sizes of its panels.</summary>
+/// <param name="OutputHeight">Height of the bottom panel (Output, Problems, References).</param>
+/// <param name="StructureWidth">Width of the Structure panel.</param>
+public sealed record WindowLayout(
+    double Width, double Height, int X, int Y, bool IsMaximized, double OutputHeight, double StructureWidth);
+
+public interface ISettingsStore
+{
+    EditorSettings Load();
+
+    void Save(EditorSettings settings);
+}
+
+/// <summary>Keeps settings in memory only; used by tests and wherever nothing should be written to disk.</summary>
+public sealed class MemorySettingsStore : ISettingsStore
+{
+    public EditorSettings Current { get; private set; } = new();
+
+    public EditorSettings Load() => Current;
+
+    public void Save(EditorSettings settings) => Current = settings;
+}
+
+/// <summary>Keeps settings in a JSON file. A missing or unreadable file means the defaults.</summary>
+public sealed class JsonSettingsStore(string path) : ISettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    /// <summary>settings.json in the user's application data folder, under LoxEditor.</summary>
+    public static JsonSettingsStore ForCurrentUser() => new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LoxEditor", "settings.json"));
+
+    public EditorSettings Load()
+    {
+        try
+        {
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(path), Options) ?? new EditorSettings()
+                : new EditorSettings();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new EditorSettings();
+        }
+    }
+
+    public void Save(EditorSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(settings, Options));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Settings are a convenience: failing to save them shouldn't interrupt editing.
+        }
+    }
+}

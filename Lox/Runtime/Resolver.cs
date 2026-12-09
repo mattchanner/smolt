@@ -1,20 +1,48 @@
-﻿using Lox.Ast;
+using Lox.Ast;
 using Lox.Parser;
+using Lox.Tooling;
 
 namespace Lox.Runtime;
 
-public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisitor<object?>, IStmtVisitor<object?>
+/// <summary>
+/// Static pass between parsing and interpreting. Checks scope rules and records,
+/// on the AST, where every local variable lives: each scope node gets a SlotCount,
+/// each local declaration a Slot, and each reference a (Depth, Slot) pair. The
+/// interpreter's environments mirror these scopes exactly, so any scope pushed here
+/// must have a matching Environment created at runtime.
+/// When given a <see cref="SymbolTable"/>, also records declarations, scopes and
+/// references for editor tooling.
+/// </summary>
+public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVisitor<object?>, IStmtVisitor<object?>
 {
-    private readonly Stack<Dictionary<string, bool>> scopes = new();
+    private sealed class Scope(SymbolScope? symbolScope)
+    {
+        public readonly Dictionary<string, (int Slot, bool Defined)> Names = new();
+        public readonly Dictionary<string, Symbol> Symbols = new();
+        public readonly SymbolScope? SymbolScope = symbolScope;
+        public int SlotCount;
+    }
+
+    private readonly List<Scope> scopes = [];
     private FunctionType currentFunction = FunctionType.None;
     private ClassType currentClass = ClassType.None;
-    private bool isInWhileLoop;
+    private int loopDepth;
+
+    // Tooling only: the function whose returns are being collected, and the class being resolved.
+    private Symbol? currentFunctionSymbol;
+    private Symbol? currentClassSymbol;
+    private ClassStmt? currentClassStmt;
+
+    public void Resolve(List<Stmt> statements)
+    {
+        foreach (Stmt statement in statements)
+            Resolve(statement);
+    }
 
     public object? VisitAssignment(AssignmentExpr assignment)
     {
         Resolve(assignment.Value);
         ResolveLocal(assignment, assignment.Name);
-
         return null;
     }
 
@@ -38,10 +66,9 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
         return null;
     }
 
-    public object? VisitLiteral(LiteralExpr literal)
-    {
-        return null;
-    }
+    public object? VisitLiteral(LiteralExpr literal) => null;
+
+    public object? VisitError(ErrorExpr error) => null;
 
     public object? VisitUnary(UnaryExpr unary)
     {
@@ -51,16 +78,14 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
 
     public object? VisitVariable(VariableExpr variable)
     {
-        // Check to see if the variable is being accessed inside its own initializer
-        if (scopes.Count > 0)
+        if (scopes.Count > 0
+            && scopes[^1].Names.TryGetValue(variable.Name.Lexeme, out var local)
+            && !local.Defined)
         {
-            Dictionary<string, bool> peeked = scopes.Peek();
-            if (peeked.TryGetValue(variable.Name.Lexeme, out bool isInitialized) && !isInitialized)
-                reporter.Error(variable.Name.Line, "Can't read local variable in its own initializer.");
+            Error(variable.Name, "Can't read local variable in its own initializer.");
         }
 
         ResolveLocal(variable, variable.Name);
-
         return null;
     }
 
@@ -76,13 +101,29 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
 
     public object? VisitLambda(LambdaExpression lambda)
     {
-        ResolveLambda(lambda);
+        lambda.SlotCount = ResolveFunctionBody(lambda.Parameters, lambda.Body, FunctionType.Function, lambda.Span, null);
         return null;
     }
 
     public object? VisitGet(GetExpr getExpr)
     {
         Resolve(getExpr.Object);
+        symbols?.AddMemberAccess(new MemberAccess(getExpr.Name, getExpr.Object, false));
+        return null;
+    }
+
+    public object? VisitIndex(IndexExpr indexExpr)
+    {
+        Resolve(indexExpr.Object);
+        Resolve(indexExpr.Index);
+        return null;
+    }
+
+    public object? VisitIndexSet(IndexSetExpr indexSet)
+    {
+        Resolve(indexSet.Value);
+        Resolve(indexSet.Object);
+        Resolve(indexSet.Index);
         return null;
     }
 
@@ -91,16 +132,26 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
         Resolve(setExpr.Value);
         Resolve(setExpr.Object);
 
+        if (symbols != null)
+        {
+            if (setExpr.Object is ThisExpr && currentClassSymbol != null)
+                RecordField(currentClassSymbol, setExpr);
+
+            symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false));
+        }
+
         return null;
     }
 
     public object? VisitThis(ThisExpr thisExpr)
     {
         if (currentClass == ClassType.None)
-            reporter.Error(thisExpr.Keyword, "Can't use 'self' outside of a class.");
+        {
+            Error(thisExpr.Keyword, "Can't use 'self' outside of a class.");
+            return null;
+        }
 
         ResolveLocal(thisExpr, thisExpr.Keyword);
-
         return null;
     }
 
@@ -108,14 +159,21 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
     {
         if (currentClass == ClassType.None)
         {
-            reporter.Error(superExpr.Keyword, "Can't use 'base' outside of a class.");
+            Error(superExpr.Keyword, "Can't use 'base' outside of a class.");
+            return null;
         }
-        else if (currentClass != ClassType.Subclass)
+
+        if (currentClass != ClassType.Subclass)
         {
-            reporter.Error(superExpr.Keyword, "Can't use 'base' in a class with no subclass.");
+            Error(superExpr.Keyword, "Can't use 'base' in a class with no superclass.");
+            return null;
         }
 
         ResolveLocal(superExpr, superExpr.Keyword);
+
+        if (currentClassStmt?.Superclass != null)
+            symbols?.AddMemberAccess(new MemberAccess(superExpr.Method, currentClassStmt.Superclass, true));
+
         return null;
     }
 
@@ -131,18 +189,17 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
     {
         if (currentFunction == FunctionType.None)
         {
-            reporter.Error(returnStatement.Keyword.Line, "Can't return from top-level code.");
+            Error(returnStatement.Keyword, "Can't return from top-level code.");
             return null;
         }
 
         if (returnStatement.Value != null)
         {
             if (currentFunction == FunctionType.Initializer)
-            {
-                reporter.Error(returnStatement.Keyword, "Can't return a value from an initializer");
-            }
+                Error(returnStatement.Keyword, "Can't return a value from an initializer.");
 
             Resolve(returnStatement.Value);
+            currentFunctionSymbol?.Returns.Add(returnStatement.Value);
         }
 
         return null;
@@ -150,30 +207,29 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
 
     public object? VisitFunction(FunctionStmt function)
     {
-        Declare(function.Name);
+        function.Slot = Declare(function.Name);
         Define(function.Name);
+        Symbol? symbol = Record(function.Name, SymbolKind.Function,
+            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters)}",
+            parameters: function.Parameters);
 
-        ResolveFunction(function, FunctionType.Function);
-
+        function.SlotCount = ResolveFunctionBody(
+            function.Parameters, function.Body, FunctionType.Function, function.Span, symbol);
         return null;
     }
 
     public object? VisitBreak(BreakStmt breakStmt)
     {
-        if (!isInWhileLoop)
-        {
-            reporter.Error(breakStmt.Keyword, "Can't break outside of a for / while loop.");
-        }
+        if (loopDepth == 0)
+            Error(breakStmt.Keyword, "Can't break outside of a for / while loop.");
 
         return null;
     }
 
     public object? VisitContinue(ContinueStmt continueStmt)
     {
-        if (!isInWhileLoop)
-        {
-            reporter.Error(continueStmt.Keyword, "Can't continue outside of a for / while loop.");
-        }
+        if (loopDepth == 0)
+            Error(continueStmt.Keyword, "Can't continue outside of a for / while loop.");
 
         return null;
     }
@@ -191,47 +247,47 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
 
     public object? VisitFor(ForStatement forStatement)
     {
+        BeginScope(ScopeKind.Block, forStatement.Span);
+
         if (forStatement.Initializer != null)
-            Resolve(forStatement.Initializer!);
+            Resolve(forStatement.Initializer);
 
         if (forStatement.Condition != null)
-            Resolve(forStatement.Condition!);
+            Resolve(forStatement.Condition);
 
         if (forStatement.Increment != null)
-            Resolve(forStatement.Increment!);
+            Resolve(forStatement.Increment);
 
+        ResolveLoopBody(forStatement.Body);
+
+        forStatement.SlotCount = EndScope();
         return null;
     }
 
     public object? VisitWhile(WhileStmt whileStatement)
     {
         Resolve(whileStatement.Condition);
-        isInWhileLoop = true;
-        Resolve(whileStatement.Body);
-        isInWhileLoop = false;
+        ResolveLoopBody(whileStatement.Body);
         return null;
     }
 
     public object? VisitBlock(BlockStmt block)
     {
-        BeginScope();
+        BeginScope(ScopeKind.Block, block.Span);
         Resolve(block.Statements);
-        EndScope();
-
+        block.SlotCount = EndScope();
         return null;
     }
 
     public object? VisitVar(VarStmt var)
     {
-        Declare(var.Name);
+        var.Slot = Declare(var.Name);
 
         if (var.Initializer != null)
-        {
             Resolve(var.Initializer);
-        }
 
         Define(var.Name);
-
+        Record(var.Name, SymbolKind.Variable, $"let {var.Name.Lexeme}", var.Initializer);
         return null;
     }
 
@@ -250,41 +306,42 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
     public object? VisitClass(ClassStmt @class)
     {
         ClassType enclosingClass = currentClass;
+        Symbol? enclosingClassSymbol = currentClassSymbol;
+        ClassStmt? enclosingClassStmt = currentClassStmt;
         currentClass = ClassType.Class;
 
-        Declare(@class.Name);
+        @class.Slot = Declare(@class.Name);
         Define(@class.Name);
-
-        if (@class.Superclass != null &&
-            @class.Name.Lexeme == @class.Superclass.Name.Lexeme)
-        {
-            reporter.Error(@class.Superclass.Name, "A class can't inherit from itself.");
-        }
+        Symbol? classSymbol = Record(@class.Name, SymbolKind.Class, @class.Superclass == null
+            ? $"class {@class.Name.Lexeme}"
+            : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}",
+            superclass: @class.Superclass?.Name);
 
         if (@class.Superclass != null)
         {
-            currentClass = ClassType.Subclass;
+            if (@class.Name.Lexeme == @class.Superclass.Name.Lexeme)
+                Error(@class.Superclass.Name, "A class can't inherit from itself.");
 
+            currentClass = ClassType.Subclass;
             Resolve(@class.Superclass);
 
-            BeginScope();
-            scopes.Peek()["super"] = true;
+            // Matches the one-slot environment holding 'base' created by the interpreter.
+            BeginScope(ScopeKind.Base, @class.Span);
+            DeclareDefined("base");
         }
 
-        BeginScope();
+        // Matches the one-slot environment holding 'self' created by LoxFunction.Bind.
+        BeginScope(ScopeKind.Class, @class.Span, classSymbol);
+        DeclareDefined("self");
+        currentClassSymbol = classSymbol;
+        currentClassStmt = @class;
 
-        scopes.Peek().Add("self", true);
-
-        foreach (FunctionStmt func in @class.Methods)
+        foreach (FunctionStmt method in @class.Methods)
         {
-            FunctionType funcType = FunctionType.Method;
+            Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
 
-            if (func.Name.Lexeme == "init")
-            {
-                funcType = FunctionType.Initializer;
-            }
-
-            ResolveFunction(func, funcType);
+            FunctionType type = method.Name.Lexeme == "init" ? FunctionType.Initializer : FunctionType.Method;
+            method.SlotCount = ResolveFunctionBody(method.Parameters, method.Body, type, method.Span, methodSymbol);
         }
 
         EndScope();
@@ -293,106 +350,193 @@ public class Resolver(Interpreter interpreter, IReporter reporter) : IExprVisito
             EndScope();
 
         currentClass = enclosingClass;
+        currentClassSymbol = enclosingClassSymbol;
+        currentClassStmt = enclosingClassStmt;
         return null;
     }
 
-    public void Resolve(List<Stmt> statements)
+    private void Resolve(Stmt stmt) => stmt.Accept(this);
+
+    private void Resolve(Expr expr) => expr.Accept(this);
+
+    private void ResolveLoopBody(Stmt body)
     {
-        foreach (Stmt statement in statements)
-            Resolve(statement);
+        loopDepth++;
+        Resolve(body);
+        loopDepth--;
     }
 
-    private void Resolve(Stmt stmt)
-    {
-        stmt.Accept(this);
-    }
-
-    private void Resolve(Expr expr)
-    {
-        expr.Accept(this);
-    }
-
-    private void ResolveFunction(FunctionStmt function, FunctionType functionType)
+    /// <returns>The number of slots the function's environment needs.</returns>
+    private int ResolveFunctionBody(
+        List<Token> parameters, List<Stmt> body, FunctionType functionType, SourceSpan span, Symbol? symbol)
     {
         FunctionType enclosingFunction = currentFunction;
+        Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
+        int enclosingLoopDepth = loopDepth;
         currentFunction = functionType;
+        currentFunctionSymbol = symbol;
+        loopDepth = 0;
 
-        BeginScope();
+        BeginScope(ScopeKind.Function, span);
 
-        foreach (Token param in function.Parameters)
+        foreach (Token param in parameters)
         {
             Declare(param);
             Define(param);
+            Record(param, SymbolKind.Parameter, $"parameter {param.Lexeme}");
         }
 
-        Resolve(function.Body);
+        Resolve(body);
 
-        EndScope();
-
-        currentFunction = enclosingFunction;
-    }
-
-    private void ResolveLambda(LambdaExpression lambda)
-    {
-        FunctionType enclosingFunction = currentFunction;
-        currentFunction = FunctionType.Function;
-
-        BeginScope();
-
-        foreach (Token param in lambda.Parameters)
-        {
-            Declare(param);
-            Define(param);
-        }
-
-        Resolve(lambda.Body);
-
-        EndScope();
+        int slotCount = EndScope();
 
         currentFunction = enclosingFunction;
+        currentFunctionSymbol = enclosingFunctionSymbol;
+        loopDepth = enclosingLoopDepth;
+        return slotCount;
     }
 
-    private void ResolveLocal(Expr expr, Token name)
+    private void ResolveLocal(VariableReference expr, Token name)
     {
-        for (int i = 0; i < scopes.Count; i++)
+        for (int depth = 0; depth < scopes.Count; depth++)
         {
-            if (scopes.ElementAt(i).ContainsKey(name.Lexeme))
+            Scope scope = scopes[scopes.Count - 1 - depth];
+            if (scope.Names.TryGetValue(name.Lexeme, out var local))
             {
-                interpreter.Resolve(expr, i);
+                expr.Resolve(depth, local.Slot);
+                if (symbols != null && scope.Symbols.TryGetValue(name.Lexeme, out Symbol? symbol))
+                    symbols.AddReference(name, symbol);
                 return;
             }
         }
+
+        // Not found locally: global.
+        expr.Resolve(-1, -1);
+        symbols?.AddGlobalReference(name);
     }
 
-    private void BeginScope()
+    private void BeginScope(ScopeKind kind, SourceSpan span, Symbol? owner = null)
     {
-        scopes.Push(new Dictionary<string, bool>());
-    }
-
-    private void EndScope()
-    {
-        scopes.Pop();
-    }
-
-    private void Declare(Token name)
-    {
-        if (scopes.Count == 0) return;
-
-        Dictionary<string, bool> scope = scopes.Peek();
-
-        if (scope.ContainsKey(name.Lexeme))
+        SymbolScope? symbolScope = null;
+        if (symbols != null)
         {
-            reporter.Error(name.Line, "A variable with this name already exists in this scope.");
+            SymbolScope parent = CurrentSymbolScope!;
+            symbolScope = new SymbolScope(kind, span, parent) { Owner = owner };
+            parent.Children.Add(symbolScope);
         }
 
-        scope[name.Lexeme] = false;
+        scopes.Add(new Scope(symbolScope));
+    }
+
+    private SymbolScope? CurrentSymbolScope => scopes.Count == 0 ? symbols?.Global : scopes[^1].SymbolScope;
+
+    /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
+    private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
+        List<Token>? parameters = null, Token? superclass = null)
+    {
+        if (symbols == null) return null;
+
+        Symbol symbol = new()
+        {
+            Name = name.Lexeme,
+            Kind = kind,
+            Declaration = name,
+            Signature = signature,
+            IsGlobal = scopes.Count == 0,
+            Initializer = initializer,
+            Parameters = parameters?.Select(p => p.Lexeme).ToList() ?? [],
+            Superclass = superclass
+        };
+
+        CurrentSymbolScope!.Symbols.Add(symbol);
+        if (scopes.Count > 0)
+            scopes[^1].Symbols[name.Lexeme] = symbol;
+
+        symbols.AddReference(name, symbol);
+        return symbol;
+    }
+
+    private Symbol RecordMethod(Symbol classSymbol, FunctionStmt method)
+    {
+        Symbol symbol = new()
+        {
+            Name = method.Name.Lexeme,
+            Kind = SymbolKind.Method,
+            Declaration = method.Name,
+            Signature = $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters)}",
+            Parameters = method.Parameters.Select(p => p.Lexeme).ToList(),
+            Owner = classSymbol
+        };
+
+        classSymbol.Members.Add(symbol);
+        symbols!.AddReference(method.Name, symbol);
+        return symbol;
+    }
+
+    /// <summary>Records 'self.name = value' as a field of the class; the first assignment declares it.</summary>
+    private static void RecordField(Symbol classSymbol, SetExpr set)
+    {
+        Symbol? field = classSymbol.Fields.FirstOrDefault(f => f.Name == set.Name.Lexeme);
+        if (field == null)
+        {
+            field = new Symbol
+            {
+                Name = set.Name.Lexeme,
+                Kind = SymbolKind.Field,
+                Declaration = set.Name,
+                Signature = $"field {classSymbol.Name}.{set.Name.Lexeme}",
+                Owner = classSymbol
+            };
+            classSymbol.Fields.Add(field);
+        }
+
+        field.Assignments.Add(set.Value);
+    }
+
+    private static string ParameterList(List<Token> parameters) =>
+        "(" + string.Join(", ", parameters.Select(p => p.Lexeme)) + ")";
+
+    /// <returns>The number of slots the scope used.</returns>
+    private int EndScope()
+    {
+        Scope scope = scopes[^1];
+        scopes.RemoveAt(scopes.Count - 1);
+        return scope.SlotCount;
+    }
+
+    /// <returns>The slot allocated for the name, or -1 at global scope.</returns>
+    private int Declare(Token name)
+    {
+        if (scopes.Count == 0) return -1;
+
+        Scope scope = scopes[^1];
+
+        if (scope.Names.ContainsKey(name.Lexeme))
+            Error(name, "A variable with this name already exists in this scope.");
+
+        int slot = scope.SlotCount++;
+        scope.Names[name.Lexeme] = (slot, false);
+        return slot;
+    }
+
+    private void DeclareDefined(string name)
+    {
+        Scope scope = scopes[^1];
+        scope.Names[name] = (scope.SlotCount++, true);
     }
 
     private void Define(Token name)
     {
         if (scopes.Count == 0) return;
 
-        Dictionary<string, bool> scope = scopes.Peek();
-        scope[name.Lexeme] = true;
+        Scope scope = scopes[^1];
+        scope.Names[name.Lexeme] = (scope.Names[name.Lexeme].Slot, true);
+    }
+
+    private void Error(Token token, string message)
+    {
+        reporter.Report(new Diagnostic(
+            DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length, message,
+            $" at '{token.Lexeme}'"));
     }
 }

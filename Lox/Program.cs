@@ -1,41 +1,47 @@
-﻿using System.Text;
+using System.Text;
 
 namespace Lox;
 
-public class Program
+public static class Program
 {
-    private static LoxLang lox = new();
-
     public static int Main(string[] args)
     {
         switch (args.Length)
         {
-            case 1:
-                return RunFile(args[0]);
-                break;
             case 0:
                 return RunPrompt();
-                break;
+            case 1:
+                return RunFile(args[0]);
             default:
-                return 0;
+                Console.Error.WriteLine("Usage: lox [script]");
+                return 64;
         }
     }
 
-    public static int RunFile(string path)
+    private static int RunFile(string path)
     {
-        string contents = File.ReadAllText(path);
+        // Buffer stdout: Console's own writer flushes on every line, which dominates
+        // the run time of print-heavy scripts.
+        using StreamWriter output = new(Console.OpenStandardOutput(), new UTF8Encoding(false), 64 * 1024);
+        LoxLang lox = new(output, Console.Error) { BaseDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) };
 
-        Run(contents);
+        lox.Run(File.ReadAllText(path));
 
         if (lox.HasError) return 65;
         if (lox.HasRuntimeError) return 70;
-
         return 0;
     }
 
-    public static int RunPrompt()
+    /// <summary>
+    /// Reads input until an empty line, then runs it. Globals persist between
+    /// entries and errors don't end the session; end of input does.
+    /// </summary>
+    private static int RunPrompt()
     {
-        while (true)
+        LoxLang lox = new();
+        bool endOfInput = false;
+
+        while (!endOfInput)
         {
             Console.Write("> ");
 
@@ -45,33 +51,20 @@ public class Program
                 string? line = Console.ReadLine();
 
                 if (line == null)
+                {
+                    endOfInput = true;
                     break;
-
-                buffer.Append(line);
+                }
 
                 if (line.Length == 0) break;
+
+                buffer.AppendLine(line);
             }
-            
 
-            RunLine(buffer.ToString());
-            buffer.Clear();
-
-            if (lox.HasError) return 65;
-            if (lox.HasRuntimeError) return 70;
+            if (buffer.Length > 0)
+                lox.Run(buffer.ToString());
         }
 
         return 0;
     }
-
-    public static void RunLine(string source)
-    {
-        lox.Run(source);
-    }
-
-    public static void Run(string source)
-    {
-        lox.Reset();
-        lox.Run(source);
-    }
 }
-

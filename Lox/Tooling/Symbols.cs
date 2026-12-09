@@ -1,0 +1,176 @@
+using Lox.Ast;
+using Lox.Parser;
+
+namespace Lox.Tooling;
+
+public enum SymbolKind
+{
+    Variable,
+    Parameter,
+    Function,
+    Class,
+    Method,
+    Builtin,
+
+    /// <summary>An instance field, declared by its first 'self.name = ...' assignment.</summary>
+    Field
+}
+
+/// <summary>A declared name: a variable, parameter, function, class or method.</summary>
+public sealed class Symbol
+{
+    public required string Name { get; init; }
+    public required SymbolKind Kind { get; init; }
+
+    /// <summary>The declaring token; null for built-ins.</summary>
+    public Token? Declaration { get; init; }
+
+    /// <summary>A one-line description, e.g. "fun fib(n)" or "class B &lt; A".</summary>
+    public required string Signature { get; init; }
+
+    public bool IsGlobal { get; init; }
+
+    /// <summary>For variables: the initial value, used to infer what the variable holds.</summary>
+    public Expr? Initializer { get; init; }
+
+    /// <summary>For functions and methods: the parameter names.</summary>
+    public IReadOnlyList<string> Parameters { get; init; } = [];
+
+    /// <summary>For functions and methods: the values of their return statements.</summary>
+    public List<Expr> Returns { get; } = [];
+
+    /// <summary>For fields: every value assigned through 'self'.</summary>
+    public List<Expr> Assignments { get; } = [];
+
+    /// <summary>For methods and fields: the class that declares them.</summary>
+    public Symbol? Owner { get; init; }
+
+    /// <summary>For subclasses: the superclass name as written.</summary>
+    public Token? Superclass { get; init; }
+
+    /// <summary>For classes: their methods.</summary>
+    public List<Symbol> Members { get; } = [];
+
+    /// <summary>For classes: fields assigned through 'self' in their methods.</summary>
+    public List<Symbol> Fields { get; } = [];
+}
+
+/// <summary>A property access, 'object.name' or 'base.name', as written in the source.</summary>
+/// <param name="Object">The receiver; for 'base.name', the class's superclass expression.</param>
+/// <param name="ViaBase">True for 'base.name'.</param>
+public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase);
+
+public enum ScopeKind
+{
+    Global,
+    Block,
+    Function,
+
+    /// <summary>The scope holding 'self' around a class's methods.</summary>
+    Class,
+
+    /// <summary>The scope holding 'base' around a subclass's methods.</summary>
+    Base
+}
+
+/// <summary>A scope in the source, with the names declared directly in it.</summary>
+public sealed class SymbolScope(ScopeKind kind, SourceSpan? span, SymbolScope? parent)
+{
+    public ScopeKind Kind { get; } = kind;
+
+    /// <summary>The text the scope covers; null for the global scope (the whole file).</summary>
+    public SourceSpan? Span { get; } = span;
+
+    public SymbolScope? Parent { get; } = parent;
+
+    /// <summary>For class scopes: the class whose methods the scope holds.</summary>
+    public Symbol? Owner { get; init; }
+    public List<Symbol> Symbols { get; } = [];
+    public List<SymbolScope> Children { get; } = [];
+
+    public bool Contains(int line, int column) => Span?.Contains(line, column) ?? true;
+}
+
+/// <summary>
+/// Every declaration in a script, the scopes they live in, and which declaration
+/// each identifier token refers to. Filled in by the <see cref="Runtime.Resolver"/>.
+/// </summary>
+public sealed class SymbolTable
+{
+    private readonly Dictionary<Token, Symbol> references = new(ReferenceEqualityComparer.Instance);
+    private readonly List<Token> unresolvedGlobals = [];
+
+    private readonly List<MemberAccess> memberAccesses = [];
+    private readonly Dictionary<Token, MemberAccess> memberAccessByName = new(ReferenceEqualityComparer.Instance);
+
+    public SymbolScope Global { get; } = new(ScopeKind.Global, null, null);
+
+    /// <summary>The symbol a token names, whether it is the declaration or a use.</summary>
+    public Symbol? SymbolAt(Token token) => references.GetValueOrDefault(token);
+
+    /// <summary>Every token that names a symbol (not counting member accesses), in source order.</summary>
+    public IEnumerable<Token> ReferencesTo(Symbol symbol) =>
+        references.Where(r => r.Value == symbol).Select(r => r.Key)
+            .OrderBy(t => t.Line).ThenBy(t => t.Column);
+
+    /// <summary>Every 'a.b' in the parsed source.</summary>
+    public IReadOnlyList<MemberAccess> MemberAccesses => memberAccesses;
+
+    public MemberAccess? MemberAccessAt(Token name) => memberAccessByName.GetValueOrDefault(name);
+
+    internal void AddReference(Token token, Symbol symbol) => references[token] = symbol;
+
+    internal void AddMemberAccess(MemberAccess access)
+    {
+        memberAccesses.Add(access);
+        memberAccessByName[access.Name] = access;
+    }
+
+    /// <summary>The scope a symbol is declared in, or null for class members.</summary>
+    public SymbolScope? ScopeOf(Symbol symbol)
+    {
+        Stack<SymbolScope> pending = new([Global]);
+        while (pending.Count > 0)
+        {
+            SymbolScope scope = pending.Pop();
+            if (scope.Symbols.Contains(symbol))
+                return scope;
+            foreach (SymbolScope child in scope.Children)
+                pending.Push(child);
+        }
+
+        return null;
+    }
+
+    /// <summary>Records a use of a name that wasn't found in any local scope.</summary>
+    internal void AddGlobalReference(Token token) => unresolvedGlobals.Add(token);
+
+    /// <summary>Links uses of globals to their declarations, which may come later in the file.</summary>
+    internal void LinkGlobals()
+    {
+        Dictionary<string, Symbol> globals = new();
+        foreach (Symbol symbol in Global.Symbols)
+            globals.TryAdd(symbol.Name, symbol);
+
+        foreach (Token token in unresolvedGlobals)
+        {
+            if (globals.TryGetValue(token.Lexeme, out Symbol? symbol))
+                references[token] = symbol;
+        }
+
+        unresolvedGlobals.Clear();
+    }
+
+    /// <summary>The innermost scope containing a position.</summary>
+    public SymbolScope ScopeAt(int line, int column)
+    {
+        SymbolScope scope = Global;
+        while (true)
+        {
+            SymbolScope? child = scope.Children.LastOrDefault(c => c.Contains(line, column));
+            if (child == null)
+                return scope;
+            scope = child;
+        }
+    }
+}

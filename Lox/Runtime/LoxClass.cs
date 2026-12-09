@@ -1,40 +1,32 @@
-﻿namespace Lox.Runtime;
+namespace Lox.Runtime;
 
-public class LoxClass(string name, LoxObject? superclass, Dictionary<string, LoxFunction> methods) : ILoxCallable
+public class LoxClass : ILoxCallable
 {
-    public override string ToString()
+    private readonly LoxClass? superclass;
+    private readonly Dictionary<string, LoxFunction> methods;
+    private readonly LoxFunction? initializer;
+
+    public LoxClass(string name, LoxClass? superclass, Dictionary<string, LoxFunction> methods)
     {
-        return name;
+        Name = name;
+        this.superclass = superclass;
+        this.methods = methods;
+        initializer = FindMethod("init");
     }
 
-    public LoxFunction? FindMethod(string methodName)
-    {
-        LoxFunction? func = methods.GetValueOrDefault(methodName) ?? superclass?.GetClass().FindMethod(methodName);
+    public string Name { get; }
 
-        return func;
-    }
+    public LoxFunction? FindMethod(string methodName) =>
+        methods.GetValueOrDefault(methodName) ?? superclass?.FindMethod(methodName);
 
-    public string Name => name;
+    public int Arity => initializer?.Arity ?? 0;
 
-    public int Arity
-    {
-        get
-        {
-            LoxFunction? initializer = FindMethod("init");
-            return initializer?.Arity ?? 0;
-        }
-    }
-
-    public LoxObject? Call(Interpreter interpreter, List<LoxObject?> arguments)
+    public LoxObject Call(Interpreter interpreter, LoxObject[] arguments)
     {
         LoxInstance instance = new(this);
-        LoxFunction? initializer = FindMethod("init");
-
-        if (initializer != null)
-        {
-            initializer.Bind(instance).Call(interpreter, arguments);
-        }
-
+        initializer?.Bind(instance).Call(interpreter, arguments);
         return new LoxObject(instance);
     }
+
+    public override string ToString() => Name;
 }

@@ -13,9 +13,12 @@ public interface IExprVisitor<R>
     R VisitLambda(LambdaExpression lambda);
     R VisitGet(GetExpr getExpr);
     R VisitSet(SetExpr setExpr);
+    R VisitIndex(IndexExpr indexExpr);
+    R VisitIndexSet(IndexSetExpr indexSet);
     R VisitThis(ThisExpr thisExpr);
     R VisitSuper(SuperExpr superExpr);
     R VisitList(ListExpr listExpr);
+    R VisitError(ErrorExpr error);
 }
 
 public interface IStmtVisitor<R>

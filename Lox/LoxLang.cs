@@ -1,94 +1,194 @@
-﻿using Lox.Ast;
+using System.Globalization;
+using System.Runtime.ExceptionServices;
+
+using Lox.Ast;
 using Lox.Parser;
 using Lox.Runtime;
+using Lox.Tooling;
 
 namespace Lox;
 
-public class LoxLang : IReporter
+/// <summary>
+/// The tokens, statements and static diagnostics (syntax and scope errors) for a source text.
+/// Statements may be partial when there are syntax errors. Symbols is null unless requested.
+/// </summary>
+public record AnalysisResult(
+    IReadOnlyList<Token> Tokens,
+    List<Stmt> Statements,
+    IReadOnlyList<Diagnostic> Diagnostics,
+    SymbolTable? Symbols)
 {
-    private readonly Interpreter interpreter;
-    private bool hasError = false;
-    private bool hadRuntimeError = false;
+    /// <summary>The source's '//' comments, used as documentation for the declarations below them.</summary>
+    public IReadOnlyList<Comment> Comments { get; init; } = [];
 
-    public LoxLang() => interpreter = new(this);
+    public bool HasErrors => Diagnostics.Count > 0;
+}
 
+/// <summary>
+/// Entry point for running Lox: scans, parses, resolves and interprets source text,
+/// writing program output and error messages to the supplied writers and recording
+/// every error in <see cref="Diagnostics"/>.
+/// Global state persists between <see cref="Run"/> calls (REPL style) until <see cref="Reset"/>.
+/// Not thread-safe: run one program at a time per instance.
+/// </summary>
+public sealed class LoxLang
+{
+    // Deep Lox recursion needs a deep native stack; work runs on a dedicated thread.
+    private const int StackSize = 512 * 1024 * 1024;
+
+    private readonly Interpreter interpreter = new();
+    private readonly TextWriter? output;
+    private readonly TextWriter? errors;
+    private readonly TextReader? input;
+    private readonly List<Diagnostic> diagnostics = [];
+
+    /// <summary>Writes to whatever Console.Out / Console.Error are at the time of each run.</summary>
+    public LoxLang() : this(null, null)
+    {
+    }
+
+    /// <param name="input">Where input() reads from; Console.In when null.</param>
+    public LoxLang(TextWriter? output, TextWriter? errors, TextReader? input = null)
+    {
+        this.output = output;
+        this.errors = errors;
+        this.input = input;
+    }
+
+    /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
+    public string? BaseDirectory { get; set; }
+
+    private TextWriter Output => output ?? Console.Out;
+    private TextWriter Errors => errors ?? Console.Error;
+
+    /// <summary>Errors from the most recent <see cref="Run"/>.</summary>
+    public IReadOnlyList<Diagnostic> Diagnostics => diagnostics;
+
+    public bool HasError => diagnostics.Any(d => d.Kind != DiagnosticKind.Runtime);
+
+    public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
+
+    /// <summary>Clears all global state and diagnostics.</summary>
     public void Reset()
     {
         interpreter.Reset();
-        hasError = false;
-        hadRuntimeError = false;
+        diagnostics.Clear();
     }
 
-    public bool HasError => this.hasError;
-
-    public bool HasRuntimeError => this.hadRuntimeError;
-
-    public void Run(string source)
+    public void Run(string source, CancellationToken cancellationToken = default)
     {
-        Reset();
-        Scanner scanner = new(source, this);
-        List<Token> tokens = scanner.ScanTokens();
-        Parser.Parser parser = new(tokens, this);
-        List<Stmt> statements = parser.Parse();
+        diagnostics.Clear();
 
-        if (hasError) return;
-
-        try
+        RunWithLargeStack(() =>
         {
-            Resolver resolver = new Resolver(interpreter, this);
+            AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+            foreach (Diagnostic diagnostic in analysis.Diagnostics)
+                Report(diagnostic);
 
-            resolver.Resolve(statements);
+            if (analysis.HasErrors)
+                return;
 
-            // Stop if there was a resolution error.
-            if (hasError) return;
-
-            interpreter.Interpret(statements);
-        }
-        catch (RuntimeError rt)
-        {
-            RuntimeError(rt);
-        }
-        catch (ReturnException re)
-        {
-        }
-    }
-
-    public ParseError Error(Token token, string message)
-    {
-        Error(token.Line, message);
-        return new ParseError(token, message);  
-    }
-
-    public void Error(int line, string message)
-    {
-        Report(line, "", message);
-    }
-
-    public void RuntimeError(RuntimeError error) {
-        Console.Error.WriteLine(error.Message +
-                                "\n[line " + error.Token.Line + "]");
-        hadRuntimeError = true;
-    }
-
-    private void Report(int line, string where, string message)
-    {
-        Console.Error.WriteLine($"[line {line}] Error {where}: {message}");
-        hasError = true;
-    }
-
-    public string Stringify(object? value) 
-    {
-        if (value == null) return "nil";
-
-        if (value is double) 
-        {
-            string text = value.ToString()!;
-            if (text.EndsWith(".0")) {
-                text = text.Substring(0, text.Length - 2);
+            try
+            {
+                interpreter.Input = input ?? Console.In;
+                interpreter.BaseDirectory = BaseDirectory;
+                interpreter.Interpret(analysis.Statements, Output, cancellationToken);
             }
-            return text;
+            catch (RuntimeError error)
+            {
+                Token? token = error.Token;
+                Report(new Diagnostic(
+                    DiagnosticKind.Runtime,
+                    token?.Line ?? 0,
+                    token?.Column ?? 0,
+                    token?.Lexeme.Length ?? 0,
+                    error.Message));
+            }
+            finally
+            {
+                Output.Flush();
+            }
+        });
+    }
+
+    /// <summary>Reports syntax and scope errors without running anything.</summary>
+    public IReadOnlyList<Diagnostic> Check(string source) => Analyze(source).Diagnostics;
+
+    /// <summary>
+    /// Scans, parses and resolves source text without running it, and builds its symbol table.
+    /// Even with syntax errors, whatever parsed is resolved so tooling has symbols to work with.
+    /// </summary>
+    public static AnalysisResult Analyze(string source)
+    {
+        AnalysisResult? result = null;
+        RunWithLargeStack(() => result = AnalyzeOnCurrentThread(source, collectSymbols: true));
+        return result!;
+    }
+
+    private static AnalysisResult AnalyzeOnCurrentThread(string source, bool collectSymbols)
+    {
+        DiagnosticCollector collector = new();
+
+        Scanner scanner = new(source, collector);
+        List<Token> tokens = scanner.ScanTokens();
+        List<Stmt> statements = new Parser.Parser(tokens, collector).Parse();
+
+        bool syntaxErrors = collector.Diagnostics.Count > 0;
+        SymbolTable? symbols = collectSymbols ? new SymbolTable() : null;
+
+        if (!syntaxErrors || collectSymbols)
+        {
+            // Scope errors in a partial tree are mostly noise, so only report them for clean parses.
+            IReporter reporter = syntaxErrors ? new DiagnosticCollector() : collector;
+            new Resolver(reporter, symbols).Resolve(statements);
+            symbols?.LinkGlobals();
         }
 
-        return value!.ToString()!;
+        return new AnalysisResult(tokens, statements, collector.Diagnostics, symbols)
+        {
+            Comments = scanner.Comments
+        };
+    }
+
+    private void Report(Diagnostic diagnostic)
+    {
+        diagnostics.Add(diagnostic);
+        Errors.WriteLine(diagnostic.ToString());
+    }
+
+    private static void RunWithLargeStack(Action action)
+    {
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        CultureInfo uiCulture = CultureInfo.CurrentUICulture;
+        ExceptionDispatchInfo? failure = null;
+
+        Thread thread = new(() =>
+        {
+            CultureInfo.CurrentCulture = culture;
+            CultureInfo.CurrentUICulture = uiCulture;
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+            }
+        }, StackSize)
+        {
+            Name = "Lox",
+            IsBackground = true
+        };
+
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+    }
+
+    internal sealed class DiagnosticCollector : IReporter
+    {
+        public List<Diagnostic> Diagnostics { get; } = [];
+
+        public void Report(Diagnostic diagnostic) => Diagnostics.Add(diagnostic);
     }
 }
