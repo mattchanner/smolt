@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <ApplicationIcon>..\logo\smolt.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

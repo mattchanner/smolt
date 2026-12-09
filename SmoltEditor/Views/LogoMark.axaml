@@ -1,0 +1,27 @@
+<!-- The Smolt mark, drawn as vectors so it is sharp at any size. Same shapes as logo/smolt-mark.svg. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SmoltEditor.Views.LogoMark">
+  <Viewbox Stretch="Uniform">
+    <Canvas Width="128" Height="128">
+      <Rectangle Width="128" Height="128" RadiusX="28" RadiusY="28" Fill="#121A24" />
+      <Canvas Canvas.Top="2">
+        <Path Data="M47 56 L13 34 Q24 62 13 90 L47 68 Z" Fill="#36AE9C" />
+        <Path Data="M116 62 C104 38 70 33 44 55 L44 69 C70 91 104 86 116 62 Z">
+          <Path.Fill>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Offset="0" Color="#36AE9C" />
+              <GradientStop Offset="0.5" Color="#6FD3C1" />
+              <GradientStop Offset="1" Color="#E8F7F3" />
+            </LinearGradientBrush>
+          </Path.Fill>
+        </Path>
+        <!-- Parr marks, fading towards the head -->
+        <Ellipse Canvas.Left="53.8" Canvas.Top="53" Width="8.4" Height="18" Fill="#1B6B62" Opacity="0.6" />
+        <Ellipse Canvas.Left="67.8" Canvas.Top="52.5" Width="8.4" Height="19" Fill="#1B6B62" Opacity="0.38" />
+        <Ellipse Canvas.Left="81.8" Canvas.Top="53" Width="8.4" Height="18" Fill="#1B6B62" Opacity="0.18" />
+        <Ellipse Canvas.Left="97.2" Canvas.Top="53.2" Width="7.6" Height="7.6" Fill="#121A24" />
+      </Canvas>
+    </Canvas>
+  </Viewbox>
+</UserControl>

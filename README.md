@@ -9,7 +9,7 @@
 
 Smolt is a small, dynamically typed scripting language with a desktop editor, written in C# on .NET 10.
 
-It started life as Lox, the language from Robert Nystrom's [*Crafting Interpreters*](https://craftinginterpreters.com/), and still has the book's shape: a scanner, a recursive-descent parser, a resolver and a tree-walking interpreter. Since then it has grown its own syntax, a standard library and an editor, so it got its own name. A smolt is a young salmon at the stage where it leaves the river for the sea; lox is smoked salmon. The logo is a smolt mid-change: turning silver towards the head, with the stripes it had as a young fish (parr marks) fading away.
+It started life as Lox, the language from Robert Nystrom's [*Crafting Interpreters*](https://craftinginterpreters.com/), and still has the book's shape: a scanner, a recursive-descent parser, a resolver and a tree-walking interpreter. Since then it has grown its own syntax, a standard library and an editor, so it got its own name. A smolt is a young salmon at the stage where it leaves the river for the sea; lox is smoked salmon. The logo is a smolt mid-change: turning silver towards the head, with the stripes it had as a young fish (parr marks) fading away. The artwork is in `logo/`: `smolt-mark.svg` is the master, and `python logo/build-icons.py` (Edge and Pillow) renders it into `smolt.ico` (the icon of the editor window and of both executables) and `smolt-256.png`.
 
 ```js
 class Order {
