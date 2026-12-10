@@ -42,14 +42,8 @@ public partial class MainWindow
         Editor.TextArea.Caret.PositionChanged += (_, _) => UpdateBracketHighlight();
         Editor.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
 
+        // Search results and fold markers are coloured by the theme (ApplyTheme).
         SearchPanel = SearchPanel.Install(Editor);
-        SearchPanel.SetSearchResultsBrush(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#406FD3C1")));
-
-        // Quiet fold markers in the editor's palette (the defaults are black on white).
-        Editor.SetValue(FoldingMargin.FoldingMarkerBrushProperty, Brush("#58687C"));
-        Editor.SetValue(FoldingMargin.FoldingMarkerBackgroundBrushProperty, Brush("#121A24"));
-        Editor.SetValue(FoldingMargin.SelectedFoldingMarkerBrushProperty, Brush("#6FD3C1"));
-        Editor.SetValue(FoldingMargin.SelectedFoldingMarkerBackgroundBrushProperty, Brush("#18222E"));
 
         foldingManager = FoldingManager.Install(Editor.TextArea);
         Editor.DocumentChanged += (_, _) =>
@@ -69,9 +63,6 @@ public partial class MainWindow
         ConfigureDragAndDrop();
         Activated += async (_, _) => await ViewModel.CheckForExternalChangesAsync();
     }
-
-    private static Avalonia.Media.IBrush Brush(string color) =>
-        new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(color));
 
     // ---- Keyboard ----
 

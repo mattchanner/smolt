@@ -9,7 +9,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding WindowTitle}"
         Width="1280" Height="820" MinWidth="760" MinHeight="480"
-        Background="{StaticResource ChromeBrush}"
+        Background="{DynamicResource ChromeBrush}"
         WindowStartupLocation="CenterScreen">
 
   <Window.KeyBindings>
@@ -23,6 +23,7 @@
     <KeyBinding Gesture="F12" Command="{Binding GoToDefinitionCommand}" />
     <KeyBinding Gesture="Shift+F12" Command="{Binding FindReferencesCommand}" />
     <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
+    <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding ShowPreferencesCommand}" />
   </Window.KeyBindings>
 
   <Grid RowDefinitions="Auto,40,*,26">
@@ -41,6 +42,8 @@
           <Separator />
           <MenuItem Header="_Close script" InputGesture="Ctrl+W" Command="{Binding CloseDocumentCommand}" />
           <MenuItem Header="Close a_ll scripts" Command="{Binding CloseAllDocumentsCommand}" />
+          <Separator />
+          <MenuItem Header="_Preferences..." InputGesture="Ctrl+OemComma" Command="{Binding ShowPreferencesCommand}" />
           <Separator />
           <MenuItem Header="E_xit" InputGesture="Alt+F4" x:Name="ExitMenuItem" />
         </MenuItem>
@@ -102,7 +105,7 @@
 
     <!-- Toolbar, under the menus: file, edit and search actions, then Run and the debugging controls;
          panel toggles on the right. -->
-    <Border Grid.Row="1" Classes="toolbar" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border Grid.Row="1" Classes="toolbar" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
     <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,8,0">
       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
         <Button Classes="tool" Command="{Binding NewDocumentCommand}" ToolTip.Tip="New script (Ctrl+N)">
@@ -122,7 +125,7 @@
                 <TextBlock Classes="panelTitle" Text="Recent scripts" Margin="8,2,8,6" />
                 <TextBlock Text="Scripts you open or save will be listed here."
                            IsVisible="{Binding !RecentFiles.Count}" TextWrapping="Wrap"
-                           Foreground="{StaticResource FaintBrush}" Margin="8,0,8,8" />
+                           Foreground="{DynamicResource FaintBrush}" Margin="8,0,8,8" />
                 <ItemsControl ItemsSource="{Binding RecentFiles}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RecentFile">
@@ -133,7 +136,7 @@
                         <StackPanel Spacing="1">
                           <TextBlock Text="{Binding FileName}" />
                           <TextBlock Text="{Binding Folder}" FontSize="11" TextTrimming="PathSegmentEllipsis"
-                                     Foreground="{StaticResource FaintBrush}" />
+                                     Foreground="{DynamicResource FaintBrush}" />
                         </StackPanel>
                       </Button>
                     </DataTemplate>
@@ -141,7 +144,7 @@
                 </ItemsControl>
                 <Button Classes="recent" Command="{Binding ClearRecentFilesCommand}"
                         IsVisible="{Binding !!RecentFiles.Count}" Margin="0,4,0,0">
-                  <TextBlock Text="Clear list" Foreground="{StaticResource MutedBrush}" />
+                  <TextBlock Text="Clear list" Foreground="{DynamicResource MutedBrush}" />
                 </Button>
               </StackPanel>
             </Flyout>
@@ -173,7 +176,7 @@
           <Button Classes="stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
                   ToolTip.Tip="Stop the running script (Shift+F5)">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <Rectangle Width="8" Height="8" RadiusX="1" RadiusY="1" Fill="{StaticResource ErrorBrush}"
+              <Rectangle Width="8" Height="8" RadiusX="1" RadiusY="1" Fill="{DynamicResource ErrorBrush}"
                          VerticalAlignment="Center" />
               <TextBlock Text="Stop" />
             </StackPanel>
@@ -257,11 +260,11 @@
         <ae:TextEditor x:Name="Editor"
                        Document="{Binding SelectedDocument.Document}"
                        ShowLineNumbers="True"
-                       FontFamily="{StaticResource CodeFont}"
+                       FontFamily="{DynamicResource CodeFont}"
                        FontSize="{Binding EditorFontSize}"
-                       Background="{StaticResource GroundBrush}"
-                       Foreground="{StaticResource TextBrush}"
-                       LineNumbersForeground="{StaticResource FaintBrush}"
+                       Background="{DynamicResource GroundBrush}"
+                       Foreground="{DynamicResource EditorTextBrush}"
+                       LineNumbersForeground="{DynamicResource FaintBrush}"
                        Padding="10,8,0,0"
                        HorizontalScrollBarVisibility="Auto"
                        VerticalScrollBarVisibility="Auto" />
@@ -269,7 +272,7 @@
 
       <!-- Left: the scripts in the open folder, then the script's classes, functions and variables, following the caret. -->
       <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" x:Name="SidePanel" RowDefinitions="2*,1,3*" ClipToBounds="True"
-            Background="{StaticResource ChromeBrush}">
+            Background="{DynamicResource ChromeBrush}">
       <DockPanel Grid.Row="0" x:Name="FilesPanel">
         <Border DockPanel.Dock="Top" Classes="panelHeader">
           <Grid ColumnDefinitions="*,Auto">
@@ -323,7 +326,7 @@
             </TreeView.ItemTemplate>
           </TreeView>
           <StackPanel IsVisible="{Binding !Files.Count}" Margin="14,8" Spacing="10">
-            <TextBlock Text="{Binding FilesPlaceholder}" Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding FilesPlaceholder}" Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" />
             <Button Classes="fix" Content="Open folder" Command="{Binding OpenFolderCommand}"
                     IsVisible="{Binding !HasFolder}" HorizontalAlignment="Left" />
           </StackPanel>
@@ -356,7 +359,7 @@
           </TreeView>
           <TextBlock Text="Classes, functions and variables appear here as you write them."
                      IsVisible="{Binding !Outline.Count}"
-                     Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
+                     Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
         </Panel>
       </DockPanel>
       </Grid>
@@ -365,7 +368,7 @@
       <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" x:Name="VariablesSplitter" ResizeDirection="Columns" />
 
       <!-- Right: the global variables of the last run. -->
-      <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" x:Name="VariablesPanel" Background="{StaticResource ChromeBrush}">
+      <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" x:Name="VariablesPanel" Background="{DynamicResource ChromeBrush}">
         <DockPanel>
           <Border DockPanel.Dock="Top" Classes="panelHeader">
             <TextBlock Classes="panelTitle" Text="Variables" />
@@ -388,14 +391,14 @@
             </TreeView>
             <TextBlock Text="{Binding VariablesPlaceholder}"
                        IsVisible="{Binding !Variables.Count}"
-                       Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
+                       Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
           </Panel>
         </DockPanel>
       </Border>
 
       <GridSplitter Grid.Row="1" Grid.Column="2" x:Name="OutputSplitter" ResizeDirection="Rows" />
 
-      <Grid Grid.Row="2" Grid.Column="2" x:Name="OutputPanel" Background="{StaticResource ChromeBrush}">
+      <Grid Grid.Row="2" Grid.Column="2" x:Name="OutputPanel" Background="{DynamicResource ChromeBrush}">
         <TabControl Classes="panel" SelectedIndex="{Binding SelectedPanel}">
           <TabItem Header="Output">
             <DockPanel>
@@ -427,7 +430,7 @@
               </ListBox>
               <TextBlock Text="Run a script with F5 to see what it prints."
                          IsVisible="{Binding !Output.Count}"
-                         Foreground="{StaticResource FaintBrush}" Margin="14,8" />
+                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
               </Panel>
             </DockPanel>
           </TabItem>
@@ -438,14 +441,14 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProblemItem">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{StaticResource ErrorBrush}"
+                      <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{DynamicResource ErrorBrush}"
                                VerticalAlignment="Center" Margin="0,0,10,0" />
                       <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
                         <Button Classes="fix" Content="Fix" IsVisible="{Binding HasFixes}"
                                 ToolTip.Tip="Show the fixes for this problem (Ctrl+.)" Click="OnFixButtonClick" />
-                        <TextBlock Text="{Binding Source}" Foreground="{StaticResource FaintBrush}" />
-                        <TextBlock Text="{Binding Location}" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="{Binding Source}" Foreground="{DynamicResource FaintBrush}" />
+                        <TextBlock Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
                                    MinWidth="90" />
                       </StackPanel>
                     </Grid>
@@ -454,7 +457,7 @@
               </ListBox>
               <TextBlock Text="No problems found."
                          IsVisible="{Binding !Problems.Count}"
-                         Foreground="{StaticResource FaintBrush}" Margin="14,8" />
+                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
             </Panel>
           </TabItem>
           <TabItem Header="{Binding ReferencesHeader}">
@@ -464,9 +467,9 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReferenceItem">
                     <Grid ColumnDefinitions="Auto,*">
-                      <TextBlock Grid.Column="0" Text="{Binding Location}" Foreground="{StaticResource MutedBrush}"
+                      <TextBlock Grid.Column="0" Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
                                  MinWidth="110" />
-                      <TextBlock Grid.Column="1" Text="{Binding Preview}" FontFamily="{StaticResource CodeFont}"
+                      <TextBlock Grid.Column="1" Text="{Binding Preview}" FontFamily="{DynamicResource CodeFont}"
                                  TextTrimming="CharacterEllipsis" />
                     </Grid>
                   </DataTemplate>
@@ -474,7 +477,7 @@
               </ListBox>
               <TextBlock Text="Put the caret on a name and press Shift+F12 to list where it's used."
                          IsVisible="{Binding !References.Count}"
-                         Foreground="{StaticResource FaintBrush}" Margin="14,8" />
+                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
             </Panel>
           </TabItem>
           <TabItem Header="Call stack">
@@ -484,9 +487,9 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:CallStackItem">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontFamily="{StaticResource CodeFont}"
+                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontFamily="{DynamicResource CodeFont}"
                                  TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Text="{Binding Location}" Foreground="{StaticResource MutedBrush}"
+                      <TextBlock Grid.Column="1" Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
                                  Margin="16,0,0,0" />
                     </Grid>
                   </DataTemplate>
@@ -494,7 +497,7 @@
               </ListBox>
               <TextBlock Text="Click left of a line number or press F9 to set a breakpoint. When the script stops there, the calls it is in are listed here."
                          IsVisible="{Binding !CallStack.Count}" TextWrapping="Wrap"
-                         Foreground="{StaticResource FaintBrush}" Margin="14,8" />
+                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
             </Panel>
           </TabItem>
         </TabControl>
@@ -533,7 +536,7 @@
           <Button Classes="status" Content="{Binding ZoomText}" IsVisible="{Binding IsZoomed}"
                   Command="{Binding ResetZoomCommand}"
                   ToolTip.Tip="Editor zoom. Click or press Ctrl+0 to reset; Ctrl+plus, Ctrl+minus or Ctrl+mouse wheel to change." />
-          <TextBlock Classes="statusText" Text="{Binding CaretSymbol}" FontFamily="{StaticResource CodeFont}"
+          <TextBlock Classes="statusText" Text="{Binding CaretSymbol}" FontFamily="{DynamicResource CodeFont}"
                      ToolTip.Tip="The name at the caret. F12 goes to its declaration." />
           <TextBlock Classes="statusText" Text="{Binding CaretText}" Margin="0,0,6,0" />
         </StackPanel>

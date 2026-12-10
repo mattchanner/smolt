@@ -18,6 +18,15 @@ public interface IDialogService
 
     /// <summary>Asks for a line of text; null when cancelled.</summary>
     Task<string?> PromptAsync(string title, string message, string defaultValue);
+
+    /// <summary>
+    /// Shows the preferences. Changes apply as they are made; true when they are kept,
+    /// false when cancelled (the caller then puts them back).
+    /// </summary>
+    Task<bool> ShowPreferencesAsync(ViewModels.PreferencesViewModel preferences);
+
+    /// <summary>Asks for a VS Code or TextMate theme file to import; null when cancelled.</summary>
+    Task<string?> PickThemeFileAsync();
 }
 
 public enum UnsavedChangesChoice
