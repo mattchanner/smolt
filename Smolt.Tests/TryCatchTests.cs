@@ -97,6 +97,6 @@ public class TryCatchTests
         RunResult result = SmoltRunner.RunOnce("try { print 1; }");
 
         Assert.True(result.HasError);
-        Assert.Contains("Expect 'catch'", result.Errors);
+        Assert.Contains("Expect 'catch' or 'finally'", result.Errors);
     }
 }

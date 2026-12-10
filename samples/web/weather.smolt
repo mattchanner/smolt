@@ -10,94 +10,91 @@ let place = Env.args.isEmpty() ? "London" : Env.args.join(" ")
 
 // Calls an Open-Meteo API, and stops with the reason if the call fails.
 fun fetch(url, query) {
-  let response = Http.get(url, { query: query, timeout: 20 })
-  if (!response.ok) throw "${url} said ${response.status}: ${response.text}"
-  return response.json()
+    let response = Http.get(url, { query: query, timeout: 20 })
+    if (!response.ok) throw "${url} said ${response.status}: ${response.text}"
+    return response.json()
 }
 
 // What the WMO weather codes the forecast gives mean.
 fun describe(code) {
-  return match (code) {
-    0 => "clear"
-    1 => "mostly clear"
-    2 => "partly cloudy"
-    3 => "overcast"
-    _ if code == 45 or code == 48 => "fog"
-    _ if code >= 51 and code <= 57 => "drizzle"
-    _ if code >= 61 and code <= 67 => "rain"
-    _ if code >= 71 and code <= 77 => "snow"
-    _ if code >= 80 and code <= 82 => "showers"
-    _ if code >= 85 and code <= 86 => "snow showers"
-    _ if code >= 95 => "thunder"
-    _ => "code ${code}"
-  }
+    return match (code) {
+        0 => "clear"
+        1 => "mostly clear"
+        2 => "partly cloudy"
+        3 => "overcast"
+        _ if code == 45 or code == 48 => "fog"
+        _ if code >= 51 and code <= 57 => "drizzle"
+        _ if code >= 61 and code <= 67 => "rain"
+        _ if code >= 71 and code <= 77 => "snow"
+        _ if code >= 80 and code <= 82 => "showers"
+        _ if code >= 85 and code <= 86 => "snow showers"
+        _ if code >= 95 => "thunder"
+        _ => "code ${code}"
+    }
 }
 
 fun padRight(value, width) {
-  let text = str(value)
-  return text + " ".repeat(Math.max(0, width - text.length()))
+    return str(value).padEnd(width)
 }
 
 fun padLeft(value, width) {
-  let text = str(value)
-  return " ".repeat(Math.max(0, width - text.length())) + text
+    return str(value).padStart(width)
 }
 
 // A number with one decimal place: 8 as "8.0".
 fun oneDecimal(x) {
-  let text = str(Math.round(x, 1))
-  return text.contains(".") ? text : text + ".0"
+    return x.fixed(1)
 }
 
 // "2026-12-10" as "Thu 10": Zeller's congruence gives the day of the week.
 fun dayName(date) {
-  let parts = date.split("-").map((p) => num(p))
-  let [year, month, day] = parts
-  if (month < 3) {
-    month += 12
-    year -= 1
-  }
-  let k = year % 100
-  let j = Math.floor(year / 100)
-  let h = (day + Math.floor(13 * (month + 1) / 5) + k + Math.floor(k / 4) + Math.floor(j / 4) + 5 * j) % 7
-  return ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"][h] + " " + parts[2]
+    let parts = date.split("-").map((p) => num(p))
+    let [year, month, day] = parts
+    if (month < 3) {
+        month += 12
+        year -= 1
+    }
+    let k = year % 100
+    let j = Math.floor(year / 100)
+    let h = (day + Math.floor(13 * (month + 1) / 5) + k + Math.floor(k / 4) + Math.floor(j / 4) + 5 * j) % 7
+    return ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"][h] + " " + parts[2]
 }
 
 try {
-  let found = fetch("https://geocoding-api.open-meteo.com/v1/search", { name: place, count: 1 })
-  let results = found["results"]
-  if (results == nil or results.isEmpty()) throw "Open-Meteo doesn't know a place called '${place}'."
-  let where = results[0]
+    let found = fetch("https://geocoding-api.open-meteo.com/v1/search", { name: place, count: 1 })
+    let results = found["results"]
+    if (results == nil or results.isEmpty()) throw "Open-Meteo doesn't know a place called '${place}'."
+    let where = results[0]
 
-  let forecast = fetch("https://api.open-meteo.com/v1/forecast", {
-    latitude: where["latitude"],
-    longitude: where["longitude"],
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code",
-    timezone: "auto"
-  })
-  let daily = forecast["daily"]
-  let highs = daily["temperature_2m_max"]
-  let lows = daily["temperature_2m_min"]
+    let forecast = fetch("https://api.open-meteo.com/v1/forecast", {
+        latitude: where["latitude"],
+        longitude: where["longitude"],
+        daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code",
+        timezone: "auto"
+    })
+    let daily = forecast["daily"]
+    let highs = daily["temperature_2m_max"]
+    let lows = daily["temperature_2m_min"]
 
-  // One scale for the whole week, so the bars can be compared.
-  let coldest = Math.floor(lows.reduce((a, b) => Math.min(a, b), lows[0]))
-  let warmest = Math.ceiling(highs.reduce((a, b) => Math.max(a, b), highs[0]))
-  let width = 30
-  fun column(temperature) {
-    return Math.round((temperature - coldest) / Math.max(1, warmest - coldest) * width)
-  }
+    // One scale for the whole week, so the bars can be compared.
+    let coldest = Math.floor(lows.reduce((a, b) => Math.min(a, b), lows[0]))
+    let warmest = Math.ceiling(highs.reduce((a, b) => Math.max(a, b), highs[0]))
+    let width = 30
+    fun column(temperature) {
+        return Math.round((temperature - coldest) / Math.max(1, warmest - coldest) * width)
+    }
 
-  print "${where["name"]}, ${where.get("admin1", where["country"])}: the next ${daily["time"].count()} days"
-  print ""
-  print "${padRight("", 7)}  ${padLeft("low", 5)}  ${padLeft("high", 5)}  ${padRight("${coldest}°", width / 2)}${padLeft("${warmest}°", width / 2 + 1)}   rain"
+    print "${where["name"]}, ${where.get("admin1", where["country"])}: the next ${daily["time"].count()} days"
+    print ""
+    print "${padRight("", 7)}  ${padLeft("low", 5)}  ${padLeft("high", 5)}  ${padRight("${coldest}°", width / 2)}${padLeft("${warmest}°", width / 2 + 1)}   rain"
 
-  for (let i in range(daily["time"].count())) {
-    let from = column(lows[i])
-    let to = column(highs[i])
-    let bar = " ".repeat(from) + "=".repeat(Math.max(1, to - from + 1))
-    let rain = daily["precipitation_sum"][i]
-    print "${padRight(dayName(daily["time"][i]), 7)}  ${padLeft(oneDecimal(lows[i]), 5)}  ${padLeft(oneDecimal(highs[i]), 5)}  ${padRight(bar, width + 1)}  ${padLeft(oneDecimal(rain), 4)} mm  ${describe(daily["weather_code"][i])}"
-  }
+    for (let i in range(daily["time"].count())) {
+        let from = column(lows[i])
+        let to = column(highs[i])
+        let bar = " ".repeat(from) + "=".repeat(Math.max(1, to - from + 1))
+        let rain = daily["precipitation_sum"][i]
+        print "${padRight(dayName(daily["time"][i]), 7)}  ${padLeft(oneDecimal(lows[i]), 5)}  ${padLeft(oneDecimal(highs[i]), 5)}  ${padRight(bar, width + 1)}  ${padLeft(oneDecimal(rain), 4)} mm  ${describe(daily["weather_code"][i])}"
+    }
 } catch (problem) {
-  print "Couldn't get the weather: ${problem}"
+    print "Couldn't get the weather: ${problem}"
 }

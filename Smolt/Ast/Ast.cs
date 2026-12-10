@@ -79,8 +79,35 @@ public class ExpressionStmt(Expr expr) : Stmt
 /// <summary>A parameter's default value, and how it was written (for signatures in the editor).</summary>
 public sealed record ParameterDefault(Expr Value, string Text);
 
+/// <summary>
+/// A type hint, as in "r: number" or "c: shapes.Circle": a built-in type's name or a class. The
+/// editor uses it; the runtime ignores it.
+/// </summary>
+/// <param name="Type">The name as an expression: a variable, or a module's member for "shapes.Circle".</param>
+public sealed record TypeHint(Expr Type, string Text)
+{
+    /// <summary>The hints that name a kind of value rather than a class.</summary>
+    public static readonly IReadOnlyList<string> BuiltinNames = ["number", "string", "boolean", "list", "set", "map", "function", "any"];
+
+    public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
+}
+
+/// <summary>What a function, method or lambda declares about its parameters.</summary>
+public interface IFunctionNode
+{
+    List<Token> Parameters { get; }
+    List<ParameterDefault?> Defaults { get; }
+    bool HasRest { get; }
+
+    /// <summary>Per parameter, its type hint or null. May be shorter than the parameters.</summary>
+    List<TypeHint?> ParameterHints { get; }
+
+    /// <summary>The hint after the parameters, for what it returns.</summary>
+    TypeHint? ReturnHint { get; }
+}
+
 public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Declaration, IScopeNode
+    : Declaration, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Name { get; } = name;
@@ -92,6 +119,13 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
+
+    /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
+    public bool HasRest { get; init; }
+
+    public List<TypeHint?> ParameterHints { get; init; } = [];
+
+    public TypeHint? ReturnHint { get; init; }
 
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
@@ -182,6 +216,9 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
     public Token Name { get; } = name;
     public Expr? Initializer { get; } = initializer;
 
+    /// <summary>"let names: list": the hint after the name.</summary>
+    public TypeHint? Hint { get; init; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitVar(this);
 }
 
@@ -203,6 +240,9 @@ public class CallExpr(Expr callee, Token paren, List<Expr> arguments) : Expr
     public Expr Callee { get; } = callee;
     public Token Paren { get; } = paren;
     public List<Expr> Arguments { get; } = arguments;
+
+    /// <summary>Some argument is "...list", so the count is known only once they are evaluated.</summary>
+    public bool HasSpread { get; } = arguments.Exists(a => a is SpreadExpr);
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCall(this);
 }
@@ -268,7 +308,7 @@ public class VariableExpr(Token name) : VariableReference
 }
 
 public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Expr, IScopeNode
+    : Expr, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
@@ -281,16 +321,26 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 
+    /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
+    public bool HasRest { get; init; }
+
+    public List<TypeHint?> ParameterHints { get; init; } = [];
+
+    public TypeHint? ReturnHint { get; init; }
+
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
 }
 
-public class GetExpr(Expr obj, Token name) : Expr
+public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 {
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
+
+    /// <summary>Written "?.": a nil object skips the rest of its <see cref="OptionalChainExpr"/>.</summary>
+    public bool Optional { get; } = optional;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitGet(this);
 }
@@ -305,13 +355,27 @@ public class SetExpr(Expr obj, Token name, Expr value) : Expr
 }
 
 /// <summary>list[index]. Bracket is the '[' token, used for error locations.</summary>
-public class IndexExpr(Expr obj, Token bracket, Expr index) : Expr
+public class IndexExpr(Expr obj, Token bracket, Expr index, bool optional = false) : Expr
 {
     public Expr Object { get; } = obj;
     public Token Bracket { get; } = bracket;
     public Expr Index { get; } = index;
 
+    /// <summary>Written "?.[": a nil object skips the rest of its <see cref="OptionalChainExpr"/>.</summary>
+    public bool Optional { get; } = optional;
+
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitIndex(this);
+}
+
+/// <summary>
+/// A chain of member reads, indexes and calls with a "?." in it, such as a?.b.c(): when the value
+/// left of a "?." is nil, the rest of the chain is skipped and the whole chain is nil.
+/// </summary>
+public class OptionalChainExpr(Expr expression) : Expr
+{
+    public Expr Expression { get; } = expression;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitOptionalChain(this);
 }
 
 /// <summary>list[index] = value.</summary>
@@ -348,9 +412,25 @@ public class ListExpr(Token token, List<Expr> items) : Expr
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitList(this);
 }
 
+/// <summary>
+/// "...value" in a call's arguments or a list literal (a list's items go in its place), or in a map
+/// literal (a map's entries go in its place).
+/// </summary>
+public class SpreadExpr(Token dots, Expr value) : Expr
+{
+    public Token Dots { get; } = dots;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSpread(this);
+}
+
 /// <summary>One "key: value" of a map literal.</summary>
 /// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
-public sealed record MapEntry(Expr Key, Expr Value, Token? Name);
+/// <param name="Key">The key; for "...map", the <see cref="SpreadExpr"/> itself, as is the value.</param>
+public sealed record MapEntry(Expr Key, Expr Value, Token? Name)
+{
+    public bool IsSpread => Key is SpreadExpr;
+}
 
 /// <summary>{ key: value, ... }: a map with its entries in the order written.</summary>
 public class MapExpr(Token token, List<MapEntry> entries) : Expr
@@ -417,10 +497,13 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
 }
 
 /// <summary>"let [a, b] = value;": unpacks a list into new variables.</summary>
-public class LetPatternStmt(Token keyword, ListPattern pattern, Expr initializer) : Stmt
+/// <summary>"let [a, b] = ...;" or "let { name, email } = ...;".</summary>
+public class LetPatternStmt(Token keyword, Pattern pattern, Expr initializer) : Stmt
 {
     public Token Keyword { get; } = keyword;
-    public ListPattern Pattern { get; } = pattern;
+
+    /// <summary>A <see cref="ListPattern"/> or a <see cref="MapPattern"/>.</summary>
+    public Pattern Pattern { get; } = pattern;
     public Expr Initializer { get; } = initializer;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
@@ -451,13 +534,17 @@ public class ThrowStmt(Token keyword, Expr value) : Stmt
 /// "try { ... } catch (name) { ... }"; the name is optional. When there is one, it lives in a
 /// one-slot scope around the catch block.
 /// </summary>
-public class TryStmt(Token keyword, BlockStmt body, Token catchKeyword, Token? catchName, BlockStmt catchBody) : Stmt
+/// <summary>"try { } catch (e) { } finally { }": at least one of catch and finally is there.</summary>
+public class TryStmt(Token keyword, BlockStmt body, Token? catchKeyword, Token? catchName, BlockStmt? catchBody, BlockStmt? finallyBody = null) : Stmt
 {
     public Token Keyword { get; } = keyword;
     public BlockStmt Body { get; } = body;
-    public Token CatchKeyword { get; } = catchKeyword;
+    public Token? CatchKeyword { get; } = catchKeyword;
     public Token? CatchName { get; } = catchName;
-    public BlockStmt CatchBody { get; } = catchBody;
+    public BlockStmt? CatchBody { get; } = catchBody;
+
+    /// <summary>Runs however the try ends, after the catch if there is one.</summary>
+    public BlockStmt? FinallyBody { get; } = finallyBody;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitTry(this);
 }
@@ -545,11 +632,31 @@ public sealed class ListPattern(Token bracket, List<Pattern> items) : Pattern
     public List<Pattern> Items { get; } = items;
 }
 
-/// <summary>"Circle c": matches an instance of the class (or a subclass), then the inner pattern.</summary>
-public sealed class ClassPattern(VariableExpr type, Pattern inner) : Pattern
+/// <summary>
+/// "{ name, email: address }": matches a map or an instance, binding each key's value (or field's)
+/// to a name, nil when it is missing.
+/// </summary>
+public sealed class MapPattern(Token brace, List<MapPatternEntry> entries) : Pattern
 {
-    public override Token Token => Type.Name;
-    public VariableExpr Type { get; } = type;
+    public override Token Token { get; } = brace;
+    public List<MapPatternEntry> Entries { get; } = entries;
+}
+
+/// <param name="Key">The key's token: a name, or a string for a key that isn't one.</param>
+/// <param name="Value">What the key's value must match: usually a name, the key's own when none is given.</param>
+public sealed record MapPatternEntry(Token Key, string KeyText, Pattern Value);
+
+/// <summary>
+/// "Circle c" or "shapes.Circle c": matches an instance of the class (or a subclass), then the
+/// inner pattern.
+/// </summary>
+/// <param name="type">The class: a <see cref="VariableExpr"/>, or a <see cref="GetExpr"/> for one in a module.</param>
+/// <param name="name">The class's own name, the last in "shapes.Circle".</param>
+public sealed class ClassPattern(Expr type, Token name, Pattern inner) : Pattern
+{
+    public override Token Token => Name;
+    public Expr Type { get; } = type;
+    public Token Name { get; } = name;
 
     /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
     public Pattern Inner { get; } = inner;

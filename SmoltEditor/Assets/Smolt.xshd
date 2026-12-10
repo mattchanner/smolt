@@ -56,6 +56,7 @@
       <Word>print</Word>
       <Word>try</Word>
       <Word>catch</Word>
+      <Word>finally</Word>
       <Word>throw</Word>
       <Word>match</Word>
       <Word>and</Word>

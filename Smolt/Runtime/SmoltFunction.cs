@@ -5,9 +5,10 @@ namespace Smolt.Runtime;
 /// <param name="globals">The globals of the file the function was declared in, which its body reads.</param>
 public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer, Globals? globals = null) : ISmoltCallable
 {
-    public int Arity => function.Parameters.Count;
+    // With a "..." parameter any number above the minimum fits, and Call checks the minimum.
+    public int Arity => function.HasRest ? ISmoltCallable.Variadic : function.Parameters.Count;
 
-    public int MinArity => function.Defaults.TakeWhile(d => d == null).Count();
+    public int MinArity => Parameters.FixedCount(function.Parameters.Count, function.Defaults, function.HasRest);
 
     /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
     public bool IsGetter => function.IsGetter;
@@ -32,9 +33,7 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         Environment env = new(closure, function.SlotCount, function.SlotNames);
-        Array.Copy(arguments, env.Values, arguments.Length);
-        if (arguments.Length < function.Parameters.Count)
-            interpreter.ApplyDefaults(function.Defaults, arguments.Length, env);
+        Parameters.Bind(interpreter, arguments, function.Parameters.Count, function.Defaults, function.HasRest, env);
 
         SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals, Name, function.Name.Line);
 

@@ -148,7 +148,7 @@ public sealed partial class LanguageService
 
         LanguageService? service = imports.ServiceFor(path);
         return new ModuleItem(key, alias, ModuleItemKind.Module, written,
-            service == null ? [] : service.DeclarationItems(service.GetOutline(), key, path))
+            service == null ? [] : service.DeclarationItems(service.GetOutline().Where(i => !SmoltModule.IsPrivate(i.Name)), key, path))
         {
             Signatures = [usage],
             Documentation = service == null ? $"Can't read '{written}'." : $"From {path}.",

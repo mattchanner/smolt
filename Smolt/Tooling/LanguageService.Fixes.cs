@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
 
@@ -34,7 +35,7 @@ public sealed partial class LanguageService
         {
             Token token = tokens[i];
             if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
-                || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || Builtins.Find(token.Lexeme) != null)
+                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || Builtins.Find(token.Lexeme) != null)
                 continue;
 
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
@@ -47,8 +48,24 @@ public sealed partial class LanguageService
                 || ImportedService(module.Symbol!) == null || MemberOf(module, access.Name.Lexeme) != null)
                 continue;
 
+            bool hidden = SmoltModule.IsPrivate(access.Name.Lexeme)
+                && ImportedService(module.Symbol!)!.symbols.Global.Symbols.Any(s => s.Name == access.Name.Lexeme);
             found.Add(new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, access.Name.Lexeme.Length,
-                $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
+                hidden
+                    ? SmoltModule.PrivateMessage(access.Name.Lexeme, module.Symbol!.Name)
+                    : $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
+        }
+
+        // A hint that names something declared, but not a class. One that names nothing is reported above.
+        foreach (TypeHint hint in symbols.ClassHints)
+        {
+            InferredType type = TypeOf(hint.Type);
+            if (type.Kind is TypeKind.Unknown or TypeKind.Class)
+                continue;
+
+            Token last = hint.Type is GetExpr get ? get.Name : ((VariableExpr)hint.Type).Name;
+            found.Add(new Diagnostic(DiagnosticKind.Semantic, last.Line, last.Column, last.Lexeme.Length,
+                $"'{hint.Text}' isn't a type: use {string.Join(", ", TypeHint.BuiltinNames)} or a class."));
         }
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();

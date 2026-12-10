@@ -1,0 +1,38 @@
+// The Date module makes, reads, shifts and compares dates.
+//
+//   Date.now()          now, in UTC
+//   Date.local()        now, in this computer's time zone
+//   Date.today()        midnight at the start of today, locally
+//   Date.of(y, m, d)    a date, with an optional hour, minute and second (UTC)
+//   Date.parse(text)    "2026-03-14" or "2026-03-14T09:30:00+01:00"
+//   Date.fromTimestamp(seconds since 1970)
+//
+// Dates never change: addDays and the like return a new one.
+
+let release = Date.of(2026, 3, 14, 9, 30)
+print release.format("dddd d MMMM yyyy 'at' HH:mm")
+print release.iso()
+print "${release.year}-${release.month}-${release.day}, a ${release.dayOfWeek}"
+
+// Shifting.
+let review = release.addDays(14)
+print "review on " + review.format("d MMM")
+print "a month later: " + release.addMonths(1).format("d MMM")
+
+// Comparing.
+let christmas = Date.of(2026, 12, 25)
+print "${release.daysUntil(christmas).floor()} days from release to Christmas"
+print release.isBefore(christmas)
+print release.isSame(Date.parse("2026-03-14T09:30:00Z"))
+
+// A timestamp is seconds since 1970, as clock() gives.
+print Date.fromTimestamp(0).iso()
+
+// Working days in a month: skip Saturdays and Sundays.
+let day = Date.of(2026, 3, 1)
+let working = 0
+while (day.month == 3) {
+    if (!(day.dayOfWeek in ["Saturday", "Sunday"])) working++
+    day = day.addDays(1)
+}
+print "${working} working days in March 2026"

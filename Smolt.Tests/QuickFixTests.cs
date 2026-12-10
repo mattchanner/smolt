@@ -141,6 +141,23 @@ public class QuickFixTests
     }
 
     [Fact]
+    public void A_private_module_member_is_reported_and_not_offered()
+    {
+        string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-fix"));
+        ImportedFiles imports = new(path => path == Path.Combine(folder, "shapes.smolt")
+            ? "fun _sqaure(n) { return n * n; }\nfun square(n) { return _sqaure(n); }"
+            : null);
+        string main = Path.Combine(folder, "main.smolt");
+        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint shapes._sqaure(2);", main, imports);
+
+        Diagnostic hidden = Assert.Single(service.GetNameDiagnostics());
+        Assert.Equal("'_sqaure' is private to the module 'shapes'.", hidden.Message);
+
+        LanguageService typing = LanguageService.Create("import \"shapes.smolt\" as shapes;\nshapes.", main, imports);
+        Assert.Equal(["square"], typing.GetCompletions(2, 8).Items.Select(i => i.Label));
+    }
+
+    [Fact]
     public void Problems_without_a_fix_offer_none()
     {
         Assert.Empty(FixTitles("print xyzzy;"));

@@ -23,6 +23,8 @@ public interface IExprVisitor<R>
     R VisitCompoundAssign(CompoundAssignExpr compound);
     R VisitConditional(ConditionalExpr conditional);
     R VisitMatch(MatchExpr match);
+    R VisitOptionalChain(OptionalChainExpr chain);
+    R VisitSpread(SpreadExpr spread);
 }
 
 public interface IStmtVisitor<R>

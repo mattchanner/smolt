@@ -32,6 +32,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "in", TokenType.IN },
         { "try", TokenType.TRY },
         { "catch", TokenType.CATCH },
+        { "finally", TokenType.FINALLY },
         { "throw", TokenType.THROW },
         { "match", TokenType.MATCH },
         { "static", TokenType.STATIC },
@@ -109,7 +110,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             case ',':
                 AddToken(TokenType.COMMA); break;
             case '.':
-                AddToken(TokenType.DOT); break;
+                if (Peek() == '.' && PeekNext() == '.')
+                {
+                    Advance();
+                    Advance();
+                    AddToken(TokenType.ELLIPSIS);
+                }
+                else
+                    AddToken(TokenType.DOT);
+                break;
             case '^':
                 AddToken(TokenType.HAT); break;
             case '%':
@@ -123,7 +132,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             case '*':
                 AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR); break;
             case '?':
-                AddToken(Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION); break;
+                // A number never starts with '.', so "?." is always optional chaining.
+                AddToken(Match('.') ? TokenType.QUESTION_DOT : Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION);
+                break;
             case ':':
                 AddToken(TokenType.COLON); break;
             case '!':

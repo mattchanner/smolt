@@ -1,0 +1,35 @@
+// a?.b reads b only when a isn't nil; when a is nil, the rest of the
+// chain is skipped and the whole expression is nil. It works for calls,
+// a?.b(), and indexes, a?.[i]. With ?? it gives a fallback.
+
+class Address {
+    init(town) { self.town = town }
+}
+
+class Person {
+    init(name, address) {
+        self.name = name
+        self.address = address
+    }
+}
+
+let people = [
+    Person("Ada", Address("London")),
+    Person("Alan", nil),
+    nil
+]
+
+for (let person in people) {
+    let town = person?.address?.town ?? "unknown"
+    print "${person?.name ?? "nobody"} lives in ${town}"
+}
+
+// A call and an index after ?. are skipped too.
+let maybeName = nil
+print maybeName?.upper()           // nil, rather than an error
+print "ada"?.upper()               // ADA
+
+let settings = { colours: ["red", "green"] }
+print settings?.["colours"]?.[0]   // red
+let missing = nil
+print missing?.["colours"]?.[0]    // nil
