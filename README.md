@@ -324,6 +324,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 `SmoltEditor` is an Avalonia desktop app:
 
 - **Editing:** syntax highlighting, error underlines as you type, completion after `.` and as you type a name, signature help, hover information, go to definition (F12), find references (Shift+F12), rename (F2), find and replace, auto-closing brackets and quotes, bracket matching, folding, and zoom.
+- **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). Missing `;`, `)`, `]` and `}` can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
 - **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
 - **Outline**, left of the script: its classes, functions and variables, following the cursor. Click one to go to it.
 - **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.

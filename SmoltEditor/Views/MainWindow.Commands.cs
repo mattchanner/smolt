@@ -1,10 +1,14 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using AvaloniaEdit.Rendering;
 using CommunityToolkit.Mvvm.Input;
+using Smolt.Tooling;
 using SmoltEditor.Services;
 using SmoltEditor.ViewModels;
 
@@ -40,6 +44,7 @@ public partial class MainWindow
         CopyMenuItem.Command = new RelayCommand(() => Editor.Copy());
         PasteMenuItem.Command = new RelayCommand(() => Editor.Paste());
         ExitMenuItem.Command = new RelayCommand(Close);
+        QuickFixMenuItem.Command = new RelayCommand(ShowFixesAtCaret);
 
         // Undo and redo depend on the document's history, which changes with the text or the tab.
         Editor.TextChanged += (_, _) => RefreshUndoState();
@@ -121,6 +126,43 @@ public partial class MainWindow
     private double VariablesWidthToSave => ViewModel.ShowVariables ? BodyGrid.ColumnDefinitions[4].ActualWidth : variablesWidth;
 
     private double OutputHeightToSave => ViewModel.ShowOutput ? BodyGrid.RowDefinitions[2].ActualHeight : outputHeight;
+
+    // ---- Quick fixes ----
+
+    /// <summary>Shows the fixes for the problem at the caret in a menu under it (Ctrl+.).</summary>
+    internal void ShowFixesAtCaret()
+    {
+        IReadOnlyList<CodeFix> fixes = ViewModel.FixesAt(ViewModel.CaretLine, ViewModel.CaretColumn);
+        if (fixes.Count == 0)
+        {
+            ViewModel.Status = "No fixes at the caret";
+            return;
+        }
+
+        TextView view = Editor.TextArea.TextView;
+        Rect caret = Editor.TextArea.Caret.CalculateCaretRectangle();
+        Rect inView = caret.Translate(new Vector(-view.ScrollOffset.X, -view.ScrollOffset.Y));
+
+        ContextMenu menu = FixMenu(fixes);
+        menu.PlacementTarget = view;
+        menu.Placement = PlacementMode.AnchorAndGravity;
+        menu.PlacementRect = inView;
+        menu.PlacementAnchor = PopupAnchor.BottomLeft;
+        menu.PlacementGravity = PopupGravity.BottomRight;
+        menu.Open(view);
+    }
+
+    private void OnFixButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ProblemItem { HasFixes: true } problem } button)
+            FixMenu(problem.AvailableFixes).Open(button);
+    }
+
+    /// <summary>A menu with one item per fix; choosing one makes its edits.</summary>
+    internal ContextMenu FixMenu(IReadOnlyList<CodeFix> fixes) => new()
+    {
+        ItemsSource = fixes.Select(f => Item(f.Title, ViewModel.ApplyFixCommand, f)).ToArray()
+    };
 
     // ---- Tab context menu ----
 

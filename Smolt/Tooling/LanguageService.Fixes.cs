@@ -1,0 +1,181 @@
+using System.Text.RegularExpressions;
+using Smolt.Parser;
+using Smolt.Runtime;
+
+namespace Smolt.Tooling;
+
+/// <summary>A change to the source: replaces Length characters at a 1-based position with NewText.</summary>
+public record TextEdit(int Line, int Column, int Length, string NewText);
+
+/// <summary>A change the editor can make to fix a problem, such as adding a missing ';'.</summary>
+public record CodeFix(string Title, IReadOnlyList<TextEdit> Edits);
+
+public sealed partial class LanguageService
+{
+    private const int MaxSuggestions = 3;
+
+    private static readonly Regex Undeclared = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' isn't declared anywhere\\.$");
+    private static readonly Regex MissingMember = new("^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
+    private static readonly Regex MissingCloser = new("^Expect '(?<closer>[;)\\]])'");
+
+    // ---- Names that aren't declared ----
+
+    /// <summary>
+    /// Names used but never declared, which would fail when they run, and members an imported
+    /// file doesn't have. Only for a script that parses, since skipped code would look undeclared.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> GetNameDiagnostics()
+    {
+        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax))
+            return [];
+
+        List<Diagnostic> found = [];
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            Token token = tokens[i];
+            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
+                || symbols.SymbolAt(token) != null || Builtins.Find(token.Lexeme) != null)
+                continue;
+
+            found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
+                $"'{token.Lexeme}' isn't declared anywhere."));
+        }
+
+        foreach (MemberAccess access in symbols.MemberAccesses)
+        {
+            if (access.ViaBase || TypeOf(access.Object) is not { Kind: TypeKind.Import } module
+                || ImportedService(module.Symbol!) == null || MemberOf(module, access.Name.Lexeme) != null)
+                continue;
+
+            found.Add(new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, access.Name.Lexeme.Length,
+                $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
+        }
+
+        return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
+    }
+
+    /// <summary>The 'as' in 'import "file" as name', which is a plain identifier to the scanner.</summary>
+    private bool IsImportAs(int index) =>
+        index >= 2 && tokens[index].Lexeme == "as" && tokens[index - 1].Type == TokenType.STRING
+        && tokens[index - 2].Type == TokenType.IMPORT;
+
+    // ---- Fixes ----
+
+    /// <summary>The fixes the editor can offer for a problem in this script; empty when there are none.</summary>
+    public IReadOnlyList<CodeFix> GetFixes(Diagnostic diagnostic)
+    {
+        if (diagnostic.File != null || diagnostic.Line < 1 || diagnostic.Line > lines.Length)
+            return [];
+
+        string message = diagnostic.Message;
+
+        if (Undeclared.Match(message) is { Success: true } undeclared)
+        {
+            IEnumerable<string> candidates = VisibleSymbols(diagnostic.Line, diagnostic.Column).Select(s => s.Name)
+                .Concat(Builtins.All.Select(b => b.Name));
+            return Renames(diagnostic, undeclared.Groups["name"].Value, candidates);
+        }
+
+        if (MissingMember.Match(message) is { Success: true } member
+            && symbols.MemberAccesses.FirstOrDefault(a => a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column) is { } access
+            && TypeOf(access.Object) is { Kind: TypeKind.Import } module)
+        {
+            return Renames(diagnostic, member.Groups["name"].Value, ModuleMembers(module.Symbol!).Select(s => s.Name));
+        }
+
+        if (MissingCloser.Match(message) is { Success: true } closer && InsertAfterPrevious(diagnostic) is { } edit)
+        {
+            string text = closer.Groups["closer"].Value;
+            return [new CodeFix($"Add '{text}'", [edit with { NewText = text }])];
+        }
+
+        if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))
+            return [new CodeFix("Add the missing '}'", [ClosingBrace(diagnostic)])];
+
+        if (message == "Methods don't start with 'fun'.")
+        {
+            string line = lines[diagnostic.Line - 1];
+            int end = diagnostic.Column - 1 + diagnostic.Length;
+            while (end < line.Length && line[end] == ' ')
+                end++;
+
+            return [new CodeFix("Remove 'fun'", [new TextEdit(diagnostic.Line, diagnostic.Column, end - (diagnostic.Column - 1), "")])];
+        }
+
+        return [];
+    }
+
+    /// <summary>"Change to 'x'" for each name close to the misspelt one, closest first.</summary>
+    private static IReadOnlyList<CodeFix> Renames(Diagnostic diagnostic, string name, IEnumerable<string> candidates) =>
+        candidates
+            .Distinct()
+            .Where(c => c != name)
+            .Select(c => (Name: c, Distance: Distance(name.ToLowerInvariant(), c.ToLowerInvariant())))
+            .Where(c => c.Distance <= Math.Max(1, (name.Length + 1) / 3))
+            .OrderBy(c => c.Distance)
+            .ThenBy(c => c.Name, StringComparer.Ordinal)
+            .Take(MaxSuggestions)
+            .Select(c => new CodeFix($"Change to '{c.Name}'",
+                [new TextEdit(diagnostic.Line, diagnostic.Column, diagnostic.Length, c.Name)]))
+            .ToList();
+
+    /// <summary>
+    /// An insertion just after the last token before the problem: where a missing ';', ')' or ']'
+    /// goes. An error reported "after 'x'" is already at that token.
+    /// </summary>
+    private TextEdit? InsertAfterPrevious(Diagnostic diagnostic)
+    {
+        if (diagnostic.Where.StartsWith(" after ", StringComparison.Ordinal))
+            return new TextEdit(diagnostic.Line, diagnostic.Column + diagnostic.Length, 0, "");
+
+        Token? previous = tokens.LastOrDefault(t => t.Type != TokenType.EOF
+                                                    && (t.Line < diagnostic.Line || t.Line == diagnostic.Line && t.Column < diagnostic.Column));
+        return previous == null ? null : new TextEdit(previous.Line, previous.Column + previous.Lexeme.Length, 0, "");
+    }
+
+    /// <summary>
+    /// A '}' for an unclosed '{', on its own line after the block: the last line before one that
+    /// is indented no further than the line the '{' is on, as the parser assumed.
+    /// </summary>
+    private TextEdit ClosingBrace(Diagnostic diagnostic)
+    {
+        string openLine = lines[diagnostic.Line - 1];
+        string indent = openLine[..(openLine.Length - openLine.TrimStart().Length)];
+
+        int last = diagnostic.Line;
+        for (int line = diagnostic.Line + 1; line <= lines.Length; line++)
+        {
+            string text = lines[line - 1];
+            if (text.Trim().Length == 0)
+                continue;
+
+            if (text.Length - text.TrimStart().Length <= indent.Length)
+                break;
+
+            last = line;
+        }
+
+        return new TextEdit(last, lines[last - 1].Length + 1, 0, "\n" + indent + "}");
+    }
+
+    /// <summary>Edit distance, counting a swap of two neighbouring letters as one edit.</summary>
+    private static int Distance(string a, string b)
+    {
+        int[,] d = new int[a.Length + 1, b.Length + 1];
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+
+        for (int i = 1; i <= a.Length; i++)
+        {
+            for (int j = 1; j <= b.Length; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+            }
+        }
+
+        return d[a.Length, b.Length];
+    }
+}
