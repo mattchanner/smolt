@@ -31,7 +31,7 @@ public record AnalysisResult(
 /// Global state persists between <see cref="Run"/> calls (REPL style) until <see cref="Reset"/>.
 /// Not thread-safe: run one program at a time per instance.
 /// </summary>
-public sealed class SmoltLang
+public sealed partial class SmoltLang
 {
     // Deep Smolt recursion needs a deep native stack; work runs on a dedicated thread.
     private const int StackSize = 512 * 1024 * 1024;
@@ -154,7 +154,7 @@ public sealed class SmoltLang
     /// </summary>
     public IReadOnlyList<VariableNode> InspectGlobals()
     {
-        return VariableNode.Inspect(Interpreter.GlobalVariables(interpreter.Globals));
+        return VariableNode.Inspect(interpreter.GlobalVariables(interpreter.Globals));
     }
 
     /// <summary>

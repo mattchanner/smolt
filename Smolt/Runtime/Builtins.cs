@@ -23,6 +23,13 @@ public sealed record Builtin(string Name, string Signature, string Documentation
         {
             Module = module
         };
+
+    /// <summary>A module made from an object: its instance members, called on it.</summary>
+    public static Builtin ForInstance(NativeType module, object instance) =>
+        new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))
+        {
+            Module = module
+        };
 }
 
 /// <summary>The globals every program starts with. Used by the interpreter and by tooling.</summary>

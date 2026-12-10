@@ -58,11 +58,33 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>How many calls deep the script is, counting the script itself as one.</summary>
     internal int FrameDepth => frames.Count;
 
+    // The globals every file starts with: the standard built-ins and whatever the host added.
+    private readonly List<Builtin> natives = [.. Builtins.All];
+
     public Interpreter()
     {
         globals = rootGlobals;
         DefineNatives(rootGlobals);
     }
+
+    /// <summary>The built-ins this interpreter defines in every file: the standard ones and the host's.</summary>
+    public IReadOnlyList<Builtin> Natives => natives;
+
+    /// <summary>Adds a built-in, or replaces the one with its name, and defines it in the script's globals.</summary>
+    public void AddNative(Builtin builtin)
+    {
+        int index = natives.FindIndex(b => b.Name == builtin.Name);
+        if (index >= 0)
+            natives[index] = builtin;
+        else
+            natives.Add(builtin);
+
+        rootGlobals.Define(builtin.Name, builtin.Value);
+    }
+
+    /// <summary>True when a global still holds the built-in it started with.</summary>
+    public bool IsNative(string name, SmoltObject value) =>
+        natives.Any(b => b.Name == name && ReferenceEquals(b.Value, value));
 
     /// <summary>The script's globals (not those of the files it imports).</summary>
     public Globals Globals => rootGlobals;
@@ -124,9 +146,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         DefineNatives(rootGlobals);
     }
 
-    private static void DefineNatives(Globals target)
+    private void DefineNatives(Globals target)
     {
-        foreach (Builtin builtin in Builtins.All)
+        foreach (Builtin builtin in natives)
             target.Define(builtin.Name, builtin.Value);
     }
 
@@ -219,13 +241,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>A file's global variables, leaving out functions, classes and untouched built-ins.</summary>
-    internal static List<(string Name, SmoltObject Value)> GlobalVariables(Globals globals)
+    internal List<(string Name, SmoltObject Value)> GlobalVariables(Globals globals)
     {
         List<(string, SmoltObject)> variables = [];
         foreach (string name in globals.Names)
         {
             globals.TryGet(name, out SmoltObject value);
-            if (!Builtins.IsBuiltin(name, value) && !value.IsCallable)
+            if (!IsNative(name, value) && !value.IsCallable)
                 variables.Add((name, value));
         }
 
@@ -465,7 +487,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             currentDirectory = previousDirectory;
         }
 
-        return new SmoltModule(import.Alias.Lexeme, path, moduleGlobals);
+        return new SmoltModule(import.Alias.Lexeme, path, moduleGlobals, IsNative);
     }
 
     public Completion VisitIfStmt(IfStmt ifStatement)
