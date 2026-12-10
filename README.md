@@ -613,7 +613,14 @@ In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and
 
 ## Other editors
 
-`smolt lsp` is a language server: it speaks the Language Server Protocol over standard input and output, so any editor that supports LSP can check Smolt scripts as you type. Point the editor's LSP client at `smolt lsp` for `.smolt` files. It reports the problems the Smolt editor underlines (syntax and scope errors, names that aren't declared, imports that can't be found), seeing unsaved changes in other open files that a script imports.
+`smolt lsp` is a language server: it speaks the Language Server Protocol over standard input and output, so any editor that supports LSP can check Smolt scripts as you type. Point the editor's LSP client at `smolt lsp` for `.smolt` files. It offers what the Smolt editor does:
+
+- Problems as you type: syntax and scope errors, names that aren't declared, imports that can't be found.
+- Completion (after `.` too), hover with documentation, and signature help.
+- Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
+- The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
+
+Imported files that are open with unsaved changes are read as they are in the editor.
 
 ## Project layout
 
