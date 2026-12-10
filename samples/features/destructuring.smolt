@@ -21,7 +21,7 @@ print "${given} is ${age}"
 
 // An instance's fields.
 class Point {
-  init(x, y) { self.x = x; self.y = y }
+    init(x, y) { self.x = x; self.y = y }
 }
 let { x, y } = Point(3, 4)
 print "distance ${Math.sqrt(x ^ 2 + y ^ 2)}"

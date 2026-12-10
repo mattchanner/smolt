@@ -17,23 +17,23 @@ let holders = Map()
 for (let skill in needs) holders[skill] = people.filter((p) => p["skills"].contains(skill)).map((p) => p["name"])
 
 for (let [skill, names] in holders.entries()) {
-  let note = match (names.count()) {
-    0 => "nobody: a gap"
-    1 => "only ${names[0]}: a single point of failure"
-    _ => names.join(", ")
-  }
-  print "  ${skill}: ${note}"
+    let note = match (names.count()) {
+        0 => "nobody: a gap"
+        1 => "only ${names[0]}: a single point of failure"
+        _ => names.join(", ")
+    }
+    print "  ${skill}: ${note}"
 }
 
 // ---- The rota ----
 
 class Pair {
-  init(primary, backup) {
-    self.primary = primary
-    self.backup = backup
-  }
+    init(primary, backup) {
+        self.primary = primary
+        self.backup = backup
+    }
 
-  covered { return Set(self.primary["skills"]).union(Set(self.backup["skills"])).intersect(needs) }
+    covered { return Set(self.primary["skills"]).union(Set(self.backup["skills"])).intersect(needs) }
 }
 
 let shifts = Map()                       // name to the number of weeks on call
@@ -42,43 +42,43 @@ for (let p in people) shifts[p["name"]] = 0
 // Picks the pair for a week: most skills covered first, then the people who
 // have been on call least, so the load evens out.
 fun choosePair(week) {
-  let free = people.filter((p) => !p["away"].contains(week))
-  let best = nil
-  let bestScore = -1
-  for (let a in free) {
-    for (let b in free) {
-      if (a == b) continue
-      let pair = Pair(a, b)
-      let score = pair.covered.count() * 10 - (shifts[a["name"]] * 2 + shifts[b["name"]]) * 4
-      if (score > bestScore) {
-        best = pair
-        bestScore = score
-      }
+    let free = people.filter((p) => !p["away"].contains(week))
+    let best = nil
+    let bestScore = -1
+    for (let a in free) {
+        for (let b in free) {
+            if (a == b) continue
+            let pair = Pair(a, b)
+            let score = pair.covered.count() * 10 - (shifts[a["name"]] * 2 + shifts[b["name"]]) * 4
+            if (score > bestScore) {
+                best = pair
+                bestScore = score
+            }
+        }
     }
-  }
 
-  if (best == nil) throw "Week ${week} can't be covered: fewer than two people are in"
-  return best
+    if (best == nil) throw "Week ${week} can't be covered: fewer than two people are in"
+    return best
 }
 
 print ""
 print "Rota"
 let plan = []
 for (let week = 1; week <= team["weeks"]; week++) {
-  let pair = choosePair(week)
-  shifts[pair.primary["name"]]++
-  shifts[pair.backup["name"]]++
+    let pair = choosePair(week)
+    shifts[pair.primary["name"]]++
+    shifts[pair.backup["name"]]++
 
-  let missing = needs.difference(pair.covered).toList().sort()
-  print "  Week ${week}: ${pair.primary["name"]} with ${pair.backup["name"]} as backup" +
-    (missing.isEmpty() ? "" : ", not covered: " + missing.join(", "))
+    let missing = needs.difference(pair.covered).toList().sort()
+    print "  Week ${week}: ${pair.primary["name"]} with ${pair.backup["name"]} as backup" +
+        (missing.isEmpty() ? "" : ", not covered: " + missing.join(", "))
 
-  plan.add(Map([
-    ["week", week],
-    ["primary", pair.primary["name"]],
-    ["backup", pair.backup["name"]],
-    ["notCovered", missing]
-  ]))
+    plan.add(Map([
+        ["week", week],
+        ["primary", pair.primary["name"]],
+        ["backup", pair.backup["name"]],
+        ["notCovered", missing]
+    ]))
 }
 
 print ""
@@ -92,8 +92,8 @@ print "Wrote rota.out.json"
 
 // The reader says where a mistake is.
 try {
-  json.parse("{\n  \"name\": \"Ada\",\n  \"skills\": [\"dns\" \"linux\"]\n}")
+    json.parse("{\n  \"name\": \"Ada\",\n  \"skills\": [\"dns\" \"linux\"]\n}")
 } catch (problem) {
-  print ""
-  print "Reading broken JSON: ${problem}"
+    print ""
+    print "Reading broken JSON: ${problem}"
 }

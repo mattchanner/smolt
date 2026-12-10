@@ -8,24 +8,24 @@
 
 // A bank account that can't go below zero.
 class Account {
-  init(owner) {
-    self.owner = owner
-    self.balance = 0
-  }
+    init(owner) {
+        self.owner = owner
+        self.balance = 0
+    }
 
-  // Adds money and returns the new balance.
-  deposit(amount) {
-    self.balance += amount
-    return self.balance
-  }
+    // Adds money and returns the new balance.
+    deposit(amount) {
+        self.balance += amount
+        return self.balance
+    }
 }
 
 // Moves money from one account to another, if there is enough.
 fun transfer(from, to, amount) {
-  if (from.balance < amount) return false
-  from.balance -= amount
-  to.deposit(amount)
-  return true
+    if (from.balance < amount) return false
+    from.balance -= amount
+    to.deposit(amount)
+    return true
 }
 
 help(transfer)
