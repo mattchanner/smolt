@@ -4,7 +4,7 @@
         Title="Unsaved changes"
         Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource ChromeBrush}">
+        Background="{DynamicResource ChromeBrush}">
   <StackPanel Margin="22" Spacing="18">
     <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="14" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

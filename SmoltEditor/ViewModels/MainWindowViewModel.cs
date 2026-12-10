@@ -7,6 +7,7 @@ using Smolt;
 using Smolt.Tooling;
 
 using SmoltEditor.Services;
+using SmoltEditor.Theming;
 
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -49,14 +50,20 @@ public partial class MainWindowViewModel : ObservableObject
     private DocumentViewModel? languageDocument;
     private int languageVersion = -1;
 
-    public MainWindowViewModel(IDialogService dialogs, bool openWelcome = true, ISettingsStore? settings = null)
+    public MainWindowViewModel(IDialogService dialogs, bool openWelcome = true, ISettingsStore? settings = null,
+        ThemeCatalog? themes = null)
     {
         this.dialogs = dialogs;
         this.settings = settings ?? new MemorySettingsStore();
+        Themes = themes ?? new ThemeCatalog(null);
         importedFiles = new ImportedFiles(ReadImportedFile);
 
         EditorSettings saved = savedSettings = this.settings.Load();
+        baseFontSize = Math.Clamp(saved.FontSize, MinFontSize, MaxFontSize);
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
+        codeFontFamily = string.IsNullOrWhiteSpace(saved.FontFamily) ? null : saved.FontFamily;
+        themeId = saved.Theme ?? ThemeCatalog.DefaultId;
+        palette = new ThemePalette(Themes.Load(themeId));
         showSidePanel = saved.ShowSidePanel;
         showOutline = saved.ShowOutline;
         showFiles = saved.ShowFiles;
@@ -103,7 +110,7 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsZoomed), nameof(ZoomText))]
     private double editorFontSize;
 
-    public bool IsZoomed => EditorFontSize != DefaultFontSize;
+    public bool IsZoomed => EditorFontSize != BaseFontSize;
 
     /// <summary>Whether the left side, holding Files and the Outline, is shown (Ctrl+B).</summary>
     [ObservableProperty]
@@ -176,7 +183,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ShowProblems() => RevealPanel(ProblemsPanel);
 
-    public string ZoomText => $"{Math.Round(EditorFontSize / DefaultFontSize * 100)}%";
+    public string ZoomText => $"{Math.Round(EditorFontSize / BaseFontSize * 100)}%";
 
     /// <summary>Foldable regions of the selected document, from the last analysis.</summary>
     [ObservableProperty]
@@ -531,7 +538,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void ZoomOut() => EditorFontSize = Math.Max(MinFontSize, EditorFontSize - 1);
 
     [RelayCommand]
-    private void ResetZoom() => EditorFontSize = DefaultFontSize;
+    private void ResetZoom() => EditorFontSize = BaseFontSize;
 
     partial void OnEditorFontSizeChanged(double value) => SaveSettings();
 
@@ -541,6 +548,9 @@ public partial class MainWindowViewModel : ObservableObject
         {
             RecentFiles = RecentFiles.Select(r => r.Path).ToList(),
             EditorFontSize = EditorFontSize,
+            FontSize = BaseFontSize,
+            FontFamily = CodeFontFamily,
+            Theme = ThemeId,
             ShowSidePanel = ShowSidePanel,
             ShowOutline = ShowOutline,
             ShowFiles = ShowFiles,

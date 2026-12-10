@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SmoltEditor.ViewModels"
+        xmlns:th="using:SmoltEditor.Theming"
+        x:Class="SmoltEditor.Views.PreferencesDialog"
+        x:DataType="vm:PreferencesViewModel"
+        Title="Preferences"
+        Width="620" Height="460" MinWidth="520" MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ChromeBrush}">
+  <Grid Margin="22" RowDefinitions="*,Auto" ColumnDefinitions="*,24,240">
+
+    <!-- Colour themes: the built-in ones, then imported ones. -->
+    <DockPanel Grid.Column="0">
+      <TextBlock DockPanel.Dock="Top" Classes="prefHeading" Text="Colour theme" />
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ImportButton" Content="Import theme..." Command="{Binding ImportThemeCommand}"
+                  IsEnabled="{Binding CanImport}"
+                  ToolTip.Tip="Add a VS Code theme (.json) or a TextMate theme (.tmTheme)" />
+          <Button x:Name="RemoveButton" Content="Remove" Command="{Binding RemoveThemeCommand}"
+                  ToolTip.Tip="Remove the selected imported theme" />
+        </StackPanel>
+        <TextBlock Classes="prefNote" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="4">
+        <ListBox x:Name="ThemeList" Classes="themes" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                 Background="{DynamicResource GroundBrush}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="th:ThemeEntry">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="prefNote" VerticalAlignment="Center"
+                           Text="{Binding IsBuiltIn, Converter={x:Static th:ThemeLabels.Kind}}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </DockPanel>
+
+    <!-- The code font. -->
+    <StackPanel Grid.Column="2" Spacing="6">
+      <TextBlock Classes="prefHeading" Text="Code font" />
+      <ComboBox x:Name="FontList" HorizontalAlignment="Stretch" ItemsSource="{Binding FontFamilies}"
+                SelectedItem="{Binding FontFamily}" MaxDropDownHeight="320" />
+      <TextBlock Classes="prefHeading" Text="Size" Margin="0,10,0,0" />
+      <NumericUpDown x:Name="SizeBox" Value="{Binding FontSize}" Minimum="{Binding MinFontSize}" Maximum="{Binding MaxFontSize}"
+                     Increment="1" FormatString="0" HorizontalAlignment="Left" Width="120" />
+      <TextBlock Classes="prefNote" TextWrapping="Wrap" Margin="0,4,0,0"
+                 Text="Zooming (Ctrl+plus, Ctrl+minus) starts from this size, and Ctrl+0 comes back to it." />
+      <TextBlock Classes="prefNote" TextWrapping="Wrap" Margin="0,10,0,0"
+                 Text="Changes show at once. Cancel puts back what you had." />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,18,0,0">
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+      <Button x:Name="OkButton" Classes="run" Content="OK" IsDefault="True" />
+    </StackPanel>
+  </Grid>
+</Window>

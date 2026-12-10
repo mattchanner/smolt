@@ -42,4 +42,14 @@ internal sealed class FakeDialogs : IDialogService
         Confirmations++;
         return Task.FromResult(ConfirmAnswer);
     }
+
+    /// <summary>What the Preferences dialog does while open: the test's changes, then OK (true) or Cancel (false).</summary>
+    public Func<SmoltEditor.ViewModels.PreferencesViewModel, Task<bool>>? Preferences { get; set; }
+
+    public Task<bool> ShowPreferencesAsync(SmoltEditor.ViewModels.PreferencesViewModel preferences) =>
+        Preferences?.Invoke(preferences) ?? Task.FromResult(false);
+
+    public string? ThemePath { get; set; }
+
+    public Task<string?> PickThemeFileAsync() => Task.FromResult(ThemePath);
 }

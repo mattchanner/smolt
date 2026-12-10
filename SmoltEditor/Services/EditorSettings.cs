@@ -10,7 +10,17 @@ public sealed record EditorSettings
     /// <summary>Full paths, most recent first.</summary>
     public List<string> RecentFiles { get; init; } = [];
 
+    /// <summary>The script's font size after zooming.</summary>
     public double EditorFontSize { get; init; } = DefaultFontSize;
+
+    /// <summary>The script's font size chosen in Preferences, which resetting the zoom goes back to.</summary>
+    public double FontSize { get; init; } = DefaultFontSize;
+
+    /// <summary>The font family for code; null for the default code fonts.</summary>
+    public string? FontFamily { get; init; }
+
+    /// <summary>The colour theme's id (see ThemeCatalog); null for the default theme.</summary>
+    public string? Theme { get; init; }
 
     /// <summary>The saved scripts that were open when the editor last closed, in tab order.</summary>
     public List<string> OpenFiles { get; init; } = [];
