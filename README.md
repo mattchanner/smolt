@@ -338,7 +338,9 @@ Sets and maps keep the order things were added, so printing them is predictable.
 
 ### Strings
 
-Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace` and `repeat`. `s[i]` gives a one-character string. All of them return new strings, because strings never change.
+Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string. All of them return new strings, because strings never change.
+
+Numbers have `fixed(digits)`, which gives a string with exactly that many decimals (`3.14159.fixed(2)` is `"3.14"`, `2.fixed(1)` is `"2.0"`), `round()` and `round(digits)`, `floor`, `ceiling`, `abs` and `isWhole`. Halves round away from zero.
 
 `${...}` puts the value of any expression into a string, in its printed form: `"${name} has ${items.count()} items"`. Write `\$` for a dollar sign that doesn't start one.
 

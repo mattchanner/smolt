@@ -34,19 +34,16 @@ fun describe(code) {
 }
 
 fun padRight(value, width) {
-  let text = str(value)
-  return text + " ".repeat(Math.max(0, width - text.length()))
+  return str(value).padEnd(width)
 }
 
 fun padLeft(value, width) {
-  let text = str(value)
-  return " ".repeat(Math.max(0, width - text.length())) + text
+  return str(value).padStart(width)
 }
 
 // A number with one decimal place: 8 as "8.0".
 fun oneDecimal(x) {
-  let text = str(Math.round(x, 1))
-  return text.contains(".") ? text : text + ".0"
+  return x.fixed(1)
 }
 
 // "2026-12-10" as "Thu 10": Zeller's congruence gives the day of the week.

@@ -1011,6 +1011,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltType.Native => obj.AsNative()!.Get(obj, getExpr.Name, this),
             SmoltType.List => Library.List.Get(obj, getExpr.Name),
             SmoltType.Str => Library.String.Get(obj, getExpr.Name),
+            SmoltType.Num => Library.Number.Get(obj, getExpr.Name),
             SmoltType.Set => Library.Set.Get(obj, getExpr.Name),
             SmoltType.Map => Library.Map.Get(obj, getExpr.Name),
             SmoltType.Module => obj.AsModule()!.Get(getExpr.Name, this),
