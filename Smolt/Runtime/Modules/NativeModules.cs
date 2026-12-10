@@ -36,7 +36,7 @@ public static class NativeModules
 
         List<MethodInfo> values = instance ? [] : type.GetMethods(flags).Where(IsValue).ToList();
         List<NativeMethod> methods = type.GetMethods(flags)
-            .Where(m => IsCallable(m) && !values.Contains(m) && (!instance || m.DeclaringType != typeof(object)))
+            .Where(m => IsCallable(m) && !values.Contains(m) && (!instance || m.GetBaseDefinition().DeclaringType != typeof(object)))
             .GroupBy(m => CamelCase(m.Name))
             .Select(group => Method(name, group.Key, group.ToList()))
             .ToList();
@@ -122,8 +122,15 @@ public static class NativeModules
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
         string qualified = $"{owner}.{name}";
 
+        Type[] results = candidates.Select(o => o.Method.ReturnType).Distinct().ToArray();
+        bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
+
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
-            (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures);
+            (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures)
+        {
+            // Lazy, as an object's methods can return objects of its own type.
+            ReturnsObject = returnsObject ? new Lazy<NativeType>(() => TypeOfObject(results[0])) : null
+        };
     }
 
     /// <summary>
@@ -167,11 +174,15 @@ public static class NativeModules
         {
             result = run();
         }
-        catch (Exception e) when (e is not (RuntimeError or OperationCanceledException))
+        catch (Exception e) when (e is not RuntimeError)
         {
-            throw e is ScriptError
-                ? new RuntimeError(e.Message)
-                : new RuntimeError($"{function} failed: {e.Message}");
+            throw e switch
+            {
+                ScriptError => new RuntimeError(e.Message),
+                // Module code that gives up because the script was stopped.
+                OperationCanceledException => new RuntimeError("Execution cancelled."),
+                _ => new RuntimeError($"{function} failed: {e.Message}")
+            };
         }
 
         return Interop.FromClr(result);
