@@ -1,0 +1,21 @@
+// x in xs asks whether xs holds x: an item of a list or set, a key of a
+// map, or some text within a string. It reads more plainly than calling
+// contains or has.
+
+let vowels = Set(["a", "e", "i", "o", "u"])
+let word = "education"
+let count = 0
+for (let letter in word) {
+  if (letter in vowels) count++
+}
+print "${word} has ${count} vowels"
+
+let stock = { apples: 3, pears: 0 }
+for (let fruit in ["apples", "pears", "plums"]) {
+  if (!(fruit in stock)) print "${fruit}: not sold here"
+  else if (stock[fruit] == 0) print "${fruit}: sold out"
+  else print "${fruit}: ${stock[fruit]} left"
+}
+
+print "ell" in "hello"      // true
+print 4 in [1, 2, 3]        // false

@@ -1,0 +1,26 @@
+// A negative index counts from the end, and slices clamp to the list as
+// Python's do, so asking for more than there is gives what there is.
+
+let letters = ["a", "b", "c", "d", "e"]
+print letters[0]           // a
+print letters[-1]          // e: the last
+print letters[-2]          // d
+letters[-1] = "E"          // writing works the same way
+print letters
+
+print letters.slice(1, 3)  // ["b", "c"]
+print letters.slice(-2)    // the last two
+print letters.slice(0, 3)  // at most three
+print letters.slice(3, 99) // stops at the end
+print letters.slice()      // a copy
+
+// Strings work the same way.
+let word = "Smolt"
+print word[-1]             // t
+print word.substring(-3)   // olt
+print word.substring(0, 100)
+
+// The first few of anything, without checking its length first.
+fun preview(items) { return items.slice(0, 3).join(", ") + (items.count() > 3 ? "..." : "") }
+print preview(["one"])
+print preview(range(10))
