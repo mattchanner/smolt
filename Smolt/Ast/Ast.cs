@@ -468,13 +468,17 @@ public class ThrowStmt(Token keyword, Expr value) : Stmt
 /// "try { ... } catch (name) { ... }"; the name is optional. When there is one, it lives in a
 /// one-slot scope around the catch block.
 /// </summary>
-public class TryStmt(Token keyword, BlockStmt body, Token catchKeyword, Token? catchName, BlockStmt catchBody) : Stmt
+/// <summary>"try { } catch (e) { } finally { }": at least one of catch and finally is there.</summary>
+public class TryStmt(Token keyword, BlockStmt body, Token? catchKeyword, Token? catchName, BlockStmt? catchBody, BlockStmt? finallyBody = null) : Stmt
 {
     public Token Keyword { get; } = keyword;
     public BlockStmt Body { get; } = body;
-    public Token CatchKeyword { get; } = catchKeyword;
+    public Token? CatchKeyword { get; } = catchKeyword;
     public Token? CatchName { get; } = catchName;
-    public BlockStmt CatchBody { get; } = catchBody;
+    public BlockStmt? CatchBody { get; } = catchBody;
+
+    /// <summary>Runs however the try ends, after the catch if there is one.</summary>
+    public BlockStmt? FinallyBody { get; } = finallyBody;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitTry(this);
 }

@@ -32,6 +32,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "in", TokenType.IN },
         { "try", TokenType.TRY },
         { "catch", TokenType.CATCH },
+        { "finally", TokenType.FINALLY },
         { "throw", TokenType.THROW },
         { "match", TokenType.MATCH },
         { "static", TokenType.STATIC },
