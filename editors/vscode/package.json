@@ -1,0 +1,84 @@
+{
+  "name": "smolt",
+  "displayName": "Smolt",
+  "description": "Smolt scripts: colouring, and completion, problems, navigation, rename and formatting from the Smolt language server.",
+  "version": "0.1.0",
+  "publisher": "smolt",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mattchanner/smolt"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "smolt",
+        "aliases": [
+          "Smolt",
+          "smolt"
+        ],
+        "extensions": [
+          ".smolt",
+          ".lox"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "smolt",
+        "scopeName": "source.smolt",
+        "path": "./syntaxes/smolt.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Smolt",
+      "properties": {
+        "smolt.server.path": {
+          "type": "string",
+          "default": "smolt",
+          "markdownDescription": "The `smolt` command that runs the language server: a name on the `PATH`, or the full path to `Smolt.Cli.exe`."
+        },
+        "smolt.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "lsp"
+          ],
+          "markdownDescription": "The arguments that start the language server."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "smolt.restartServer",
+        "title": "Smolt: Restart language server"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package --skip-license",
+    "vscode:prepublish": "npm run compile"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.0",
+    "typescript": "^5.6.0"
+  }
+}
