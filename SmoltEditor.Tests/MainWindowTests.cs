@@ -233,6 +233,9 @@ public class MainWindowTests
 
         TreeView outline = window.FindControl<TreeView>("ModulesTree")!;
         Assert.Equal("area", (outline.SelectedItem as SmoltEditor.ViewModels.ModuleEntry)?.Name);
+        TreeViewItem selected = outline.GetVisualDescendants().OfType<TreeViewItem>().Single(i => i.IsSelected);
+        TextBlock detail = selected.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("symbolDetail"));
+        Assert.Equal(Avalonia.Application.Current!.FindResource("ListSelectionDetailBrush"), detail.Foreground);
         SaveScreenshot(window, "outline.png");
 
         await window.ViewModel.RunCommand.ExecuteAsync(null);
