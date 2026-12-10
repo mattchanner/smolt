@@ -434,10 +434,13 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
 }
 
 /// <summary>"let [a, b] = value;": unpacks a list into new variables.</summary>
-public class LetPatternStmt(Token keyword, ListPattern pattern, Expr initializer) : Stmt
+/// <summary>"let [a, b] = ...;" or "let { name, email } = ...;".</summary>
+public class LetPatternStmt(Token keyword, Pattern pattern, Expr initializer) : Stmt
 {
     public Token Keyword { get; } = keyword;
-    public ListPattern Pattern { get; } = pattern;
+
+    /// <summary>A <see cref="ListPattern"/> or a <see cref="MapPattern"/>.</summary>
+    public Pattern Pattern { get; } = pattern;
     public Expr Initializer { get; } = initializer;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
@@ -565,6 +568,20 @@ public sealed class ListPattern(Token bracket, List<Pattern> items) : Pattern
     public override Token Token { get; } = bracket;
     public List<Pattern> Items { get; } = items;
 }
+
+/// <summary>
+/// "{ name, email: address }": matches a map or an instance, binding each key's value (or field's)
+/// to a name, nil when it is missing.
+/// </summary>
+public sealed class MapPattern(Token brace, List<MapPatternEntry> entries) : Pattern
+{
+    public override Token Token { get; } = brace;
+    public List<MapPatternEntry> Entries { get; } = entries;
+}
+
+/// <param name="Key">The key's token: a name, or a string for a key that isn't one.</param>
+/// <param name="Value">What the key's value must match: usually a name, the key's own when none is given.</param>
+public sealed record MapPatternEntry(Token Key, string KeyText, Pattern Value);
 
 /// <summary>
 /// "Circle c" or "shapes.Circle c": matches an instance of the class (or a subclass), then the

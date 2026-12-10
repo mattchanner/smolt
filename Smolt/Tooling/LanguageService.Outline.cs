@@ -111,6 +111,7 @@ public sealed partial class LanguageService
     {
         BindingPattern binding => [binding.Name],
         ListPattern list => list.Items.SelectMany(Bindings),
+        MapPattern map => map.Entries.SelectMany(e => Bindings(e.Value)),
         ClassPattern @class => Bindings(@class.Inner),
         _ => []
     };

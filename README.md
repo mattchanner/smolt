@@ -105,13 +105,14 @@ count++                  // ++ and -- work on variables and on list and map item
 count += 10              // also -=, *=, /= and %=
 
 let [x, y] = [3, 4]      // unpacks a list into variables
+let { name, email: address } = user   // takes values from a map, or an instance's fields, by key
 
 {
   let count = "inner"    // a block makes a new scope
 }
 ```
 
-Unpacking needs a list of exactly that many items.
+Unpacking a list needs exactly that many items. Unpacking a map gives `nil` for a key it doesn't have, and `{ name: who }` keeps the value under another name; a key that isn't a name is quoted, `{ "full name": who }`. Both kinds nest, and work in `for` loops (`for (let { id, name } in users)`) and as `match` patterns, where `{ role: "admin", name }` fits a map whose role is "admin".
 
 Scope is lexical, and the resolver checks it before anything runs. Using a local variable in its own initializer, or declaring the same name twice in one scope, is an error found before the script starts.
 
