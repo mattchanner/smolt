@@ -375,6 +375,26 @@ if (response.ok) {
 
 The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
 
+`OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
+
+```js
+let tokenUrl = "https://login.example.com/oauth2/token"
+
+// A service calling an API as itself.
+let service = OAuth.clientCredentials(tokenUrl, "my-client", Env.get("CLIENT_SECRET"))
+
+// A user, by username and password (the resource owner password grant).
+let user = OAuth.password(tokenUrl, "my-client", "ada@example.com", Env.get("ADA_PASSWORD"))
+
+// A user signing in through the browser (the authorization code grant, with PKCE).
+let options = Map([["scopes", ["openid", "profile", "api"]]])
+let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client", options)
+
+print Http.get("https://api.example.com/me", Map([["token", signedIn]])).json()
+```
+
+The last argument of each is an optional map of options: `secret` (the client secret, for `password` and `authorizationCode`), `scopes` (a list or a space-separated string), `params` (extra form fields, such as `audience` or `resource`) and `auth` (`"basic"` to send the client id and secret in a Basic header instead of the form). `authorizationCode` opens the browser at the sign-in page, prints the address in case it doesn't open, and waits for the browser to come back to `http://127.0.0.1` on a free port at `/callback`; set `redirectUri`, such as `"http://localhost:8400/callback"`, if the client only allows ones registered in advance, and `timeout` for how many seconds to wait (300 if not given). A token has `accessToken`, `expiresAt` (in seconds since 1970, or `nil`) and `refresh()`. A refused request is an error naming the server's reason, such as `invalid_client (Bad secret)`.
+
 ### Errors
 
 Mistakes are reported with a line number, and the parser keeps going after one, so a single run lists every syntax error in the script. Runtime errors such as calling a function with the wrong number of arguments, adding a number to `nil` or indexing past the end of a list stop the script with a message saying what went wrong and where.

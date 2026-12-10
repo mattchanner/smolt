@@ -11,6 +11,9 @@ public interface IScriptContext
     /// <summary>The script's source of random numbers, which Random.seed replaces.</summary>
     Random Random { get; set; }
 
+    /// <summary>Where print writes, for a function that has something to tell the user.</summary>
+    TextWriter Output { get; }
+
     /// <summary>The arguments given after the script's name on the command line; empty when there are none.</summary>
     IReadOnlyList<string> Arguments { get; }
 
