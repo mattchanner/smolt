@@ -81,6 +81,13 @@ public class IndexTests
     }
 
     [Fact]
+    public void Not_and_minus_read_an_item_without_changing_it()
+    {
+        Assert.Equal(["true", "-5", "[false, 5]"],
+            Run("let c = [false, 5]; print !c[0]; print -c[1]; print c;"));
+    }
+
+    [Fact]
     public void Index_is_evaluated_once_when_incrementing()
     {
         Assert.Equal(["[1, 0]", "1"],
