@@ -8,11 +8,20 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
 
     public int MinArity => function.Defaults.TakeWhile(d => d == null).Count();
 
+    /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
+    public bool IsGetter => function.IsGetter;
+
     /// <summary>Returns a copy of the method with 'self' bound, in its own one-slot scope.</summary>
-    public SmoltFunction Bind(SmoltInstance instance)
+    public SmoltFunction Bind(SmoltInstance instance) => Bind(new SmoltObject(instance));
+
+    /// <summary>
+    /// Returns a copy with 'self' bound to any value: an instance for an ordinary method,
+    /// the class it was called on for a static one.
+    /// </summary>
+    public SmoltFunction Bind(SmoltObject self)
     {
         Environment environment = new(closure, 1);
-        environment.Values[0] = new SmoltObject(instance);
+        environment.Values[0] = self;
         return new SmoltFunction(function, environment, isInitializer);
     }
 

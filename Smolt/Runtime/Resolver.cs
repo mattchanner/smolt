@@ -26,6 +26,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     private readonly List<Scope> scopes = [];
     private FunctionType currentFunction = FunctionType.None;
     private ClassType currentClass = ClassType.None;
+
+    // In a static method 'self' is the class, so 'self.x = ...' doesn't declare a field.
+    private bool inStaticMethod;
     private int loopDepth;
 
     // Tooling only: the function whose returns are being collected, and the class being resolved.
@@ -149,7 +152,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         if (symbols != null)
         {
-            if (setExpr.Object is ThisExpr && currentClassSymbol != null)
+            if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod)
                 RecordField(currentClassSymbol, setExpr);
 
             symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false));
@@ -457,8 +460,18 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         {
             Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
 
-            FunctionType type = method.Name.Lexeme == "init" ? FunctionType.Initializer : FunctionType.Method;
+            if (method.Name.Lexeme == "init" && method.IsStatic)
+                Error(method.Name, "An initializer can't be static.");
+            else if (method.Name.Lexeme == "init" && method.IsGetter)
+                Error(method.Name, "An initializer can't be a getter.");
+
+            FunctionType type = method.Name.Lexeme == "init" && !method.IsStatic && !method.IsGetter
+                ? FunctionType.Initializer
+                : FunctionType.Method;
+            bool enclosingStatic = inStaticMethod;
+            inStaticMethod = method.IsStatic;
             method.SlotCount = ResolveFunctionBody(method.Parameters, method.Defaults, method.Body, type, method.Span, methodSymbol);
+            inStaticMethod = enclosingStatic;
         }
 
         EndScope();
@@ -494,7 +507,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         currentFunctionSymbol = symbol;
         loopDepth = 0;
 
-        BeginScope(ScopeKind.Function, span);
+        BeginScope(ScopeKind.Function, span, symbol);
 
         // A default is evaluated in the function's scope when the call leaves it out, so it can
         // use the parameters before it (but not its own).
@@ -585,9 +598,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Name = method.Name.Lexeme,
             Kind = SymbolKind.Method,
             Declaration = method.Name,
-            Signature = $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults)}",
+            Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
+                ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
+                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults)}"),
             Parameters = ParameterNames(method.Parameters, method.Defaults),
-            Owner = classSymbol
+            Owner = classSymbol,
+            IsStatic = method.IsStatic,
+            IsGetter = method.IsGetter
         };
 
         classSymbol.Members.Add(symbol);

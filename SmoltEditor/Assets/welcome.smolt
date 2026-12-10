@@ -417,6 +417,17 @@ for (let shape in shapes) {
 let box = Square(2);
 print box.grow(1).grow(2).describe();
 
+// 'static' methods belong to the class itself, and a method written
+// without parentheses is a getter: it runs when the property is read.
+class Temperature {
+  init(celsius) { self.celsius = celsius; }
+
+  static freezing() { return self(0); }   // 'self' here is the class
+  fahrenheit { return self.celsius * 9 / 5 + 32; }
+}
+print Temperature.freezing().fahrenheit;   // 32
+print Temperature(100).fahrenheit;         // 212
+
 // Fields can be added to any instance at any time.
 box.label = "big box";
 print box.label;

@@ -32,7 +32,8 @@ public class Scanner(string source, IReporter reporter)
         { "try", TokenType.TRY },
         { "catch", TokenType.CATCH },
         { "throw", TokenType.THROW },
-        { "match", TokenType.MATCH }
+        { "match", TokenType.MATCH },
+        { "static", TokenType.STATIC }
     };
 
     /// <summary>The language's reserved words.</summary>
