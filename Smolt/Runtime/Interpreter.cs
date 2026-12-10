@@ -72,6 +72,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>The folder relative file paths start from; null for the current directory.</summary>
     public string? BaseDirectory { get; set; }
 
+    /// <summary>
+    /// Whether an expression standing as a statement at the top level of the script prints its
+    /// value, as in the REPL: "1 + 2" shows 3. Nil isn't shown, so calls that give nothing stay quiet.
+    /// </summary>
+    public bool ShowExpressionValues { get; set; }
+
+    /// <summary>The top-level expression statement running now whose value is to be shown.</summary>
+    private ExpressionStmt? showing;
+
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
 
@@ -126,10 +135,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         try
         {
             foreach (Stmt stmt in statements)
+            {
+                showing = ShowExpressionValues ? stmt as ExpressionStmt : null;
                 Execute(stmt);
+            }
         }
         finally
         {
+            showing = null;
             environment = null;
             returnValue = SmoltObject.Nil;
         }
@@ -215,7 +228,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitExpression(ExpressionStmt expression)
     {
-        Evaluate(expression.Expr);
+        SmoltObject value = Evaluate(expression.Expr);
+        if (expression == showing && !value.IsNil)
+            output.WriteLine(value.Repr());
         return Completion.Normal;
     }
 

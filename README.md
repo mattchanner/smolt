@@ -48,6 +48,8 @@ dotnet test Smolt.sln                              # the tests
 
 Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
 
+In the REPL, an expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
+
 The command-line runner exits with `65` for a syntax or scope error, `70` for a runtime error and `64` for bad usage, so scripts can be used from build tools.
 
 ## The language
