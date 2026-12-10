@@ -148,10 +148,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
 
         Dictionary<string, SmoltFunction> methods = new();
+        Dictionary<string, SmoltFunction> statics = new();
         foreach (FunctionStmt method in @class.Methods)
-            methods[method.Name.Lexeme] = new SmoltFunction(method, methodClosure, method.Name.Lexeme == "init");
+        {
+            (method.IsStatic ? statics : methods)[method.Name.Lexeme] =
+                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init");
+        }
 
-        DefineVariable(@class.Slot, @class.Name, new SmoltObject(new SmoltClass(@class.Name.Lexeme, superclass, methods)));
+        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics);
+        DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
     }
 
@@ -486,7 +491,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             {
                 SmoltInstance instance = Evaluate(get.Object).AsSmoltInstance()
                     ?? throw new RuntimeError(get.Name, "Only instances have fields.");
-                SmoltObject updated = Apply(op, instance.Get(get.Name), Evaluate(compound.Value));
+                SmoltObject updated = Apply(op, instance.Get(get.Name, this), Evaluate(compound.Value));
                 instance.Set(get.Name, updated);
                 return updated;
             }
@@ -734,7 +739,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         return obj.SmoltType switch
         {
-            SmoltType.Instance => obj.GetSmoltInstance().Get(getExpr.Name),
+            SmoltType.Instance => obj.GetSmoltInstance().Get(getExpr.Name, this),
+            SmoltType.Class => StaticMember(obj.GetClass(), getExpr.Name),
             SmoltType.NativeInstance => obj.GetNativeInstance().Get(getExpr.Name),
             SmoltType.List => Library.List.Get(obj, getExpr.Name),
             SmoltType.Str => Library.String.Get(obj, getExpr.Name),
@@ -759,12 +765,31 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         // 'base' is in the scope just outside the one holding 'self'.
         SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[superExpr.Slot]!.GetClass();
-        SmoltInstance instance = environment.Ancestor(superExpr.Depth - 1).Values[0]!.GetSmoltInstance();
+        SmoltObject self = environment.Ancestor(superExpr.Depth - 1).Values[0]!;
 
-        SmoltFunction method = superclass.FindMethod(superExpr.Method.Lexeme)
-            ?? throw new RuntimeError(superExpr.Method, $"Undefined property '{superExpr.Method.Lexeme}'.");
+        // In a static method, 'self' is a class and 'base' reaches the superclass's statics.
+        SmoltFunction method = (self.IsClass
+                                   ? superclass.FindStatic(superExpr.Method.Lexeme)
+                                   : superclass.FindMethod(superExpr.Method.Lexeme))
+                               ?? throw new RuntimeError(superExpr.Method, $"Undefined property '{superExpr.Method.Lexeme}'.");
 
-        return new SmoltObject(method.Bind(instance));
+        return Member(method.Bind(self));
+    }
+
+    /// <summary>A bound method as a value, or for a getter, the value it returns.</summary>
+    internal SmoltObject Member(SmoltFunction bound) =>
+        bound.IsGetter ? bound.Call(this, []) : new SmoltObject(bound);
+
+    /// <summary>'Class.name': a static method bound to the class, or a static getter's value.</summary>
+    private SmoltObject StaticMember(SmoltClass smoltClass, Token name)
+    {
+        if (smoltClass.FindStatic(name.Lexeme) is { } method)
+            return Member(method.Bind(new SmoltObject(smoltClass)));
+
+        if (smoltClass.FindMethod(name.Lexeme) != null)
+            throw new RuntimeError(name, $"'{name.Lexeme}' is an instance method; call it on an instance of {smoltClass.Name}.");
+
+        throw new RuntimeError(name, $"Undefined property '{name.Lexeme}'.");
     }
 
     public SmoltObject VisitError(ErrorExpr error) =>

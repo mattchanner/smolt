@@ -83,6 +83,12 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
 
+    /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
+    public bool IsStatic { get; init; }
+
+    /// <summary>For methods: a getter, 'name { ... }', which runs when the property is read.</summary>
+    public bool IsGetter { get; init; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFunction(this);
 }
 

@@ -80,11 +80,18 @@ public sealed partial class LanguageService
             .Where(f => f.Declaration != null)
             .Select(f => new OutlineItem(f.Name, OutlineKind.Field, "", f.Declaration!.Line, f.Declaration.Column,
                 f.Declaration.Line, f.Declaration.Line, []))
-            .Concat(@class.Methods.Select(m => FunctionItem(m, OutlineKind.Method)))
+            .Concat(@class.Methods.Select(MethodItem))
             .ToList();
 
         string detail = @class.Superclass is { } superclass ? $"< {superclass.Name.Lexeme}" : "";
         return Item(@class.Name, OutlineKind.Class, detail, @class.Span, children);
+    }
+
+    /// <summary>A method, with "static" before its parameters, or "getter" in their place.</summary>
+    private OutlineItem MethodItem(FunctionStmt method)
+    {
+        string detail = (method.IsStatic ? "static " : "") + (method.IsGetter ? "getter" : Parameters(method.Parameters));
+        return Item(method.Name, OutlineKind.Method, detail, method.Span, OutlineOf(method.Body, topLevel: false));
     }
 
     private OutlineItem FunctionItem(FunctionStmt function, OutlineKind kind) =>
