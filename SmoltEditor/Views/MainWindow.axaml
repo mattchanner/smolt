@@ -219,7 +219,8 @@
 
       <DockPanel Grid.Row="0" Grid.Column="2">
         <Border DockPanel.Dock="Top" Classes="panelHeader" Padding="0">
-          <ListBox x:Name="DocumentTabs" Classes="tabs"
+          <!-- AlwaysSelected: Ctrl+click on the selected tab must not leave the editor with no script. -->
+          <ListBox x:Name="DocumentTabs" Classes="tabs" SelectionMode="Single,AlwaysSelected"
                    ItemsSource="{Binding Documents}"
                    SelectedItem="{Binding SelectedDocument}"
                    ScrollViewer.HorizontalScrollBarVisibility="Hidden">

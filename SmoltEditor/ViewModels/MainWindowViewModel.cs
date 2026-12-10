@@ -361,12 +361,14 @@ public partial class MainWindowViewModel : ObservableObject
         if (!await ConfirmCloseAsync(document))
             return;
 
+        // The tab strip picks another tab as soon as the selected one goes, so remember it first.
+        bool wasSelected = SelectedDocument == document;
         int index = Documents.IndexOf(document);
         Documents.Remove(document);
 
         if (Documents.Count == 0)
             NewDocument();
-        else if (SelectedDocument == document || SelectedDocument == null)
+        else if (wasSelected || SelectedDocument == null)
             SelectedDocument = Documents[Math.Min(index, Documents.Count - 1)];
     }
 
