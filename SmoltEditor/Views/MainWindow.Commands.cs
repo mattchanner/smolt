@@ -51,6 +51,8 @@ public partial class MainWindow
         Editor.DocumentChanged += (_, _) => RefreshUndoState();
 
         DocumentTabs.ContextRequested += OnTabContextRequested;
+        DocumentTabs.AddHandler(PointerPressedEvent, OnTabPointerPressed, RoutingStrategies.Tunnel);
+        DocumentTabs.AddHandler(PointerReleasedEvent, OnTabPointerReleased, RoutingStrategies.Tunnel);
     }
 
     private void RefreshUndoState()
@@ -190,6 +192,39 @@ public partial class MainWindow
     {
         ItemsSource = fixes.Select(f => Item(f.Title, ViewModel.ApplyFixCommand, f)).ToArray()
     };
+
+    // ---- Closing a tab with the middle button ----
+
+    private static DocumentViewModel? TabDocumentAt(object? source) =>
+        (source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as DocumentViewModel;
+
+    /// <summary>The tab the middle button went down on, closed if it comes up on the same one.</summary>
+    private DocumentViewModel? middlePressedTab;
+
+    private void OnTabPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(DocumentTabs).Properties.PointerUpdateKind != PointerUpdateKind.MiddleButtonPressed)
+            return;
+
+        // Handled, so the middle button doesn't also select the tab.
+        middlePressedTab = TabDocumentAt(e.Source);
+        e.Handled = middlePressedTab != null;
+    }
+
+    private void OnTabPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Middle)
+            return;
+
+        DocumentViewModel? pressed = middlePressedTab;
+        middlePressedTab = null;
+        // The pressed tab holds the pointer, so ask what is under it now rather than e.Source.
+        if (pressed != null && TabDocumentAt(DocumentTabs.InputHitTest(e.GetPosition(DocumentTabs))) == pressed)
+        {
+            ViewModel.CloseDocumentCommand.Execute(pressed);
+            e.Handled = true;
+        }
+    }
 
     // ---- Tab context menu ----
 
