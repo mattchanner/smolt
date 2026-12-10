@@ -9,6 +9,7 @@
 // Modules (left) lists what the script declares and imports, and the
 // built-in modules with help on each one. After a run,
 // Variables (right) shows what each global holds, even if the script failed.
+// The REPL tab below runs Smolt a line at a time: try help(Math) there.
 // Press F9 on a line (or click left of its number) to set a breakpoint: the
 // run pauses there, and F10, F11 and Shift+F11 step through the code.
 

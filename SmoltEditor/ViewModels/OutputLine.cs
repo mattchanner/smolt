@@ -9,13 +9,17 @@ public enum OutputKind
     Error,
 
     /// <summary>A note from the editor, such as "Running hello.smolt".</summary>
-    Info
+    Info,
+
+    /// <summary>What was typed into the REPL, after its prompt.</summary>
+    Entry
 }
 
 public partial record OutputLine(string Text, OutputKind Kind)
 {
     public bool IsError => Kind == OutputKind.Error;
     public bool IsInfo => Kind == OutputKind.Info;
+    public bool IsEntry => Kind == OutputKind.Entry;
 
     /// <summary>For an error that starts with "[line N]", the line N; otherwise null.</summary>
     public int? SourceLine { get; } = Kind == OutputKind.Error && LinePrefix().Match(Text) is { Success: true } m
