@@ -52,9 +52,12 @@ public partial class MainWindow : Window, IDialogService
 
         ConfigureEditor();
         ConfigureEditing();
+        ConfigureCommands();
         RestoreLayout();
+        ApplyPanelVisibility();
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged += OnPanelVisibilityChanged;
         ViewModel.NavigateRequested += NavigateTo;
         ViewModel.Output.CollectionChanged += OnOutputChanged;
 

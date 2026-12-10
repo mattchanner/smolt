@@ -81,8 +81,16 @@ public partial class MainWindow
             return;
 
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        bool alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         switch (e.Key)
         {
+            // Panels, with the keys VS Code uses: Ctrl+B the left side, Ctrl+Alt+B the right, Ctrl+J the bottom.
+            case Key.B when !shift:
+                (alt ? ViewModel.ToggleVariablesCommand : ViewModel.ToggleOutlineCommand).Execute(null);
+                break;
+            case Key.J when !shift && !alt:
+                ViewModel.ToggleOutputCommand.Execute(null);
+                break;
             case Key.Tab:
                 (shift ? ViewModel.PreviousDocumentCommand : ViewModel.NextDocumentCommand).Execute(null);
                 break;
@@ -118,6 +126,9 @@ public partial class MainWindow
         if (Editor.SelectionLength > 0 && !Editor.SelectedText.Contains('\n'))
             SearchPanel.SearchPattern = Editor.SelectedText;
 
+        // The panel's buttons are routed commands that start from the focused control, so focus
+        // must be in the editor (not on the toolbar button or menu that opened the panel).
+        Editor.TextArea.Focus();
         SearchPanel.IsReplaceMode = replace;
         SearchPanel.Open();
         SearchPanel.Reactivate();
@@ -287,9 +298,12 @@ public partial class MainWindow
 
         Width = Math.Max(MinWidth, layout.Width);
         Height = Math.Max(MinHeight, layout.Height);
-        BodyGrid.RowDefinitions[2].Height = new GridLength(Math.Clamp(layout.OutputHeight, 80, 900));
-        BodyGrid.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(layout.OutlineWidth, 120, 900));
-        BodyGrid.ColumnDefinitions[4].Width = new GridLength(Math.Clamp(layout.VariablesWidth, 120, 900));
+        outputHeight = Math.Clamp(layout.OutputHeight, 80, 900);
+        outlineWidth = Math.Clamp(layout.OutlineWidth, 120, 900);
+        variablesWidth = Math.Clamp(layout.VariablesWidth, 120, 900);
+        BodyGrid.RowDefinitions[2].Height = new GridLength(outputHeight);
+        BodyGrid.ColumnDefinitions[0].Width = new GridLength(outlineWidth);
+        BodyGrid.ColumnDefinitions[4].Width = new GridLength(variablesWidth);
 
         Opened += (_, _) =>
         {
@@ -318,9 +332,9 @@ public partial class MainWindow
             maximized && saved != null ? saved.X : Position.X,
             maximized && saved != null ? saved.Y : Position.Y,
             maximized,
-            BodyGrid.RowDefinitions[2].ActualHeight,
-            BodyGrid.ColumnDefinitions[4].ActualWidth,
-            BodyGrid.ColumnDefinitions[0].ActualWidth);
+            OutputHeightToSave,
+            VariablesWidthToSave,
+            OutlineWidthToSave);
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel) =>
