@@ -27,8 +27,8 @@ public sealed partial class FileNode : ObservableObject
     private bool isExpanded;
 
     /// <summary>
-    /// The scripts in a folder and its subfolders, folders first, each sorted by name. Folders
-    /// with no scripts anywhere inside, and hidden ones, are left out.
+    /// The files in a folder and its subfolders, folders first, each sorted by name. Hidden
+    /// entries, and names starting with a dot, are left out.
     /// </summary>
     public static IReadOnlyList<FileNode> Scan(string folder)
     {
@@ -68,21 +68,19 @@ public sealed partial class FileNode : ObservableObject
                 continue;
 
             if (entry is DirectoryInfo)
-            {
-                List<FileNode> children = ScanFolder(entry.FullName, ref budget);
-                if (children.Count > 0)
-                    folders.Add(new FileNode(entry.FullName, true, children));
-            }
-            else if (IsScript(entry.Name))
-            {
+                folders.Add(new FileNode(entry.FullName, true, ScanFolder(entry.FullName, ref budget)));
+            else
                 files.Add(new FileNode(entry.FullName, false, []));
-            }
         }
 
         return [.. folders, .. files];
     }
 
-    public static bool IsScript(string path) => path.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase);
+    /// <summary>True for a Smolt script, which the panel marks in the accent colour.</summary>
+    public bool IsScript => !IsFolder && FullPath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The folder new files go in when this entry is chosen: itself, or the folder it is in.</summary>
+    public string Folder => IsFolder ? FullPath : Path.GetDirectoryName(FullPath)!;
 
     /// <summary>Finds the node for a path, or null.</summary>
     public static FileNode? Find(IEnumerable<FileNode> nodes, string path)

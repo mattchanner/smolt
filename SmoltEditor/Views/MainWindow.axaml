@@ -268,20 +268,38 @@
             Background="{StaticResource ChromeBrush}">
       <DockPanel Grid.Row="0" x:Name="FilesPanel">
         <Border DockPanel.Dock="Top" Classes="panelHeader">
-          <Grid ColumnDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="*,Auto">
             <TextBlock Grid.Column="0" Classes="panelTitle" Text="Files" />
-            <TextBlock Grid.Column="1" Classes="panelTitle folderName" Text="{Binding FolderName}"
-                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FolderPath}" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="4,0,8,0">
+            <!-- New entries go in the selected folder, or the folder of the selected file. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="4,0,8,0">
+              <Button Classes="tool small" Command="{Binding NewFileCommand}" CommandParameter="{Binding #FileTree.SelectedItem}"
+                      IsVisible="{Binding HasFolder}" ToolTip.Tip="New file (Ctrl+N in this panel)">
+                <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6" /></Viewbox>
+              </Button>
+              <Button Classes="tool small" Command="{Binding NewFolderCommand}" CommandParameter="{Binding #FileTree.SelectedItem}"
+                      IsVisible="{Binding HasFolder}" ToolTip.Tip="New folder (Ctrl+Shift+N in this panel)">
+                <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z M12 10v6 M9 13h6" /></Viewbox>
+              </Button>
+              <Button Classes="tool small" Command="{Binding RevealCurrentFileCommand}" IsVisible="{Binding HasFolder}"
+                      ToolTip.Tip="Find the open script in the list">
+                <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M12 1v2 M12 21v2 M1 12h2 M21 12h2" /></Viewbox>
+              </Button>
               <Button Classes="tool small" Command="{Binding OpenFolderCommand}" ToolTip.Tip="Open a folder">
                 <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" /></Viewbox>
               </Button>
-              <Button Classes="tool small" Command="{Binding CloseFolderCommand}" IsVisible="{Binding HasFolder}"
-                      ToolTip.Tip="Close the folder">
-                <Viewbox Classes="icon"><Path Classes="glyph" Data="M18 6L6 18 M6 6l12 12" /></Viewbox>
-              </Button>
             </StackPanel>
           </Grid>
+        </Border>
+        <!-- Where the list starts: up to the folder above, then the folder's name. -->
+        <Border DockPanel.Dock="Top" Classes="folderBar" IsVisible="{Binding HasFolder}">
+          <DockPanel>
+            <Button DockPanel.Dock="Left" Classes="tool small" Command="{Binding FolderUpCommand}"
+                    ToolTip.Tip="Show the folder above (Alt+Up in this panel)">
+              <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 9L9 4L4 9 M20 20h-7a4 4 0 0 1-4-4V4" /></Viewbox>
+            </Button>
+            <TextBlock Classes="folderName" Text="{Binding FolderName}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding FolderPath}" />
+          </DockPanel>
         </Border>
         <Panel>
           <TreeView x:Name="FileTree" Classes="outline files" ItemsSource="{Binding Files}"
@@ -292,7 +310,7 @@
                   <Viewbox Classes="fileIcon" IsVisible="{Binding IsFolder}">
                     <Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
                   </Viewbox>
-                  <Viewbox Classes="fileIcon script" IsVisible="{Binding !IsFolder}">
+                  <Viewbox Classes="fileIcon" Classes.script="{Binding IsScript}" IsVisible="{Binding !IsFolder}">
                     <Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6" />
                   </Viewbox>
                   <TextBlock Classes="fileName" Text="{Binding Name}" />

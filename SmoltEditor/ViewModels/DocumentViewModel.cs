@@ -27,8 +27,16 @@ public partial class DocumentViewModel : ObservableObject
     public int Version { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FileName))]
+    [NotifyPropertyChangedFor(nameof(FileName), nameof(IsScript))]
     private string? filePath;
+
+    /// <summary>
+    /// True for a Smolt script: a .smolt (or older .lox) file, or one not saved yet. Any other file
+    /// is plain text: no highlighting, analysis, breakpoints or Run.
+    /// </summary>
+    public bool IsScript => FilePath == null
+                            || FilePath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase)
+                            || FilePath.EndsWith(".lox", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when there are unsaved changes; the tab shows a dot.</summary>
     [ObservableProperty]
@@ -54,7 +62,7 @@ public partial class DocumentViewModel : ObservableObject
     /// <summary>Adds a breakpoint on a line, or removes the one that is there.</summary>
     public void ToggleBreakpoint(int line)
     {
-        if (line < 1 || line > Document.LineCount)
+        if (line < 1 || line > Document.LineCount || !IsScript)
             return;
 
         breakpoints.RemoveAll(a => a.IsDeleted);
@@ -90,6 +98,14 @@ public partial class DocumentViewModel : ObservableObject
     {
         FilePath = path;
         IsDirty = false;
+        IsMissingOnDisk = false;
+        DiskWriteTimeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+    }
+
+    /// <summary>Follows the file to a new path after it was renamed or moved, keeping any unsaved changes.</summary>
+    public void MovedTo(string path)
+    {
+        FilePath = path;
         IsMissingOnDisk = false;
         DiskWriteTimeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
     }
