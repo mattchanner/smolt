@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="HTML" extensions=".html;.htm" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Basic HTML: tags, attributes and their values, entities and comments, with simple
+       JavaScript in <script> and CSS in <style>. Colours are those of Smolt Dark;
+       ThemedHighlighting recolours them for the chosen theme. -->
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="Tag" foreground="#B39DF5" />
+  <Color name="Attribute" foreground="#7FD1C0" />
+  <Color name="Value" foreground="#E3C281" />
+  <Color name="Entity" foreground="#F4A38C" />
+  <Color name="Doctype" foreground="#6F7F94" />
+  <Color name="Keyword" foreground="#8DB4FF" />
+  <Color name="Number" foreground="#F4A38C" />
+  <Color name="Literal" foreground="#F4A38C" />
+  <Color name="Selector" foreground="#B39DF5" />
+  <Color name="Property" foreground="#7FD1C0" />
+
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" multiline="true">
+      <Begin>&lt;!--</Begin>
+      <End>--&gt;</End>
+    </Span>
+    <Span color="Doctype" multiline="true">
+      <Begin>&lt;!</Begin>
+      <End>&gt;</End>
+    </Span>
+
+    <!-- The opening tag's attributes, then the script or style up to its closing tag. -->
+    <Span ruleSet="ScriptTag" multiline="true">
+      <Begin color="Tag">&lt;script\b</Begin>
+      <End color="Tag">&lt;/script\s*&gt;</End>
+    </Span>
+    <Span ruleSet="StyleTag" multiline="true">
+      <Begin color="Tag">&lt;style\b</Begin>
+      <End color="Tag">&lt;/style\s*&gt;</End>
+    </Span>
+
+    <Span ruleSet="Tag" multiline="true">
+      <Begin color="Tag">&lt;/?[A-Za-z][A-Za-z0-9:-]*</Begin>
+      <End color="Tag">/?&gt;</End>
+    </Span>
+    <Rule color="Entity">&amp;(\#[0-9]+|\#x[0-9a-f]+|[a-z][a-z0-9]*);</Rule>
+  </RuleSet>
+
+  <RuleSet name="Tag" ignoreCase="true">
+    <Span color="Value" multiline="true" begin="&quot;" end="&quot;" />
+    <Span color="Value" multiline="true" begin="'" end="'" />
+    <Rule color="Attribute">[A-Za-z_:@][A-Za-z0-9_:.@-]*</Rule>
+  </RuleSet>
+
+  <RuleSet name="ScriptTag" ignoreCase="true">
+    <Import ruleSet="Tag" />
+    <Span ruleSet="Script" multiline="true">
+      <Begin color="Tag">&gt;</Begin>
+      <End>(?=&lt;/script\s*&gt;)</End>
+    </Span>
+  </RuleSet>
+
+  <RuleSet name="StyleTag" ignoreCase="true">
+    <Import ruleSet="Tag" />
+    <Span ruleSet="Style" multiline="true">
+      <Begin color="Tag">&gt;</Begin>
+      <End>(?=&lt;/style\s*&gt;)</End>
+    </Span>
+  </RuleSet>
+
+  <RuleSet name="Script" ignoreCase="false">
+    <Span color="Comment" begin="//" />
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="Value" begin="&quot;" end="&quot;|$">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="Value" begin="'" end="'|$">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="Value" multiline="true" begin="`" end="`">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Keywords color="Keyword">
+      <Word>async</Word><Word>await</Word><Word>break</Word><Word>case</Word><Word>catch</Word>
+      <Word>class</Word><Word>const</Word><Word>continue</Word><Word>default</Word><Word>delete</Word>
+      <Word>do</Word><Word>else</Word><Word>export</Word><Word>extends</Word><Word>finally</Word>
+      <Word>for</Word><Word>function</Word><Word>if</Word><Word>import</Word><Word>in</Word>
+      <Word>instanceof</Word><Word>let</Word><Word>new</Word><Word>of</Word><Word>return</Word>
+      <Word>switch</Word><Word>this</Word><Word>throw</Word><Word>try</Word><Word>typeof</Word>
+      <Word>var</Word><Word>while</Word><Word>yield</Word>
+    </Keywords>
+    <Keywords color="Literal">
+      <Word>true</Word><Word>false</Word><Word>null</Word><Word>undefined</Word><Word>NaN</Word>
+    </Keywords>
+    <Rule color="Number">\b(0x[0-9a-fA-F]+|\d+(\.\d+)?([eE][+-]?\d+)?)\b</Rule>
+  </RuleSet>
+
+  <RuleSet name="Style" ignoreCase="true">
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span ruleSet="Declarations" multiline="true" begin="\{" end="\}" />
+    <Rule color="Selector">[.#]?[A-Za-z_][A-Za-z0-9_-]*</Rule>
+  </RuleSet>
+
+  <RuleSet name="Declarations" ignoreCase="true">
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="Value" begin="&quot;" end="&quot;|$" />
+    <Span color="Value" begin="'" end="'|$" />
+    <Rule color="Property">[A-Za-z-]+(?=\s*:)</Rule>
+    <Rule color="Number">\#[0-9a-f]{3,8}\b|-?\b\d+(\.\d+)?(px|em|rem|%|vh|vw|s|ms|deg|fr)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>
