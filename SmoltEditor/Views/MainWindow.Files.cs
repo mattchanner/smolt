@@ -10,7 +10,65 @@ namespace SmoltEditor.Views;
 // The Files panel's keys, context menu and scrolling.
 public partial class MainWindow
 {
-    private FileNode? SelectedFileNode => FileTree.SelectedItem as FileNode;
+    private FileNode? SelectedFileNode => FileTree.SelectedItem is FileNode { IsPlaceholder: false } node ? node : null;
+
+    // The rows whose children are already watched, and how each row is tied to its node.
+    private readonly HashSet<ItemsControl> watchedRows = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TreeViewItem, Action> rowUnbinders = new();
+
+    /// <summary>
+    /// Keeps each row's open or closed state and its <see cref="FileNode.IsExpanded"/> the same,
+    /// both ways: the node changes when the user opens a folder, and the row when the view model
+    /// opens one (to reveal a file, or to keep folders open after a rescan).
+    /// </summary>
+    private void SyncFolderRows(ItemsControl parent)
+    {
+        if (!watchedRows.Add(parent))
+            return;
+
+        parent.ContainerPrepared += (_, e) =>
+        {
+            if (e.Container is TreeViewItem row && parent.ItemFromContainer(row) is FileNode node)
+                BindRow(row, node);
+        };
+        parent.ContainerClearing += (_, e) =>
+        {
+            if (e.Container is TreeViewItem row && rowUnbinders.TryGetValue(row, out Action? unbind))
+                unbind();
+        };
+    }
+
+    private void BindRow(TreeViewItem row, FileNode node)
+    {
+        if (rowUnbinders.TryGetValue(row, out Action? previous))
+            previous();
+
+        row.SetCurrentValue(TreeViewItem.IsExpandedProperty, node.IsExpanded);
+
+        void FromNode(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(FileNode.IsExpanded) && row.IsExpanded != node.IsExpanded)
+                row.SetCurrentValue(TreeViewItem.IsExpandedProperty, node.IsExpanded);
+        }
+
+        void FromRow(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == TreeViewItem.IsExpandedProperty)
+                node.IsExpanded = row.IsExpanded;
+        }
+
+        node.PropertyChanged += FromNode;
+        row.PropertyChanged += FromRow;
+        rowUnbinders.AddOrUpdate(row, () =>
+        {
+            node.PropertyChanged -= FromNode;
+            row.PropertyChanged -= FromRow;
+            rowUnbinders.Remove(row);
+        });
+
+        // A folder's own rows appear when it opens.
+        SyncFolderRows(row);
+    }
 
     /// <summary>
     /// Keys while the list has the focus: Enter opens, F2 renames, Delete deletes, Ctrl+N and
@@ -46,6 +104,8 @@ public partial class MainWindow
 
         // On an entry the menu is about that entry; in the empty space below, about the folder itself.
         FileNode? node = (e.Source as Control)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext as FileNode;
+        if (node is { IsPlaceholder: true })
+            node = null;
         if (node != null)
             FileTree.SetCurrentValue(TreeView.SelectedItemProperty, node);
 
