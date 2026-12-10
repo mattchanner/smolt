@@ -351,11 +351,22 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitTry(TryStmt tryStmt)
     {
         Resolve(tryStmt.Body);
+        ResolveCatch(tryStmt);
+        if (tryStmt.FinallyBody != null)
+            Resolve(tryStmt.FinallyBody);
+
+        return null;
+    }
+
+    private void ResolveCatch(TryStmt tryStmt)
+    {
+        if (tryStmt.CatchBody == null)
+            return;
 
         if (tryStmt.CatchName is not { } name)
         {
             Resolve(tryStmt.CatchBody);
-            return null;
+            return;
         }
 
         // Matches the one-slot environment holding the error, created by the interpreter.
@@ -365,7 +376,6 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})");
         Resolve(tryStmt.CatchBody);
         EndScope();
-        return null;
     }
 
     public object? VisitMatch(MatchStmt match)

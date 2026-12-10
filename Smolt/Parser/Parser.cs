@@ -433,16 +433,25 @@ public class Parser
         Token keyword = Previous();
         BlockStmt body = BlockStatement("try");
 
-        Token catchKeyword = Consume(TokenType.CATCH, "Expect 'catch' after the try block.");
-        Token? name = null;
-        if (Match(TokenType.LEFT_PAREN))
+        if (!Check(TokenType.CATCH) && !Check(TokenType.FINALLY))
+            throw Error(Peek(), "Expect 'catch' or 'finally' after the try block.");
+
+        Token? catchKeyword = null, name = null;
+        BlockStmt? catchBody = null;
+        if (Match(TokenType.CATCH))
         {
-            name = Consume(TokenType.IDENTIFIER, "Expect a name for the error.");
-            ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the error's name.", beforeBody: true);
+            catchKeyword = Previous();
+            if (Match(TokenType.LEFT_PAREN))
+            {
+                name = Consume(TokenType.IDENTIFIER, "Expect a name for the error.");
+                ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the error's name.", beforeBody: true);
+            }
+
+            catchBody = BlockStatement("catch");
         }
 
-        BlockStmt catchBody = BlockStatement("catch");
-        return new TryStmt(keyword, body, catchKeyword, name, catchBody);
+        BlockStmt? finallyBody = Match(TokenType.FINALLY) ? BlockStatement("finally") : null;
+        return new TryStmt(keyword, body, catchKeyword, name, catchBody, finallyBody);
     }
 
     private BlockStmt BlockStatement(string after)

@@ -574,11 +574,42 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitTry(TryStmt tryStmt)
     {
+        if (tryStmt.FinallyBody == null)
+            return TryCatch(tryStmt);
+
+        Completion completion;
+        try
+        {
+            completion = TryCatch(tryStmt);
+        }
+        catch (RuntimeError) when (!cancellation.IsCancellationRequested)
+        {
+            // The error goes on after the finally block, unless that returns, breaks or continues.
+            Completion instead = Execute(tryStmt.FinallyBody);
+            if (instead != Completion.Normal)
+                return instead;
+
+            throw;
+        }
+
+        // A return's value waits in a field, which calls made by the finally block would overwrite.
+        SmoltObject returning = returnValue;
+        Completion final = Execute(tryStmt.FinallyBody);
+        if (final != Completion.Normal)
+            return final;
+
+        returnValue = returning;
+        return completion;
+    }
+
+    /// <summary>The try block, and the catch block if it fails and there is one.</summary>
+    private Completion TryCatch(TryStmt tryStmt)
+    {
         try
         {
             return Execute(tryStmt.Body);
         }
-        catch (RuntimeError error) when (!cancellation.IsCancellationRequested)
+        catch (RuntimeError error) when (tryStmt.CatchBody != null && !cancellation.IsCancellationRequested)
         {
             // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
             SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
