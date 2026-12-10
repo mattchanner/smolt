@@ -23,7 +23,8 @@ namespace Smolt.Parser;
 /// exponent   → postfix ( "^" unary )?            // right-associative
 /// postfix    → call ( "++" | "--" )?
 /// call       → primary ( "(" arguments? ")" | "." IDENTIFIER )*
-/// primary    → … | arrow | "lambda" "(" parameters? ")" block | interpolated string
+/// primary    → … | arrow | "lambda" "(" parameters? ")" block | interpolated string | match
+/// match      → "match" "(" expression ")" "{" ( pattern ( "if" expression )? "=&gt;" expression ( "," | newline ) )* "}"
 /// arrow      → ( "(" parameters? ")" | IDENTIFIER ) "=>" ( block | expression )
 /// parameters → parameter ( "," parameter )*      parameter → IDENTIFIER ( "=" expression )?
 /// pattern    → "_" | literal | "-" NUMBER | "[" patterns? "]" | IDENTIFIER IDENTIFIER | IDENTIFIER
@@ -483,6 +484,61 @@ public class Parser
 
         CloseBrace(open, "match");
         return new MatchStmt(keyword, subject, arms) { Span = SpanFrom(keyword) };
+    }
+
+    /// <summary>
+    /// "match (value) { pattern (if guard)? => value ... }", after the 'match', where a value is
+    /// expected. Each arm ends at a ',' or the end of its line.
+    /// </summary>
+    private Expr MatchExpression()
+    {
+        Token keyword = Previous();
+        Consume(TokenType.LEFT_PAREN, "Expect '(' after 'match'.");
+        Expr subject = Nested(Expression);
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the value to match.", beforeBody: true);
+        Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before the match arms.");
+
+        List<MatchArm> arms = [];
+
+        // Arms end at line breaks, as statements do, even when the match is inside brackets.
+        int outer = nesting;
+        nesting = 0;
+        try
+        {
+            while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+            {
+                int start = current;
+                try
+                {
+                    Token first = Peek();
+                    Pattern pattern = Pattern();
+                    Expr? guard = Match(TokenType.IF) ? Expression() : null;
+                    Consume(TokenType.ARROW, "Expect '=>' after the pattern.");
+                    Expr value = Expression();
+                    arms.Add(new MatchArm(pattern, guard, null, value) { Span = SpanFrom(first) });
+
+                    if (!Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !OnNewLine())
+                        throw Error(Peek(), "Expect ',' or a new line after the match arm.");
+                }
+                catch (ParseError)
+                {
+                    Synchronize();
+                }
+
+                if (current == start)
+                    Advance();
+            }
+        }
+        finally
+        {
+            nesting = outer;
+        }
+
+        CloseBrace(open, "match");
+        if (arms.Count == 0)
+            Error(keyword, "A match used as a value needs at least one arm.");
+
+        return new MatchExpr(keyword, subject, arms) { Span = SpanFrom(keyword) };
     }
 
     /// <summary>A pattern, as in a match arm, a for-in loop or "let [a, b] = ...".</summary>
@@ -1007,6 +1063,9 @@ public class Parser
 
         if (Match(TokenType.LAMBDA))
             return Lambda();
+
+        if (Match(TokenType.MATCH))
+            return MatchExpression();
 
         if (Match(TokenType.LEFT_SQUARE))
             return List();
