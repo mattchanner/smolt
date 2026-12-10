@@ -32,39 +32,9 @@ public static class Program
         return 0;
     }
 
-    /// <summary>
-    /// Reads input until an empty line, then runs it. Globals persist between
-    /// entries and errors don't end the session; end of input does.
-    /// </summary>
     private static int RunPrompt()
     {
-        SmoltLang smolt = new();
-        bool endOfInput = false;
-
-        while (!endOfInput)
-        {
-            Console.Write("> ");
-
-            StringBuilder buffer = new();
-            while (true)
-            {
-                string? line = Console.ReadLine();
-
-                if (line == null)
-                {
-                    endOfInput = true;
-                    break;
-                }
-
-                if (line.Length == 0) break;
-
-                buffer.AppendLine(line);
-            }
-
-            if (buffer.Length > 0)
-                smolt.Run(buffer.ToString());
-        }
-
+        Repl.Run(new SmoltLang(), Console.In, Console.Out);
         return 0;
     }
 }
