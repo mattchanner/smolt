@@ -8,6 +8,9 @@ internal class LambdaFunction(LambdaExpression expression, Environment? closure,
 
     public int MinArity => expression.Defaults.TakeWhile(d => d == null).Count();
 
+    /// <summary>Its source, for help(): the parameters and documentation.</summary>
+    public LambdaExpression Expression => expression;
+
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         Environment env = new(closure, expression.SlotCount, expression.SlotNames);

@@ -12,6 +12,9 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
     public bool IsGetter => function.IsGetter;
 
+    /// <summary>Its declaration, for help(): the name, parameters and documentation.</summary>
+    public FunctionStmt Declaration => function;
+
     /// <summary>Returns a copy of the method with 'self' bound, in its own one-slot scope.</summary>
     public SmoltFunction Bind(SmoltInstance instance) => Bind(new SmoltObject(instance));
 

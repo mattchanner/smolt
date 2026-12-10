@@ -358,6 +358,19 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `Json` | `parse(text)` makes maps, lists and `nil` from JSON, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
+| `help(x)`, `help()` | Print what `x` is and what it has, with documentation: a module's functions and values, a class's methods (inherited ones marked), an instance's fields, a function's parameters. With nothing, list the built-ins. |
+| `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
+
+The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
+
+```
+// Adds two numbers, the second 1 if not given.
+fun add(a, b = 1) { return a + b; }
+
+help(add)   // add(a, b = 1)
+            //     Adds two numbers, the second 1 if not given.
+dir(Http)   // ["delete", "get", "patch", "post", "put", "request"]
+```
 
 ### Calling web APIs
 
