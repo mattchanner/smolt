@@ -11,12 +11,19 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
 
+  <!-- A small web server for the Http and OAuth tests to talk to. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Smolt\Smolt.csproj" />
+    <!-- Copied beside the tests for them to import; never loaded as a reference. -->
+    <ProjectReference Include="..\Smolt.Tests.Modules\Smolt.Tests.Modules.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

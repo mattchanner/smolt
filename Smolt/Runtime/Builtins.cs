@@ -1,3 +1,5 @@
+using Smolt.StandardLibrary;
+
 namespace Smolt.Runtime;
 
 /// <summary>A global defined by the interpreter rather than by the script.</summary>
@@ -7,7 +9,7 @@ public sealed record Builtin(string Name, string Signature, string Documentation
     /// <summary>For a global function from the standard library: its signatures and result.</summary>
     public NativeMethod? Function { get; init; }
 
-    /// <summary>For a module such as Random or File: its methods.</summary>
+    /// <summary>For a module such as Math, Random or File: its functions and values.</summary>
     public NativeType? Module { get; init; }
 
     public static Builtin For(NativeMethod function) =>
@@ -26,14 +28,10 @@ public sealed record Builtin(string Name, string Signature, string Documentation
 /// <summary>The globals every program starts with. Used by the interpreter and by tooling.</summary>
 public static class Builtins
 {
-    public static SmoltNativeInstance Math { get; } = new(typeof(System.Math), "Math");
-
     public static IReadOnlyList<Builtin> All { get; } =
     [
         new("clock", "clock()", "Returns the number of seconds since 1 January 1970 (UTC), with a fractional part.",
             new SmoltObject(new Clock())),
-        new("Math", "Math", "Maths functions and constants from .NET's System.Math, e.g. Math.sqrt(2) or Math.PI.",
-            new SmoltObject(Math)),
         Builtin.For(Library.Str),
         Builtin.For(Library.Num),
         Builtin.For(Library.Type),
@@ -41,8 +39,15 @@ public static class Builtins
         Builtin.For(Library.NewSet),
         Builtin.For(Library.NewMap),
         Builtin.For(Library.Range),
-        Builtin.For(Library.Random),
-        Builtin.For(Library.File)
+        Builtin.For(NativeModules.TypeOfModule(typeof(MathModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(RandomModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(FileModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(DirModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(PathModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule)))
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);

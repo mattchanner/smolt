@@ -51,6 +51,9 @@ public sealed class NativeMethod
 
     public ResultKind Returns { get; }
 
+    /// <summary>For a module function that returns a .NET object: that object's members, so the editor can complete them.</summary>
+    public Lazy<NativeType>? ReturnsObject { get; init; }
+
     /// <summary>The numbers of arguments the method accepts, in order.</summary>
     public IReadOnlyList<int> ArgumentCounts { get; }
 
@@ -87,17 +90,35 @@ public sealed class NativeMethod
     }
 }
 
-/// <summary>The methods of a built-in type (String, List, Set, Map) or module (Random, File).</summary>
+/// <summary>
+/// A value read by name from a module or .NET object, such as Math.PI or response.status.
+/// </summary>
+/// <param name="Signature">How the editor shows it: "PI = 3.14159…" for a constant, otherwise the name.</param>
+/// <param name="Get">Reads the value from the receiver (nil for a module).</param>
+/// <param name="Module">For a value that is itself a module, its members, so the editor can follow it.</param>
+public sealed record NativeProperty(
+    string Name, string Signature, string Documentation, ResultKind Returns, Func<Interpreter, SmoltObject, SmoltObject> Get)
+{
+    public NativeType? Module { get; init; }
+}
+
+/// <summary>
+/// The methods of a built-in type (String, List, Set, Map), of a module (Random, File, or one
+/// loaded from a .NET assembly) or of a .NET object a module returned, and its values.
+/// </summary>
 public sealed class NativeType
 {
     private readonly Dictionary<string, NativeMethod> byName;
+    private readonly Dictionary<string, NativeProperty> propertiesByName;
 
-    public NativeType(string name, string documentation, IEnumerable<NativeMethod> methods)
+    public NativeType(string name, string documentation, IEnumerable<NativeMethod> methods, IEnumerable<NativeProperty>? properties = null)
     {
         Name = name;
         Documentation = documentation;
         Methods = methods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        Properties = (properties ?? []).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
         byName = Methods.ToDictionary(m => m.Name);
+        propertiesByName = Properties.ToDictionary(p => p.Name);
     }
 
     /// <summary>As used in messages: "List", "String", "Random".</summary>
@@ -107,12 +128,25 @@ public sealed class NativeType
 
     public IReadOnlyList<NativeMethod> Methods { get; }
 
+    /// <summary>Values read by name, such as Math.PI.</summary>
+    public IReadOnlyList<NativeProperty> Properties { get; }
+
     public NativeMethod? Find(string name) => byName.GetValueOrDefault(name);
 
-    public SmoltObject Get(SmoltObject self, Token name) =>
-        Find(name.Lexeme) is { } method
-            ? new SmoltObject(method.Bind(self))
-            : throw new RuntimeError(name, $"{Name} does not contain a method named '{name.Lexeme}'.");
+    public NativeProperty? FindProperty(string name) => propertiesByName.GetValueOrDefault(name);
+
+    public SmoltObject Get(SmoltObject self, Token name, Interpreter? interpreter = null)
+    {
+        if (Find(name.Lexeme) is { } method)
+            return new SmoltObject(method.Bind(self));
+
+        if (FindProperty(name.Lexeme) is { } property && interpreter != null)
+            return property.Get(interpreter, self);
+
+        throw new RuntimeError(name, Properties.Count == 0
+            ? $"{Name} does not contain a method named '{name.Lexeme}'."
+            : $"{Name} has no '{name.Lexeme}'.");
+    }
 }
 
 /// <summary>Argument helpers for native methods. Errors have no token; the interpreter adds the call's.</summary>

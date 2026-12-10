@@ -339,6 +339,19 @@ public class ListExpr(Token token, List<Expr> items) : Expr
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitList(this);
 }
 
+/// <summary>One "key: value" of a map literal.</summary>
+/// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
+public sealed record MapEntry(Expr Key, Expr Value, Token? Name);
+
+/// <summary>{ key: value, ... }: a map with its entries in the order written.</summary>
+public class MapExpr(Token token, List<MapEntry> entries) : Expr
+{
+    public Token Token { get; } = token;
+    public List<MapEntry> Entries { get; } = entries;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitMap(this);
+}
+
 /// <summary>
 /// Stands in for an expression that is missing or couldn't be parsed, so the code around it
 /// can still be analysed. Only produced alongside a syntax error, so it is never run.

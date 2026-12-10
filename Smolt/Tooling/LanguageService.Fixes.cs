@@ -34,7 +34,7 @@ public sealed partial class LanguageService
         {
             Token token = tokens[i];
             if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
-                || symbols.SymbolAt(token) != null || Builtins.Find(token.Lexeme) != null)
+                || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || Builtins.Find(token.Lexeme) != null)
                 continue;
 
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,

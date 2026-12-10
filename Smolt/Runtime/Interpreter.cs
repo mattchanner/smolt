@@ -1,4 +1,5 @@
 using Smolt.Ast;
+using Smolt.Modules;
 using Smolt.Parser;
 
 namespace Smolt.Runtime;
@@ -9,7 +10,7 @@ namespace Smolt.Runtime;
 /// slots the <see cref="Resolver"/> assigned; globals are looked up by name once and
 /// then cached on the AST node.
 /// </summary>
-public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interpreter.Completion>
+public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interpreter.Completion>, IScriptContext
 {
     public enum Completion
     {
@@ -83,6 +84,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
+
+    /// <summary>Where print writes during a run.</summary>
+    public TextWriter Output => output;
+
+    /// <summary>The arguments given after the script's name on the command line, for Env.args.</summary>
+    public IReadOnlyList<string> Arguments { get; set; } = [];
+
+    /// <summary>Finds the files imports name.</summary>
+    public ModuleLocator Locator { get; set; } = ModuleLocator.FromEnvironment();
+
+    /// <summary>Set when the script is stopped.</summary>
+    public CancellationToken Cancellation => cancellation;
 
     public string ResolvePath(string path) =>
         BaseDirectory == null ? Path.GetFullPath(path) : Path.GetFullPath(path, BaseDirectory);
@@ -367,7 +380,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         string written = import.Path.Literal!.GetString();
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
-        string path = Path.GetFullPath(written, directory);
+        string path = Locator.Find(written, directory)
+            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -379,12 +393,24 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 throw new RuntimeError(import.Path, $"These files import each other: {string.Join(" imports ", cycle)}.");
             }
 
-            module = RunModule(import, path);
+            module = ModuleLocator.IsAssembly(path) ? LoadAssembly(import, path) : RunModule(import, path);
             modules[path] = module;
         }
 
         DefineVariable(import.Slot, import.Alias, new SmoltObject(module));
         return Completion.Normal;
+    }
+
+    private static SmoltModule LoadAssembly(ImportStmt import, string path)
+    {
+        try
+        {
+            return new SmoltModule(AssemblyModules.Load(path));
+        }
+        catch (ScriptError e)
+        {
+            throw new RuntimeError(import.Path, e.Message);
+        }
     }
 
     /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
@@ -979,12 +1005,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             SmoltType.Instance => obj.GetSmoltInstance().Get(getExpr.Name, this),
             SmoltType.Class => StaticMember(obj.GetClass(), getExpr.Name),
-            SmoltType.NativeInstance => obj.GetNativeInstance().Get(getExpr.Name),
+            SmoltType.Native => obj.AsNative()!.Get(obj, getExpr.Name, this),
             SmoltType.List => Library.List.Get(obj, getExpr.Name),
             SmoltType.Str => Library.String.Get(obj, getExpr.Name),
             SmoltType.Set => Library.Set.Get(obj, getExpr.Name),
             SmoltType.Map => Library.Map.Get(obj, getExpr.Name),
-            SmoltType.Module => obj.AsModule()!.Get(getExpr.Name),
+            SmoltType.Module => obj.AsModule()!.Get(getExpr.Name, this),
             _ => throw new RuntimeError(getExpr.Name, "Only instances have properties.")
         };
     }
@@ -1040,5 +1066,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             items.Add(Evaluate(expr));
 
         return new SmoltObject(items);
+    }
+
+    public SmoltObject VisitMap(MapExpr mapExpr)
+    {
+        SmoltMap map = new();
+        foreach (MapEntry entry in mapExpr.Entries)
+            map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+
+        return new SmoltObject(map);
     }
 }
