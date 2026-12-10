@@ -188,6 +188,46 @@ public partial class MainWindowViewModel
             : null;
     }
 
+    /// <summary>
+    /// While paused, the value of the variable (or "variable.field") at a position in the
+    /// selected document, as the selected stack frame sees it. Null when not paused, when the
+    /// name isn't a variable, or when the code there isn't running in that frame, so a local of
+    /// a function that hasn't been called shows no stale value.
+    /// </summary>
+    public VariableNode? DebugValueAt(int line, int column)
+    {
+        if (!IsPaused || SelectedFrame is not { Frame: var frame } || SelectedDocument == null
+            || DocumentOf(frame.File) != SelectedDocument)
+            return null;
+
+        if (CurrentLanguage()?.ValueReferenceAt(line, column) is not { } reference)
+            return null;
+
+        VariableNode? node;
+        if (reference.IsGlobal)
+        {
+            // The globals are those of the file the script paused in.
+            StackFrameInfo innermost = CallStack[0].Frame;
+            if (DocumentOf(innermost.File) != SelectedDocument)
+                return null;
+            node = pausedGlobals.FirstOrDefault(v => v.Name == reference.Path[0]);
+        }
+        else
+        {
+            bool inFrame = reference.Function?.Span is { } span
+                ? span.StartLine <= frame.Line && frame.Line <= span.EndLine
+                : frame.IsFile;
+            if (!inFrame)
+                return null;
+            node = frame.Locals.FirstOrDefault(v => v.Name == reference.Path[0]);
+        }
+
+        for (int i = 1; node != null && i < reference.Path.Count; i++)
+            node = node.Children.FirstOrDefault(c => c.Name == reference.Path[i]);
+
+        return node == null ? null : node with { Name = reference.Text };
+    }
+
     private DocumentViewModel? DocumentOf(string? file) => file == null
         ? runDocument
         : Documents.FirstOrDefault(d => string.Equals(d.FilePath, file, StringComparison.OrdinalIgnoreCase));
