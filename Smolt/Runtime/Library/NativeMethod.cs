@@ -51,6 +51,9 @@ public sealed class NativeMethod
 
     public ResultKind Returns { get; }
 
+    /// <summary>For a module function that returns a .NET object: that object's members, so the editor can complete them.</summary>
+    public Lazy<NativeType>? ReturnsObject { get; init; }
+
     /// <summary>The numbers of arguments the method accepts, in order.</summary>
     public IReadOnlyList<int> ArgumentCounts { get; }
 

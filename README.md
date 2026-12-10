@@ -356,6 +356,25 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
 
+### Calling web APIs
+
+`Http` has `get`, `post`, `put`, `patch` and `delete`, each taking a URL and, optionally, a map of options, and `request(method, url, options)` for any other method.
+
+```js
+let options = Map()
+options["query"] = Map([["status", "open"]])                  // added to the URL
+options["headers"] = Map([["Accept", "application/json"]])
+options["token"] = Env.get("API_TOKEN")                       // sent as "Authorization: Bearer ..."
+let response = Http.get("https://api.example.com/tickets", options)
+if (response.ok) {
+  for (ticket in response.json()) print ticket["title"]
+} else {
+  print "Failed with ${response.status}: ${response.text}"
+}
+```
+
+The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
+
 ### Errors
 
 Mistakes are reported with a line number, and the parser keeps going after one, so a single run lists every syntax error in the script. Runtime errors such as calling a function with the wrong number of arguments, adding a number to `nil` or indexing past the end of a list stop the script with a message saying what went wrong and where.
