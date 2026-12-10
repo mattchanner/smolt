@@ -17,6 +17,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Tests.Modules", "Smol
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Cli", "Smolt.Cli\Smolt.Cli.csproj", "{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{5D20AA90-6969-D8BD-9DCD-8634F4692FDA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "host", "host", "{9FF18EFB-9143-5D85-F76B-8623E0F10C92}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PricingHost", "samples\host\PricingHost.csproj", "{302C7FC0-3529-4213-9E98-9D0F43B18C67}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -111,9 +117,25 @@ Global
 		{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}.Release|x64.Build.0 = Release|Any CPU
 		{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}.Release|x86.ActiveCfg = Release|Any CPU
 		{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}.Release|x86.Build.0 = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|x64.Build.0 = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Debug|x86.Build.0 = Debug|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|Any CPU.Build.0 = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x64.ActiveCfg = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x64.Build.0 = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x86.ActiveCfg = Release|Any CPU
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{9FF18EFB-9143-5D85-F76B-8623E0F10C92} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
+		{302C7FC0-3529-4213-9E98-9D0F43B18C67} = {9FF18EFB-9143-5D85-F76B-8623E0F10C92}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4CB8AD42-296D-4F73-9CCE-743B42E87544}
