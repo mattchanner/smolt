@@ -18,6 +18,14 @@ public partial class MainWindow
         Patterns = ["*.json", "*.tmTheme"]
     };
 
+    /// <summary>
+    /// The rules that colour the selected file: Smolt for scripts (saved or not), Markdown or
+    /// HTML by extension, and none for other files, which are shown as plain text.
+    /// </summary>
+    internal ThemedHighlighting? SelectedHighlighting() => ViewModel.SelectedIsScript
+        ? ThemedHighlighting.Smolt
+        : ThemedHighlighting.ForExtension(Path.GetExtension(ViewModel.SelectedDocument?.FilePath));
+
     /// <summary>Colours the window and the script from the view model's theme, and sets the code font.</summary>
     private void ApplyTheme()
     {
@@ -28,7 +36,7 @@ public partial class MainWindow
             ThemeApplier.ApplyCodeFont(app, ViewModel.CodeFontFamily);
         }
 
-        Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.For(palette) : null;
+        Editor.SyntaxHighlighting = SelectedHighlighting()?.For(palette);
         TextView view = Editor.TextArea.TextView;
         view.CurrentLineBackground = new SolidColorBrush(palette.CurrentLine);
         Editor.TextArea.SelectionBrush = new SolidColorBrush(palette.Selection);
