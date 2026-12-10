@@ -41,7 +41,8 @@ public static class Builtins
         Builtin.For(Library.Range),
         Builtin.For(NativeModules.TypeOfModule(typeof(MathModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(RandomModule))),
-        Builtin.For(NativeModules.TypeOfModule(typeof(FileModule)))
+        Builtin.For(NativeModules.TypeOfModule(typeof(FileModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule)))
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
