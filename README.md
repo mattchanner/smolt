@@ -412,6 +412,8 @@ A script runs on a thread of its own, so a host on ASP.NET or a UI thread can wa
 smolt.SetGlobal("lookup", async (string sku) => await catalogue.FindAsync(sku));
 ```
 
+A host that lets its users write scripts can offer them the editor's help too, since the tooling is in the library. `smolt.LanguageServiceFor(source)` gives completion, hover, signature help, the Modules panel and Problems that know the host's globals and modules, and leave out the built-ins it withheld, so `discount` isn't reported as undeclared and `File` is.
+
 ### Lists, sets and maps
 
 ```js

@@ -10,9 +10,13 @@ namespace Smolt.Tooling;
 /// </summary>
 /// <param name="readFile">Reads a file by full path; null when it can't be read. Reads from disk by default.</param>
 /// <param name="locator">Finds the files imports name; by default as scripts do when they run.</param>
-public sealed class ImportedFiles(Func<string, string?>? readFile = null, ModuleLocator? locator = null)
+/// <param name="natives">The built-ins the files can use; the standard ones by default.</param>
+public sealed class ImportedFiles(Func<string, string?>? readFile = null, ModuleLocator? locator = null, IReadOnlyList<Builtin>? natives = null)
 {
     private readonly Func<string, string?> read = readFile ?? ReadFromDisk;
+
+    /// <summary>The built-ins the files can use, such as those a host adds; the standard ones by default.</summary>
+    public IReadOnlyList<Builtin> Natives { get; } = natives ?? Builtins.All;
 
     public ModuleLocator Locator { get; } = locator ?? ModuleLocator.FromEnvironment();
 
@@ -50,7 +54,7 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
             if (analysed.TryGetValue(path, out var entry) && entry.Text == text)
                 return entry.Service;
 
-            LanguageService service = new(text, SmoltLang.Analyze(text, path), path, this);
+            LanguageService service = new(text, SmoltLang.Analyze(text, path), path, this, Natives);
             analysed[path] = (text, service);
             return service;
         }

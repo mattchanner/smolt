@@ -150,7 +150,7 @@ public sealed partial class LanguageService
             return method.Signatures.Select(s => ParseSignature(s, method.Documentation)).ToList();
 
         if (callee is VariableExpr variable && SymbolFor(variable.Name) == null
-            && Builtins.Find(variable.Name.Lexeme) is { } builtin && builtin.Signature.Contains('('))
+            && FindBuiltin(variable.Name.Lexeme) is { } builtin && builtin.Signature.Contains('('))
             return [ParseSignature(builtin.Signature, builtin.Documentation)];
 
         return [];
@@ -233,7 +233,7 @@ public sealed partial class LanguageService
         Symbol? symbol = SymbolAtPosition(line, column);
         if (symbol == null)
         {
-            return RenameResult.Failed(Builtins.Find(token.Lexeme) != null
+            return RenameResult.Failed(FindBuiltin(token.Lexeme) != null
                 ? $"'{token.Lexeme}' is built-in, so it can't be renamed."
                 : $"'{token.Lexeme}' isn't declared anywhere this editor can see.");
         }
