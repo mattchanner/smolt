@@ -132,6 +132,19 @@ public class Parser
 
     private Stmt? Declaration()
     {
+        Token start = Peek();
+        Stmt? stmt = DeclarationAt();
+        if (stmt is { Line: 0 })
+        {
+            stmt.Line = start.Line;
+            stmt.File = start.File;
+        }
+
+        return stmt;
+    }
+
+    private Stmt? DeclarationAt()
+    {
         try
         {
             if (Match(TokenType.CLASS)) return ClassDeclaration();
@@ -346,7 +359,21 @@ public class Parser
         return new LetPatternStmt(keyword, pattern, initializer);
     }
 
+    /// <summary>A statement, with the line it starts on recorded for the debugger.</summary>
     private Stmt Statement()
+    {
+        Token start = Peek();
+        Stmt stmt = StatementAt();
+        if (stmt.Line == 0)
+        {
+            stmt.Line = start.Line;
+            stmt.File = start.File;
+        }
+
+        return stmt;
+    }
+
+    private Stmt StatementAt()
     {
         if (Match(TokenType.FOR)) return ForStatement();
         if (Match(TokenType.IF)) return IfStatement();
@@ -1079,8 +1106,9 @@ public class Parser
         }
         else
         {
+            Token valueStart = Peek();
             Expr value = Expression();
-            body = [new ReturnStmt(arrow, value)];
+            body = [new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }];
         }
 
         return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start) };

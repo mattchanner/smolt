@@ -17,7 +17,7 @@ namespace SmoltEditor.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     public const int MaxOutputLines = 5000;
-    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2;
+    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2, CallStackPanel = 3;
     public const int MaxRecentFiles = 10;
     public const double DefaultFontSize = EditorSettings.DefaultFontSize, MinFontSize = 8, MaxFontSize = 40;
     private static readonly TimeSpan AnalysisDelay = TimeSpan.FromMilliseconds(300);
@@ -180,7 +180,7 @@ public partial class MainWindowViewModel : ObservableObject
     private IReadOnlyList<Diagnostic> editorDiagnostics = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand), nameof(PauseCommand))]
     private bool isRunning;
 
     [ObservableProperty]
@@ -212,7 +212,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string caretSymbol = "";
 
-    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/> or <see cref="ReferencesPanel"/>.</summary>
+    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/>, <see cref="ReferencesPanel"/> or <see cref="CallStackPanel"/>.</summary>
     [ObservableProperty]
     private int selectedPanel;
 
@@ -249,6 +249,8 @@ public partial class MainWindowViewModel : ObservableObject
                 OnPropertyChanged(nameof(WindowTitle));
         };
 
+        WatchBreakpoints(document);
+
         Documents.Add(document);
         SelectedDocument = document;
     }
@@ -259,6 +261,7 @@ public partial class MainWindowViewModel : ObservableObject
         Outline = [];
         CurrentOutlineEntry = null;
         UpdateProblems();
+        UpdateDebugLine();
         _ = AnalyzeAsync();
     }
 
@@ -690,7 +693,8 @@ public partial class MainWindowViewModel : ObservableObject
         ScriptInput input = new(() => Dispatcher.UIThread.InvokeAsync(RequestInput), token);
         SmoltLang smolt = new(runOutput, runErrors, input)
         {
-            BaseDirectory = document.FilePath is { } path ? Path.GetDirectoryName(path) : null
+            BaseDirectory = document.FilePath is { } path ? Path.GetDirectoryName(path) : null,
+            Debugger = StartDebugging(document, token)
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
         Exception? crash = null;
@@ -713,6 +717,7 @@ public partial class MainWindowViewModel : ObservableObject
         stopwatch.Stop();
         outputTimer.Stop();
         EndInput(null);
+        EndDebugging();
         DrainOutput(final: true);
         IsRunning = false;
 
@@ -759,6 +764,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         runCancellation?.Cancel();
         EndInput(null);
+        Resume(Smolt.Runtime.DebugAction.Stop);
     }
 
     /// <summary>Called on the UI thread when the script calls input(): shows the input box and waits.</summary>

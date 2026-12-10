@@ -55,6 +55,13 @@ public sealed class SmoltLang
         this.input = input;
     }
 
+    /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
+    public Debugger? Debugger
+    {
+        get => interpreter.Debugger;
+        set => interpreter.Debugger = value;
+    }
+
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
     public string? BaseDirectory { get; set; }
 
@@ -123,15 +130,7 @@ public sealed class SmoltLang
     /// </summary>
     public IReadOnlyList<VariableNode> InspectGlobals()
     {
-        List<(string, SmoltObject)> variables = [];
-        foreach (string name in interpreter.Globals.Names)
-        {
-            interpreter.Globals.TryGet(name, out SmoltObject value);
-            if (!Builtins.IsBuiltin(name, value) && !value.IsCallable)
-                variables.Add((name, value));
-        }
-
-        return VariableNode.Inspect(variables);
+        return VariableNode.Inspect(Interpreter.GlobalVariables(interpreter.Globals));
     }
 
     /// <summary>Reports syntax and scope errors without running anything.</summary>

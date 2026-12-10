@@ -36,6 +36,43 @@ public partial class DocumentViewModel : ObservableObject
 
     public string FileName => FilePath is null ? untitledName : Path.GetFileName(FilePath);
 
+    // Each breakpoint is anchored to the start of its line, so it moves with the text around it.
+    private readonly List<TextAnchor> breakpoints = [];
+
+    /// <summary>The lines with a breakpoint, in order.</summary>
+    public IReadOnlyList<int> BreakpointLines
+    {
+        get
+        {
+            breakpoints.RemoveAll(a => a.IsDeleted);
+            return breakpoints.Select(a => a.Line).Distinct().Order().ToList();
+        }
+    }
+
+    public bool HasBreakpoint(int line) => breakpoints.Any(a => !a.IsDeleted && a.Line == line);
+
+    /// <summary>Adds a breakpoint on a line, or removes the one that is there.</summary>
+    public void ToggleBreakpoint(int line)
+    {
+        if (line < 1 || line > Document.LineCount)
+            return;
+
+        breakpoints.RemoveAll(a => a.IsDeleted);
+        if (breakpoints.RemoveAll(a => a.Line == line) == 0)
+        {
+            TextAnchor anchor = Document.CreateAnchor(Document.GetLineByNumber(line).Offset);
+            anchor.SurviveDeletion = false;
+            // Text typed at the start of the line, such as a new line above it, keeps it on its line.
+            anchor.MovementType = AnchorMovementType.AfterInsertion;
+            breakpoints.Add(anchor);
+        }
+
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised when a breakpoint is added or removed.</summary>
+    public event EventHandler? BreakpointsChanged;
+
     public event EventHandler? TextChanged;
 
     public string Text => Document.Text;
