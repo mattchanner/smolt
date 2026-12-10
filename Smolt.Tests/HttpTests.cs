@@ -6,8 +6,22 @@ namespace Smolt.Tests;
 /// <summary>Http requests against a local server.</summary>
 public sealed class HttpTests : IDisposable
 {
-    private readonly WebServer server = WebServer.Start(app =>
+    private readonly WebServer server;
+
+    // For Http.all: how many /wait requests are being answered now, and the most there have been at once.
+    private int waiting, mostWaiting;
+
+    public HttpTests() => server = WebServer.Start(app =>
     {
+        app.MapGet("/wait/{name}", async (string name) =>
+        {
+            int now = Interlocked.Increment(ref waiting);
+            lock (this) mostWaiting = Math.Max(mostWaiting, now);
+            await Task.Delay(150);
+            Interlocked.Decrement(ref waiting);
+            return name;
+        });
+
         // Answers with what it was sent.
         app.Map("/echo", async (HttpContext context) =>
         {
@@ -143,6 +157,37 @@ public sealed class HttpTests : IDisposable
         Assert.Contains("'nowhere' isn't a full http or https URL.", Error("""Http.get("nowhere");"""));
         Assert.Contains("Give only one of the options json, body", Error("""Http.post(url, Map([["json", 1], ["body", "x"]]));"""));
         Assert.Contains("Can't reach http://127.0.0.1:1/", Error("""Http.get("http://127.0.0.1:1/", Map([["timeout", 5]]));"""));
+    }
+
+    [Fact]
+    public void All_returns_the_responses_in_the_order_asked()
+    {
+        Assert.Equal(["a b c d", "POST ?x=1", "0"], Output("""
+            let responses = Http.all([url + "/wait/a", url + "/wait/b", url + "/wait/c", url + "/wait/d"])
+            print responses.map((r) => r.text).join(" ")
+            let sent = Http.all([{ url: url + "/echo", method: "post", query: { x: 1 } }])[0].json()
+            print "${sent["method"]} ${sent["query"]}"
+            print Http.all([]).count()
+            """));
+        Assert.True(mostWaiting > 1, $"the requests weren't sent at once: {mostWaiting}");
+    }
+
+    [Fact]
+    public void All_keeps_to_the_limit()
+    {
+        Output("""Http.all(range(5).map((i) => url + "/wait/${i}"), { limit: 2 })""");
+        Assert.InRange(mostWaiting, 1, 2);
+    }
+
+    [Fact]
+    public void All_raises_the_first_failure_once_the_rest_have_finished()
+    {
+        Assert.Contains("'nowhere' isn't a full http or https URL.", Error("""Http.all([url, "nowhere"])"""));
+        Assert.Contains("Can't reach http://127.0.0.1:1/", Error("""Http.all([url + "/wait/a", "http://127.0.0.1:1/"])"""));
+        Assert.Contains("Each request must be a URL or a map with a \"url\", not 5.", Error("Http.all([5])"));
+        Assert.Contains("The limit must be a whole number from 1 up, not 0.", Error("Http.all([], { limit: 0 })"));
+        Assert.Contains("Http.all has no option \"timeout\".", Error("Http.all([], { timeout: 1 })"));
+        Assert.Contains("Http has no option \"header\".", Error("""Http.all([{ url: url, header: 1 }])"""));
     }
 
     [Fact]
