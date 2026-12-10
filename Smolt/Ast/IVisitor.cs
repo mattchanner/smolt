@@ -21,6 +21,7 @@ public interface IExprVisitor<R>
     R VisitError(ErrorExpr error);
     R VisitCompoundAssign(CompoundAssignExpr compound);
     R VisitConditional(ConditionalExpr conditional);
+    R VisitMatch(MatchExpr match);
 }
 
 public interface IStmtVisitor<R>

@@ -23,6 +23,9 @@ public sealed record EditorSettings
     /// <summary>The folder the Files panel shows, if one was open.</summary>
     public string? FilesFolder { get; init; }
 
+    /// <summary>Whether the left side, holding Files and the Outline, is shown.</summary>
+    public bool ShowSidePanel { get; init; } = true;
+
     /// <summary>Whether the Files panel, left of the script above the Outline, is shown.</summary>
     public bool ShowFiles { get; init; } = true;
 
