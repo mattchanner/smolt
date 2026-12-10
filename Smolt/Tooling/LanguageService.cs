@@ -126,7 +126,10 @@ public sealed partial class LanguageService
     }
 
     /// <summary>True when the token at an index is the name in 'object.name' or 'base.name'.</summary>
-    private bool IsMemberName(int index) => index > 0 && tokens[index - 1].Type == TokenType.DOT;
+    private bool IsMemberName(int index) => index > 0 && IsDot(tokens[index - 1].Type);
+
+    /// <summary>"." or the "?." of optional chaining.</summary>
+    internal static bool IsDot(TokenType type) => type is TokenType.DOT or TokenType.QUESTION_DOT;
 
     private SourceLocation LocationOf(Token token) =>
         new(token.Line, token.Column, token.Lexeme.Length) { File = token.File == ownFile ? null : token.File };
@@ -155,9 +158,9 @@ public sealed partial class LanguageService
     private NativeType? ImportedAssembly(Symbol module) =>
         ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path) ? imports.AssemblyModule(path).Module : null;
 
-    /// <summary>The globals another file declares, as its module's members.</summary>
+    /// <summary>The globals another file declares, as its module's members, leaving out private names.</summary>
     private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
-        ImportedService(module)?.symbols.Global.Symbols.DistinctBy(s => s.Name) ?? [];
+        ImportedService(module)?.symbols.Global.Symbols.Where(s => !SmoltModule.IsPrivate(s.Name)).DistinctBy(s => s.Name) ?? [];
 
     /// <summary>
     /// Problems with the script's imports that only show when the files are read: a file that
@@ -266,14 +269,17 @@ public sealed partial class LanguageService
     /// <param name="dotColumn">1-based column of the '.'.</param>
     private IReadOnlyList<CompletionItem> MemberCompletions(int line, int dotColumn)
     {
-        int dot = IndexWhere(t => t.Line == line && t.Column == dotColumn && t.Type == TokenType.DOT);
+        // "?." is one token, starting a column before its '.'.
+        int dot = IndexWhere(t => t.Line == line
+                                  && (t.Column == dotColumn && t.Type == TokenType.DOT
+                                      || t.Column == dotColumn - 1 && t.Type == TokenType.QUESTION_DOT));
         if (dot < 0)
             return [];
 
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.List or TypeKind.String or TypeKind.Set or TypeKind.Map or TypeKind.Module:
+            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Map or TypeKind.Module:
             {
                 NativeType type = NativeTypeOf(receiver)!;
                 return type.Methods
@@ -412,14 +418,14 @@ public sealed partial class LanguageService
         // Back along "a.b.c" to the variable it starts from.
         int first = IndexOf(token);
         List<string> path = [NameOf(token)];
-        while (first >= 2 && tokens[first - 1].Type == TokenType.DOT
+        while (first >= 2 && IsDot(tokens[first - 1].Type)
                && tokens[first - 2].Type is TokenType.IDENTIFIER or TokenType.THIS)
         {
             first -= 2;
             path.Insert(0, NameOf(tokens[first]));
         }
 
-        if (first >= 1 && tokens[first - 1].Type == TokenType.DOT)
+        if (first >= 1 && IsDot(tokens[first - 1].Type))
             return null;
 
         Token start = tokens[first];
@@ -458,7 +464,7 @@ public sealed partial class LanguageService
         if (symbol != null)
         {
             string title = symbol.Signature;
-            if (symbol.Kind == SymbolKind.Variable && TypeOfSymbol(symbol).Description is { } type)
+            if (symbol is { Kind: SymbolKind.Variable, Hint: null } && TypeOfSymbol(symbol).Description is { } type)
                 title += $": {type}";
 
             return new HoverInfo(title, Describe(symbol));

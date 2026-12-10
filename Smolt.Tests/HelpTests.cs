@@ -45,7 +45,7 @@ public class HelpTests
     {
         string help = string.Join("\n", Run("help();"));
 
-        Assert.Contains("Dir, Env, File, Http, Json, Math, OAuth, Path, Random", help);
+        Assert.Contains("Date, Dir, Env, File, Http, Json, Math, OAuth, Path, Random", help);
         Assert.Contains("clock, dir, help, input,", help);
     }
 
@@ -179,11 +179,12 @@ public class HelpTests
     }
 
     [Theory]
-    [InlineData("Http", "[\"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]")]
+    [InlineData("Http", "[\"all\", \"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]")]
     [InlineData("Circle(2)", "[\"area\", \"describe\", \"init\", \"r\"]")]
     [InlineData("Circle", "[\"unit\"]")]
     [InlineData("\"x\".trim", "[]")]
-    [InlineData("5", "[]")]
+    [InlineData("true", "[]")]
+    [InlineData("5", "[\"abs\", \"ceiling\", \"fixed\", \"floor\", \"isWhole\", \"round\"]")]
     [InlineData("add", "[]")]
     public void Dir_lists_the_names_that_can_follow_a_dot(string value, string names)
     {

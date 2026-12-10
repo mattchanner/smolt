@@ -1,0 +1,20 @@
+// A match pattern can name a class from an imported module, as
+// module.Class name. It matches instances of that class and its subclasses.
+
+import "geometry.smolt" as geometry
+
+fun describe(value) {
+    return match (value) {
+        geometry.Circle c if c.radius > 10 => "a big circle"
+        geometry.Circle c => "a circle of radius ${c.radius}"
+        geometry.Rectangle r if r.width == r.height => "a square of side ${r.width}"
+        geometry.Shape _ => "some other shape"
+        _ => "not a shape"
+    }
+}
+
+print describe(geometry.Circle(2))
+print describe(geometry.Circle(20))
+print describe(geometry.Rectangle(3, 3))
+print describe(geometry.Rectangle(2, 5))
+print describe("circle")

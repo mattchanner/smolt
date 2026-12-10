@@ -18,6 +18,9 @@ public class ModulesPanelTests
           init(r) { self.r = r; }
           area() { return 3 * self.r ^ 2; }
         }
+
+        // Private to the file, so left out of the panel.
+        fun _helper() { return 1; }
         """;
 
     private static IReadOnlyList<ModuleItem> Modules(string source, string? path = null, ImportedFiles? imports = null) =>
@@ -123,7 +126,7 @@ public class ModulesPanelTests
         IReadOnlyList<ModuleItem> builtins = LanguageService.BuiltinModules.Children;
 
         string[] modules = builtins.TakeWhile(b => b.Kind == ModuleItemKind.Module).Select(b => b.Name).ToArray();
-        Assert.Equal(["Dir", "Env", "File", "Http", "Json", "Math", "OAuth", "Path", "Random"], modules);
+        Assert.Equal(["Date", "Dir", "Env", "File", "Http", "Json", "Math", "OAuth", "Path", "Random"], modules);
         Assert.All(builtins.Skip(modules.Length), b => Assert.Equal(ModuleItemKind.Function, b.Kind));
         Assert.Contains(builtins, b => b.Name == "range");
         Assert.True(LanguageService.BuiltinModules.StartsExpanded);

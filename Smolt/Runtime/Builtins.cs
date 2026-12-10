@@ -41,6 +41,7 @@ public static class Builtins
         Builtin.For(Library.Range),
         Builtin.For(Library.Help),
         Builtin.For(Library.Dir),
+        Builtin.For(Library.Assert),
         Builtin.For(NativeModules.TypeOfModule(typeof(MathModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(RandomModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(FileModule))),
@@ -49,7 +50,8 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
-        Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule)))
+        Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(DateModule)))
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);

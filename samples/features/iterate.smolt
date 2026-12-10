@@ -1,0 +1,26 @@
+// for (let x in thing) works on an instance whose class has an iterate()
+// method: the loop runs over the list, set, map or string that iterate()
+// returns. A class wrapping a collection can then be looped over directly.
+
+class Deck {
+    init() {
+        self.cards = []
+        for (let suit in ["hearts", "spades"]) {
+            for (let rank in ["A", "K", "Q"]) self.cards.add("${rank} of ${suit}")
+        }
+    }
+
+    iterate() { return self.cards }
+}
+
+for (let card in Deck()) print card
+
+// iterate() is inherited, and can return a map's entries to unpack.
+class Inventory {
+    init() { self.stock = { bolts: 120, nuts: 80 } }
+    iterate() { return self.stock.entries() }
+}
+
+class Warehouse < Inventory {}
+
+for (let [item, count] in Warehouse()) print "${item}: ${count}"

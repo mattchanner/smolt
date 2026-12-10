@@ -338,8 +338,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         environment = env;
         try
         {
+            // A "..." parameter has no default: its list is filled in by the caller.
             for (int i = given; i < defaults.Count; i++)
-                env.Values[i] = Evaluate(defaults[i]!.Value);
+            {
+                if (defaults[i] is { } value)
+                    env.Values[i] = Evaluate(value.Value);
+            }
         }
         finally
         {
@@ -526,6 +530,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         SmoltObject collection = Evaluate(forIn.Collection);
 
+        // An instance whose class has iterate() is looped over by what that returns.
+        if (collection.AsSmoltInstance() is { } instance && instance.Class.FindMethod("iterate") is { } iterate)
+        {
+            collection = Invoke(iterate.Bind(instance), forIn.Keyword, new List<SmoltObject>());
+            if (collection.SmoltType is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str))
+                throw new RuntimeError(forIn.Keyword,
+                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.TypeName}.");
+        }
+
         // A snapshot, so changing the collection inside the loop doesn't upset it.
         List<SmoltObject> items = collection.SmoltType switch
         {
@@ -534,7 +547,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltType.Map => collection.GetMap().Keys.ToList(),
             SmoltType.Str => collection.GetString().Select(c => new SmoltObject(c.ToString())).ToList(),
             _ => throw new RuntimeError(forIn.Keyword,
-                $"Can only loop over a list, set, map or string, not {collection.TypeName}.")
+                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}.")
         };
 
         Environment? previous = environment;
@@ -574,11 +587,42 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitTry(TryStmt tryStmt)
     {
+        if (tryStmt.FinallyBody == null)
+            return TryCatch(tryStmt);
+
+        Completion completion;
+        try
+        {
+            completion = TryCatch(tryStmt);
+        }
+        catch (RuntimeError) when (!cancellation.IsCancellationRequested)
+        {
+            // The error goes on after the finally block, unless that returns, breaks or continues.
+            Completion instead = Execute(tryStmt.FinallyBody);
+            if (instead != Completion.Normal)
+                return instead;
+
+            throw;
+        }
+
+        // A return's value waits in a field, which calls made by the finally block would overwrite.
+        SmoltObject returning = returnValue;
+        Completion final = Execute(tryStmt.FinallyBody);
+        if (final != Completion.Normal)
+            return final;
+
+        returnValue = returning;
+        return completion;
+    }
+
+    /// <summary>The try block, and the catch block if it fails and there is one.</summary>
+    private Completion TryCatch(TryStmt tryStmt)
+    {
         try
         {
             return Execute(tryStmt.Body);
         }
-        catch (RuntimeError error) when (!cancellation.IsCancellationRequested)
+        catch (RuntimeError error) when (tryStmt.CatchBody != null && !cancellation.IsCancellationRequested)
         {
             // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
             SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
@@ -665,9 +709,25 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 }
 
                 return true;
+            case MapPattern map:
+                Func<string, SmoltObject>? read = value.AsMap() is { } entries
+                    ? key => entries.Get(new SmoltObject(key))
+                    : value.AsSmoltInstance() is { } fields
+                        ? key => fields.Fields.FirstOrDefault(f => f.Key == key).Value ?? SmoltObject.Nil
+                        : null;
+                if (read == null)
+                    return false;
+
+                foreach (MapPatternEntry entry in map.Entries)
+                {
+                    if (!Matches(entry.Value, read(entry.KeyText)))
+                        return false;
+                }
+
+                return true;
             case ClassPattern @class:
                 SmoltClass type = Evaluate(@class.Type).AsClass()
-                    ?? throw new RuntimeError(@class.Type.Name, $"'{@class.Type.Name.Lexeme}' is not a class.");
+                    ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
                 return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type)
                     && Matches(@class.Inner, value);
             default:
@@ -680,6 +740,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         if (Matches(pattern, value))
             return;
+
+        if (pattern is MapPattern { Entries: var entries })
+            throw new RuntimeError(pattern.Token, value.IsMap || value.IsInstance
+                ? $"The values of {string.Join(", ", entries.Select(e => e.KeyText))} don't fit their patterns."
+                : $"Expected a map or an instance to unpack but got {value.TypeName}.");
 
         if (pattern is ListPattern list)
         {
@@ -782,6 +847,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             : Evaluate(conditional.ElseValue);
 
     /// <summary>Applies an arithmetic or comparison operator; errors are reported at the operator.</summary>
+    /// <summary>"item in collection": an item of a list or set, a key of a map, or text in a string.</summary>
+    private static bool Contains(SmoltObject collection, SmoltObject item) => collection.SmoltType switch
+    {
+        SmoltType.List => collection.GetList().Items.Contains(item),
+        SmoltType.Set => collection.GetSet().Contains(item),
+        SmoltType.Map => collection.GetMap().Has(item),
+        SmoltType.Str => item.AsString() is { } text
+            ? collection.GetString().Contains(text, StringComparison.Ordinal)
+            : throw new RuntimeError($"'in' a string needs a string on the left, not {item.TypeName}."),
+        _ => throw new RuntimeError($"'in' needs a list, set, map or string on the right, not {collection.TypeName}.")
+    };
+
     private static SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
         TokenType op = @operator.Type;
@@ -820,6 +897,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.LESS_EQUAL => SmoltObject.FromBool(left <= right),
                 TokenType.EQUAL_EQUAL => SmoltObject.FromBool(left == right),
                 TokenType.BANG_EQUAL => SmoltObject.FromBool(left != right),
+                TokenType.IN => SmoltObject.FromBool(Contains(right, left)),
                 _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
             };
         }
@@ -903,7 +981,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitIndex(IndexExpr indexExpr)
     {
         SmoltObject target = Evaluate(indexExpr.Object);
+        if (ReferenceEquals(target, Skipped) || indexExpr.Optional && target.IsNil)
+            return Skipped;
+
         return ReadItem(target, Evaluate(indexExpr.Index), indexExpr.Bracket);
+    }
+
+    // What a step of an optional chain gives once a "?." has met nil: the steps after it pass it
+    // along without running, and the chain turns it into nil. A unique object, never seen by scripts.
+    private static readonly SmoltObject Skipped = new(new SmoltList([]));
+
+    public SmoltObject VisitOptionalChain(OptionalChainExpr chain)
+    {
+        SmoltObject value = Evaluate(chain.Expression);
+        return ReferenceEquals(value, Skipped) ? SmoltObject.Nil : value;
     }
 
     public SmoltObject VisitIndexSet(IndexSetExpr indexSet)
@@ -963,8 +1054,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitCall(CallExpr call)
     {
         SmoltObject callee = Evaluate(call.Callee);
+        if (ReferenceEquals(callee, Skipped))
+            return Skipped;
+
         ISmoltCallable function = callee.AsCallable()
             ?? throw new RuntimeError(call.Paren, "Can only call functions and classes.");
+
+        if (call.HasSpread)
+            return Invoke(function, call.Paren, Spread(call.Arguments));
 
         int count = call.Arguments.Count;
         if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
@@ -979,9 +1076,50 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         for (int i = 0; i < count; i++)
             arguments[i] = Evaluate(call.Arguments[i]);
 
+        return Invoke(function, call.Paren, arguments);
+    }
+
+    /// <summary>Evaluates items in order, putting each "...list"'s items in its place.</summary>
+    private List<SmoltObject> Spread(List<Expr> expressions)
+    {
+        List<SmoltObject> values = new(expressions.Count);
+        foreach (Expr expression in expressions)
+        {
+            if (expression is not SpreadExpr spread)
+            {
+                values.Add(Evaluate(expression));
+                continue;
+            }
+
+            SmoltObject value = Evaluate(spread.Value);
+            IEnumerable<SmoltObject> items = value.AsList()?.Items as IEnumerable<SmoltObject>
+                ?? value.AsSet()?.Items
+                ?? throw new RuntimeError(spread.Dots, $"Only a list or a set can be spread here, not {value.TypeName}.");
+            values.AddRange(items);
+        }
+
+        return values;
+    }
+
+    private SmoltObject Invoke(ISmoltCallable function, Token paren, List<SmoltObject> arguments)
+    {
+        int count = arguments.Count;
+        if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
+        {
+            string expected = function.MinArity == function.Arity
+                ? $"{function.Arity}"
+                : $"{function.MinArity} to {function.Arity}";
+            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.");
+        }
+
+        return Invoke(function, paren, arguments.ToArray());
+    }
+
+    private SmoltObject Invoke(ISmoltCallable function, Token paren, SmoltObject[] arguments)
+    {
         CheckCancelled();
         if (callDepth >= MaxCallDepth)
-            throw new RuntimeError(call.Paren, "Stack overflow.");
+            throw new RuntimeError(paren, "Stack overflow.");
 
         callDepth++;
         try
@@ -990,7 +1128,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
         catch (RuntimeError error) when (error.Token == null)
         {
-            throw error.WithToken(call.Paren);
+            throw error.WithToken(paren);
         }
         finally
         {
@@ -1003,6 +1141,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitGet(GetExpr getExpr)
     {
         SmoltObject obj = Evaluate(getExpr.Object);
+        if (ReferenceEquals(obj, Skipped) || getExpr.Optional && obj.IsNil)
+            return Skipped;
 
         return obj.SmoltType switch
         {
@@ -1011,6 +1151,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltType.Native => obj.AsNative()!.Get(obj, getExpr.Name, this),
             SmoltType.List => Library.List.Get(obj, getExpr.Name),
             SmoltType.Str => Library.String.Get(obj, getExpr.Name),
+            SmoltType.Num => Library.Number.Get(obj, getExpr.Name),
             SmoltType.Set => Library.Set.Get(obj, getExpr.Name),
             SmoltType.Map => Library.Map.Get(obj, getExpr.Name),
             SmoltType.Module => obj.AsModule()!.Get(getExpr.Name, this),
@@ -1062,8 +1203,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitError(ErrorExpr error) =>
         throw new RuntimeError(error.Token, "Can't run code with syntax errors.");
 
+    public SmoltObject VisitSpread(SpreadExpr spread) =>
+        throw new RuntimeError(spread.Dots, "'...' only goes in a call's arguments, or in a list or map literal.");
+
     public SmoltObject VisitList(ListExpr listExpr)
     {
+        if (listExpr.Items.Exists(i => i is SpreadExpr))
+            return new SmoltObject(Spread(listExpr.Items));
+
         List<SmoltObject> items = new(listExpr.Items.Count);
         foreach (Expr expr in listExpr.Items)
             items.Add(Evaluate(expr));
@@ -1075,7 +1222,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         SmoltMap map = new();
         foreach (MapEntry entry in mapExpr.Entries)
-            map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+        {
+            if (entry.Key is not SpreadExpr spread)
+            {
+                map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+                continue;
+            }
+
+            // Later entries win, so { ...defaults, ...options } lets options override defaults.
+            SmoltObject value = Evaluate(spread.Value);
+            SmoltMap other = value.AsMap()
+                ?? throw new RuntimeError(spread.Dots, $"Only a map can be spread into a map, not {value.TypeName}.");
+            foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
+                map.Set(pair.Key, pair.Value);
+        }
 
         return new SmoltObject(map);
     }

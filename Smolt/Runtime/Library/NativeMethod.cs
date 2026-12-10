@@ -174,6 +174,24 @@ internal static class Native
         return position;
     }
 
+    /// <summary>
+    /// The start and end of a slice from its optional arguments, as Python takes them: a negative
+    /// position counts from the end, a position past either end stops there, and an end before the
+    /// start gives nothing.
+    /// </summary>
+    public static (int Start, int End) Range(SmoltObject[] arguments, int count)
+    {
+        int start = arguments.Length > 0 ? Clamp(arguments[0], count, "start") : 0;
+        int end = arguments.Length > 1 ? Clamp(arguments[1], count, "end") : count;
+        return (start, Math.Max(start, end));
+    }
+
+    private static int Clamp(SmoltObject value, int count, string what)
+    {
+        int position = Whole(value, what);
+        return Math.Clamp(position < 0 ? position + count : position, 0, count);
+    }
+
     /// <summary>Calls a Smolt function passed to a native method, checking it takes the right arguments.</summary>
     public static SmoltObject Callback(Interpreter interpreter, SmoltObject function, string method, params SmoltObject[] arguments)
     {

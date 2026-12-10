@@ -72,6 +72,12 @@ public sealed partial class LanguageService
         LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
         LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
         BinaryExpr { Operator.Type: TokenType.PLUS } plus => TypeOfSum(TypeOf(plus.Left), TypeOf(plus.Right)),
+        BinaryExpr { Operator.Type: TokenType.MINUS or TokenType.STAR or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT }
+            => new InferredType(TypeKind.Number),
+        BinaryExpr { Operator.Type: TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL
+            or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL or TokenType.IN } => new InferredType(TypeKind.Bool),
+        UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
+        UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
         IndexExpr index => TypeOf(index.Object) switch
         {
             { Literal: { } literal } => FirstKnown(literal.Items),
@@ -80,6 +86,7 @@ public sealed partial class LanguageService
         },
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
         GroupingExpr grouping => TypeOf(grouping.Expression),
+        OptionalChainExpr chain => TypeOf(chain.Expression),
         AssignmentExpr assignment => TypeOf(assignment.Value),
         CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
             ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
@@ -129,6 +136,7 @@ public sealed partial class LanguageService
     internal static NativeType? NativeTypeOf(InferredType type) => type.Kind switch
     {
         TypeKind.String => Library.String,
+        TypeKind.Number => Library.Number,
         TypeKind.List => Library.List,
         TypeKind.Set => Library.Set,
         TypeKind.Map => Library.Map,
@@ -193,6 +201,9 @@ public sealed partial class LanguageService
         if (ServiceOf(symbol.Declaration) is var owner && owner != this)
             return owner.TypeOfSymbol(symbol);
 
+        if (symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted)
+            return hinted;
+
         switch (symbol.Kind)
         {
             case SymbolKind.Module:
@@ -230,6 +241,9 @@ public sealed partial class LanguageService
         if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
             return owner.ResultOf(callee);
 
+        if (callee.Kind == TypeKind.Function && TypeOfHint(callee.Symbol!.Hint) is { Kind: not TypeKind.Unknown } hinted)
+            return hinted;
+
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
             return InferredType.Unknown;
 
@@ -241,6 +255,31 @@ public sealed partial class LanguageService
         {
             inferring.Remove(callee.Symbol!);
         }
+    }
+
+    /// <summary>The type a hint names: a kind of value, or an instance of a class. "any" and "function" say nothing more.</summary>
+    private InferredType TypeOfHint(TypeHint? hint)
+    {
+        if (hint == null)
+            return InferredType.Unknown;
+
+        if (hint.IsBuiltin)
+        {
+            return hint.Text switch
+            {
+                "number" => new InferredType(TypeKind.Number),
+                "string" => new InferredType(TypeKind.String),
+                "boolean" => new InferredType(TypeKind.Bool),
+                "list" => new InferredType(TypeKind.List),
+                "set" => new InferredType(TypeKind.Set),
+                "map" => new InferredType(TypeKind.Map),
+                _ => InferredType.Unknown
+            };
+        }
+
+        return TypeOf(hint.Type) is { Kind: TypeKind.Class } type
+            ? new InferredType(TypeKind.Instance, type.Symbol)
+            : InferredType.Unknown;
     }
 
     private InferredType FirstKnown(IEnumerable<Expr> values)
@@ -422,11 +461,18 @@ public sealed partial class LanguageService
                         continue;
                     }
 
+                    // "list?.[...]": the same, past the "?.".
+                    if (open > 1 && tokens[open - 1].Type == TokenType.QUESTION_DOT)
+                    {
+                        i = open - 2;
+                        continue;
+                    }
+
                     return open;
                 }
 
                 case TokenType.IDENTIFIER:
-                    if (i >= 2 && tokens[i - 1].Type == TokenType.DOT)
+                    if (i >= 2 && IsDot(tokens[i - 1].Type))
                     {
                         if (tokens[i - 2].Type == TokenType.SUPER)
                             return i - 2;
