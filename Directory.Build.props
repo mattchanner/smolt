@@ -5,4 +5,12 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+
+  <!-- For the packages dotnet pack makes of Smolt and Smolt.Modules; other projects aren't packable. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/mattchanner/smolt</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/mattchanner/smolt</PackageProjectUrl>
+  </PropertyGroup>
 </Project>

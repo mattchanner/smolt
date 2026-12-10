@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Smolt is a small scripting language with a tree-walking interpreter, written in C# (.NET 10). It began as Lox from *Crafting Interpreters* (jlox) and keeps that structure, but has grown its own syntax and library. Scripts use `.smolt`; the editor and CLI still open `.lox` files. Projects in `Smolt.sln` (shared settings in `Directory.Build.props`):
 
-- `Smolt/` — the language: scanner, parser, resolver, interpreter, plus a CLI/REPL.
+- `Smolt/` — the language as a class library (packable): scanner, parser, resolver, interpreter, standard library, tooling, `Repl` and `TestRunner`.
+- `Smolt.Cli/` — the command line (`Program.cs`, built as `Smolt.Cli.exe`), the only executable besides the editor.
 - `Smolt.Modules/` — the contract for modules written in .NET (`[SmoltModule]`, `[Doc]`, `IScriptContext`, `ScriptError`). It references nothing of Smolt's, so module authors need only it.
 - `SmoltEditor/` — Avalonia 12 desktop editor (AvaloniaEdit, CommunityToolkit.Mvvm): tabs, live error underlines and quick fixes, Files and Modules panels left of the script and Variables on the right, Output and Problems panels, run/stop, a debugger, and colour themes (VS Code and TextMate formats) with a choice of code font.
 - `Smolt.Tests/` — xUnit (v2) tests that run Smolt source end to end through `SmoltRunner`. `Smolt.Tests.Modules/` is a module assembly copied beside them (not referenced) for `ModuleTests` to import. `WebServer` starts an ASP.NET Core server on a free local port (the project references `Microsoft.AspNetCore.App`) for the Http and OAuth tests to call. `OAuthTests` replaces `OAuthModule.OpenBrowser` (internal, as is `OAuthToken.Now`) with a stand-in that reads the sign-in URL and requests the redirect, and moves the clock past expiry through a `/advance` route.
@@ -20,10 +21,10 @@ Smolt is a small scripting language with a tree-walking interpreter, written in 
 dotnet build Smolt.sln
 dotnet test Smolt.sln
 dotnet test Smolt.Tests --filter "FullyQualifiedName~Base_calls"     # a single test
-dotnet run --project Smolt -- path/to/script.smolt                     # run a file
-dotnet run --project Smolt                                           # REPL: an entry runs once complete; a bare expression prints its value
+dotnet run --project Smolt.Cli -- path/to/script.smolt                 # run a file
+dotnet run --project Smolt.Cli                                       # REPL: an entry runs once complete; a bare expression prints its value
 dotnet run --project SmoltEditor -- optional/file.smolt                # the editor
-dotnet run -c Release --project Smolt -- benchmarks/fib.smolt          # benchmark (always Release)
+dotnet run -c Release --project Smolt.Cli -- benchmarks/fib.smolt      # benchmark (always Release)
 ```
 
 If a build fails with MSB3021/MSB3027 "file is locked by SmoltEditor", the editor is running. Close it, or build elsewhere with `--artifacts-path .artifacts` (gitignored). Don't use the temp folder for that: executables there are blocked from running.

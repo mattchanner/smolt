@@ -1,6 +1,6 @@
 {
   "profiles": {
-    "Smolt": {
+    "Smolt.Cli": {
       "commandName": "Project"
     }
   }

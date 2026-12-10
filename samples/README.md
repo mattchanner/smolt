@@ -3,8 +3,8 @@
 Programs that do a real job, to show what Smolt looks like beyond a few lines. Open the folder in the editor (File > Open folder) and run any of them, or from the repository root:
 
 ```bash
-dotnet run --project Smolt -- samples/maze.smolt
-dotnet run --project Smolt -- samples/web/weather.smolt Edinburgh
+dotnet run --project Smolt.Cli -- samples/maze.smolt
+dotnet run --project Smolt.Cli -- samples/web/weather.smolt Edinburgh
 ```
 
 | Sample | What it does | What it shows |
@@ -21,7 +21,7 @@ dotnet run --project Smolt -- samples/web/weather.smolt Edinburgh
 
 ## Language features
 
-`features/` has a short file for each newer part of the language, each with a comment at the top saying what it shows. Run any of them the same way, such as `dotnet run --project Smolt -- samples/features/rest-and-spread.smolt`.
+`features/` has a short file for each newer part of the language, each with a comment at the top saying what it shows. Run any of them the same way, such as `dotnet run --project Smolt.Cli -- samples/features/rest-and-spread.smolt`.
 
 | File | What it shows |
 |---|---|
