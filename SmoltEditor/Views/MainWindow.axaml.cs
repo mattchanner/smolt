@@ -59,6 +59,8 @@ public partial class MainWindow : Window, IDialogService
         ApplyPanelVisibility();
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        // The restored session may have opened on a plain text file.
+        OnViewModelPropertyChanged(ViewModel, new PropertyChangedEventArgs(nameof(MainWindowViewModel.SelectedIsScript)));
         ViewModel.PropertyChanged += OnPanelVisibilityChanged;
         ViewModel.NavigateRequested += NavigateTo;
         ViewModel.Output.CollectionChanged += OnOutputChanged;
@@ -70,11 +72,9 @@ public partial class MainWindow : Window, IDialogService
         FileTree.Tapped += (_, e) => OpenFileEntry(e.Source);
         // A single click already opens or closes a folder, so a double click mustn't toggle it again.
         FileTree.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
-        FileTree.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-                OpenFileEntry(FileTree.ContainerFromItem(FileTree.SelectedItem!));
-        };
+        FileTree.KeyDown += OnFileTreeKeyDown;
+        FileTree.ContextRequested += OnFileTreeContextRequested;
+        ViewModel.RevealFileRequested += RevealFile;
         OutlineTree.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -318,6 +318,11 @@ public partial class MainWindow : Window, IDialogService
                 breakpointMargin.PausedLine = ViewModel.DebugLine;
                 pausedLineRenderer.Line = ViewModel.DebugLine;
                 Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+                break;
+            case nameof(MainWindowViewModel.SelectedIsScript):
+                // Plain text files get no Smolt colouring.
+                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.Definition : null;
+                breakpointMargin.IsVisible = ViewModel.SelectedIsScript;
                 break;
             case nameof(MainWindowViewModel.SelectedDocument):
                 breakpointMargin.InvalidateVisual();

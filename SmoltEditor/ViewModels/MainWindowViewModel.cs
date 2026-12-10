@@ -152,7 +152,7 @@ public partial class MainWindowViewModel : ObservableObject
     public WindowLayout? SavedLayout => savedSettings.Layout;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(SelectedIsScript))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SaveCommand), nameof(SaveAsCommand))]
     private DocumentViewModel? selectedDocument;
 
@@ -226,6 +226,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     public string ProblemsHeader => Problems.Count == 0 ? "Problems" : $"Problems ({Problems.Count})";
 
+    /// <summary>False when the selected document is plain text rather than a script.</summary>
+    public bool SelectedIsScript => SelectedDocument?.IsScript != false;
+
     public string WindowTitle => SelectedDocument == null ? "Smolt Editor" : $"{SelectedDocument.FileName} - Smolt Editor";
 
     /// <summary>Raised to move the editor caret to a 1-based line and column.</summary>
@@ -253,6 +256,14 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(WindowTitle));
                 UpdateCurrentFile();
+            }
+
+            // Saving under another extension turns a script into plain text, or back.
+            if (document == SelectedDocument && e.PropertyName == nameof(DocumentViewModel.IsScript))
+            {
+                OnPropertyChanged(nameof(SelectedIsScript));
+                RunCommand.NotifyCanExecuteChanged();
+                _ = AnalyzeAsync();
             }
         };
 
@@ -303,6 +314,13 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             string text = await File.ReadAllTextAsync(path);
+            // A NUL character means an image, program or other binary file, which would only show as noise.
+            if (text.Contains('\0'))
+            {
+                Status = $"{Path.GetFileName(path)} isn't a text file, so it can't be opened here";
+                return;
+            }
+
             DocumentViewModel document = new(text, path, Path.GetFileName(path));
             document.MarkSaved(path);
 
@@ -636,6 +654,20 @@ public partial class MainWindowViewModel : ObservableObject
         DocumentViewModel? document = SelectedDocument;
         if (document == null) return;
 
+        if (!document.IsScript)
+        {
+            // Plain text: nothing to analyse, so nothing to show.
+            language = null;
+            languageDocument = null;
+            staticDiagnostics = [];
+            Outline = [];
+            CurrentOutlineEntry = null;
+            FoldingRanges = [];
+            CaretSymbol = "";
+            UpdateProblems();
+            return;
+        }
+
         int version = document.Version;
         string text = document.Text;
 
@@ -679,7 +711,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     // ---- Running ----
 
-    private bool CanRun => !IsRunning && SelectedDocument != null;
+    private bool CanRun => !IsRunning && SelectedDocument is { IsScript: true };
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
@@ -936,7 +968,7 @@ public partial class MainWindowViewModel : ObservableObject
     private LanguageService? CurrentLanguage()
     {
         DocumentViewModel? document = SelectedDocument;
-        if (document == null)
+        if (document is not { IsScript: true })
             return null;
 
         if (language == null || languageDocument != document || languageVersion != document.Version)

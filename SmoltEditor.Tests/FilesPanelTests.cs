@@ -40,7 +40,7 @@ public sealed class FilesPanelTests : IDisposable
     private static string[] Names(IEnumerable<FileNode> nodes) => nodes.Select(n => n.Name).ToArray();
 
     [AvaloniaFact]
-    public async Task Lists_folders_then_scripts_leaving_out_other_files()
+    public async Task Lists_folders_then_files_leaving_out_hidden_ones()
     {
         Write("zebra.smolt");
         Write("apple.smolt");
@@ -48,12 +48,15 @@ public sealed class FilesPanelTests : IDisposable
         Write("lib/shapes.smolt");
         Write("data/scores.csv", "1,2");
         Write(".hidden/secret.smolt");
+        Directory.CreateDirectory(Path.Combine(folder, "empty"));
         MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
 
         await vm.ShowFolderAsync(folder);
 
-        Assert.Equal(["lib", "apple.smolt", "zebra.smolt"], Names(vm.Files));
-        Assert.Equal(["shapes.smolt"], Names(vm.Files[0].Children));
+        Assert.Equal(["data", "empty", "lib", "apple.smolt", "notes.txt", "zebra.smolt"], Names(vm.Files));
+        Assert.Equal(["shapes.smolt"], Names(vm.Files[2].Children));
+        Assert.True(vm.Files[3].IsScript);
+        Assert.False(vm.Files[4].IsScript);
         Assert.Equal(Path.GetFileName(folder), vm.FolderName);
         vm.CloseFolderCommand.Execute(null);
     }
