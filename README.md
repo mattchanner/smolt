@@ -370,6 +370,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
+| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, and a calculator. See `samples/README.md`. |
 
 `CLAUDE.md` describes the architecture in more depth.
 

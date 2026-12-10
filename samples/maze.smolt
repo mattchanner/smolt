@@ -1,0 +1,112 @@
+// Makes a maze, then finds the shortest way through it.
+//
+// The maze is carved by a depth-first walk that knocks through to a random
+// unvisited neighbour and backs up when it is stuck, which gives one route
+// between any two cells. A breadth-first search then finds the shortest path.
+// Change the seed for a different maze.
+
+let width = 18
+let height = 9
+Random.seed(2026)
+
+class Grid {
+  init(width, height) {
+    self.width = width
+    self.height = height
+    // Characters on a (2w+1) by (2h+1) board: cells at odd positions, walls between.
+    self.rows = range(height * 2 + 1).map((_) => "#".repeat(width * 2 + 1).chars())
+  }
+
+  // The board position of a cell.
+  static at(cell) { return [cell[0] * 2 + 1, cell[1] * 2 + 1] }
+
+  get(pos) { return self.rows[pos[1]][pos[0]] }
+  set(pos, c) { self.rows[pos[1]][pos[0]] = c }
+
+  inside(cell) { return cell[0] >= 0 and cell[1] >= 0 and cell[0] < self.width and cell[1] < self.height }
+
+  neighbours(cell) {
+    let [x, y] = cell
+    return [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]].filter((c) => self.inside(c))
+  }
+
+  // Opens the wall between two cells next to each other.
+  open(a, b) {
+    let [ax, ay] = Grid.at(a)
+    let [bx, by] = Grid.at(b)
+    self.set([(ax + bx) / 2, (ay + by) / 2], " ")
+  }
+
+  isOpen(a, b) {
+    let [ax, ay] = Grid.at(a)
+    let [bx, by] = Grid.at(b)
+    return self.get([(ax + bx) / 2, (ay + by) / 2]) != "#"
+  }
+
+  text { return self.rows.map((row) => row.join("")).join("\n") }
+}
+
+fun carve(grid) {
+  let visited = Set([[0, 0]])
+  let stack = [[0, 0]]
+  grid.set(Grid.at([0, 0]), " ")
+
+  while (!stack.isEmpty()) {
+    let cell = stack[stack.count() - 1]
+    let fresh = grid.neighbours(cell).filter((c) => !visited.contains(c))
+    if (fresh.isEmpty()) {
+      stack.remove(stack.count() - 1)
+      continue
+    }
+
+    let next = Random.choice(fresh)
+    grid.open(cell, next)
+    grid.set(Grid.at(next), " ")
+    visited.add(next)
+    stack.add(next)
+  }
+}
+
+// Breadth-first search; returns the cells from start to goal.
+fun solve(grid, start, goal) {
+  let cameFrom = Map([[start, nil]])
+  let queue = [start]
+  while (!queue.isEmpty()) {
+    let cell = queue.remove(0)
+    if (cell == goal) break
+    for (let next in grid.neighbours(cell)) {
+      if (cameFrom.has(next) or !grid.isOpen(cell, next)) continue
+      cameFrom[next] = cell
+      queue.add(next)
+    }
+  }
+
+  let path = []
+  for (let cell = goal; cell != nil; cell = cameFrom[cell]) path.insert(0, cell)
+  return path
+}
+
+let grid = Grid(width, height)
+let started = clock()
+carve(grid)
+
+let start = [0, 0]
+let goal = [width - 1, height - 1]
+let path = solve(grid, start, goal)
+
+// Mark the path, including the gaps between its cells.
+for (let i in range(path.count())) {
+  grid.set(Grid.at(path[i]), ".")
+  if (i > 0) {
+    let [ax, ay] = Grid.at(path[i - 1])
+    let [bx, by] = Grid.at(path[i])
+    grid.set([(ax + bx) / 2, (ay + by) / 2], ".")
+  }
+}
+grid.set(Grid.at(start), "S")
+grid.set(Grid.at(goal), "E")
+
+print grid.text
+print ""
+print "${width} by ${height} cells, shortest path ${path.count()} cells, " +
+  "made and solved in ${Math.round((clock() - started) * 1000)} ms"
