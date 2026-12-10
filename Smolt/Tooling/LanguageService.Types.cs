@@ -201,6 +201,9 @@ public sealed partial class LanguageService
         if (ServiceOf(symbol.Declaration) is var owner && owner != this)
             return owner.TypeOfSymbol(symbol);
 
+        if (symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted)
+            return hinted;
+
         switch (symbol.Kind)
         {
             case SymbolKind.Module:
@@ -238,6 +241,9 @@ public sealed partial class LanguageService
         if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
             return owner.ResultOf(callee);
 
+        if (callee.Kind == TypeKind.Function && TypeOfHint(callee.Symbol!.Hint) is { Kind: not TypeKind.Unknown } hinted)
+            return hinted;
+
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
             return InferredType.Unknown;
 
@@ -249,6 +255,31 @@ public sealed partial class LanguageService
         {
             inferring.Remove(callee.Symbol!);
         }
+    }
+
+    /// <summary>The type a hint names: a kind of value, or an instance of a class. "any" and "function" say nothing more.</summary>
+    private InferredType TypeOfHint(TypeHint? hint)
+    {
+        if (hint == null)
+            return InferredType.Unknown;
+
+        if (hint.IsBuiltin)
+        {
+            return hint.Text switch
+            {
+                "number" => new InferredType(TypeKind.Number),
+                "string" => new InferredType(TypeKind.String),
+                "boolean" => new InferredType(TypeKind.Bool),
+                "list" => new InferredType(TypeKind.List),
+                "set" => new InferredType(TypeKind.Set),
+                "map" => new InferredType(TypeKind.Map),
+                _ => InferredType.Unknown
+            };
+        }
+
+        return TypeOf(hint.Type) is { Kind: TypeKind.Class } type
+            ? new InferredType(TypeKind.Instance, type.Symbol)
+            : InferredType.Unknown;
     }
 
     private InferredType FirstKnown(IEnumerable<Expr> values)

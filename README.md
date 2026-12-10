@@ -223,6 +223,14 @@ let settings = { ...defaults, ...options }
 
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
+Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `any` or a class, such as `Circle` or `shapes.Circle`. Hints are for the editor, which completes, describes and checks with them; the script runs the same with or without them, and a value of another type isn't an error.
+
+```js
+fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
+let names: list = []
+let twice = (x: number) => x * 2
+```
+
 ### The pipeline operator
 
 `x |> f` is `f(x)`, and `x |> f(a, b)` is `f(x, a, b)`: the value on the left becomes the **first argument** of the call on the right. A chain reads in the order things happen:
