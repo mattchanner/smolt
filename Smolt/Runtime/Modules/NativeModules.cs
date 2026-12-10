@@ -14,6 +14,7 @@ public static class NativeModules
 {
     private static readonly ConcurrentDictionary<Type, NativeType> Modules = new();
     private static readonly ConcurrentDictionary<Type, NativeType> Objects = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeType> InstanceModules = new();
 
     public static bool IsModule(Type type) => type.GetCustomAttribute<SmoltModuleAttribute>() != null;
 
@@ -27,6 +28,19 @@ public static class NativeModules
 
     /// <summary>The properties and methods of an object a module returned.</summary>
     public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true));
+
+    /// <summary>A module made from an object a host gave: its public instance members, under the module's name.</summary>
+    public static NativeType TypeOfModuleInstance(Type type, string name) =>
+        InstanceModules.GetOrAdd((type, name), key => Build(key.Item1, key.Item2, instance: true));
+
+    /// <summary>A function made from a delegate: its parameters are converted as a module function's are.</summary>
+    public static NativeMethod FunctionOf(string name, Delegate function, string? documentation = null)
+    {
+        NativeMethod method = Method("", name, [function.Method], function.Target);
+        return documentation == null
+            ? method
+            : new NativeMethod(name, documentation, method.Returns, method.Invoke, method.Signatures.ToArray()) { ReturnsObject = method.ReturnsObject };
+    }
 
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
@@ -110,9 +124,10 @@ public static class NativeModules
     private static object? Target(SmoltObject self, bool instance) => instance ? self.AsNative()!.Value : null;
 
     /// <summary>One function, from the overloads that share its name.</summary>
-    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads)
+    /// <param name="target">For a delegate: the object its method is called on.</param>
+    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads, object? target = null)
     {
-        List<Overload> candidates = overloads.Select(m => new Overload(m)).ToList();
+        List<Overload> candidates = overloads.Select(m => new Overload(m, target)).ToList();
 
         string[] signatures = candidates
             .SelectMany(o => Enumerable.Range(o.Required, o.Parameters.Length - o.Required + 1)
@@ -124,7 +139,7 @@ public static class NativeModules
 
         ResultKind[] kinds = candidates.Select(o => Interop.KindOf(o.Method.ReturnType)).Distinct().ToArray();
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
-        string qualified = $"{owner}.{name}";
+        string qualified = owner == "" ? name : $"{owner}.{name}";
 
         Type[] results = candidates.Select(o => o.Method.ReturnType).Distinct().ToArray();
         bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
@@ -162,7 +177,7 @@ public static class NativeModules
                 continue;
             }
 
-            object? target = overload.Method.IsStatic ? null : self.AsNative()!.Value;
+            object? target = overload.Method.IsStatic ? null : overload.Target ?? self.AsNative()!.Value;
             return Guarded(function, () =>
                 overload.Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture));
         }
@@ -196,9 +211,10 @@ public static class NativeModules
     {
         private readonly bool takesContext;
 
-        public Overload(MethodInfo method)
+        public Overload(MethodInfo method, object? target)
         {
             Method = method;
+            Target = target;
             ParameterInfo[] all = method.GetParameters();
             takesContext = all.Length > 0 && all[0].ParameterType == typeof(IScriptContext);
             Parameters = takesContext ? all[1..] : all;
@@ -206,6 +222,9 @@ public static class NativeModules
         }
 
         public MethodInfo Method { get; }
+
+        /// <summary>For a delegate: the object its method belongs to.</summary>
+        public object? Target { get; }
 
         /// <summary>The parameters the script passes, leaving out the context.</summary>
         public ParameterInfo[] Parameters { get; }

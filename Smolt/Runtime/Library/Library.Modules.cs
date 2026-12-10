@@ -31,7 +31,7 @@ public static partial class Library
 
     public static NativeMethod Help { get; } = Method("help",
         "Prints what a value is and what it has: a module's functions and values, a class's methods, an instance's fields, a function's parameters, each with its documentation. With no value, lists the built-in modules and functions.",
-        ResultKind.Nil, (i, _, a) => WriteLines(i, a.Length == 0 ? HelpText.Overview() : HelpText.Describe(a[0])), "help()", "help(value)");
+        ResultKind.Nil, (i, _, a) => WriteLines(i, a.Length == 0 ? HelpText.Overview(i.Natives) : HelpText.Describe(a[0], i.Natives)), "help()", "help(value)");
 
     public static NativeMethod Dir { get; } = Method("dir",
         "Returns the names you can write after 'value.', in order: a module's functions and values, an instance's fields and methods, a class's static methods, a string's or list's methods. With no value, returns the names of the global variables.",

@@ -351,6 +351,26 @@ Parameters and results are plain .NET values: the number types, `string`, `bool`
 
 Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
 
+### Embedding in an application
+
+The `Smolt` project is a library, so a .NET application can run scripts as an extension language. `SmoltLang` is the one type to use: make one per script, give it what the script may use, and run it.
+
+```csharp
+StringWriter output = new();
+SmoltLang smolt = new(output, Console.Error);
+
+smolt.SetGlobal("order", order);                                   // any object: order.total, order.discounted(10)
+smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the application's log.");
+smolt.AddModule(typeof(TaxModule));                                // a [SmoltModule] class, as Tax.add(100)
+smolt.AddModule(new CounterModule(start: 10));                     // an object as a module, with its own state
+
+smolt.Run(File.ReadAllText("rules.smolt"));
+if (smolt.HasError || smolt.HasRuntimeError)
+    foreach (Diagnostic problem in smolt.Diagnostics) Console.WriteLine(problem);
+```
+
+`SetGlobal` takes any .NET value. Numbers, strings and booleans become Smolt's own, lists and dictionaries are copied into a list or map, a delegate becomes a function whose parameters convert as a module function's do, and any other object is used through its public properties and methods in camelCase. `AddModule` takes a `[SmoltModule]` class, whose static members are the module's, or an object, whose instance members are, named by its `[SmoltModule]` attribute or the name given. What the host adds is a built-in of that `SmoltLang`: files the script imports see it too, `Reset` keeps it, and `help()` lists it.
+
 ### Lists, sets and maps
 
 ```js
