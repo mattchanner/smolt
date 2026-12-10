@@ -67,6 +67,7 @@ public sealed partial class LanguageService
     private InferredType TypeOf(Expr? expr) => expr switch
     {
         ListExpr list => new InferredType(TypeKind.List, Literal: list),
+        MapExpr => new InferredType(TypeKind.Map),
         LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
         LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
         LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),

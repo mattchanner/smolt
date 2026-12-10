@@ -18,6 +18,7 @@ public interface IExprVisitor<R>
     R VisitThis(ThisExpr thisExpr);
     R VisitSuper(SuperExpr superExpr);
     R VisitList(ListExpr listExpr);
+    R VisitMap(MapExpr mapExpr);
     R VisitError(ErrorExpr error);
     R VisitCompoundAssign(CompoundAssignExpr compound);
     R VisitConditional(ConditionalExpr conditional);

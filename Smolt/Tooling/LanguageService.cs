@@ -464,6 +464,9 @@ public sealed partial class LanguageService
             return new HoverInfo(title, Describe(symbol));
         }
 
+        if (symbols.IsMapKey(token))
+            return new HoverInfo($"\"{token.Lexeme}\"", $"A map key: the string \"{token.Lexeme}\".");
+
         Builtin? builtin = Builtins.Find(token.Lexeme);
         if (builtin != null)
             return new HoverInfo(builtin.Function is { } function ? string.Join("\n", function.Signatures) : builtin.Signature, builtin.Documentation);

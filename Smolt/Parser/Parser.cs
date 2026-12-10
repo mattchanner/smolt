@@ -1070,6 +1070,9 @@ public class Parser
         if (Match(TokenType.LEFT_SQUARE))
             return List();
 
+        if (Match(TokenType.LEFT_BRACE))
+            return Map();
+
         // Something that can follow an expression means the expression is missing ("a + ;"):
         // stand in for it and carry on. Anything else is unexpected, so give up on the statement.
         ParseError error = Error(Peek(), "Expect expression.");
@@ -1152,6 +1155,49 @@ public class Parser
         ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after list.");
 
         return new ListExpr(opening, items);
+    }
+
+    /// <summary>
+    /// "{ name: "Ada", "content-type": "json", [key]: value }", after the '{'. A bare name as a
+    /// key is that name as a string, as in JavaScript; a computed key goes in square brackets.
+    /// </summary>
+    private Expr Map()
+    {
+        Token opening = Previous();
+        List<MapEntry> entries = [];
+        if (!Check(TokenType.RIGHT_BRACE))
+        {
+            do
+            {
+                Token? name = null;
+                Expr key;
+                if (Match(TokenType.IDENTIFIER))
+                {
+                    name = Previous();
+                    key = new LiteralExpr(new SmoltObject(name.Lexeme));
+                }
+                else if (Match(TokenType.STRING, TokenType.NUMBER))
+                {
+                    key = new LiteralExpr(Previous().Literal!);
+                }
+                else if (Match(TokenType.LEFT_SQUARE))
+                {
+                    key = Nested(Expression);
+                    ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after a computed map key.");
+                }
+                else
+                {
+                    throw Error(Peek(), "Expect a map key: a name, a string, a number or [expression].");
+                }
+
+                Consume(TokenType.COLON, "Expect ':' after a map key.");
+                entries.Add(new MapEntry(key, Nested(Expression), name));
+            } while (Match(TokenType.COMMA));
+        }
+
+        ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after map.");
+
+        return new MapExpr(opening, entries);
     }
 
     /// <summary>

@@ -84,7 +84,7 @@ A `return` takes a value only if it starts on the same line, so `return` on a li
 | nil | `nil` | The absence of a value. |
 | list | `[1, "two", nil]` | Ordered, indexed from 0. |
 | set | `Set([1, 2])` | Unique values. |
-| map | `Map([["a", 1]])` | Keys to values. |
+| map | `{ name: "Ada", "content-type": "json" }` | Keys to values. |
 | function | `fun f() {}`, `(x) => x * 2` | Functions are values. |
 | class, instance | `class Shape {}`, `Shape()` | |
 
@@ -324,12 +324,15 @@ print seen.add("a")               // false: it was already there
 print seen.union(Set(["c"]))      // also intersect, difference, symmetricDifference,
                                   // isSubsetOf, isSupersetOf, isDisjointFrom; a + b, a - b
 
-let ages = Map()
+let ages = { ada: 35, grace: 45 }  // a bare name as a key is that name as a string
 ages["ada"] = 36
 ages["ada"]++
 print ages["nobody"]              // nil: a missing key isn't an error
 print ages.get("nobody", 0)       // or give a default
+print { [1 + 1]: "two", "a b": 3 } // other keys: computed in square brackets, or quoted
 ```
+
+`{}` is an empty map. A `{` at the start of a statement begins a block, as in JavaScript, so a map can't start a statement; `Map()` and `Map(pairs)` make maps too.
 
 Sets and maps keep the order things were added, so printing them is predictable. They compare values by content, so `[1, 2]` can be a set item or map key. If you change a list after using it as a key, though, it can no longer be found, as with mutable keys in other languages.
 
@@ -361,13 +364,13 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 `Http` has `get`, `post`, `put`, `patch` and `delete`, each taking a URL and, optionally, a map of options, and `request(method, url, options)` for any other method.
 
 ```js
-let options = Map()
-options["query"] = Map([["status", "open"]])                  // added to the URL
-options["headers"] = Map([["Accept", "application/json"]])
-options["token"] = Env.get("API_TOKEN")                       // sent as "Authorization: Bearer ..."
-let response = Http.get("https://api.example.com/tickets", options)
+let response = Http.get("https://api.example.com/tickets", {
+  query: { status: "open" },                  // added to the URL
+  headers: { Accept: "application/json" },
+  token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
+})
 if (response.ok) {
-  for (ticket in response.json()) print ticket["title"]
+  for (let ticket in response.json()) print ticket["title"]
 } else {
   print "Failed with ${response.status}: ${response.text}"
 }
@@ -387,10 +390,10 @@ let service = OAuth.clientCredentials(tokenUrl, "my-client", Env.get("CLIENT_SEC
 let user = OAuth.password(tokenUrl, "my-client", "ada@example.com", Env.get("ADA_PASSWORD"))
 
 // A user signing in through the browser (the authorization code grant, with PKCE).
-let options = Map([["scopes", ["openid", "profile", "api"]]])
-let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client", options)
+let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client",
+  { scopes: ["openid", "profile", "api"] })
 
-print Http.get("https://api.example.com/me", Map([["token", signedIn]])).json()
+print Http.get("https://api.example.com/me", { token: signedIn }).json()
 ```
 
 The last argument of each is an optional map of options: `secret` (the client secret, for `password` and `authorizationCode`), `scopes` (a list or a space-separated string), `params` (extra form fields, such as `audience` or `resource`) and `auth` (`"basic"` to send the client id and secret in a Basic header instead of the form). `authorizationCode` opens the browser at the sign-in page, prints the address in case it doesn't open, and waits for the browser to come back to `http://127.0.0.1` on a free port at `/callback`; set `redirectUri`, such as `"http://localhost:8400/callback"`, if the client only allows ones registered in advance, and `timeout` for how many seconds to wait (300 if not given). A token has `accessToken`, `expiresAt` (in seconds since 1970, or `nil`) and `refresh()`. A refused request is an error naming the server's reason, such as `invalid_client (Bad secret)`.
