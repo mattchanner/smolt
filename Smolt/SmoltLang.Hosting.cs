@@ -2,6 +2,7 @@ using System.Reflection;
 using Smolt.Modules;
 using Smolt.Parser;
 using Smolt.Runtime;
+using Smolt.Tooling;
 
 namespace Smolt;
 
@@ -52,10 +53,25 @@ public sealed partial class SmoltLang
     }
 
     /// <summary>
-    /// Keeps only the named standard built-ins, such as <see cref="Builtins.Safe"/>; what the host
+    /// Keeps only the named standard built-ins, such as <see cref="Runtime.Builtins.Safe"/>; what the host
     /// added stays. A script that uses one left out is told it isn't available.
     /// </summary>
     public void UseBuiltins(IEnumerable<string> names) => interpreter.UseBuiltins(names);
+
+    /// <summary>The built-ins this host's scripts can use: the standard ones it kept and those it added.</summary>
+    public IReadOnlyList<Builtin> Builtins => [.. interpreter.Natives];
+
+    /// <summary>
+    /// Editor tooling for a script this host will run: completion, hover, signature help and
+    /// Problems know the host's own globals and modules, and not the built-ins it left out.
+    /// </summary>
+    /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
+    /// <param name="imports">Shared analyses of imported files; when null, a new set that sees the host's built-ins.</param>
+    public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
+    {
+        IReadOnlyList<Builtin> natives = Builtins;
+        return new LanguageService(source, Analyze(source), filePath, imports ?? new ImportedFiles(natives: natives), natives);
+    }
 
     /// <summary>What scripts may import: scripts and assemblies (the default), scripts only, or nothing.</summary>
     public ImportPolicy Imports
