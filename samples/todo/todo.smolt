@@ -1,0 +1,159 @@
+// A to-do list on the command line, kept in a JSON file.
+//
+//   smolt samples/todo/todo.smolt add "Renew the car tax" due 2026-12-31 #home
+//   smolt samples/todo/todo.smolt                     what is left, soonest due first
+//   smolt samples/todo/todo.smolt done 2              tick off number 2
+//   smolt samples/todo/todo.smolt tag home            only those tagged #home
+//   smolt samples/todo/todo.smolt undo 2 | remove 2 | tidy | all | help
+//
+// The list is todo.json beside this script; set TODO_FILE to keep it somewhere else.
+// It is written to a new file which then replaces the old one, so a failure part way
+// through never leaves half a list.
+
+let store = Env.get("TODO_FILE", Path.join(Path.folder(Path.full("todo.smolt")), "todo.json"))
+
+fun padRight(value, width) {
+  let text = str(value)
+  return text + " ".repeat(Math.max(0, width - text.length()))
+}
+
+fun padLeft(value, width) {
+  let text = str(value)
+  return " ".repeat(Math.max(0, width - text.length())) + text
+}
+
+// ---- Reading and writing the list ----
+
+fun load() {
+  if (!File.exists(store)) return { next: 1, items: [] }
+  try {
+    return Json.parse(File.read(store))
+  } catch (problem) {
+    throw "${store} isn't a to-do list (${problem}). Move it aside to start a new one."
+  }
+}
+
+fun save(list) {
+  let fresh = store + ".new"
+  File.write(fresh, Json.stringify(list, 2))
+  File.move(fresh, store, true)
+}
+
+fun find(list, number) {
+  let n = num(number)
+  let item = n == nil ? nil : list["items"].find((i) => i["id"] == n)
+  if (item == nil) throw "There is no item ${number}. 'todo' lists them with their numbers."
+  return item
+}
+
+// ---- Commands ----
+
+// "Buy milk due 2026-12-24 #shop #home" as text, a due date and tags.
+fun add(list, words) {
+  let text = []
+  let tags = []
+  let due = nil
+  for (let i = 0; i < words.count(); i++) {
+    let word = words[i]
+    if (word == "due" and i + 1 < words.count()) {
+      due = words[i + 1]
+      if (due.split("-").count() != 3 or due.length() != 10) throw "A due date is written 2026-12-31, not '${due}'."
+      i++
+    } else if (word.startsWith("#") and word.length() > 1) {
+      tags.add(word.substring(1).lower())
+    } else {
+      text.add(word)
+    }
+  }
+  if (text.isEmpty()) throw "Say what to do: todo add \"Renew the car tax\"."
+
+  let item = { id: list["next"], text: text.join(" "), due: due, tags: tags, done: false }
+  list["items"].add(item)
+  list["next"] = list["next"] + 1
+  save(list)
+  print "Added ${item["id"]}: ${item["text"]}"
+}
+
+fun mark(list, number, done) {
+  let item = find(list, number)
+  item["done"] = done
+  save(list)
+  print "${done ? "Done" : "Not done"}: ${item["text"]}"
+}
+
+fun remove(list, number) {
+  let item = find(list, number)
+  list["items"] = list["items"].filter((i) => i["id"] != item["id"])
+  save(list)
+  print "Removed ${item["id"]}: ${item["text"]}"
+}
+
+fun tidy(list) {
+  let finished = list["items"].filter((i) => i["done"]).count()
+  list["items"] = list["items"].filter((i) => !i["done"])
+  save(list)
+  print "Cleared ${finished} finished item${finished == 1 ? "" : "s"}."
+}
+
+// Open items first, by due date (undated last), then finished ones.
+fun show(list, showDone, tag = nil) {
+  let items = list["items"]
+    .filter((i) => (showDone or !i["done"]) and (tag == nil or i["tags"].contains(tag.lower())))
+    .sort((a, b) => {
+      if (a["done"] != b["done"]) return a["done"] ? 1 : -1
+      let x = a["due"] ?? "9999"
+      let y = b["due"] ?? "9999"
+      return x < y ? -1 : x > y ? 1 : a["id"] - b["id"]
+    })
+
+  if (items.isEmpty()) {
+    print tag == nil ? "Nothing to do." : "Nothing tagged #${tag}."
+    return
+  }
+
+  for (let item in items) {
+    let box = item["done"] ? "[x]" : "[ ]"
+    let due = item["due"] == nil ? "" : "due ${item["due"]}"
+    let tags = item["tags"].map((t) => "#" + t).join(" ")
+    print "${padLeft(item["id"], 3)} ${box} ${padRight(item["text"], 34)} ${padRight(due, 14)} ${tags}"
+  }
+
+  let open = list["items"].filter((i) => !i["done"]).count()
+  print ""
+  print "${open} to do, ${list["items"].count() - open} done."
+}
+
+fun help() {
+  print "todo                       what is left to do"
+  print "todo all                   everything, finished items too"
+  print "todo add <text> [due 2026-12-31] [#tag]..."
+  print "todo done <n>, undo <n>    tick an item off, or back on"
+  print "todo remove <n>            delete an item"
+  print "todo tag <tag>             items with a tag"
+  print "todo tidy                  delete finished items"
+}
+
+let args = Env.args
+let command = args.isEmpty() ? "list" : args[0].lower()
+
+try {
+  let list = load()
+  match (command) {
+    "list" => show(list, false)
+    "all" => show(list, true)
+    "add" => add(list, args.slice(1))
+    "done" if args.count() == 2 => mark(list, args[1], true)
+    "undo" if args.count() == 2 => mark(list, args[1], false)
+    "remove" if args.count() == 2 => remove(list, args[1])
+    "tag" if args.count() == 2 => show(list, false, args[1].startsWith("#") ? args[1].substring(1) : args[1])
+    "tidy" => tidy(list)
+    "help" => help()
+    _ => {
+      print "Not a command: ${args.join(" ")}"
+      print ""
+      help()
+    }
+  }
+} catch (problem) {
+  print problem
+}
