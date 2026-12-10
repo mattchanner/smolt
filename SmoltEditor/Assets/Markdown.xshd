@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="Markdown" extensions=".md;.markdown" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Basic Markdown: block structure and the common inline marks. Colours are those of
+       Smolt Dark; ThemedHighlighting recolours them for the chosen theme. -->
+  <Color name="Heading" foreground="#8DB4FF" fontWeight="bold" />
+  <Color name="Bold" foreground="#D9E1EB" fontWeight="bold" />
+  <Color name="Italic" foreground="#D9E1EB" fontStyle="italic" />
+  <Color name="Code" foreground="#E3C281" />
+  <Color name="Quote" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="List" foreground="#F4A38C" />
+  <Color name="Link" foreground="#7FD1C0" />
+  <Color name="Rule" foreground="#6F7F94" />
+  <Color name="Tag" foreground="#B39DF5" />
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+
+  <RuleSet ignoreCase="false">
+    <!-- A fenced code block, ``` or ~~~, to the matching fence. -->
+    <Span color="Code" multiline="true">
+      <Begin>^[ ]{0,3}```.*$</Begin>
+      <End>^[ ]{0,3}```\s*$</End>
+    </Span>
+    <Span color="Code" multiline="true">
+      <Begin>^[ ]{0,3}~~~.*$</Begin>
+      <End>^[ ]{0,3}~~~\s*$</End>
+    </Span>
+    <Span color="Comment" multiline="true">
+      <Begin>&lt;!--</Begin>
+      <End>--&gt;</End>
+    </Span>
+
+    <Rule color="Heading">^[ ]{0,3}\#{1,6}(\s.*)?$</Rule>
+    <!-- A line of = or - under a heading's text; three or more - alone is also a rule. -->
+    <Rule color="Heading">^[ ]{0,3}=+\s*$</Rule>
+    <Rule color="Rule">^[ ]{0,3}((-[ \t]*){3,}|(\*[ \t]*){3,}|(_[ \t]*){3,})$</Rule>
+    <Rule color="Quote">^[ ]{0,3}&gt;.*$</Rule>
+    <Rule color="List">^\s*([-*+]|\d{1,9}[.)])(?=\s)</Rule>
+
+    <Rule color="Code">``[^`]+``|`[^`]+`</Rule>
+    <Rule color="Bold">\*\*[^*\s]([^*]*[^*\s])?\*\*|\b__[^_\s]([^_]*[^_\s])?__\b</Rule>
+    <Rule color="Italic">(?&lt;![*\w])\*[^*\s]([^*]*[^*\s])?\*(?!\*)|\b_[^_\s]([^_]*[^_\s])?_\b</Rule>
+    <!-- [text](url), ![alt](url), [text][ref], <https://...> and bare web addresses. -->
+    <Rule color="Link">!?\[[^\]]*\]\([^)]*\)|!?\[[^\]]*\]\[[^\]]*\]|&lt;https?://[^&gt;\s]+&gt;|https?://[^\s)&gt;]+</Rule>
+    <Rule color="Tag">&lt;/?[A-Za-z][A-Za-z0-9-]*(\s[^&lt;&gt;]*)?/?&gt;</Rule>
+  </RuleSet>
+</SyntaxDefinition>

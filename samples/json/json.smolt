@@ -1,0 +1,160 @@
+// A JSON reader and writer, written in Smolt.
+//
+// parse(text) turns JSON into Smolt values: objects become maps, arrays lists,
+// null nil. stringify(value) goes the other way, indented for reading.
+// Mistakes in the JSON are thrown as a message with the line and column.
+
+class Reader {
+  init(text) {
+    self.text = text
+    self.pos = 0
+  }
+
+  fail(message) {
+    let before = self.text.substring(0, Math.min(self.pos, self.text.length()))
+    let lines = before.split("\n")
+    throw "JSON error at line ${lines.count()}, column ${lines[lines.count() - 1].length() + 1}: ${message}"
+  }
+
+  atEnd { return self.pos >= self.text.length() }
+  peek { return self.atEnd ? "" : self.text[self.pos] }
+
+  skipSpace() {
+    while (!self.atEnd and " \t\r\n".contains(self.peek)) self.pos += 1
+  }
+
+  expect(text) {
+    if (self.text.substring(self.pos, Math.min(self.pos + text.length(), self.text.length())) != text)
+      self.fail("expected '${text}'")
+    self.pos += text.length()
+  }
+
+  value() {
+    self.skipSpace()
+    let c = self.peek
+    let result = match (c) {
+      "{" => self.object()
+      "[" => self.array()
+      "\"" => self.string()
+      "t" => self.word("true", true)
+      "f" => self.word("false", false)
+      "n" => self.word("null", nil)
+      _ if c == "-" or "0123456789".contains(c) and c != "" => self.number()
+      _ => self.fail(c == "" ? "the text ended early" : "unexpected '${c}'")
+    }
+    self.skipSpace()
+    return result
+  }
+
+  word(text, value) {
+    self.expect(text)
+    return value
+  }
+
+  number() {
+    let start = self.pos
+    while (!self.atEnd and "+-0123456789.eE".contains(self.peek)) self.pos += 1
+    let text = self.text.substring(start, self.pos)
+    let n = num(text)
+    if (n == nil) {
+      self.pos = start
+      self.fail("'${text}' is not a number")
+    }
+    return n
+  }
+
+  string() {
+    self.expect("\"")
+    let out = ""
+    while (self.peek != "\"") {
+      if (self.atEnd) self.fail("a string is not closed")
+      let c = self.peek
+      self.pos += 1
+      if (c != "\\") {
+        out += c
+        continue
+      }
+
+      let escape = self.peek
+      self.pos += 1
+      out += match (escape) {
+        "n" => "\n", "t" => "\t", "r" => "\r"
+        "\"" => "\"", "\\" => "\\", "/" => "/"
+        _ => self.fail("the escape '\\${escape}' is not supported")
+      }
+    }
+    self.pos += 1
+    return out
+  }
+
+  array() {
+    self.expect("[")
+    let items = []
+    self.skipSpace()
+    if (self.peek == "]") {
+      self.pos += 1
+      return items
+    }
+
+    while (true) {
+      items.add(self.value())
+      if (self.peek == "]") break
+      self.expect(",")
+    }
+    self.pos += 1
+    return items
+  }
+
+  object() {
+    self.expect("{")
+    let fields = Map()
+    self.skipSpace()
+    if (self.peek == "}") {
+      self.pos += 1
+      return fields
+    }
+
+    while (true) {
+      self.skipSpace()
+      if (self.peek != "\"") self.fail("expected a field name in quotes")
+      let key = self.string()
+      self.skipSpace()
+      self.expect(":")
+      fields[key] = self.value()
+      if (self.peek == "}") break
+      self.expect(",")
+    }
+    self.pos += 1
+    return fields
+  }
+}
+
+fun parse(text) {
+  let reader = Reader(text)
+  let result = reader.value()
+  if (!reader.atEnd) reader.fail("unexpected text after the value")
+  return result
+}
+
+fun quote(text) {
+  return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t") + "\""
+}
+
+fun unsupported(value) { throw "Can't write a ${type(value)} as JSON" }
+
+fun stringify(value, indent = "") {
+  let inner = indent + "  "
+  return match (type(value)) {
+    "nil" => "null"
+    "string" => quote(value)
+    "number" => str(value)
+    "boolean" => str(value)
+    "list" => value.isEmpty() ? "[]" :
+      "[\n" + value.map((item) => inner + stringify(item, inner)).join(",\n") + "\n" + indent + "]"
+    "map" => value.isEmpty() ? "{}" :
+      "{\n" + value.entries().map((entry) => inner + quote(str(entry[0])) + ": " + stringify(entry[1], inner)).join(",\n") +
+      "\n" + indent + "}"
+    "set" => stringify(value.toList(), indent)
+    _ => unsupported(value)
+  }
+}
