@@ -436,6 +436,21 @@ try {
 }
 ```
 
+A `finally` block, after the `catch` or in place of it, runs however the `try` ends: normally, through `return`, `break` or `continue`, or with an error, which carries on after it. Use it for clean-up that must happen either way:
+
+```js
+fun report(path) {
+  File.write("report.lock", "busy")
+  try {
+    return build(path)
+  } finally {
+    File.delete("report.lock")
+  }
+}
+```
+
+A `return` inside `finally` replaces the result, and an error. Stopping a script doesn't run `finally` blocks, so it stops at once.
+
 Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works.
 
 ## Design notes
