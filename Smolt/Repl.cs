@@ -14,6 +14,20 @@ public static class Repl
     public const string Prompt = "> ";
     public const string MorePrompt = "... ";
 
+    /// <summary>Shown when the REPL starts: a smolt, the language's name, and how to leave.</summary>
+    public static string Banner => $"""
+
+                _.----._
+          |\ .-'  . .   '-._
+          | >   ((( (     o  '>    smolt
+          |/ '-._  . .   _.-'      a small scripting language
+                 '------'
+                                   {QuitKeys} to quit
+
+        """;
+
+    private static string QuitKeys => OperatingSystem.IsWindows() ? "Ctrl+Z then Enter" : "Ctrl+D";
+
     public static void Run(SmoltLang smolt, TextReader input, TextWriter prompts)
     {
         smolt.ShowExpressionValues = true;
