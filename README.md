@@ -266,6 +266,18 @@ class Temperature {
 print Temperature.freezing().fahrenheit           // 32
 ```
 
+A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map or string that `basket.iterate()` returns.
+
+```js
+class Basket {
+  init() { self.items = [] }
+  add(item) { self.items.add(item); return self }
+  iterate() { return self.items }
+}
+
+for (let item in Basket().add("apple").add("pear")) print item
+```
+
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
 
 ### Imports

@@ -94,7 +94,7 @@ public class ForInTests
         RunResult result = SmoltRunner.RunOnce("for (let x in 5) print x;");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Can only loop over a list, set, map or string, not number", result.Errors);
+        Assert.Contains("Can only loop over a list, set, map, string or an instance with iterate(), not number", result.Errors);
     }
 
     [Fact]
