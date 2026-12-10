@@ -27,7 +27,14 @@ public record Diagnostic(
     string Message,
     string Where = "")
 {
-    public override string ToString() => Kind == DiagnosticKind.Runtime
-        ? Line > 0 ? $"{Message}\n[line {Line}]" : Message
-        : $"[line {Line}] Error{Where}: {Message}";
+    /// <summary>The full path of the imported file the error is in; null for the script itself.</summary>
+    public string? File { get; init; }
+
+    public override string ToString()
+    {
+        string line = File == null ? $"line {Line}" : $"{Path.GetFileName(File)} line {Line}";
+        return Kind == DiagnosticKind.Runtime
+            ? Line > 0 ? $"{Message}\n[{line}]" : Message
+            : $"[{line}] Error{Where}: {Message}";
+    }
 }

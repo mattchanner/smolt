@@ -13,6 +13,10 @@ internal sealed class FakeDialogs : IDialogService
 
     public Task<string?> PickFileToSaveAsync(string suggestedName) => Task.FromResult(SavePath);
 
+    public string? FolderPath { get; set; }
+
+    public Task<string?> PickFolderAsync() => Task.FromResult(FolderPath);
+
     public Task<UnsavedChangesChoice> ConfirmUnsavedChangesAsync(string documentName)
     {
         UnsavedPrompts++;

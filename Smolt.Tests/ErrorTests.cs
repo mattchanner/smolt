@@ -30,9 +30,9 @@ public class ErrorTests
     [Fact]
     public void Parse_errors_at_end_of_input_say_so()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1");
+        RunResult result = SmoltRunner.RunOnce("print 1 +");
 
-        Assert.Contains("Error at end: Expect ';' after value.", result.Errors);
+        Assert.Contains("Error at end: Expect expression.", result.Errors);
     }
 
     [Fact]

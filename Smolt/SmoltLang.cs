@@ -55,6 +55,13 @@ public sealed class SmoltLang
         this.input = input;
     }
 
+    /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
+    public Debugger? Debugger
+    {
+        get => interpreter.Debugger;
+        set => interpreter.Debugger = value;
+    }
+
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
     public string? BaseDirectory { get; set; }
 
@@ -96,13 +103,19 @@ public sealed class SmoltLang
             }
             catch (RuntimeError error)
             {
+                if (error is ImportError import)
+                {
+                    foreach (Diagnostic diagnostic in import.Diagnostics)
+                        Report(diagnostic);
+                }
+
                 Token? token = error.Token;
                 Report(new Diagnostic(
                     DiagnosticKind.Runtime,
                     token?.Line ?? 0,
                     token?.Column ?? 0,
                     token?.Lexeme.Length ?? 0,
-                    error.Message));
+                    error.Message) { File = token?.File });
             }
             finally
             {
@@ -117,16 +130,7 @@ public sealed class SmoltLang
     /// </summary>
     public IReadOnlyList<VariableNode> InspectGlobals()
     {
-        List<(string, SmoltObject)> variables = [];
-        foreach (string name in interpreter.Globals.Names)
-        {
-            interpreter.Globals.TryGet(name, out SmoltObject value);
-            bool builtIn = Builtins.Find(name) is { } builtin && ReferenceEquals(builtin.Value, value);
-            if (!builtIn && !value.IsCallable)
-                variables.Add((name, value));
-        }
-
-        return VariableNode.Inspect(variables);
+        return VariableNode.Inspect(Interpreter.GlobalVariables(interpreter.Globals));
     }
 
     /// <summary>Reports syntax and scope errors without running anything.</summary>
@@ -136,18 +140,23 @@ public sealed class SmoltLang
     /// Scans, parses and resolves source text without running it, and builds its symbol table.
     /// Even with syntax errors, whatever parsed is resolved so tooling has symbols to work with.
     /// </summary>
-    public static AnalysisResult Analyze(string source)
+    /// <param name="file">For an imported file: its full path, which its tokens and errors carry.</param>
+    public static AnalysisResult Analyze(string source, string? file = null)
     {
         AnalysisResult? result = null;
-        RunWithLargeStack(() => result = AnalyzeOnCurrentThread(source, collectSymbols: true));
+        RunWithLargeStack(() => result = AnalyzeOnCurrentThread(source, collectSymbols: true, file));
         return result!;
     }
 
-    private static AnalysisResult AnalyzeOnCurrentThread(string source, bool collectSymbols)
+    /// <summary>Analysis for running an imported file, whose tokens carry its path.</summary>
+    internal static AnalysisResult AnalyzeForRun(string source, string file) =>
+        AnalyzeOnCurrentThread(source, collectSymbols: false, file);
+
+    private static AnalysisResult AnalyzeOnCurrentThread(string source, bool collectSymbols, string? file = null)
     {
         DiagnosticCollector collector = new();
 
-        Scanner scanner = new(source, collector);
+        Scanner scanner = new(source, collector, file);
         List<Token> tokens = scanner.ScanTokens();
         List<Stmt> statements = new Parser.Parser(tokens, collector).Parse();
 

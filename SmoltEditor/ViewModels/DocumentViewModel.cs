@@ -27,16 +27,59 @@ public partial class DocumentViewModel : ObservableObject
     public int Version { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(FileName), nameof(IsScript))]
     private string? filePath;
 
+    /// <summary>
+    /// True for a Smolt script: a .smolt (or older .lox) file, or one not saved yet. Any other file
+    /// is plain text: no highlighting, analysis, breakpoints or Run.
+    /// </summary>
+    public bool IsScript => FilePath == null
+                            || FilePath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase)
+                            || FilePath.EndsWith(".lox", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when there are unsaved changes; the tab shows a dot.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title))]
     private bool isDirty;
 
     public string FileName => FilePath is null ? untitledName : Path.GetFileName(FilePath);
 
-    public string Title => IsDirty ? FileName + " •" : FileName;
+    // Each breakpoint is anchored to the start of its line, so it moves with the text around it.
+    private readonly List<TextAnchor> breakpoints = [];
+
+    /// <summary>The lines with a breakpoint, in order.</summary>
+    public IReadOnlyList<int> BreakpointLines
+    {
+        get
+        {
+            breakpoints.RemoveAll(a => a.IsDeleted);
+            return breakpoints.Select(a => a.Line).Distinct().Order().ToList();
+        }
+    }
+
+    public bool HasBreakpoint(int line) => breakpoints.Any(a => !a.IsDeleted && a.Line == line);
+
+    /// <summary>Adds a breakpoint on a line, or removes the one that is there.</summary>
+    public void ToggleBreakpoint(int line)
+    {
+        if (line < 1 || line > Document.LineCount || !IsScript)
+            return;
+
+        breakpoints.RemoveAll(a => a.IsDeleted);
+        if (breakpoints.RemoveAll(a => a.Line == line) == 0)
+        {
+            TextAnchor anchor = Document.CreateAnchor(Document.GetLineByNumber(line).Offset);
+            anchor.SurviveDeletion = false;
+            // Text typed at the start of the line, such as a new line above it, keeps it on its line.
+            anchor.MovementType = AnchorMovementType.AfterInsertion;
+            breakpoints.Add(anchor);
+        }
+
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised when a breakpoint is added or removed.</summary>
+    public event EventHandler? BreakpointsChanged;
 
     public event EventHandler? TextChanged;
 
@@ -57,7 +100,14 @@ public partial class DocumentViewModel : ObservableObject
         IsDirty = false;
         IsMissingOnDisk = false;
         DiskWriteTimeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
-        OnPropertyChanged(nameof(FileName));
+    }
+
+    /// <summary>Follows the file to a new path after it was renamed or moved, keeping any unsaved changes.</summary>
+    public void MovedTo(string path)
+    {
+        FilePath = path;
+        IsMissingOnDisk = false;
+        DiskWriteTimeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
     }
 
     /// <summary>Replaces the text with the file's current contents (one undo step).</summary>

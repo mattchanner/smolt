@@ -13,13 +13,22 @@ public enum TokenType
     GREATER, GREATER_EQUAL,
     LESS, LESS_EQUAL,
     PLUS_PLUS, MINUS_MINUS,
+    PLUS_EQUAL, MINUS_EQUAL, STAR_EQUAL, SLASH_EQUAL, PERCENT_EQUAL,
+    QUESTION, QUESTION_QUESTION, COLON,
 
     // Literals.
     IDENTIFIER, STRING, NUMBER,
 
+    /// <summary>
+    /// The text of a string up to a "${": the start of an interpolated string, or the text
+    /// between two interpolations. The string's last piece is an ordinary STRING token.
+    /// </summary>
+    INTERPOLATION,
+
     // Keywords.
     AND, CLASS, ELSE, FALSE, FUN, FOR, IF, NIL, OR,
     PRINT, RETURN, BREAK, CONTINUE, SUPER, THIS, TRUE, VAR, WHILE, LAMBDA,
+    IN, TRY, CATCH, THROW, MATCH, STATIC, IMPORT,
 
     EOF
 }

@@ -26,6 +26,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     private readonly List<Scope> scopes = [];
     private FunctionType currentFunction = FunctionType.None;
     private ClassType currentClass = ClassType.None;
+
+    // In a static method 'self' is the class, so 'self.x = ...' doesn't declare a field.
+    private bool inStaticMethod;
+
+    // The slot names of the scope EndScope last closed, for the node that scope belongs to.
+    private string[] endedScopeNames = [];
     private int loopDepth;
 
     // Tooling only: the function whose returns are being collected, and the class being resolved.
@@ -66,6 +72,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
+    public object? VisitCompoundAssign(CompoundAssignExpr compound)
+    {
+        Resolve(compound.Value);
+        Resolve(compound.Target);
+        return null;
+    }
+
+    public object? VisitConditional(ConditionalExpr conditional)
+    {
+        Resolve(conditional.Condition);
+        Resolve(conditional.ThenValue);
+        Resolve(conditional.ElseValue);
+        return null;
+    }
+
     public object? VisitLiteral(LiteralExpr literal) => null;
 
     public object? VisitError(ErrorExpr error) => null;
@@ -101,7 +122,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitLambda(LambdaExpression lambda)
     {
-        lambda.SlotCount = ResolveFunctionBody(lambda.Parameters, lambda.Body, FunctionType.Function, lambda.Span, null);
+        lambda.SlotCount = ResolveFunctionBody(lambda.Parameters, lambda.Defaults, lambda.Body, FunctionType.Function, lambda.Span, null);
+        lambda.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -134,7 +156,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         if (symbols != null)
         {
-            if (setExpr.Object is ThisExpr && currentClassSymbol != null)
+            if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod)
                 RecordField(currentClassSymbol, setExpr);
 
             symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false));
@@ -210,11 +232,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         function.Slot = Declare(function.Name);
         Define(function.Name);
         Symbol? symbol = Record(function.Name, SymbolKind.Function,
-            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters)}",
-            parameters: function.Parameters);
+            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters, function.Defaults)}",
+            parameters: ParameterNames(function.Parameters, function.Defaults));
 
         function.SlotCount = ResolveFunctionBody(
-            function.Parameters, function.Body, FunctionType.Function, function.Span, symbol);
+            function.Parameters, function.Defaults, function.Body, FunctionType.Function, function.Span, symbol);
+        function.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -261,7 +284,125 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         ResolveLoopBody(forStatement.Body);
 
         forStatement.SlotCount = EndScope();
+        forStatement.SlotNames = endedScopeNames;
         return null;
+    }
+
+    public object? VisitForIn(ForInStmt forIn)
+    {
+        // The collection is evaluated once, outside the loop's scope.
+        Resolve(forIn.Collection);
+
+        BeginScope(ScopeKind.Block, forIn.Span);
+        DeclarePattern(forIn.Target);
+        DefinePattern(forIn.Target);
+        ResolveLoopBody(forIn.Body);
+        forIn.SlotCount = EndScope();
+        forIn.SlotNames = endedScopeNames;
+        return null;
+    }
+
+    public object? VisitLetPattern(LetPatternStmt letPattern)
+    {
+        DeclarePattern(letPattern.Pattern);
+        Resolve(letPattern.Initializer);
+        DefinePattern(letPattern.Pattern);
+        return null;
+    }
+
+    public object? VisitImport(ImportStmt import)
+    {
+        if (scopes.Count > 0)
+            Error(import.Keyword, "An import must be at the top level of a script.");
+
+        import.Slot = Declare(import.Alias);
+        Define(import.Alias);
+
+        string path = import.Path.Literal?.AsString() ?? "";
+        Record(import.Alias, SymbolKind.Module, $"import \"{path}\" as {import.Alias.Lexeme}", importPath: path);
+        return null;
+    }
+
+    public object? VisitThrow(ThrowStmt throwStmt)
+    {
+        Resolve(throwStmt.Value);
+        return null;
+    }
+
+    public object? VisitTry(TryStmt tryStmt)
+    {
+        Resolve(tryStmt.Body);
+
+        if (tryStmt.CatchName is not { } name)
+        {
+            Resolve(tryStmt.CatchBody);
+            return null;
+        }
+
+        // Matches the one-slot environment holding the error, created by the interpreter.
+        BeginScope(ScopeKind.Block, tryStmt.CatchBody.Span);
+        Declare(name);
+        Define(name);
+        Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})");
+        Resolve(tryStmt.CatchBody);
+        EndScope();
+        return null;
+    }
+
+    public object? VisitMatch(MatchStmt match)
+    {
+        Resolve(match.Subject);
+
+        foreach (MatchArm arm in match.Arms)
+        {
+            BeginScope(ScopeKind.Block, arm.Span);
+            DeclarePattern(arm.Pattern);
+            DefinePattern(arm.Pattern);
+            if (arm.Guard != null)
+                Resolve(arm.Guard);
+            Resolve(arm.Body);
+            arm.SlotCount = EndScope();
+            arm.SlotNames = endedScopeNames;
+        }
+
+        return null;
+    }
+
+    /// <summary>Declares the names a pattern binds, and resolves the classes it tests for.</summary>
+    private void DeclarePattern(Pattern pattern)
+    {
+        switch (pattern)
+        {
+            case BindingPattern binding:
+                binding.Slot = Declare(binding.Name);
+                break;
+            case ListPattern list:
+                foreach (Pattern item in list.Items)
+                    DeclarePattern(item);
+                break;
+            case ClassPattern @class:
+                Resolve(@class.Type);
+                DeclarePattern(@class.Inner);
+                break;
+        }
+    }
+
+    private void DefinePattern(Pattern pattern)
+    {
+        switch (pattern)
+        {
+            case BindingPattern binding:
+                Define(binding.Name);
+                Record(binding.Name, SymbolKind.Variable, $"let {binding.Name.Lexeme}");
+                break;
+            case ListPattern list:
+                foreach (Pattern item in list.Items)
+                    DefinePattern(item);
+                break;
+            case ClassPattern @class:
+                DefinePattern(@class.Inner);
+                break;
+        }
     }
 
     public object? VisitWhile(WhileStmt whileStatement)
@@ -276,6 +417,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         BeginScope(ScopeKind.Block, block.Span);
         Resolve(block.Statements);
         block.SlotCount = EndScope();
+        block.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -340,8 +482,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         {
             Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
 
-            FunctionType type = method.Name.Lexeme == "init" ? FunctionType.Initializer : FunctionType.Method;
-            method.SlotCount = ResolveFunctionBody(method.Parameters, method.Body, type, method.Span, methodSymbol);
+            if (method.Name.Lexeme == "init" && method.IsStatic)
+                Error(method.Name, "An initializer can't be static.");
+            else if (method.Name.Lexeme == "init" && method.IsGetter)
+                Error(method.Name, "An initializer can't be a getter.");
+
+            FunctionType type = method.Name.Lexeme == "init" && !method.IsStatic && !method.IsGetter
+                ? FunctionType.Initializer
+                : FunctionType.Method;
+            bool enclosingStatic = inStaticMethod;
+            inStaticMethod = method.IsStatic;
+            method.SlotCount = ResolveFunctionBody(method.Parameters, method.Defaults, method.Body, type, method.Span, methodSymbol);
+            method.SlotNames = endedScopeNames;
+            inStaticMethod = enclosingStatic;
         }
 
         EndScope();
@@ -367,8 +520,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     }
 
     /// <returns>The number of slots the function's environment needs.</returns>
-    private int ResolveFunctionBody(
-        List<Token> parameters, List<Stmt> body, FunctionType functionType, SourceSpan span, Symbol? symbol)
+    private int ResolveFunctionBody(List<Token> parameters, List<ParameterDefault?> defaults, List<Stmt> body,
+        FunctionType functionType, SourceSpan span, Symbol? symbol)
     {
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
@@ -377,11 +530,16 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         currentFunctionSymbol = symbol;
         loopDepth = 0;
 
-        BeginScope(ScopeKind.Function, span);
+        BeginScope(ScopeKind.Function, span, symbol);
 
-        foreach (Token param in parameters)
+        // A default is evaluated in the function's scope when the call leaves it out, so it can
+        // use the parameters before it (but not its own).
+        for (int i = 0; i < parameters.Count; i++)
         {
+            Token param = parameters[i];
             Declare(param);
+            if (i < defaults.Count && defaults[i] is { } defaultValue)
+                Resolve(defaultValue.Value);
             Define(param);
             Record(param, SymbolKind.Parameter, $"parameter {param.Lexeme}");
         }
@@ -432,7 +590,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
     private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
-        List<Token>? parameters = null, Token? superclass = null)
+        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null)
     {
         if (symbols == null) return null;
 
@@ -444,8 +602,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Signature = signature,
             IsGlobal = scopes.Count == 0,
             Initializer = initializer,
-            Parameters = parameters?.Select(p => p.Lexeme).ToList() ?? [],
-            Superclass = superclass
+            Parameters = parameters ?? [],
+            Superclass = superclass,
+            ImportPath = importPath
         };
 
         CurrentSymbolScope!.Symbols.Add(symbol);
@@ -463,9 +622,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Name = method.Name.Lexeme,
             Kind = SymbolKind.Method,
             Declaration = method.Name,
-            Signature = $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters)}",
-            Parameters = method.Parameters.Select(p => p.Lexeme).ToList(),
-            Owner = classSymbol
+            Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
+                ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
+                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults)}"),
+            Parameters = ParameterNames(method.Parameters, method.Defaults),
+            Owner = classSymbol,
+            IsStatic = method.IsStatic,
+            IsGetter = method.IsGetter
         };
 
         classSymbol.Members.Add(symbol);
@@ -493,14 +656,23 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         field.Assignments.Add(set.Value);
     }
 
-    private static string ParameterList(List<Token> parameters) =>
-        "(" + string.Join(", ", parameters.Select(p => p.Lexeme)) + ")";
+    private static string ParameterList(List<Token> parameters, List<ParameterDefault?> defaults) =>
+        "(" + string.Join(", ", ParameterNames(parameters, defaults)) + ")";
+
+    /// <summary>Each parameter as shown in signatures: its name, and "= value" when it has a default.</summary>
+    internal static List<string> ParameterNames(List<Token> parameters, List<ParameterDefault?> defaults) =>
+        parameters.Select((p, i) => i < defaults.Count && defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}" : p.Lexeme).ToList();
 
     /// <returns>The number of slots the scope used.</returns>
     private int EndScope()
     {
         Scope scope = scopes[^1];
         scopes.RemoveAt(scopes.Count - 1);
+
+        endedScopeNames = new string[scope.SlotCount];
+        foreach ((string name, (int slot, _)) in scope.Names)
+            endedScopeNames[slot] = name;
+
         return scope.SlotCount;
     }
 
