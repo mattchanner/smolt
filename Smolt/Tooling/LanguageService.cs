@@ -273,7 +273,7 @@ public sealed partial class LanguageService
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.List or TypeKind.String or TypeKind.Set or TypeKind.Map or TypeKind.Module:
+            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Map or TypeKind.Module:
             {
                 NativeType type = NativeTypeOf(receiver)!;
                 return type.Methods

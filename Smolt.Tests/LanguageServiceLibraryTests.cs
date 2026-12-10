@@ -27,6 +27,15 @@ public class LanguageServiceLibraryTests
     private static string[] NamesOf(NativeType type) => type.Methods.Select(m => m.Name).ToArray();
 
     [Theory]
+    [InlineData("let n = 5;\nn.|")]
+    [InlineData("let n = \"abc\".length();\nn.|")]
+    [InlineData("let n = 2 * 3;\nn.|")]
+    public void Number_values_offer_number_methods(string marked)
+    {
+        Assert.Equal(NamesOf(Library.Number), Members(marked));
+    }
+
+    [Theory]
     [InlineData("let s = \"abc\";\ns.|")]
     [InlineData("\"abc\".|")]
     [InlineData("let s = \"a\" + 1;\ns.|")]

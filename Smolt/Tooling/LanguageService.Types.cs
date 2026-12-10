@@ -72,6 +72,12 @@ public sealed partial class LanguageService
         LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
         LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
         BinaryExpr { Operator.Type: TokenType.PLUS } plus => TypeOfSum(TypeOf(plus.Left), TypeOf(plus.Right)),
+        BinaryExpr { Operator.Type: TokenType.MINUS or TokenType.STAR or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT }
+            => new InferredType(TypeKind.Number),
+        BinaryExpr { Operator.Type: TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL
+            or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL } => new InferredType(TypeKind.Bool),
+        UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
+        UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
         IndexExpr index => TypeOf(index.Object) switch
         {
             { Literal: { } literal } => FirstKnown(literal.Items),
@@ -129,6 +135,7 @@ public sealed partial class LanguageService
     internal static NativeType? NativeTypeOf(InferredType type) => type.Kind switch
     {
         TypeKind.String => Library.String,
+        TypeKind.Number => Library.Number,
         TypeKind.List => Library.List,
         TypeKind.Set => Library.Set,
         TypeKind.Map => Library.Map,

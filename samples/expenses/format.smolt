@@ -1,13 +1,11 @@
 // Helpers for lining up text in columns.
 
 fun padRight(value, width) {
-  let text = str(value)
-  return text + " ".repeat(Math.max(0, width - text.length()))
+  return str(value).padEnd(width)
 }
 
 fun padLeft(value, width) {
-  let text = str(value)
-  return " ".repeat(Math.max(0, width - text.length())) + text
+  return str(value).padStart(width)
 }
 
 // 1234.5 is "1,234.50"

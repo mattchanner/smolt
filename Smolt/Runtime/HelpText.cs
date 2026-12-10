@@ -55,6 +55,7 @@ public static class HelpText
                 Members(native.Type, "", "Methods", lines);
                 break;
             case SmoltType.Str:
+            case SmoltType.Num:
             case SmoltType.List:
             case SmoltType.Set:
             case SmoltType.Map:
@@ -62,10 +63,6 @@ public static class HelpText
                 lines.Add($"A {value.TypeName}: {Shorten(value.Repr())}");
                 Documentation(type.Documentation, Indent, lines);
                 Members(type, value.TypeName + ".", "Methods", lines);
-                break;
-            case SmoltType.Num:
-                lines.Add($"A number: {value}");
-                Documentation("Numbers have no methods. Math has functions for them, and str(n) turns one into a string.", Indent, lines);
                 break;
             case SmoltType.Bool:
                 lines.Add($"A boolean: {value}");
@@ -121,6 +118,7 @@ public static class HelpText
     private static NativeType? TypeOf(SmoltObject value) => value.SmoltType switch
     {
         SmoltType.Str => Library.String,
+        SmoltType.Num => Library.Number,
         SmoltType.List => Library.List,
         SmoltType.Set => Library.Set,
         SmoltType.Map => Library.Map,
@@ -259,7 +257,7 @@ public static class HelpText
         if (Builtins.All.FirstOrDefault(b => b.Module?.Methods.Contains(method) == true) is { } module)
             return module.Name + ".";
 
-        foreach (NativeType type in (NativeType[])[Library.String, Library.List, Library.Set, Library.Map])
+        foreach (NativeType type in (NativeType[])[Library.String, Library.Number, Library.List, Library.Set, Library.Map])
         {
             if (type.Methods.Contains(method))
                 return type.Name.ToLowerInvariant() + ".";
