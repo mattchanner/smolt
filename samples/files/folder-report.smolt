@@ -13,120 +13,120 @@
 let folder = Path.full(Env.args.isEmpty() ? ".." : Env.args[0])
 
 fun padRight(value, width) {
-  return str(value).padEnd(width)
+    return str(value).padEnd(width)
 }
 
 fun padLeft(value, width) {
-  return str(value).padStart(width)
+    return str(value).padStart(width)
 }
 
 // 1536 as "1.5 KB".
 fun size(bytes) {
-  let units = ["bytes", "KB", "MB", "GB", "TB"]
-  let unit = 0
-  while (bytes >= 1024 and unit < units.count() - 1) {
-    bytes /= 1024
-    unit++
-  }
-  return unit == 0 ? "${bytes} bytes" : "${Math.round(bytes, 1)} ${units[unit]}"
+    let units = ["bytes", "KB", "MB", "GB", "TB"]
+    let unit = 0
+    while (bytes >= 1024 and unit < units.count() - 1) {
+        bytes /= 1024
+        unit++
+    }
+    return unit == 0 ? "${bytes} bytes" : "${Math.round(bytes, 1)} ${units[unit]}"
 }
 
 // 7200 as "2 hours ago".
 fun ago(seconds) {
-  let [amount, unit] = match (seconds) {
-    _ if seconds < 120 => [seconds, "second"]
-    _ if seconds < 7200 => [seconds / 60, "minute"]
-    _ if seconds < 172800 => [seconds / 3600, "hour"]
-    _ => [seconds / 86400, "day"]
-  }
-  amount = Math.floor(amount)
-  return "${amount} ${unit}${amount == 1 ? "" : "s"} ago"
+    let [amount, unit] = match (seconds) {
+        _ if seconds < 120 => [seconds, "second"]
+        _ if seconds < 7200 => [seconds / 60, "minute"]
+        _ if seconds < 172800 => [seconds / 3600, "hour"]
+        _ => [seconds / 86400, "day"]
+    }
+    amount = Math.floor(amount)
+    return "${amount} ${unit}${amount == 1 ? "" : "s"} ago"
 }
 
 // The path below the folder, which is shorter to read.
 fun relative(path) {
-  return path.startsWith(folder) ? path.substring(folder.length() + 1) : path
+    return path.startsWith(folder) ? path.substring(folder.length() + 1) : path
 }
 
 class Entry {
-  init(path) {
-    self.path = path
-    self.bytes = File.size(path)
-    self.modified = File.modified(path)
-    let extension = Path.extension(path).lower()
-    self.kind = extension == "" ? "(none)" : extension
-  }
+    init(path) {
+        self.path = path
+        self.bytes = File.size(path)
+        self.modified = File.modified(path)
+        let extension = Path.extension(path).lower()
+        self.kind = extension == "" ? "(none)" : extension
+    }
 }
 
 if (!Dir.exists(folder)) {
-  print "There is no folder ${folder}."
+    print "There is no folder ${folder}."
 } else {
-  let started = clock()
-  let entries = Dir.files(folder, "*", true).map((path) => Entry(path))
-  let total = entries.reduce((sum, e) => sum + e.bytes, 0)
-  print "${folder}: ${entries.count()} files, ${size(total)}"
+    let started = clock()
+    let entries = Dir.files(folder, "*", true).map((path) => Entry(path))
+    let total = entries.reduce((sum, e) => sum + e.bytes, 0)
+    print "${folder}: ${entries.count()} files, ${size(total)}"
 
-  // ---- By kind ----
-  let byKind = Map()
-  for (let e in entries) {
-    let [count, bytes] = byKind.get(e.kind, [0, 0])
-    byKind[e.kind] = [count + 1, bytes + e.bytes]
-  }
-  let kinds = byKind.entries().sort((a, b) => b[1][1] - a[1][1])
-  let largestKind = kinds.isEmpty() ? 0 : kinds[0][1][1]
-
-  print ""
-  print "By kind"
-  for (let [kind, [count, bytes]] in kinds.slice(0, 10)) {
-    let bar = largestKind == 0 ? "" : "#".repeat(Math.round(bytes / largestKind * 24))
-    print "  ${padRight(kind, 14)} ${padLeft(count, 5)} ${count == 1 ? "file " : "files"} ${padLeft(size(bytes), 11)}  ${bar}"
-  }
-  if (kinds.count() > 10) print "  and ${kinds.count() - 10} more kinds"
-
-  // ---- Largest ----
-  print ""
-  print "Largest files"
-  for (let e in entries.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 8))
-    print "  ${padLeft(size(e.bytes), 11)}  ${relative(e.path)}"
-
-  // ---- Changed lately ----
-  let now = clock()
-  print ""
-  print "Changed lately"
-  for (let e in entries.slice().sort((a, b) => b.modified - a.modified).slice(0, 5))
-    print "  ${padRight(ago(now - e.modified), 16)} ${relative(e.path)}"
-
-  // ---- Copies ----
-  let bySize = Map()
-  for (let e in entries) {
-    if (e.bytes == 0) continue
-    if (!bySize.has(e.bytes)) bySize[e.bytes] = []
-    bySize[e.bytes].add(e)
-  }
-
-  let copies = []
-  for (let same in bySize.values().filter((group) => group.count() > 1)) {
-    let byText = Map()
-    for (let e in same) {
-      let text = File.read(e.path)
-      if (!byText.has(text)) byText[text] = []
-      byText[text].add(e)
+    // ---- By kind ----
+    let byKind = Map()
+    for (let e in entries) {
+        let [count, bytes] = byKind.get(e.kind, [0, 0])
+        byKind[e.kind] = [count + 1, bytes + e.bytes]
     }
-    for (let group in byText.values()) if (group.count() > 1) copies.add(group)
-  }
+    let kinds = byKind.entries().sort((a, b) => b[1][1] - a[1][1])
+    let largestKind = kinds.isEmpty() ? 0 : kinds[0][1][1]
 
-  print ""
-  if (copies.isEmpty()) {
-    print "No files are copies of each other."
-  } else {
-    let wasted = copies.reduce((sum, group) => sum + group[0].bytes * (group.count() - 1), 0)
-    print "Copies (${size(wasted)} could be saved)"
-    for (let group in copies.sort((a, b) => b[0].bytes * b.count() - a[0].bytes * a.count())) {
-      print "  ${size(group[0].bytes)} each:"
-      for (let e in group) print "    ${relative(e.path)}"
+    print ""
+    print "By kind"
+    for (let [kind, [count, bytes]] in kinds.slice(0, 10)) {
+        let bar = largestKind == 0 ? "" : "#".repeat(Math.round(bytes / largestKind * 24))
+        print "  ${padRight(kind, 14)} ${padLeft(count, 5)} ${count == 1 ? "file " : "files"} ${padLeft(size(bytes), 11)}  ${bar}"
     }
-  }
+    if (kinds.count() > 10) print "  and ${kinds.count() - 10} more kinds"
 
-  print ""
-  print "Took ${Math.round(clock() - started, 2)} s."
+    // ---- Largest ----
+    print ""
+    print "Largest files"
+    for (let e in entries.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 8))
+        print "  ${padLeft(size(e.bytes), 11)}  ${relative(e.path)}"
+
+    // ---- Changed lately ----
+    let now = clock()
+    print ""
+    print "Changed lately"
+    for (let e in entries.slice().sort((a, b) => b.modified - a.modified).slice(0, 5))
+        print "  ${padRight(ago(now - e.modified), 16)} ${relative(e.path)}"
+
+    // ---- Copies ----
+    let bySize = Map()
+    for (let e in entries) {
+        if (e.bytes == 0) continue
+        if (!bySize.has(e.bytes)) bySize[e.bytes] = []
+        bySize[e.bytes].add(e)
+    }
+
+    let copies = []
+    for (let same in bySize.values().filter((group) => group.count() > 1)) {
+        let byText = Map()
+        for (let e in same) {
+            let text = File.read(e.path)
+            if (!byText.has(text)) byText[text] = []
+            byText[text].add(e)
+        }
+        for (let group in byText.values()) if (group.count() > 1) copies.add(group)
+    }
+
+    print ""
+    if (copies.isEmpty()) {
+        print "No files are copies of each other."
+    } else {
+        let wasted = copies.reduce((sum, group) => sum + group[0].bytes * (group.count() - 1), 0)
+        print "Copies (${size(wasted)} could be saved)"
+        for (let group in copies.sort((a, b) => b[0].bytes * b.count() - a[0].bytes * a.count())) {
+            print "  ${size(group[0].bytes)} each:"
+            for (let e in group) print "    ${relative(e.path)}"
+        }
+    }
+
+    print ""
+    print "Took ${Math.round(clock() - started, 2)} s."
 }

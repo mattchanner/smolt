@@ -10,7 +10,7 @@ print dir(geometry)                       // no _round or _places
 
 // The editor underlines this line and lists it under Problems.
 try {
-  print geometry._places
+    print geometry._places
 } catch (problem) {
-  print problem                           // '_places' is private to the module 'geometry'.
+    print problem                           // '_places' is private to the module 'geometry'.
 }

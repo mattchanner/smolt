@@ -12,40 +12,40 @@
 // ---- Tokens ----
 
 class Token {
-  init(kind, text, at) {
-    self.kind = kind               // "number", "name", "op" or "end"
-    self.text = text
-    self.at = at                   // column, from 1
-  }
+    init(kind, text, at) {
+        self.kind = kind               // "number", "name", "op" or "end"
+        self.text = text
+        self.at = at                   // column, from 1
+    }
 }
 
 fun isDigit(c) { return c >= "0" and c <= "9" }
 fun isLetter(c) { return c >= "a" and c <= "z" or c >= "A" and c <= "Z" or c == "_" }
 
 fun tokenize(line) {
-  let tokens = []
-  let i = 0
-  while (i < line.length()) {
-    let c = line[i]
-    let start = i
-    if (c == " ") i++
-    else if (isDigit(c) or c == ".") {
-      while (i < line.length() and (isDigit(line[i]) or line[i] == ".")) i++
-      tokens.add(Token("number", line.substring(start, i), start + 1))
+    let tokens = []
+    let i = 0
+    while (i < line.length()) {
+        let c = line[i]
+        let start = i
+        if (c == " ") i++
+        else if (isDigit(c) or c == ".") {
+            while (i < line.length() and (isDigit(line[i]) or line[i] == ".")) i++
+            tokens.add(Token("number", line.substring(start, i), start + 1))
+        }
+        else if (isLetter(c)) {
+            while (i < line.length() and (isLetter(line[i]) or isDigit(line[i]))) i++
+            tokens.add(Token("name", line.substring(start, i), start + 1))
+        }
+        else if ("+-*/%^(),=".contains(c)) {
+            tokens.add(Token("op", c, start + 1))
+            i++
+        }
+        else throw "Column ${start + 1}: '${c}' isn't allowed"
     }
-    else if (isLetter(c)) {
-      while (i < line.length() and (isLetter(line[i]) or isDigit(line[i]))) i++
-      tokens.add(Token("name", line.substring(start, i), start + 1))
-    }
-    else if ("+-*/%^(),=".contains(c)) {
-      tokens.add(Token("op", c, start + 1))
-      i++
-    }
-    else throw "Column ${start + 1}: '${c}' isn't allowed"
-  }
 
-  tokens.add(Token("end", "", line.length() + 1))
-  return tokens
+    tokens.add(Token("end", "", line.length() + 1))
+    return tokens
 }
 
 // ---- The tree ----
@@ -66,86 +66,86 @@ fun isName(node) { return match (node) { Var v => true, _ => false } }
 let binding = Map([["+", 10], ["-", 10], ["*", 20], ["/", 20], ["%", 20], ["^", 30]])
 
 class Parser {
-  init(tokens) {
-    self.tokens = tokens
-    self.pos = 0
-  }
-
-  peek { return self.tokens[self.pos] }
-
-  take() {
-    let token = self.tokens[self.pos]
-    self.pos += 1
-    return token
-  }
-
-  expect(text) {
-    let token = self.take()
-    if (token.text != text) throw "Column ${token.at}: expected '${text}'"
-    return token
-  }
-
-  // A whole line: "name = expr", "name(params) = expr" or an expression.
-  line() {
-    let node = self.expression(0)
-    if (self.peek.text == "=") {
-      self.take()
-      let value = self.expression(0)
-      node = match (node) {
-        Var v => Assign(v.name, value)
-        Call c if c.args.all(isName) => Define(c.name, c.args.map((a) => a.name), value)
-        _ => self.fail("only a name or a function like f(x) can be given a value")
-      }
+    init(tokens) {
+        self.tokens = tokens
+        self.pos = 0
     }
 
-    if (self.peek.kind != "end") self.fail("unexpected '${self.peek.text}'")
-    return node
-  }
+    peek { return self.tokens[self.pos] }
 
-  fail(message) { throw "Column ${self.peek.at}: ${message}" }
-
-  expression(minimum) {
-    let left = self.prefix()
-    while (self.peek.kind == "op" and binding.has(self.peek.text) and binding[self.peek.text] > minimum) {
-      let op = self.take().text
-      let right = self.expression(op == "^" ? binding[op] - 1 : binding[op])
-      left = Binary(op, left, right)
-    }
-    return left
-  }
-
-  prefix() {
-    let token = self.take()
-    if (token.kind == "number") {
-      let value = num(token.text)
-      if (value == nil) throw "Column ${token.at}: '${token.text}' isn't a number"
-      return Num(value)
+    take() {
+        let token = self.tokens[self.pos]
+        self.pos += 1
+        return token
     }
 
-    if (token.text == "-") return Negate(self.expression(25))
-    if (token.text == "(") {
-      let inner = self.expression(0)
-      self.expect(")")
-      return inner
+    expect(text) {
+        let token = self.take()
+        if (token.text != text) throw "Column ${token.at}: expected '${text}'"
+        return token
     }
 
-    if (token.kind == "name") {
-      if (self.peek.text != "(") return Var(token.text)
-      self.take()
-      let args = []
-      if (self.peek.text != ")") {
-        args.add(self.expression(0))
-        while (self.peek.text == ",") {
-          self.take()
-          args.add(self.expression(0))
+    // A whole line: "name = expr", "name(params) = expr" or an expression.
+    line() {
+        let node = self.expression(0)
+        if (self.peek.text == "=") {
+            self.take()
+            let value = self.expression(0)
+            node = match (node) {
+                Var v => Assign(v.name, value)
+                Call c if c.args.all(isName) => Define(c.name, c.args.map((a) => a.name), value)
+                _ => self.fail("only a name or a function like f(x) can be given a value")
+            }
         }
-      }
-      self.expect(")")
-      return Call(token.text, args)
+
+        if (self.peek.kind != "end") self.fail("unexpected '${self.peek.text}'")
+        return node
     }
 
-    throw "Column ${token.at}: " + (token.kind == "end" ? "the line ended early" : "unexpected '${token.text}'")
-  }
+    fail(message) { throw "Column ${self.peek.at}: ${message}" }
+
+    expression(minimum) {
+        let left = self.prefix()
+        while (self.peek.kind == "op" and binding.has(self.peek.text) and binding[self.peek.text] > minimum) {
+            let op = self.take().text
+            let right = self.expression(op == "^" ? binding[op] - 1 : binding[op])
+            left = Binary(op, left, right)
+        }
+        return left
+    }
+
+    prefix() {
+        let token = self.take()
+        if (token.kind == "number") {
+            let value = num(token.text)
+            if (value == nil) throw "Column ${token.at}: '${token.text}' isn't a number"
+            return Num(value)
+        }
+
+        if (token.text == "-") return Negate(self.expression(25))
+        if (token.text == "(") {
+            let inner = self.expression(0)
+            self.expect(")")
+            return inner
+        }
+
+        if (token.kind == "name") {
+            if (self.peek.text != "(") return Var(token.text)
+            self.take()
+            let args = []
+            if (self.peek.text != ")") {
+                args.add(self.expression(0))
+                while (self.peek.text == ",") {
+                    self.take()
+                    args.add(self.expression(0))
+                }
+            }
+            self.expect(")")
+            return Call(token.text, args)
+        }
+
+        throw "Column ${token.at}: " + (token.kind == "end" ? "the line ended early" : "unexpected '${token.text}'")
+    }
 }
 
 // ---- Evaluation ----
@@ -153,87 +153,87 @@ class Parser {
 let variables = Map([["pi", Math.PI], ["e", Math.E]])
 let functions = Map()              // name to a Define node
 let builtins = Map([
-  ["sqrt", (x) => Math.sqrt(x)], ["abs", (x) => Math.abs(x)], ["round", (x) => Math.round(x, 2)],
-  ["min", (a, b) => Math.min(a, b)], ["max", (a, b) => Math.max(a, b)], ["ln", (x) => Math.log(x)]
+    ["sqrt", (x) => Math.sqrt(x)], ["abs", (x) => Math.abs(x)], ["round", (x) => Math.round(x, 2)],
+    ["min", (a, b) => Math.min(a, b)], ["max", (a, b) => Math.max(a, b)], ["ln", (x) => Math.log(x)]
 ])
 
 fun evaluate(node, scope) {
-  return match (node) {
-    Num n => n.value
-    Var v => lookup(v.name, scope)
-    Negate n => -evaluate(n.operand, scope)
-    Binary b => arithmetic(b.op, evaluate(b.left, scope), evaluate(b.right, scope))
-    Call c => call(c.name, c.args.map((a) => evaluate(a, scope)))
-    Assign a => assign(a.name, evaluate(a.value, scope))
-    Define d => define(d)
-  }
+    return match (node) {
+        Num n => n.value
+        Var v => lookup(v.name, scope)
+        Negate n => -evaluate(n.operand, scope)
+        Binary b => arithmetic(b.op, evaluate(b.left, scope), evaluate(b.right, scope))
+        Call c => call(c.name, c.args.map((a) => evaluate(a, scope)))
+        Assign a => assign(a.name, evaluate(a.value, scope))
+        Define d => define(d)
+    }
 }
 
 fun lookup(name, scope) {
-  let value = scope.get(name) ?? variables.get(name)
-  if (value == nil) throw "'${name}' has no value yet"
-  return value
+    let value = scope.get(name) ?? variables.get(name)
+    if (value == nil) throw "'${name}' has no value yet"
+    return value
 }
 
 fun arithmetic(op, a, b) {
-  if (op == "/" and b == 0 or op == "%" and b == 0) throw "Division by zero"
-  return match (op) {
-    "+" => a + b, "-" => a - b, "*" => a * b
-    "/" => a / b, "%" => a % b, "^" => a ^ b
-  }
+    if (op == "/" and b == 0 or op == "%" and b == 0) throw "Division by zero"
+    return match (op) {
+        "+" => a + b, "-" => a - b, "*" => a * b
+        "/" => a / b, "%" => a % b, "^" => a ^ b
+    }
 }
 
 fun call(name, args) {
-  let builtin = builtins[name]
-  if (builtin != nil) {
-    if (args.count() == 1) return builtin(args[0])
-    return builtin(args[0], args[1])
-  }
+    let builtin = builtins[name]
+    if (builtin != nil) {
+        if (args.count() == 1) return builtin(args[0])
+        return builtin(args[0], args[1])
+    }
 
-  let f = functions[name]
-  if (f == nil) throw "There's no function called '${name}'"
-  if (args.count() != f.params.count()) throw "${name} takes ${f.params.count()} values, not ${args.count()}"
+    let f = functions[name]
+    if (f == nil) throw "There's no function called '${name}'"
+    if (args.count() != f.params.count()) throw "${name} takes ${f.params.count()} values, not ${args.count()}"
 
-  let scope = Map()
-  for (let i in range(args.count())) scope[f.params[i]] = args[i]
-  return evaluate(f.body, scope)
+    let scope = Map()
+    for (let i in range(args.count())) scope[f.params[i]] = args[i]
+    return evaluate(f.body, scope)
 }
 
 fun assign(name, value) {
-  variables[name] = value
-  return value
+    variables[name] = value
+    return value
 }
 
 fun define(node) {
-  functions[node.name] = node
-  return "${node.name}(${node.params.join(", ")}) defined"
+    functions[node.name] = node
+    return "${node.name}(${node.params.join(", ")}) defined"
 }
 
 fun run(line) {
-  try {
-    let result = Parser(tokenize(line)).line() |> evaluate(Map())
-    print "  ${line}  =>  ${type(result) == "number" ? Math.round(result, 6) : result}"
-  } catch (problem) {
-    print "  ${line}  =>  error: ${problem}"
-  }
+    try {
+        let result = Parser(tokenize(line)).line() |> evaluate(Map())
+        print "  ${line}  =>  ${type(result) == "number" ? Math.round(result, 6) : result}"
+    } catch (problem) {
+        print "  ${line}  =>  error: ${problem}"
+    }
 }
 
 let examples = [
-  "1 + 2 * 3",
-  "2 ^ 3 ^ 2",
-  "-(4 - 10) % 4",
-  "rate = 0.045",
-  "pay(p, r, n) = p * r / (1 - (1 + r) ^ -n)",
-  "monthly = pay(250000, rate / 12, 25 * 12)",
-  "monthly * 12 * 25 - 250000",
-  "hyp(a, b) = sqrt(a ^ 2 + b ^ 2)",
-  "hyp(3, 4)",
-  "area(r) = pi * r ^ 2",
-  "area(2)",
-  "f(2) = 4",
-  "1 / (2 - 2)",
-  "3 + * 4",
-  "price(1)"
+    "1 + 2 * 3",
+    "2 ^ 3 ^ 2",
+    "-(4 - 10) % 4",
+    "rate = 0.045",
+    "pay(p, r, n) = p * r / (1 - (1 + r) ^ -n)",
+    "monthly = pay(250000, rate / 12, 25 * 12)",
+    "monthly * 12 * 25 - 250000",
+    "hyp(a, b) = sqrt(a ^ 2 + b ^ 2)",
+    "hyp(3, 4)",
+    "area(r) = pi * r ^ 2",
+    "area(2)",
+    "f(2) = 4",
+    "1 / (2 - 2)",
+    "3 + * 4",
+    "price(1)"
 ]
 
 print "Examples"
@@ -242,7 +242,7 @@ for (let line in examples) run(line)
 print ""
 print "Your turn (an empty line ends it)"
 while (true) {
-  let line = input("> ")
-  if (line == nil or line.trim() == "") break
-  run(line.trim())
+    let line = input("> ")
+    if (line == nil or line.trim() == "") break
+    run(line.trim())
 }

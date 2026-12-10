@@ -2,49 +2,49 @@
 // Quoted fields can hold commas ("Smith, J") and quotes, written twice ("say ""hi""").
 
 fun parseLine(line) {
-  let fields = []
-  let field = ""
-  let quoted = false
-  let i = 0
-  while (i < line.length()) {
-    let c = line[i]
-    if (quoted) {
-      if (c != "\"") field += c
-      else if (i + 1 < line.length() and line[i + 1] == "\"") {
-        field += "\""
+    let fields = []
+    let field = ""
+    let quoted = false
+    let i = 0
+    while (i < line.length()) {
+        let c = line[i]
+        if (quoted) {
+            if (c != "\"") field += c
+            else if (i + 1 < line.length() and line[i + 1] == "\"") {
+                field += "\""
+                i++
+            }
+            else quoted = false
+        }
+        else if (c == "\"") quoted = true
+        else if (c == ",") {
+            fields.add(field)
+            field = ""
+        }
+        else field += c
         i++
-      }
-      else quoted = false
     }
-    else if (c == "\"") quoted = true
-    else if (c == ",") {
-      fields.add(field)
-      field = ""
-    }
-    else field += c
-    i++
-  }
 
-  if (quoted) throw "Unclosed quote in: ${line}"
-  fields.add(field)
-  return fields
+    if (quoted) throw "Unclosed quote in: ${line}"
+    fields.add(field)
+    return fields
 }
 
 fun read(path) {
-  let lines = File.lines(path).filter((line) => line.trim() != "")
-  if (lines.isEmpty()) throw "${path} is empty"
+    let lines = File.lines(path).filter((line) => line.trim() != "")
+    if (lines.isEmpty()) throw "${path} is empty"
 
-  let header = parseLine(lines[0]).map((name) => name.trim())
-  let rows = []
-  for (let n = 1; n < lines.count(); n++) {
-    let fields = parseLine(lines[n])
-    if (fields.count() != header.count())
-      throw "${path} line ${n + 1}: expected ${header.count()} fields but found ${fields.count()}"
+    let header = parseLine(lines[0]).map((name) => name.trim())
+    let rows = []
+    for (let n = 1; n < lines.count(); n++) {
+        let fields = parseLine(lines[n])
+        if (fields.count() != header.count())
+            throw "${path} line ${n + 1}: expected ${header.count()} fields but found ${fields.count()}"
 
-    let row = Map()
-    for (let i in range(header.count())) row[header[i]] = fields[i].trim()
-    rows.add(row)
-  }
+        let row = Map()
+        for (let i in range(header.count())) row[header[i]] = fields[i].trim()
+        rows.add(row)
+    }
 
-  return rows
+    return rows
 }

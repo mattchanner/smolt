@@ -4,19 +4,19 @@
 class Shape {}
 
 class Circle < Shape {
-  init(radius) { self.radius = radius }
+    init(radius) { self.radius = radius }
 }
 
 class Rectangle < Shape {
-  init(width, height) { self.width = width; self.height = height }
+    init(width, height) { self.width = width; self.height = height }
 }
 
 // The area of any shape here.
 fun area(shape) {
-  return match (shape) {
-    Circle c => _round(Math.PI * c.radius ^ 2)
-    Rectangle r => _round(r.width * r.height)
-  }
+    return match (shape) {
+        Circle c => _round(Math.PI * c.radius ^ 2)
+        Rectangle r => _round(r.width * r.height)
+    }
 }
 
 let _places = 2

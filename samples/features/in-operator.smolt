@@ -6,15 +6,15 @@ let vowels = Set(["a", "e", "i", "o", "u"])
 let word = "education"
 let count = 0
 for (let letter in word) {
-  if (letter in vowels) count++
+    if (letter in vowels) count++
 }
 print "${word} has ${count} vowels"
 
 let stock = { apples: 3, pears: 0 }
 for (let fruit in ["apples", "pears", "plums"]) {
-  if (!(fruit in stock)) print "${fruit}: not sold here"
-  else if (stock[fruit] == 0) print "${fruit}: sold out"
-  else print "${fruit}: ${stock[fruit]} left"
+    if (!(fruit in stock)) print "${fruit}: not sold here"
+    else if (stock[fruit] == 0) print "${fruit}: sold out"
+    else print "${fruit}: ${stock[fruit]} left"
 }
 
 print "ell" in "hello"      // true

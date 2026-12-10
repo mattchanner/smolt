@@ -4,15 +4,15 @@
 // a map, where later entries win.
 
 fun sum(...numbers) {
-  return numbers.reduce((a, b) => a + b, 0)
+    return numbers.reduce((a, b) => a + b, 0)
 }
 print sum()               // 0
 print sum(1, 2, 3)        // 6
 
 // Fixed parameters and defaults come before the rest.
 fun tag(name, cls = "", ...children) {
-  let attribute = cls == "" ? "" : " class=\"${cls}\""
-  return "<${name}${attribute}>${children.join("")}</${name}>"
+    let attribute = cls == "" ? "" : " class=\"${cls}\""
+    return "<${name}${attribute}>${children.join("")}</${name}>"
 }
 print tag("p")
 print tag("ul", "menu", tag("li", "", "Home"), tag("li", "", "About"))
@@ -28,8 +28,8 @@ print more
 
 // Merging maps: defaults first, so the options given win.
 fun connect(options) {
-  let settings = { host: "localhost", port: 80, secure: false, ...options }
-  return "${settings["secure"] ? "https" : "http"}://${settings["host"]}:${settings["port"]}"
+    let settings = { host: "localhost", port: 80, secure: false, ...options }
+    return "${settings["secure"] ? "https" : "http"}://${settings["host"]}:${settings["port"]}"
 }
 print connect({})
 print connect({ host: "example.com", secure: true, port: 443 })

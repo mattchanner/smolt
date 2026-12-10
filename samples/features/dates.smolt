@@ -32,7 +32,7 @@ print Date.fromTimestamp(0).iso()
 let day = Date.of(2026, 3, 1)
 let working = 0
 while (day.month == 3) {
-  if (!(day.dayOfWeek in ["Saturday", "Sunday"])) working++
-  day = day.addDays(1)
+    if (!(day.dayOfWeek in ["Saturday", "Sunday"])) working++
+    day = day.addDays(1)
 }
 print "${working} working days in March 2026"
