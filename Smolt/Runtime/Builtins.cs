@@ -39,6 +39,8 @@ public static class Builtins
         Builtin.For(Library.NewSet),
         Builtin.For(Library.NewMap),
         Builtin.For(Library.Range),
+        Builtin.For(Library.Help),
+        Builtin.For(Library.Dir),
         Builtin.For(NativeModules.TypeOfModule(typeof(MathModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(RandomModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(FileModule))),

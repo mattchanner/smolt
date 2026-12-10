@@ -18,7 +18,7 @@ namespace SmoltEditor.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     public const int MaxOutputLines = 5000;
-    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2, CallStackPanel = 3;
+    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2, CallStackPanel = 3, ReplPanel = 4;
     public const int MaxRecentFiles = 10;
     public const double DefaultFontSize = EditorSettings.DefaultFontSize, MinFontSize = 8, MaxFontSize = 40;
     private static readonly TimeSpan AnalysisDelay = TimeSpan.FromMilliseconds(300);
@@ -270,7 +270,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string caretSymbol = "";
 
-    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/>, <see cref="ReferencesPanel"/> or <see cref="CallStackPanel"/>.</summary>
+    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/>, <see cref="ReferencesPanel"/>, <see cref="CallStackPanel"/> or <see cref="ReplPanel"/>.</summary>
     [ObservableProperty]
     private int selectedPanel;
 
@@ -906,8 +906,19 @@ public partial class MainWindowViewModel : ObservableObject
         pending?.TrySetResult(line);
     }
 
+    /// <summary>Clears the Output tab, or the REPL's when that tab is showing.</summary>
     [RelayCommand]
-    private void ClearOutput() => Output.ReplaceAll([]);
+    private void ClearOutput()
+    {
+        if (SelectedPanel == ReplPanel)
+            ReplLines.ReplaceAll([]);
+        else
+            Output.ReplaceAll([]);
+    }
+
+    /// <summary>Opens the REPL tab, as View > REPL does.</summary>
+    [RelayCommand]
+    private void ShowRepl() => RevealPanel(ReplPanel);
 
     private void DrainOutput(bool final)
     {
