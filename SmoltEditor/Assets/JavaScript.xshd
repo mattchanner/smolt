@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="JavaScript" extensions=".js;.mjs;.cjs" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- JavaScript: comments, strings and template strings (with the code in ${...}),
+       numbers, keywords and function names. HTML uses these rules inside <script>.
+       Colours are those of Smolt Dark; ThemedHighlighting recolours them for the chosen theme. -->
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="String" foreground="#E3C281" />
+  <Color name="Number" foreground="#F4A38C" />
+  <Color name="Keyword" foreground="#8DB4FF" />
+  <Color name="Declaration" foreground="#B39DF5" />
+  <Color name="Literal" foreground="#F4A38C" />
+  <Color name="This" foreground="#7FD1C0" fontStyle="italic" />
+  <Color name="Function" foreground="#E6EDF5" fontWeight="bold" />
+  <Color name="Interpolation" foreground="#7FD1C0" />
+  <Color name="Code" foreground="#D9E1EB" />
+
+  <RuleSet ignoreCase="false">
+    <Import ruleSet="Code" />
+  </RuleSet>
+
+  <RuleSet name="Code" ignoreCase="false">
+    <Span color="Comment" begin="//" />
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String" begin="&quot;" end="&quot;|$">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="String" begin="'" end="'|$">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="String" multiline="true" begin="`" end="`">
+      <RuleSet>
+        <Span begin="\\" end="." />
+        <Span color="Code" ruleSet="Code" multiline="true">
+          <Begin color="Interpolation">\$\{</Begin>
+          <End color="Interpolation">\}</End>
+        </Span>
+      </RuleSet>
+    </Span>
+
+    <Keywords color="Declaration">
+      <Word>class</Word><Word>const</Word><Word>function</Word><Word>let</Word><Word>var</Word>
+      <Word>extends</Word><Word>static</Word><Word>get</Word><Word>set</Word><Word>async</Word>
+    </Keywords>
+    <Keywords color="Keyword">
+      <Word>await</Word><Word>break</Word><Word>case</Word><Word>catch</Word><Word>continue</Word>
+      <Word>debugger</Word><Word>default</Word><Word>delete</Word><Word>do</Word><Word>else</Word>
+      <Word>export</Word><Word>finally</Word><Word>for</Word><Word>from</Word><Word>if</Word>
+      <Word>import</Word><Word>in</Word><Word>instanceof</Word><Word>new</Word><Word>of</Word>
+      <Word>return</Word><Word>switch</Word><Word>throw</Word><Word>try</Word><Word>typeof</Word>
+      <Word>void</Word><Word>while</Word><Word>yield</Word>
+    </Keywords>
+    <Keywords color="Literal">
+      <Word>true</Word><Word>false</Word><Word>null</Word><Word>undefined</Word>
+      <Word>NaN</Word><Word>Infinity</Word>
+    </Keywords>
+    <Keywords color="This">
+      <Word>this</Word><Word>super</Word>
+    </Keywords>
+    <Rule color="Number">\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(\.\d+)?([eE][+-]?\d+)?)n?\b|\.\d+\b</Rule>
+    <Rule color="Function">\b[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\()</Rule>
+  </RuleSet>
+</SyntaxDefinition>

@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="XML" extensions=".xml;.svg" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- XML, and the formats built on it such as SVG, XAML and project files: tags,
+       attributes and their values, entities, comments, CDATA and declarations.
+       Colours are those of Smolt Dark; ThemedHighlighting recolours them for the chosen theme. -->
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="Tag" foreground="#B39DF5" />
+  <Color name="Attribute" foreground="#7FD1C0" />
+  <Color name="Value" foreground="#E3C281" />
+  <Color name="Entity" foreground="#F4A38C" />
+  <Color name="Declaration" foreground="#6F7F94" />
+  <Color name="CData" foreground="#E3C281" />
+
+  <RuleSet ignoreCase="false">
+    <Span color="Comment" multiline="true">
+      <Begin>&lt;!--</Begin>
+      <End>--&gt;</End>
+    </Span>
+    <Span color="CData" multiline="true">
+      <Begin color="Declaration">&lt;!\[CDATA\[</Begin>
+      <End color="Declaration">\]\]&gt;</End>
+    </Span>
+    <!-- <?xml ...?> and other processing instructions, and <!DOCTYPE ...>. -->
+    <Span color="Declaration" multiline="true">
+      <Begin>&lt;\?</Begin>
+      <End>\?&gt;</End>
+    </Span>
+    <Span color="Declaration" multiline="true">
+      <Begin>&lt;!</Begin>
+      <End>&gt;</End>
+    </Span>
+    <Span ruleSet="Tag" multiline="true">
+      <Begin color="Tag">&lt;/?[A-Za-z_][A-Za-z0-9_:.-]*</Begin>
+      <End color="Tag">/?&gt;</End>
+    </Span>
+    <Rule color="Entity">&amp;(\#[0-9]+|\#x[0-9a-fA-F]+|[A-Za-z_][A-Za-z0-9_.-]*);</Rule>
+  </RuleSet>
+
+  <RuleSet name="Tag" ignoreCase="false">
+    <Span color="Value" multiline="true" begin="&quot;" end="&quot;" />
+    <Span color="Value" multiline="true" begin="'" end="'" />
+    <Rule color="Attribute">[A-Za-z_:][A-Za-z0-9_:.-]*</Rule>
+  </RuleSet>
+</SyntaxDefinition>

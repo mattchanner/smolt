@@ -62,6 +62,16 @@ public sealed class SmoltLang
         set => interpreter.Debugger = value;
     }
 
+    /// <summary>
+    /// Whether a top-level expression statement prints its value, as the REPL does: "1 + 2"
+    /// shows 3, and a string shows in quotes. Nil isn't shown.
+    /// </summary>
+    public bool ShowExpressionValues
+    {
+        get => interpreter.ShowExpressionValues;
+        set => interpreter.ShowExpressionValues = value;
+    }
+
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
     public string? BaseDirectory { get; set; }
 
@@ -131,6 +141,41 @@ public sealed class SmoltLang
     public IReadOnlyList<VariableNode> InspectGlobals()
     {
         return VariableNode.Inspect(Interpreter.GlobalVariables(interpreter.Globals));
+    }
+
+    /// <summary>
+    /// Whether source typed at the REPL is a whole entry, or the user is still typing it: an
+    /// open bracket or string, or a line that ends where more must follow ("1 +", "if (x)",
+    /// "x."), means more lines are coming. An entry with a mistake elsewhere is complete, so
+    /// it runs and the mistake is reported.
+    /// </summary>
+    public static bool IsComplete(string source)
+    {
+        bool complete = true;
+        RunWithLargeStack(() =>
+        {
+            DiagnosticCollector collector = new();
+            List<Token> tokens = new Scanner(source, collector).ScanTokens();
+
+            int depth = 0;
+            foreach (Token token in tokens)
+            {
+                if (token.Type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE)
+                    depth++;
+                else if (token.Type is TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE)
+                    depth--;
+            }
+
+            if (depth > 0 || collector.Diagnostics.Any(d => d.Message is "Unterminated string." || d.Message.StartsWith("Expect '}' to end the string", StringComparison.Ordinal)))
+            {
+                complete = false;
+                return;
+            }
+
+            new Parser.Parser(tokens, collector).Parse();
+            complete = !collector.Diagnostics.Any(d => d.Where == " at end");
+        });
+        return complete;
     }
 
     /// <summary>Reports syntax and scope errors without running anything.</summary>
