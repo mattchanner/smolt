@@ -97,6 +97,9 @@ public partial class MainWindow
             case Key.J when !shift && !alt:
                 ViewModel.ToggleOutputCommand.Execute(null);
                 break;
+            case Key.E when shift && !alt:
+                ViewModel.ToggleFilesCommand.Execute(null);
+                break;
             case Key.Tab:
                 (shift ? ViewModel.PreviousDocumentCommand : ViewModel.NextDocumentCommand).Execute(null);
                 break;
