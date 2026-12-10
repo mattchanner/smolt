@@ -41,4 +41,8 @@ dotnet run --project Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
 | `features/parallel-requests.smolt` | `Http.all` fetching the weather in five cities at once. Needs an internet connection. |
 
+## Embedding
+
+`host/` is a C# console app that uses Smolt as a library, as [docs/embedding.md](../docs/embedding.md) describes. The shop's discount rules are a script, `host/discounts.smolt`: the app gives it a `Shop` module and a `because` function, keeps it to the safe built-ins with a step limit, reports the problems the editor would show before running it, then calls `discount(order)` for each order and prints what each customer pays. Run it with `dotnet run --project samples/host`, or pass another rules file after `--`.
+
 `json/rota.smolt` writes `json/rota.out.json` next to itself, and `todo/todo.smolt` keeps `todo/todo.json`; neither is kept in the repository. The two `web` samples need an internet connection. Smolt has `Json` built in, so scripts don't need `json.smolt`; it is here to show a parser written in Smolt.

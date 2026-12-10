@@ -1,6 +1,6 @@
 # Embedding Smolt in a host application
 
-Status: in progress on `feature/hosting`, one commit per step.
+Status: built on `feature/hosting`, one commit per step.
 
 A .NET application should be able to run Smolt scripts as an extension language: hand scripts
 its own objects, call functions the scripts define, decide what the scripts may touch, and stop
