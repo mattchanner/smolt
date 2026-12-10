@@ -36,9 +36,11 @@ public static class ThemeApplier
         Set(app, "RunningTextBrush", palette.RunningText);
         Set(app, "RunningLineBrush", palette.RunningLine);
         Set(app, "PopupBorderBrush", palette.PopupBorder);
+        SetListSelection(app, palette);
         SetSymbol(app, "ClassSymbol", palette.ClassSymbol, palette);
         SetSymbol(app, "FunctionSymbol", palette.FunctionSymbol, palette);
         SetSymbol(app, "VariableSymbol", palette.VariableSymbol, palette);
+        SetSymbol(app, "ModuleSymbol", palette.KeywordSymbol, palette);
 
         ThemeVariant variant = palette.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         if (app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent
@@ -66,6 +68,22 @@ public static class ThemeApplier
 
     private static void Set(Application app, string key, Color color) =>
         app.Resources[key] = new SolidColorBrush(color);
+
+    // Fluent tints a selected row with the accent at full strength, which a light accent such as
+    // mint leaves too pale for the text on it. These are the keys its list and tree items read.
+    private static void SetListSelection(Application app, ThemePalette palette)
+    {
+        Set(app, "ListSelectionTextBrush", palette.ListSelectionText);
+        Set(app, "ListSelectionDetailBrush", palette.ListSelectionDetail);
+        Set(app, "SystemControlHighlightListAccentLowBrush", palette.ListSelection);
+        Set(app, "SystemControlHighlightListAccentMediumBrush", palette.ListSelectionHover);
+        Set(app, "SystemControlHighlightListAccentHighBrush", palette.ListSelectionHover);
+        foreach (string state in new[] { "", "PointerOver", "Pressed" })
+        {
+            Set(app, "TreeViewItemBackgroundSelected" + state, state == "" ? palette.ListSelection : palette.ListSelectionHover);
+            Set(app, "TreeViewItemForegroundSelected" + state, palette.ListSelectionText);
+        }
+    }
 
     // A symbol badge: its letter in the symbol's colour, with a quieter edge of the same hue.
     private static void SetSymbol(Application app, string name, Color color, ThemePalette palette)

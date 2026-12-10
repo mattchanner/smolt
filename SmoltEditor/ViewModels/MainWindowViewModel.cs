@@ -65,7 +65,8 @@ public partial class MainWindowViewModel : ObservableObject
         themeId = saved.Theme ?? ThemeCatalog.DefaultId;
         palette = new ThemePalette(Themes.Load(themeId));
         showSidePanel = saved.ShowSidePanel;
-        showOutline = saved.ShowOutline;
+        showModules = saved.ShowModules;
+        modules = BuiltinModuleEntries();
         showFiles = saved.ShowFiles;
         showVariables = saved.ShowVariables;
         showOutput = saved.ShowOutput;
@@ -112,13 +113,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsZoomed => EditorFontSize != BaseFontSize;
 
-    /// <summary>Whether the left side, holding Files and the Outline, is shown (Ctrl+B).</summary>
+    /// <summary>Whether the left side, holding Files and Modules, is shown (Ctrl+B).</summary>
     [ObservableProperty]
     private bool showSidePanel;
 
-    /// <summary>Whether the Outline is shown in the left side, under Files.</summary>
+    /// <summary>Whether the Modules is shown in the left side, under Files.</summary>
     [ObservableProperty]
-    private bool showOutline;
+    private bool showModules;
 
     /// <summary>Whether the Variables panel is shown (Ctrl+Alt+B).</summary>
     [ObservableProperty]
@@ -131,27 +132,27 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnShowSidePanelChanged(bool value)
     {
         // Bringing back an empty side would show nothing, so it brings back both of its panels.
-        if (value && !ShowFiles && !ShowOutline)
+        if (value && !ShowFiles && !ShowModules)
         {
             ShowFiles = true;
-            ShowOutline = true;
+            ShowModules = true;
         }
 
         SaveSettings();
     }
 
-    partial void OnShowOutlineChanged(bool value)
+    partial void OnShowModulesChanged(bool value)
     {
         OnSidePanelPartChanged(value);
         SaveSettings();
     }
 
-    /// <summary>Showing Files or the Outline brings back the side they are in; hiding the last one hides the side.</summary>
+    /// <summary>Showing Files or the Modules brings back the side they are in; hiding the last one hides the side.</summary>
     private void OnSidePanelPartChanged(bool shown)
     {
         if (shown)
             ShowSidePanel = true;
-        else if (!ShowFiles && !ShowOutline)
+        else if (!ShowFiles && !ShowModules)
             ShowSidePanel = false;
     }
 
@@ -160,9 +161,9 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnShowOutputChanged(bool value) => SaveSettings();
 
     [RelayCommand]
-    private void ToggleOutline() => ShowOutline = !ShowOutline;
+    private void ToggleModules() => ShowModules = !ShowModules;
 
-    /// <summary>Hides or shows the whole left side, keeping which of Files and the Outline it holds.</summary>
+    /// <summary>Hides or shows the whole left side, keeping which of Files and Modules it holds.</summary>
     [RelayCommand]
     private void ToggleSidePanel() => ShowSidePanel = !ShowSidePanel;
 
@@ -197,13 +198,25 @@ public partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SaveCommand), nameof(SaveAsCommand))]
     private DocumentViewModel? selectedDocument;
 
-    /// <summary>The selected script's classes, functions and global variables.</summary>
+    /// <summary>
+    /// The Modules panel: the selected script's declarations, the modules it imports, and the
+    /// built-in modules and functions. Only the built-ins when the selected file isn't a script.
+    /// </summary>
     [ObservableProperty]
-    private IReadOnlyList<OutlineEntry> outline = [];
+    private IReadOnlyList<ModuleEntry> modules = [];
 
-    /// <summary>The outline entry the caret is in, if any.</summary>
+    /// <summary>Which entries of the Modules panel are open, by <see cref="ModuleItem.Key"/>.</summary>
+    private readonly Dictionary<string, bool> moduleExpansion = [];
+
+    /// <summary>The script's own declarations in the Modules panel.</summary>
+    internal IReadOnlyList<ModuleEntry> ScriptEntries =>
+        Modules.FirstOrDefault(m => m.Kind == ModuleItemKind.Script)?.Children ?? [];
+
+    private IReadOnlyList<ModuleEntry> BuiltinModuleEntries() => ModuleEntry.From([LanguageService.BuiltinModules], moduleExpansion);
+
+    /// <summary>The script's own entry the caret is in, if any.</summary>
     [ObservableProperty]
-    private OutlineEntry? currentOutlineEntry;
+    private ModuleEntry? currentModuleEntry;
 
     /// <summary>The global variables of the last run, as they were when it ended.</summary>
     [ObservableProperty]
@@ -317,8 +330,8 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedDocumentChanged(DocumentViewModel? value)
     {
         staticDiagnostics = [];
-        Outline = [];
-        CurrentOutlineEntry = null;
+        Modules = BuiltinModuleEntries();
+        CurrentModuleEntry = null;
         UpdateProblems();
         UpdateDebugLine();
         UpdateCurrentFile();
@@ -552,7 +565,7 @@ public partial class MainWindowViewModel : ObservableObject
             FontFamily = CodeFontFamily,
             Theme = ThemeId,
             ShowSidePanel = ShowSidePanel,
-            ShowOutline = ShowOutline,
+            ShowModules = ShowModules,
             ShowFiles = ShowFiles,
             FilesFolder = FolderPath,
             ShowVariables = ShowVariables,
@@ -705,8 +718,8 @@ public partial class MainWindowViewModel : ObservableObject
             language = null;
             languageDocument = null;
             staticDiagnostics = [];
-            Outline = [];
-            CurrentOutlineEntry = null;
+            Modules = BuiltinModuleEntries();
+            CurrentModuleEntry = null;
             FoldingRanges = [];
             CaretSymbol = "";
             UpdateProblems();
@@ -728,9 +741,9 @@ public partial class MainWindowViewModel : ObservableObject
         languageVersion = version;
         UpdateCaretSymbol();
 
-        // A partial outline is still useful while there are syntax errors.
-        Outline = OutlineEntry.From(language.GetOutline());
-        UpdateCurrentOutlineEntry();
+        // What has been declared so far is still useful while there are syntax errors.
+        Modules = ModuleEntry.From(language.GetModules(), moduleExpansion);
+        UpdateCurrentModuleEntry();
         FoldingRanges = language.GetFoldingRanges();
         UpdateProblems();
     }
@@ -997,11 +1010,12 @@ public partial class MainWindowViewModel : ObservableObject
             NavigateRequested?.Invoke(target.Value, 1);
     }
 
+    /// <summary>Goes to where an entry is declared, in this script or a script it imports; other entries only show their help.</summary>
     [RelayCommand]
-    private void GoToOutlineEntry(OutlineEntry? entry)
+    private async Task GoToModuleEntry(ModuleEntry? entry)
     {
-        if (entry is { Line: > 0 })
-            NavigateRequested?.Invoke(entry.Line, Math.Max(1, entry.Item.Column));
+        if (entry?.Item.Location is { Line: > 0 } location)
+            await NavigateAsync(location.File, location.Line, Math.Max(1, location.Column));
     }
 
     // ---- Language features ----
@@ -1034,10 +1048,10 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnCaretLineChanged(int value)
     {
         UpdateCaretSymbol();
-        UpdateCurrentOutlineEntry();
+        UpdateCurrentModuleEntry();
     }
 
-    private void UpdateCurrentOutlineEntry() => CurrentOutlineEntry = OutlineEntry.At(Outline, CaretLine);
+    private void UpdateCurrentModuleEntry() => CurrentModuleEntry = ModuleEntry.At(Modules, CaretLine);
 
     partial void OnCaretColumnChanged(int value) => UpdateCaretSymbol();
 

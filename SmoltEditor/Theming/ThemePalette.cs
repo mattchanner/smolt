@@ -44,6 +44,18 @@ public sealed class ThemePalette
         Running = Opaque(Pick("statusBar.debuggingBackground") ?? Mix(Accent, Ground, 0.55), Chrome);
         RunningText = Opaque(Pick("statusBar.debuggingForeground") ?? Contrast(Running), Running);
         RunningLine = Mix(Running, RunningText, 0.3);
+        // A selected row in a list or tree: the theme's own, else a quiet tint of the accent,
+        // faded towards the panel while its text needs more contrast, and given black or white
+        // text if fading half way is not enough.
+        ListSelectionText = Opaque(Pick("list.activeSelectionForeground") ?? Text, Chrome);
+        ListSelection = Readable(Opaque(Pick("list.activeSelectionBackground", "list.inactiveSelectionBackground")
+                                        ?? Mix(Chrome, Accent, dark ? 0.24 : 0.18), Chrome), ListSelectionText, Chrome);
+        if (ContrastRatio(ListSelectionText, ListSelection) < MinimumContrast)
+            ListSelectionText = Contrast(ListSelection);
+        ListSelectionDetail = Mix(ListSelectionText, ListSelection, 0.3);
+        ListSelectionHover = Mix(ListSelection, ListSelectionText, 0.08);
+        if (ContrastRatio(ListSelectionText, ListSelectionHover) < MinimumContrast)
+            ListSelectionHover = ListSelection;
         PopupBorder = Opaque(Pick("editorWidget.border", "editorSuggestWidget.border") ?? Mix(Line, Text, 0.12), Raised);
 
         CurrentLine = Pick("editor.lineHighlightBackground", "editor.lineHighlightBorder") ?? Mix(Ground, Text, 0.04);
@@ -94,6 +106,10 @@ public sealed class ThemePalette
     public Color RunningText { get; }
     public Color RunningLine { get; }
     public Color PopupBorder { get; }
+    public Color ListSelection { get; }
+    public Color ListSelectionHover { get; }
+    public Color ListSelectionText { get; }
+    public Color ListSelectionDetail { get; }
 
     // Editor
     public Color EditorText { get; }
@@ -115,7 +131,7 @@ public sealed class ThemePalette
     public Color Builtin { get; }
     public Color Parameter { get; }
 
-    // Symbols in the Outline and the completion list
+    // Symbols in the Modules panel and the completion list
     public Color ClassSymbol { get; }
     public Color FunctionSymbol { get; }
     public Color MethodSymbol { get; }
@@ -161,6 +177,39 @@ public sealed class ThemePalette
 
     private static Color Contrast(Color background) =>
         ThemeReader.Luminance(background) > 0.55 ? Rgb(0x111111) : Rgb(0xFFFFFF);
+
+    /// <summary>The contrast WCAG asks of normal text: 4.5 to 1.</summary>
+    public const double MinimumContrast = 4.5;
+
+    /// <summary>The WCAG contrast ratio of two opaque colours, from 1 (the same) to 21 (black on white).</summary>
+    public static double ContrastRatio(Color a, Color b)
+    {
+        double first = RelativeLuminance(a), second = RelativeLuminance(b);
+        return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        static double Channel(byte value)
+        {
+            double c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+    }
+
+    /// <summary>
+    /// A background moved step by step towards the panel's own colour until the text on it
+    /// reaches <see cref="MinimumContrast"/>, but no more than half way, so it still stands out.
+    /// </summary>
+    private static Color Readable(Color background, Color text, Color panel)
+    {
+        Color result = background;
+        for (int step = 1; step <= 5 && ContrastRatio(text, result) < MinimumContrast; step++)
+            result = Mix(background, panel, step / 10.0);
+        return result;
+    }
 
     private static bool Close(Color a, Color b) =>
         Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 6;

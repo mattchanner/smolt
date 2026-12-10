@@ -188,7 +188,7 @@ public sealed class FileOperationsTests : IDisposable
         Assert.Equal("notes.txt", vm.SelectedDocument!.FileName);
         Assert.False(vm.SelectedIsScript);
         Assert.Empty(vm.Problems);
-        Assert.Empty(vm.Outline);
+        Assert.Equal(["Built-in"], vm.Modules.Select(m => m.Name));
         Assert.False(vm.RunCommand.CanExecute(null));
         vm.SelectedDocument.ToggleBreakpoint(1);
         Assert.Empty(vm.SelectedDocument.BreakpointLines);
