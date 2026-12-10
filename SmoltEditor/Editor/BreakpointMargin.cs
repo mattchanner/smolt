@@ -46,6 +46,11 @@ public sealed class BreakpointMargin : AbstractMargin
         }
     }
 
+    public BreakpointMargin()
+    {
+        Cursor = new Cursor(StandardCursorType.Hand);
+    }
+
     protected override Size MeasureOverride(Size availableSize) => new(MarginWidth, 0);
 
     protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
