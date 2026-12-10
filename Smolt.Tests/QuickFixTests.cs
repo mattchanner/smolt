@@ -97,10 +97,9 @@ public class QuickFixTests
     }
 
     [Fact]
-    public void Missing_semicolons_and_closers_are_added()
+    public void Missing_semicolons_between_statements_on_one_line_and_closers_are_added()
     {
-        Assert.Equal("let a = 1;\nprint a;", Fixed("let a = 1\nprint a;"));
-        Assert.Equal("print a;", Fixed("print a"));
+        Assert.Equal("let a = 1; print a;", Fixed("let a = 1 print a;"));
         Assert.Equal("print max(1, 2);", Fixed("print max(1, 2;"));
         Assert.Equal("let xs = [1, 2];", Fixed("let xs = [1, 2;"));
     }

@@ -12,6 +12,26 @@
 // run pauses there, and F10, F11 and Shift+F11 step through the code.
 
 // ---------------------------------------------------------------
+// Statements
+// ---------------------------------------------------------------
+// A statement ends at the end of its line, so ';' is optional: this tour
+// uses it, but these two lines don't. ';' is only needed between two
+// statements on one line.
+print "--- Statements ---"
+print "no semicolon here"
+
+// A statement carries on to the next line inside brackets, after an
+// operator at the end of a line, and before '.', '|>' or an operator
+// such as '+' at the start of one. A line starting with '(', '[' or
+// '-' starts a new statement.
+print 1 +
+  2
+print [
+  "a",
+  "b"
+]
+
+// ---------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------
 print "--- Values ---";

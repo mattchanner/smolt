@@ -52,6 +52,25 @@ The command-line runner exits with `65` for a syntax or scope error, `70` for a 
 
 ## The language
 
+### Statements and semicolons
+
+A statement ends at the end of its line, so `;` is optional. It is only needed to put two statements on one line:
+
+```
+let price = 12
+let tax = price * 0.2; print tax
+```
+
+A statement carries on to the next line when:
+
+- the line is inside `( )` or `[ ]`, as in a call whose arguments are spread over several lines;
+- the line ends with an operator, `,` or `=`;
+- the next line starts with an operator that can't start a statement, such as `.`, `|>`, `+`, `*`, `??`, `?`, `:`, `and` or `or`.
+
+A line that starts with `(`, `[`, `-`, `++` or `--` starts a new statement, because each of those can also start one. So `total` followed by a line `(a + b) |> show` is two statements, not a call, and `let a = b` followed by `-c` is not a subtraction. Write the operator at the end of the first line to carry on: `let a = b -` then `c`.
+
+A `return` takes a value only if it starts on the same line, so `return` on a line of its own returns `nil`.
+
 ### Values and types
 
 | Type | Examples | Notes |
@@ -311,20 +330,21 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 
 ## Design notes
 
+- **Lines end statements.** Semicolons are optional, as in Kotlin, Swift and Go, so short scripts read cleanly. The rule for where a line carries on is kept small: inside brackets, after an operator, or before an operator that can't start a statement.
 - **Familiar over clever.** The syntax is C-like, so anyone who has written JavaScript, C# or Java can read it straight away. Keywords were changed where the book's choices were less common: `let` rather than `var`, `self` rather than `this`, `base` rather than `super`.
 - **One way to do common things, with built-in methods rather than global functions.** Values carry their own methods (`list.map`, `s.upper()`), and the editor can offer them after a `.`. The pipeline operator covers chains of standalone functions.
 - **Values don't change behind your back.** Numbers, strings, booleans and `nil` are immutable. Lists, sets, maps and instances are shared by reference, and methods say clearly whether they change the receiver (`sort`, `reverse`, `add`) or return something new (`map`, `filter`, `union`).
 - **Forgiving where it's harmless, strict where it isn't.** A missing map key reads as `nil` and `+` turns values into text for you. An out-of-range list index, the wrong number of arguments or a type mismatch is an error straight away.
 - **No exceptions for control flow.** `break`, `continue` and `return` are passed back as ordinary values through the interpreter. Only errors, including the script's own `throw`, use .NET exceptions, which keeps loops and calls fast.
 - **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
-- **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `;` or `)` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
+- **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `)` or `]` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
 
 ## The editor
 
 `SmoltEditor` is an Avalonia desktop app:
 
 - **Editing:** syntax highlighting, error underlines as you type, completion after `.` and as you type a name, signature help, hover information, go to definition (F12), find references (Shift+F12), rename (F2), find and replace, auto-closing brackets and quotes, bracket matching, folding, and zoom.
-- **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). Missing `;`, `)`, `]` and `}` can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
+- **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). A missing `)`, `]` or `}`, or a `;` between two statements on one line, can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
 - **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
 - **Debugging:** click left of a line number or press F9 to set a breakpoint. The script pauses there, and the Call stack tab lists the calls it is in; pick one to see its variables and line. F5 continues, F10 steps over, F11 steps into a call and Shift+F11 steps out. Pause stops a script that is running where it is. Breakpoints in an open file that the script imports work too, and the file opens when the script pauses in it.
 - **Files**, left of the script above the Outline: File > Open folder shows a folder's files and subfolders, reading each folder as you open it, and keeps the list up to date as files change on disk. Click a file to open it; the open script is marked, and the target button finds it. Make, rename and delete files and folders from the header buttons or the right-click menu (Ctrl+N, Ctrl+Shift+N, F2 and Delete while the list has the focus; deleted files go to the Recycle Bin on Windows). The arrow above the list, or Alt+Up, moves to the folder above, and "Show only this folder" moves into one. Files other than `.smolt` scripts, such as the text a script reads with `File`, open as plain text: no colouring, checks or Run. Ctrl+Shift+E shows or hides the panel, and the folder is reopened next time.
