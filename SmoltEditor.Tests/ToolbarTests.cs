@@ -83,12 +83,46 @@ public class ToolbarTests
         Assert.Equal(0, body.ColumnDefinitions[0].Width.Value);
         Assert.Equal(0, body.ColumnDefinitions[1].Width.Value);
         Assert.False(Named<Control>(window, "OutlinePanel").IsVisible);
-        Assert.False(Named<ToggleButton>(window, "OutlineToggle").IsChecked);
+        Assert.False(Named<ToggleButton>(window, "SidePanelToggle").IsChecked);
 
         window.ViewModel.ShowOutline = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
         Assert.True(Named<Control>(window, "OutlinePanel").IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_left_side_toggle_hides_files_and_the_outline_together_and_brings_both_back()
+    {
+        MainWindow window = Show();
+        Grid body = Named<Grid>(window, "BodyGrid");
+        body.ColumnDefinitions[0].Width = new GridLength(250);
+        ToggleButton toggle = Named<ToggleButton>(window, "SidePanelToggle");
+        Assert.True(window.ViewModel.ShowFiles);
+        Assert.True(window.ViewModel.ShowOutline);
+
+        toggle.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, body.ColumnDefinitions[0].Width.Value);
+        Assert.False(Named<Control>(window, "SidePanel").IsVisible);
+        // Which panels the side holds is kept for when it comes back.
+        Assert.True(window.ViewModel.ShowFiles);
+        Assert.True(window.ViewModel.ShowOutline);
+
+        toggle.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
+        Assert.True(Named<Control>(window, "FilesPanel").IsVisible);
+        Assert.True(Named<Control>(window, "OutlinePanel").IsVisible);
+
+        // Showing one panel while the side is hidden brings the side back with it.
+        window.ViewModel.ShowSidePanel = false;
+        window.ViewModel.ShowFiles = false;
+        window.ViewModel.ShowFiles = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.ViewModel.ShowSidePanel);
+        Assert.True(Named<Control>(window, "SidePanel").IsVisible);
         window.Close();
     }
 
@@ -116,7 +150,7 @@ public class ToolbarTests
     }
 
     [AvaloniaFact]
-    public void Ctrl_B_Ctrl_Alt_B_and_Ctrl_J_toggle_the_outline_variables_and_output()
+    public void Ctrl_B_Ctrl_Alt_B_and_Ctrl_J_toggle_the_left_side_variables_and_output()
     {
         MainWindow window = Show();
         Named<TextEditor>(window, "Editor").TextArea.Focus();
@@ -125,7 +159,8 @@ public class ToolbarTests
         window.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control | RawInputModifiers.Alt);
         window.KeyPressQwerty(PhysicalKey.J, RawInputModifiers.Control);
 
-        Assert.False(window.ViewModel.ShowOutline);
+        Assert.False(window.ViewModel.ShowSidePanel);
+        Assert.False(Named<Control>(window, "SidePanel").IsVisible);
         Assert.False(window.ViewModel.ShowVariables);
         Assert.False(window.ViewModel.ShowOutput);
         window.Close();

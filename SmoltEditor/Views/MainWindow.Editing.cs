@@ -92,7 +92,7 @@ public partial class MainWindow
         {
             // Panels, with the keys VS Code uses: Ctrl+B the left side, Ctrl+Alt+B the right, Ctrl+J the bottom.
             case Key.B when !shift:
-                (alt ? ViewModel.ToggleVariablesCommand : ViewModel.ToggleOutlineCommand).Execute(null);
+                (alt ? ViewModel.ToggleVariablesCommand : ViewModel.ToggleSidePanelCommand).Execute(null);
                 break;
             case Key.J when !shift && !alt:
                 ViewModel.ToggleOutputCommand.Execute(null);
