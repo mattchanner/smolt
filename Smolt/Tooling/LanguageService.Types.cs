@@ -162,10 +162,16 @@ public sealed partial class LanguageService
         return MemberOf(receiver, name) is { } member ? TypeOfSymbol(member) : InferredType.Unknown;
     }
 
-    private InferredType CallResult(CallExpr call) =>
-        NativeCallee(call.Callee, out InferredType receiver) is { } native
-            ? TypeOfResult(native.Returns, receiver)
-            : ResultOf(TypeOf(call.Callee));
+    private InferredType CallResult(CallExpr call)
+    {
+        if (NativeCallee(call.Callee, out InferredType receiver) is not { } native)
+            return ResultOf(TypeOf(call.Callee));
+
+        // An object a .NET module returns, such as an Http response, completes like a module.
+        return native.ReturnsObject is { } members
+            ? new InferredType(TypeKind.Module, Module: members.Value)
+            : TypeOfResult(native.Returns, receiver);
+    }
 
     private static InferredType TypeOfResult(ResultKind kind, InferredType receiver) =>
         kind switch

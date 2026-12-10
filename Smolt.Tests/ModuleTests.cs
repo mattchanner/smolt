@@ -270,6 +270,23 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public void The_editor_completes_an_object_a_module_function_returns()
+    {
+        LanguageService service = Service($"import \"{AssemblyName}\" as shapes;\nlet c = shapes.circle(1).scale(2);\nc.");
+
+        string[] labels = service.GetCompletions(3, 3).Items.Select(i => i.Label).ToArray();
+        Assert.Equal(["area", "radius", "scale"], labels);
+    }
+
+    [Fact]
+    public void The_editor_completes_an_http_response()
+    {
+        LanguageService service = LanguageService.Create("let r = Http.get(\"http://x\");\nr.");
+
+        Assert.Equal(["headers", "json", "ok", "status", "text"], service.GetCompletions(2, 3).Items.Select(i => i.Label));
+    }
+
+    [Fact]
     public void The_editor_reports_an_assembly_it_cannot_load()
     {
         File.WriteAllText(Path.Combine(folder, "Junk.dll"), "not an assembly");
