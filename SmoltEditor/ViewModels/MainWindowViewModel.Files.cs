@@ -14,7 +14,6 @@ public partial class MainWindowViewModel
 
     private FileSystemWatcher? folderWatcher;
     private DispatcherTimer? folderRefreshTimer;
-    private int folderScan;
 
     /// <summary>The folder the Files panel shows, if one is open.</summary>
     [ObservableProperty]
@@ -23,9 +22,17 @@ public partial class MainWindowViewModel
         nameof(NewFolderCommand), nameof(RevealCurrentFileCommand))]
     private string? folderPath;
 
-    /// <summary>The scripts and folders in <see cref="FolderPath"/>.</summary>
+    // The folder shown; its children are the panel's rows.
+    private FileNode? rootFolder;
+
+    // Folders that changed on disk since the last refresh.
+    private readonly HashSet<string> changedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private bool rescanAll;
+    private int currentFileLookup;
+
+    /// <summary>The files and folders in <see cref="FolderPath"/>, read as folders are opened.</summary>
     [ObservableProperty]
-    private IReadOnlyList<FileNode> files = [];
+    private System.Collections.ObjectModel.ObservableCollection<FileNode> files = [];
 
     /// <summary>The selected script's entry in the Files panel, if it is in the folder.</summary>
     [ObservableProperty]
@@ -64,6 +71,7 @@ public partial class MainWindowViewModel
     {
         StopWatchingFolder();
         FolderPath = null;
+        rootFolder = null;
         Files = [];
         CurrentFile = null;
         OnPropertyChanged(nameof(FilesPlaceholder));
@@ -82,19 +90,22 @@ public partial class MainWindowViewModel
 
         StopWatchingFolder();
         FolderPath = Path.GetFullPath(folder);
-        Files = [];
+        FileNode root = rootFolder = FileNode.Root(FolderPath);
+        Files = root.Children;
         if (reveal)
             ShowFiles = true;
         SaveSettings();
-        await RefreshFilesAsync();
+        await root.LoadAsync();
+        OnPropertyChanged(nameof(FilesPlaceholder));
         WatchFolder(FolderPath);
+        await UpdateCurrentFileAsync();
     }
 
     /// <summary>Opens the script a Files entry stands for; a folder opens or closes instead.</summary>
     [RelayCommand]
     private async Task OpenFileNode(FileNode? node)
     {
-        if (node == null)
+        if (node is null or { IsPlaceholder: true })
             return;
 
         if (node.IsFolder)
@@ -103,43 +114,53 @@ public partial class MainWindowViewModel
             await OpenFileAsync(node.FullPath);
     }
 
-    /// <summary>Scans the folder again, keeping open folders open.</summary>
+    /// <summary>Reads every folder read so far again, keeping open folders open.</summary>
     public async Task RefreshFilesAsync()
     {
-        if (FolderPath is not { } folder)
+        if (rootFolder is not { } root)
             return;
 
-        int scan = ++folderScan;
-        HashSet<string> expanded = FileNode.All(Files).Where(n => n.IsExpanded)
-            .Select(n => n.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        IReadOnlyList<FileNode> scanned = await Task.Run(() => FileNode.Scan(folder));
-
-        // A later scan, or a different folder, wins.
-        if (scan != folderScan || FolderPath != folder)
-            return;
-
-        foreach (FileNode node in FileNode.All(scanned))
-            node.IsExpanded = expanded.Contains(node.FullPath);
-
-        Files = scanned;
+        foreach (FileNode folder in root.LoadedFolders().ToList())
+            await folder.ReloadAsync();
         OnPropertyChanged(nameof(FilesPlaceholder));
-        UpdateCurrentFile();
+        await UpdateCurrentFileAsync();
     }
 
-    /// <summary>Marks the selected script in the Files panel, opening the folders above it.</summary>
-    private void UpdateCurrentFile()
+    /// <summary>Reads one folder again after the editor changed something in it, and opens it.</summary>
+    private async Task ReloadFolderAsync(string folder)
     {
-        string? path = SelectedDocument?.FilePath is { } file ? Path.GetFullPath(file) : null;
-        FileNode? node = path == null ? null : FileNode.Find(Files, path);
-        if (node != null)
-        {
-            foreach (FileNode folder in FileNode.All(Files).Where(n => n.IsFolder
-                         && path!.StartsWith(n.FullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-                folder.IsExpanded = true;
-        }
+        if (rootFolder is not { } root)
+            return;
 
-        CurrentFile = node;
+        FileNode? node = string.Equals(folder, root.FullPath, StringComparison.OrdinalIgnoreCase)
+            ? root
+            : await root.LocateAsync(folder, open: true);
+        if (node == null)
+            return;
+
+        if (node != root)
+            node.IsExpanded = true;
+        await node.ReloadAsync();
+        OnPropertyChanged(nameof(FilesPlaceholder));
+    }
+
+    /// <summary>The entry for a path, reading the folders on the way; null if it isn't in the folder shown.</summary>
+    internal async Task<FileNode?> LocateAsync(string path, bool open = false) =>
+        rootFolder is { } root && FileNode.IsInside(Path.GetFullPath(path), root.FullPath)
+            ? await root.LocateAsync(Path.GetFullPath(path), open)
+            : null;
+
+    private void UpdateCurrentFile() => _ = UpdateCurrentFileAsync();
+
+    /// <summary>Marks the selected script in the Files panel, opening the folders above it.</summary>
+    private async Task UpdateCurrentFileAsync()
+    {
+        int lookup = ++currentFileLookup;
+        FileNode? node = SelectedDocument?.FilePath is { } path ? await LocateAsync(path, open: true) : null;
+
+        // The selection may have moved on while folders were read.
+        if (lookup == currentFileLookup)
+            CurrentFile = node;
     }
 
     private void WatchFolder(string folder)
@@ -168,11 +189,19 @@ public partial class MainWindowViewModel
         Dispatcher.UIThread.Post(() =>
         {
             // Changes reported by a watcher that has since been closed are of no interest.
-            if (sender == folderWatcher)
-                ScheduleFolderRefresh();
+            if (sender != folderWatcher)
+                return;
+
+            // Only the folder a change happened in needs reading again; without one (the watcher
+            // lost track), every folder read so far does.
+            if (e != null && Path.GetDirectoryName(e.FullPath) is { } folder)
+                changedFolders.Add(folder);
+            else
+                rescanAll = true;
+            ScheduleFolderRefresh();
         });
 
-    /// <summary>Waits for a burst of changes, such as a folder being copied in, to end before scanning.</summary>
+    /// <summary>Waits for a burst of changes, such as a folder being copied in, to end before reading.</summary>
     private void ScheduleFolderRefresh()
     {
         if (folderRefreshTimer == null)
@@ -181,12 +210,43 @@ public partial class MainWindowViewModel
             folderRefreshTimer.Tick += async (_, _) =>
             {
                 folderRefreshTimer.Stop();
-                await RefreshFilesAsync();
+                await RefreshChangedFoldersAsync();
             };
         }
 
         folderRefreshTimer.Stop();
         folderRefreshTimer.Start();
+    }
+
+    private async Task RefreshChangedFoldersAsync()
+    {
+        List<string> folders = [.. changedFolders];
+        changedFolders.Clear();
+        if (rescanAll)
+        {
+            rescanAll = false;
+            await RefreshFilesAsync();
+            return;
+        }
+
+        if (rootFolder is not { } root)
+            return;
+
+        foreach (string folder in folders)
+        {
+            FileNode? node = string.Equals(folder, root.FullPath, StringComparison.OrdinalIgnoreCase)
+                ? root
+                : FileNode.Find(root.Children, folder);
+
+            // A folder not read yet may just have gained or lost its arrow.
+            if (node is { IsLoaded: true })
+                await node.ReloadAsync();
+            else if (node != null)
+                await node.RecheckAsync();
+        }
+
+        OnPropertyChanged(nameof(FilesPlaceholder));
+        await UpdateCurrentFileAsync();
     }
 
     /// <summary>How files are deleted: to the Recycle Bin where there is one. Tests delete for good instead.</summary>
@@ -207,7 +267,7 @@ public partial class MainWindowViewModel
 
         await ShowFolderAsync(parent);
         // Leave the folder that was open showing open, so it is easy to see where you came from.
-        if (FileNode.Find(Files, folder) is { } previous)
+        if (await LocateAsync(folder) is { } previous)
         {
             previous.IsExpanded = true;
             RevealFileRequested?.Invoke(previous);
@@ -224,9 +284,9 @@ public partial class MainWindowViewModel
 
     /// <summary>Finds the selected script in the panel, opening the folders above it.</summary>
     [RelayCommand(CanExecute = nameof(HasFolder))]
-    private void RevealCurrentFile()
+    private async Task RevealCurrentFileAsync()
     {
-        UpdateCurrentFile();
+        await UpdateCurrentFileAsync();
         if (CurrentFile == null)
         {
             Status = SelectedDocument?.FilePath == null
@@ -266,7 +326,7 @@ public partial class MainWindowViewModel
             return;
         }
 
-        await RefreshFilesAsync();
+        await ReloadFolderAsync(folder);
         await OpenFileAsync(path);
         Status = $"Made {name}";
     }
@@ -290,8 +350,8 @@ public partial class MainWindowViewModel
             return;
         }
 
-        await RefreshFilesAsync();
-        if (FileNode.Find(Files, path) is { } created)
+        await ReloadFolderAsync(folder);
+        if (await LocateAsync(path) is { } created)
             RevealFileRequested?.Invoke(created);
         Status = $"Made {name.Trim()}";
     }
@@ -300,7 +360,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task RenameFileAsync(FileNode? node)
     {
-        if (node == null)
+        if (node is null or { IsPlaceholder: true })
             return;
 
         string? name = await dialogs.PromptAsync(node.IsFolder ? "Rename folder" : "Rename file", $"New name for {node.Name}.", node.Name);
@@ -334,8 +394,8 @@ public partial class MainWindowViewModel
         }
 
         bool wasExpanded = node.IsExpanded;
-        await RefreshFilesAsync();
-        if (FileNode.Find(Files, path) is { } renamed)
+        await ReloadFolderAsync(folder);
+        if (await LocateAsync(path) is { } renamed)
         {
             renamed.IsExpanded = wasExpanded;
             RevealFileRequested?.Invoke(renamed);
@@ -348,7 +408,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task DeleteFileAsync(FileNode? node)
     {
-        if (node == null)
+        if (node is null or { IsPlaceholder: true })
             return;
 
         string what = node.IsFolder ? $"the folder {node.Name} and everything in it" : node.Name;
@@ -371,7 +431,7 @@ public partial class MainWindowViewModel
                      .Where(d => !d.IsDirty && MovedPath(d.FilePath, node.FullPath, node.FullPath) != null).ToList())
             await CloseDocumentAsync(document);
 
-        await RefreshFilesAsync();
+        await ReloadFolderAsync(Path.GetDirectoryName(node.FullPath)!);
         Status = $"Deleted {node.Name}";
     }
 

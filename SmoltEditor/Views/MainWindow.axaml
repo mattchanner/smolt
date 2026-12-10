@@ -302,7 +302,7 @@
           </DockPanel>
         </Border>
         <Panel>
-          <TreeView x:Name="FileTree" Classes="outline files" ItemsSource="{Binding Files}"
+          <TreeView x:Name="FileTree" Classes="files" ItemsSource="{Binding Files}"
                     SelectedItem="{Binding CurrentFile, Mode=OneWay}">
             <TreeView.ItemTemplate>
               <TreeDataTemplate x:DataType="vm:FileNode" ItemsSource="{Binding Children}">
@@ -310,10 +310,10 @@
                   <Viewbox Classes="fileIcon" IsVisible="{Binding IsFolder}">
                     <Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
                   </Viewbox>
-                  <Viewbox Classes="fileIcon" Classes.script="{Binding IsScript}" IsVisible="{Binding !IsFolder}">
+                  <Viewbox Classes="fileIcon" Classes.script="{Binding IsScript}" IsVisible="{Binding IsFile}">
                     <Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6" />
                   </Viewbox>
-                  <TextBlock Classes="fileName" Text="{Binding Name}" />
+                  <TextBlock Classes="fileName" Classes.placeholder="{Binding IsPlaceholder}" Text="{Binding Name}" />
                 </StackPanel>
               </TreeDataTemplate>
             </TreeView.ItemTemplate>

@@ -44,7 +44,7 @@ public sealed class FileOperationsTests : IDisposable
         return vm;
     }
 
-    private static FileNode Node(MainWindowViewModel vm, string path) => FileNode.Find(vm.Files, path)!;
+    private static async Task<FileNode> Node(MainWindowViewModel vm, string path) => (await vm.LocateAsync(path))!;
 
     [AvaloniaFact]
     public async Task A_new_file_without_an_extension_is_a_script_and_opens()
@@ -54,12 +54,13 @@ public sealed class FileOperationsTests : IDisposable
         dialogs.PromptAnswer = "colours";
 
         // A file chosen in the list puts the new one beside it.
-        await vm.NewFileCommand.ExecuteAsync(Node(vm, Path.Combine(folder, "lib", "shapes.smolt")));
+        await vm.NewFileCommand.ExecuteAsync(await Node(vm, Path.Combine(folder, "lib", "shapes.smolt")));
 
         string created = Path.Combine(folder, "lib", "colours.smolt");
         Assert.True(File.Exists(created));
         Assert.Equal(created, vm.SelectedDocument!.FilePath);
         Assert.NotNull(FileNode.Find(vm.Files, created));
+        Assert.True(vm.Files[0].IsExpanded);
         Assert.Equal("Made colours.smolt", vm.Status);
         vm.CloseFolderCommand.Execute(null);
     }
@@ -104,13 +105,13 @@ public sealed class FileOperationsTests : IDisposable
         vm.SelectedDocument!.Document.Insert(0, "// unsaved\n");
 
         dialogs.PromptAnswer = "geometry.smolt";
-        await vm.RenameFileCommand.ExecuteAsync(Node(vm, shapes));
+        await vm.RenameFileCommand.ExecuteAsync(await Node(vm, shapes));
         string geometry = Path.Combine(folder, "lib", "geometry.smolt");
         Assert.Equal(geometry, vm.SelectedDocument.FilePath);
         Assert.True(vm.SelectedDocument.IsDirty);
 
         dialogs.PromptAnswer = "library";
-        await vm.RenameFileCommand.ExecuteAsync(Node(vm, Path.Combine(folder, "lib")));
+        await vm.RenameFileCommand.ExecuteAsync(await Node(vm, Path.Combine(folder, "lib")));
         Assert.Equal(Path.Combine(folder, "library", "geometry.smolt"), vm.SelectedDocument.FilePath);
         Assert.Equal(["library"], vm.Files.Select(n => n.Name));
         vm.CloseFolderCommand.Execute(null);
@@ -164,12 +165,12 @@ public sealed class FileOperationsTests : IDisposable
         FileNode? revealed = null;
         vm.RevealFileRequested += node => revealed = node;
 
-        vm.RevealCurrentFileCommand.Execute(null);
+        await vm.RevealCurrentFileCommand.ExecuteAsync(null);
         Assert.Null(revealed);
         Assert.Equal("Save the script first to find it in the folder", vm.Status);
 
         await vm.OpenFileAsync(shapes);
-        vm.RevealCurrentFileCommand.Execute(null);
+        await vm.RevealCurrentFileCommand.ExecuteAsync(null);
         Assert.Equal(shapes, revealed?.FullPath);
         Assert.True(vm.Files[0].IsExpanded);
         vm.CloseFolderCommand.Execute(null);
@@ -181,7 +182,7 @@ public sealed class FileOperationsTests : IDisposable
         string notes = Write("notes.txt", "this is not ( a script");
         MainWindowViewModel vm = await OpenFolderAsync();
 
-        await vm.OpenFileNodeCommand.ExecuteAsync(Node(vm, notes));
+        await vm.OpenFileNodeCommand.ExecuteAsync(await Node(vm, notes));
         await vm.AnalyzeAsync();
 
         Assert.Equal("notes.txt", vm.SelectedDocument!.FileName);
@@ -201,7 +202,7 @@ public sealed class FileOperationsTests : IDisposable
         File.WriteAllBytes(image, [0x89, 0x50, 0x4E, 0x47, 0x00, 0x00, 0x1A]);
         MainWindowViewModel vm = await OpenFolderAsync();
 
-        await vm.OpenFileNodeCommand.ExecuteAsync(Node(vm, image));
+        await vm.OpenFileNodeCommand.ExecuteAsync(await Node(vm, image));
 
         Assert.DoesNotContain(vm.Documents, d => d.FileName == "logo.png");
         Assert.Equal("logo.png isn't a text file, so it can't be opened here", vm.Status);
