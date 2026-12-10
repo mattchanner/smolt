@@ -51,6 +51,19 @@ public sealed partial class SmoltLang
         interpreter.AddNative(Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module));
     }
 
+    /// <summary>
+    /// Keeps only the named standard built-ins, such as <see cref="Builtins.Safe"/>; what the host
+    /// added stays. A script that uses one left out is told it isn't available.
+    /// </summary>
+    public void UseBuiltins(IEnumerable<string> names) => interpreter.UseBuiltins(names);
+
+    /// <summary>What scripts may import: scripts and assemblies (the default), scripts only, or nothing.</summary>
+    public ImportPolicy Imports
+    {
+        get => interpreter.Imports;
+        set => interpreter.Imports = value;
+    }
+
     /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
     /// <exception cref="ScriptException">The script has no such global.</exception>
     public object? GetGlobal(string name) => Interop.ToObject(Global(name));

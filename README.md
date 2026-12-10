@@ -386,6 +386,16 @@ bool large = smolt.Evaluate<bool>("order.total > threshold");
 
 `GetGlobal`, `Call` and `Evaluate` return `object?` (a number is a `double`, a list an `IList<object?>` and a map an `IDictionary<string, object?>`, both the script's own), and their generic forms convert to a number type, `string`, `bool`, those interfaces, or an object the host passed in, throwing `InvalidCastException` when the value is something else. A script that fails throws `ScriptException`, whose `Diagnostics` say what and where. A function the script hands the host arrives as a `ScriptValue`: the host calls it later with `smolt.Call(function, args)`, and a module function or delegate calls it while the script runs with `IScriptContext.Invoke(function, args)`. A `SmoltLang` does one thing at a time, so a call made while it is running is an `InvalidOperationException`; use one per script.
 
+A script can use every built-in unless the host says otherwise. For scripts written by your users, keep to the ones that touch nothing outside the script, and decide what they may import:
+
+```csharp
+smolt.UseBuiltins(Builtins.Safe);              // the functions, Math, Random, Path, Json and Date
+smolt.Imports = ImportPolicy.Scripts;          // other scripts, but no .NET assemblies; or ImportPolicy.None
+smolt.Locator = new ModuleLocator(null, []);   // look for them only beside the script
+```
+
+`UseBuiltins` keeps the standard built-ins named and leaves what the host added; `Builtins.Safe` leaves out `File`, `Dir`, `Env`, `Http`, `OAuth` and `input`. A script that uses one left out stops with "'File' isn't available to this script." `ImportPolicy.All`, the default, also lets a script import a .NET assembly, which runs code with the host's rights.
+
 ### Lists, sets and maps
 
 ```js

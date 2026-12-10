@@ -82,6 +82,38 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         rootGlobals.Define(builtin.Name, builtin.Value);
     }
 
+    // Standard built-ins the host took away, so using one can say so.
+    private readonly HashSet<string> withheld = [];
+
+    /// <summary>
+    /// Keeps only the named standard built-ins; the host's own are kept whatever their names.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name isn't a standard built-in.</exception>
+    public void UseBuiltins(IEnumerable<string> names)
+    {
+        HashSet<string> keep = names.ToHashSet();
+        if (keep.FirstOrDefault(name => Builtins.Find(name) == null) is { } unknown)
+            throw new ArgumentException($"There is no built-in named '{unknown}'.", nameof(names));
+
+        foreach (Builtin builtin in natives.Where(b => !keep.Contains(b.Name) && ReferenceEquals(Builtins.Find(b.Name), b)).ToList())
+        {
+            // A script that has put its own value under the name keeps it.
+            if (rootGlobals.TryGet(builtin.Name, out SmoltObject value) && ReferenceEquals(value, builtin.Value))
+                rootGlobals.Remove(builtin.Name);
+            natives.Remove(builtin);
+            withheld.Add(builtin.Name);
+        }
+
+        foreach (Builtin builtin in Builtins.All.Where(b => keep.Contains(b.Name) && !natives.Contains(b)))
+        {
+            withheld.Remove(builtin.Name);
+            AddNative(builtin);
+        }
+    }
+
+    /// <summary>What scripts may import. All: scripts and .NET assemblies.</summary>
+    public ImportPolicy Imports { get; set; } = ImportPolicy.All;
+
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public bool IsNative(string name, SmoltObject value) =>
         natives.Any(b => b.Name == name && ReferenceEquals(b.Value, value));
@@ -474,9 +506,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public Completion VisitImport(ImportStmt import)
     {
         string written = import.Path.Literal!.GetString();
+        if (Imports == ImportPolicy.None)
+            throw new RuntimeError(import.Path, "This script can't import other files.");
+
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
         string path = Locator.Find(written, directory)
             ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
+
+        if (Imports == ImportPolicy.Scripts && ModuleLocator.IsAssembly(path))
+            throw new RuntimeError(import.Path, $"This script can't import .NET assemblies such as '{Path.GetFileName(path)}'.");
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -890,7 +928,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private GlobalCell GlobalCell(VariableReference reference, Token name) =>
         reference.GlobalCell ??= globals.Find(name.Lexeme)
-            ?? throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
+            ?? throw new RuntimeError(name, withheld.Contains(name.Lexeme)
+                ? $"'{name.Lexeme}' isn't available to this script."
+                : $"Undefined variable '{name.Lexeme}'.");
 
     public SmoltObject VisitBinary(BinaryExpr binary) =>
         Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
