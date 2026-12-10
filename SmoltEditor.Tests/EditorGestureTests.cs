@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -223,6 +224,29 @@ public class EditorGestureTests
         Assert.InRange(topLeft.Value.X + selected.Bounds.Width, 0, tabs.Bounds.Width + 1);
 
         window.SaveScreenshotForReview("many-tabs.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_click_on_the_selected_tab_keeps_it_and_the_editor_still_takes_clicks()
+    {
+        MainWindow window = new();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
+        Avalonia.Point tab = ((Avalonia.Visual)tabs.ContainerFromIndex(0)!).TranslatePoint(new Avalonia.Point(20, 10), window)!.Value;
+
+        // Ctrl is often still held from Ctrl+S or Ctrl+N; once this left no script, and the next click in the editor crashed.
+        window.MouseDown(tab, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseUp(tab, MouseButton.Left, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.ViewModel.SelectedDocument);
+
+        window.MouseDown(new Avalonia.Point(600, 150), MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(620, 150));
+        window.MouseUp(new Avalonia.Point(620, 150), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.FindControl<TextEditor>("Editor")!.Document);
         window.Close();
     }
 }
