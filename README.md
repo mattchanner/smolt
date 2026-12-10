@@ -44,6 +44,7 @@ dotnet run --project SmoltEditor                    # the editor, which opens a 
 dotnet run --project Smolt.Cli -- script.smolt      # run a script
 dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
 dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
+dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
 dotnet run --project Smolt.Cli                      # a REPL
 dotnet test Smolt.sln                               # the tests
 ```
@@ -588,7 +589,9 @@ Smolt has one layout, which the formatter applies:
 
 It keeps your line breaks, your comments and the spaces before a comment at the end of a line, strings exactly as written, and columns lined up after commas, as in a table of rows. A script with syntax errors is left as it is. It works from the tokens and checks that the result has the same ones, so formatting can't change what a script does.
 
-`Smolt.Tooling.Formatter.Format(source)` formats a script from .NET.
+`smolt fmt` formats scripts in place: name files, folders (every `.smolt` file below them, leaving out `bin`, `obj`, `node_modules` and hidden folders), or both. `smolt fmt --check` changes nothing and lists the scripts that aren't formatted, exiting with `1` if there are any, for a build step. A script with syntax errors is reported and left alone, and the exit code is then `65`.
+
+`Smolt.Tooling.Formatter.Format(source)` formats a script from .NET, and `TryFormat` gives `null` instead when it can't.
 
 ## The editor
 
