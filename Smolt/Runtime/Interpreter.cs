@@ -201,6 +201,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 Execute(stmt);
             }
         }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
         finally
         {
             End();
@@ -228,6 +232,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
             return value;
         }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
         finally
         {
             End();
@@ -245,6 +253,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             return Invoke(callable, HostCall, arguments.ToList());
         }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
         finally
         {
             End();
@@ -257,7 +269,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
         this.output = output;
-        cancellation = cancellationToken;
+        StartLimits(cancellationToken);
         environment = null;
         callDepth = 0;
         globals = rootGlobals;
@@ -273,6 +285,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;
+        timer?.Dispose();
+        timer = null;
     }
 
     /// <summary>For module functions: calls a function the script passed them, while the script runs.</summary>
@@ -354,10 +368,112 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
 
+    /// <summary>Counts a step against <see cref="MaxSteps"/>, and stops if the script was stopped or ran out of time.</summary>
     private void CheckCancelled()
     {
+        if (MaxSteps is { } most && ++steps > most)
+            Stop($"The script took more than {most:N0} steps.");
+
         if (cancellation.IsCancellationRequested)
-            throw new RuntimeError("Execution cancelled.");
+            Stop(StopMessage);
+    }
+
+    // ---- Limits ----
+
+    /// <summary>The longest a run, call or evaluation may take; no limit when null.</summary>
+    public TimeSpan? Timeout { get; set; }
+
+    /// <summary>The most loop passes and function calls a run, call or evaluation may make; no limit when null.</summary>
+    public long? MaxSteps { get; set; }
+
+    /// <summary>The most characters a run, call or evaluation may write; no limit when null.</summary>
+    public long? MaxOutput { get; set; }
+
+    private long steps;
+    private CancellationToken given;
+    private CancellationTokenSource? timer;
+
+    // Set when a limit stops the script, so no catch or finally in it carries on.
+    private string? stopped;
+
+    /// <summary>True once the script is being stopped, so its try/catch and finally blocks don't run.</summary>
+    private bool Stopping => stopped != null || cancellation.IsCancellationRequested;
+
+    private string StopMessage =>
+        stopped ?? (timer?.IsCancellationRequested == true && !given.IsCancellationRequested
+            ? $"The script took longer than {Describe(Timeout!.Value)}."
+            : "Execution cancelled.");
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal void Stop(string reason)
+    {
+        stopped ??= reason;
+        throw new RuntimeError(stopped);
+    }
+
+    private static string Describe(TimeSpan time) =>
+        time.TotalSeconds >= 1
+            ? $"{time.TotalSeconds:0.###} second{(time.TotalSeconds == 1 ? "" : "s")}"
+            : $"{time.TotalMilliseconds:0} ms";
+
+    private void StartLimits(CancellationToken cancellationToken)
+    {
+        steps = 0;
+        stopped = null;
+        given = cancellationToken;
+        timer?.Dispose();
+        timer = null;
+        cancellation = cancellationToken;
+        if (Timeout is { } limit)
+        {
+            timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timer.CancelAfter(limit);
+            cancellation = timer.Token;
+        }
+
+        if (MaxOutput is { } most)
+            output = new LimitedWriter(output, most, this);
+    }
+
+    /// <summary>A module that gave up because the script ran out of time says "Execution cancelled."; say why.</summary>
+    private RuntimeError Explained(RuntimeError error) =>
+        error.Message == "Execution cancelled." && StopMessage != error.Message
+            ? error.Token is { } token ? new RuntimeError(token, StopMessage) : new RuntimeError(StopMessage)
+            : error;
+
+    /// <summary>Passes writes on until there have been too many characters, then stops the script.</summary>
+    private sealed class LimitedWriter(TextWriter inner, long most, Interpreter interpreter) : TextWriter
+    {
+        private long written;
+
+        public override System.Text.Encoding Encoding => inner.Encoding;
+
+        public override void Write(char value)
+        {
+            Count(1);
+            inner.Write(value);
+        }
+
+        public override void Write(string? value)
+        {
+            Count(value?.Length ?? 0);
+            inner.Write(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            Count(count);
+            inner.Write(buffer, index, count);
+        }
+
+        public override void Flush() => inner.Flush();
+
+        private void Count(int characters)
+        {
+            written += characters;
+            if (written > most)
+                interpreter.Stop($"The script wrote more than {most:N0} characters.");
+        }
     }
 
     // ---- Statements ----
@@ -372,7 +488,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitPrint(PrintStmt print)
     {
-        output.WriteLine(Evaluate(print.Expression).ToString());
+        string text = Evaluate(print.Expression).ToString();
+        try
+        {
+            output.WriteLine(text);
+        }
+        catch (RuntimeError error) when (error.Token == null)
+        {
+            // Writing too much: the error belongs to this line.
+            throw error.WithToken(new Token(TokenType.PRINT, "print", null, print.Line) { File = print.File });
+        }
+
         return Completion.Normal;
     }
 
@@ -721,7 +847,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             completion = TryCatch(tryStmt);
         }
-        catch (RuntimeError) when (!cancellation.IsCancellationRequested)
+        catch (RuntimeError) when (!Stopping)
         {
             // The error goes on after the finally block, unless that returns, breaks or continues.
             Completion instead = Execute(tryStmt.FinallyBody);
@@ -748,7 +874,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             return Execute(tryStmt.Body);
         }
-        catch (RuntimeError error) when (tryStmt.CatchBody != null && !cancellation.IsCancellationRequested)
+        catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
         {
             // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
             SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
