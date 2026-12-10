@@ -307,6 +307,14 @@
     <Setter Property="FontStyle" Value="Italic" />
   </Style>
 
+  <!-- What was typed into the REPL. -->
+  <Style Selector="TextBlock.outputLine.entry">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.replPrompt">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
   <!-- The input() bar under the output. -->
   <Style Selector="Border.inputBar">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />

@@ -57,6 +57,7 @@ public partial class MainWindow : Window, IDialogService
         ConfigureEditing();
         ApplyTheme();
         ConfigureCommands();
+        ConfigureRepl();
         RestoreLayout();
         ApplyPanelVisibility();
 
@@ -398,6 +399,9 @@ public partial class MainWindow : Window, IDialogService
             case nameof(MainWindowViewModel.FoldingRanges):
                 UpdateFoldings();
                 break;
+            case nameof(MainWindowViewModel.SelectedPanel) when ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel:
+                FocusRepl();
+                break;
             case nameof(MainWindowViewModel.IsWaitingForInput):
                 // Put the caret in the input box when a script asks, and back in the script after.
                 Dispatcher.UIThread.Post(() =>
@@ -451,7 +455,9 @@ public partial class MainWindow : Window, IDialogService
         IClipboard? clipboard = Clipboard;
         if (clipboard == null) return;
 
-        string text = string.Join(System.Environment.NewLine, ViewModel.Output.Select(l => l.Text));
+        // The button sits over every tab; it copies the REPL's lines when that tab is showing.
+        var lines = ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel ? ViewModel.ReplLines : ViewModel.Output;
+        string text = string.Join(System.Environment.NewLine, lines.Select(l => l.Text));
         await clipboard.SetTextAsync(text);
     }
 
