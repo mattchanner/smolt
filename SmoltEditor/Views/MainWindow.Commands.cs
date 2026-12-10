@@ -20,10 +20,10 @@ namespace SmoltEditor.Views;
 /// </summary>
 public partial class MainWindow
 {
-    private const double DefaultOutlineWidth = 220, DefaultVariablesWidth = 270, DefaultOutputHeight = 230;
+    private const double DefaultSideWidth = 220, DefaultVariablesWidth = 270, DefaultOutputHeight = 230;
 
     // A hidden panel's size, to give it back when it is shown again.
-    private double outlineWidth = DefaultOutlineWidth, variablesWidth = DefaultVariablesWidth, outputHeight = DefaultOutputHeight;
+    private double sideWidth = DefaultSideWidth, variablesWidth = DefaultVariablesWidth, outputHeight = DefaultOutputHeight;
 
     internal RelayCommand UndoCommand { get; private set; } = null!;
 
@@ -66,7 +66,7 @@ public partial class MainWindow
     private void OnPanelVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.ShowSidePanel)
-            or nameof(MainWindowViewModel.ShowOutline)
+            or nameof(MainWindowViewModel.ShowModules)
             or nameof(MainWindowViewModel.ShowFiles)
             or nameof(MainWindowViewModel.ShowVariables)
             or nameof(MainWindowViewModel.ShowOutput))
@@ -82,7 +82,7 @@ public partial class MainWindow
         ColumnDefinitions columns = BodyGrid.ColumnDefinitions;
         RowDefinitions rows = BodyGrid.RowDefinitions;
 
-        outlineWidth = ShowOrHide(columns[0], columns[1], SidePanel, OutlineSplitter, ShowSidePanel, outlineWidth);
+        sideWidth = ShowOrHide(columns[0], columns[1], SidePanel, SideSplitter, ShowSidePanel, sideWidth);
         ArrangeSidePanel();
         variablesWidth = ShowOrHide(columns[4], columns[3], VariablesPanel, VariablesSplitter, ViewModel.ShowVariables, variablesWidth);
 
@@ -103,27 +103,27 @@ public partial class MainWindow
         OutputPanel.IsVisible = OutputSplitter.IsVisible = ViewModel.ShowOutput;
     }
 
-    private bool ShowSidePanel => ViewModel.ShowSidePanel && (ViewModel.ShowFiles || ViewModel.ShowOutline);
+    private bool ShowSidePanel => ViewModel.ShowSidePanel && (ViewModel.ShowFiles || ViewModel.ShowModules);
 
-    // The share of the left side the Files panel had when the Outline was last shown below it.
-    private GridLength filesShare = new(2, GridUnitType.Star), outlineShare = new(3, GridUnitType.Star);
+    // The share of the left side the Files panel had when Modules was last shown below it.
+    private GridLength filesShare = new(2, GridUnitType.Star), modulesShare = new(3, GridUnitType.Star);
 
-    /// <summary>Files above the Outline on the left; either one fills the side when it is alone.</summary>
+    /// <summary>Files above Modules on the left; either one fills the side when it is alone.</summary>
     private void ArrangeSidePanel()
     {
         RowDefinitions rows = SidePanel.RowDefinitions;
-        bool both = ViewModel.ShowFiles && ViewModel.ShowOutline;
+        bool both = ViewModel.ShowFiles && ViewModel.ShowModules;
         if (rows[1].Height.Value > 0)
         {
             filesShare = rows[0].Height;
-            outlineShare = rows[2].Height;
+            modulesShare = rows[2].Height;
         }
 
         rows[0].Height = ViewModel.ShowFiles ? both ? filesShare : GridLength.Star : new GridLength(0);
         rows[1].Height = new GridLength(both ? 1 : 0);
-        rows[2].Height = ViewModel.ShowOutline ? both ? outlineShare : GridLength.Star : new GridLength(0);
+        rows[2].Height = ViewModel.ShowModules ? both ? modulesShare : GridLength.Star : new GridLength(0);
         FilesPanel.IsVisible = ViewModel.ShowFiles;
-        OutlinePanel.IsVisible = ViewModel.ShowOutline;
+        ModulesPanel.IsVisible = ViewModel.ShowModules;
         FilesSplitter.IsVisible = both;
     }
 
@@ -150,7 +150,7 @@ public partial class MainWindow
     }
 
     // Sizes to save: a hidden panel keeps the size it will come back at.
-    private double OutlineWidthToSave => ShowSidePanel ? BodyGrid.ColumnDefinitions[0].ActualWidth : outlineWidth;
+    private double SideWidthToSave => ShowSidePanel ? BodyGrid.ColumnDefinitions[0].ActualWidth : sideWidth;
 
     private double VariablesWidthToSave => ViewModel.ShowVariables ? BodyGrid.ColumnDefinitions[4].ActualWidth : variablesWidth;
 

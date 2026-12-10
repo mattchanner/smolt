@@ -33,14 +33,14 @@ public sealed record EditorSettings
     /// <summary>The folder the Files panel shows, if one was open.</summary>
     public string? FilesFolder { get; init; }
 
-    /// <summary>Whether the left side, holding Files and the Outline, is shown.</summary>
+    /// <summary>Whether the left side, holding Files and Modules, is shown.</summary>
     public bool ShowSidePanel { get; init; } = true;
 
-    /// <summary>Whether the Files panel, left of the script above the Outline, is shown.</summary>
+    /// <summary>Whether the Files panel, left of the script above Modules, is shown.</summary>
     public bool ShowFiles { get; init; } = true;
 
-    /// <summary>Whether the Outline panel, left of the script, is shown.</summary>
-    public bool ShowOutline { get; init; } = true;
+    /// <summary>Whether the Modules panel, left of the script, is shown.</summary>
+    public bool ShowModules { get; init; } = true;
 
     /// <summary>Whether the Variables panel, right of the script, is shown.</summary>
     public bool ShowVariables { get; init; } = true;
@@ -52,10 +52,10 @@ public sealed record EditorSettings
 /// <summary>The window's size and position, and the sizes of its panels.</summary>
 /// <param name="OutputHeight">Height of the bottom panel (Output, Problems, References).</param>
 /// <param name="VariablesWidth">Width of the Variables panel, right of the script.</param>
-/// <param name="OutlineWidth">Width of the Outline panel, left of the script.</param>
+/// <param name="SideWidth">Width of the left column, which holds the Files and Modules panels.</param>
 public sealed record WindowLayout(
     double Width, double Height, int X, int Y, bool IsMaximized, double OutputHeight,
-    double VariablesWidth = 270, double OutlineWidth = 220);
+    double VariablesWidth = 270, double SideWidth = 220);
 
 public interface ISettingsStore
 {
