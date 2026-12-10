@@ -9,6 +9,7 @@ public static class KeywordDocs
         ["or"] = "Logical or: evaluates the right side only if the left is falsy.",
         ["class"] = "Declares a class: class Name < Base { method() { ... } }",
         ["static"] = "Marks a method that belongs to the class rather than its instances: static origin() { ... }, called as Point.origin(). Inside it, self is the class.",
+        ["import"] = "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file.",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",
         ["lambda"] = "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
         ["let"] = "Declares a variable: let name = value;",

@@ -227,6 +227,23 @@ print Temperature.freezing().fahrenheit;          // 32
 
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
 
+### Imports
+
+A script can use the functions, classes and variables of another file:
+
+```js
+// shapes.smolt
+fun square(n) { return n * n; }
+class Circle { init(r) { self.r = r; } }
+
+// main.smolt
+import "shapes.smolt" as shapes;
+print shapes.square(3);
+let c = shapes.Circle(2);
+```
+
+The path is relative to the file doing the importing. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+
 ### Lists, sets and maps
 
 ```js

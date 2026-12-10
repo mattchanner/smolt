@@ -390,6 +390,19 @@ public class LetPatternStmt(Token keyword, ListPattern pattern, Expr initializer
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
 }
 
+/// <summary>'import "path" as name;': runs another file once and names its globals as a module.</summary>
+public class ImportStmt(Token keyword, Token path, Token alias) : Declaration
+{
+    public Token Keyword { get; } = keyword;
+
+    /// <summary>The quoted file name; its literal is the path as written.</summary>
+    public Token Path { get; } = path;
+
+    public Token Alias { get; } = alias;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitImport(this);
+}
+
 public class ThrowStmt(Token keyword, Expr value) : Stmt
 {
     public Token Keyword { get; } = keyword;

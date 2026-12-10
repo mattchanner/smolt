@@ -5,7 +5,8 @@ using Smolt.Runtime;
 
 namespace Smolt.Parser;
 
-public class Scanner(string source, IReporter reporter)
+/// <param name="file">The full path of an imported file, stamped on its tokens; null for the main script.</param>
+public class Scanner(string source, IReporter reporter, string? file = null)
 {
     private static readonly Dictionary<string, TokenType> keywords = new()
     {
@@ -33,7 +34,8 @@ public class Scanner(string source, IReporter reporter)
         { "catch", TokenType.CATCH },
         { "throw", TokenType.THROW },
         { "match", TokenType.MATCH },
-        { "static", TokenType.STATIC }
+        { "static", TokenType.STATIC },
+        { "import", TokenType.IMPORT }
     };
 
     /// <summary>The language's reserved words.</summary>
@@ -70,7 +72,7 @@ public class Scanner(string source, IReporter reporter)
         }
 
         tokens.Add(new Token(TokenType.EOF, "", null, line, current - lineStart + 1));
-        return tokens;
+        return file == null ? tokens : tokens.Select(t => t with { File = file }).ToList();
     }
 
     private bool IsAtEnd() => current >= source.Length;

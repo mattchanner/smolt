@@ -2,7 +2,7 @@ using Smolt.Ast;
 
 namespace Smolt.Runtime;
 
-internal class LambdaFunction(LambdaExpression expression, Environment? closure) : ISmoltCallable
+internal class LambdaFunction(LambdaExpression expression, Environment? closure, Globals globals) : ISmoltCallable
 {
     public int Arity => expression.Parameters.Count;
 
@@ -15,7 +15,7 @@ internal class LambdaFunction(LambdaExpression expression, Environment? closure)
         if (arguments.Length < expression.Parameters.Count)
             interpreter.ApplyDefaults(expression.Defaults, arguments.Length, env);
 
-        return interpreter.ExecuteFunctionBody(expression.Body, env);
+        return interpreter.ExecuteFunctionBody(expression.Body, env, globals);
     }
 
     public override string ToString() => "<lambda>";

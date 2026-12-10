@@ -14,9 +14,16 @@ public record ProblemItem(Diagnostic Diagnostic)
         _ => "Runtime"
     };
 
-    public string Location => Diagnostic.Line == 0
-        ? ""
-        : Diagnostic.Column > 0 ? $"Ln {Diagnostic.Line}, Col {Diagnostic.Column}" : $"Ln {Diagnostic.Line}";
+    public string Location
+    {
+        get
+        {
+            string position = Diagnostic.Line == 0
+                ? ""
+                : Diagnostic.Column > 0 ? $"Ln {Diagnostic.Line}, Col {Diagnostic.Column}" : $"Ln {Diagnostic.Line}";
+            return Diagnostic.File == null ? position : $"{Path.GetFileName(Diagnostic.File)}, {position}";
+        }
+    }
 
     public bool IsRuntime => Diagnostic.Kind == DiagnosticKind.Runtime;
 }

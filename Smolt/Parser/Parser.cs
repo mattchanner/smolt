@@ -135,6 +135,7 @@ public class Parser
         try
         {
             if (Match(TokenType.CLASS)) return ClassDeclaration();
+            if (Match(TokenType.IMPORT)) return ImportDeclaration();
             if (Match(TokenType.FUN)) return Function("function");
             if (Match(TokenType.VAR))
                 return Check(TokenType.LEFT_SQUARE) ? LetPattern() : VarDeclaration();
@@ -146,6 +147,23 @@ public class Parser
             Synchronize();
             return null;
         }
+    }
+
+    /// <summary>'import "path" as name;', after the 'import'.</summary>
+    private Stmt ImportDeclaration()
+    {
+        Token keyword = Previous();
+        if (!Check(TokenType.STRING))
+            throw Error(Peek(), "Expect a file name in quotes after 'import'.");
+
+        Token path = Advance();
+        if (!(Check(TokenType.IDENTIFIER) && Peek().Lexeme == "as"))
+            throw Error(Peek(), "Expect 'as' and a name after the file name.");
+
+        Advance();
+        Token alias = Consume(TokenType.IDENTIFIER, "Expect a name for the module after 'as'.");
+        ConsumeSemicolon("Expect ';' after the import.");
+        return new ImportStmt(keyword, path, alias);
     }
 
     private Stmt ClassDeclaration()
@@ -987,7 +1005,7 @@ public class Parser
     private static bool StartsStatement(TokenType type) => type is TokenType.CLASS or TokenType.FUN
         or TokenType.VAR or TokenType.FOR or TokenType.IF or TokenType.WHILE or TokenType.PRINT
         or TokenType.RETURN or TokenType.BREAK or TokenType.CONTINUE or TokenType.THROW or TokenType.TRY
-        or TokenType.MATCH;
+        or TokenType.MATCH or TokenType.IMPORT;
 
     private Expr List()
     {
@@ -1113,6 +1131,7 @@ public class Parser
                 case TokenType.THROW:
                 case TokenType.TRY:
                 case TokenType.MATCH:
+                case TokenType.IMPORT:
                 case TokenType.RIGHT_BRACE:
                     return;
             }

@@ -40,6 +40,7 @@ public interface IStmtVisitor<R>
     R VisitForIn(ForInStmt forIn);
     R VisitLetPattern(LetPatternStmt letPattern);
     R VisitThrow(ThrowStmt throwStmt);
+    R VisitImport(ImportStmt import);
     R VisitTry(TryStmt tryStmt);
     R VisitMatch(MatchStmt match);
 }

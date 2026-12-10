@@ -1,3 +1,4 @@
+using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
 
@@ -31,7 +32,11 @@ public record CompletionResult(IReadOnlyList<CompletionItem> Items, int ReplaceS
 public record HoverInfo(string Title, string? Documentation);
 
 /// <summary>A 1-based position and length in the source.</summary>
-public record SourceLocation(int Line, int Column, int Length);
+public record SourceLocation(int Line, int Column, int Length)
+{
+    /// <summary>The full path of the imported file the position is in; null for the script itself.</summary>
+    public string? File { get; init; }
+}
 
 /// <summary>
 /// Answers editor questions about a script — completions, hover text, definitions, signature
@@ -46,9 +51,21 @@ public sealed partial class LanguageService
     private readonly SymbolTable symbols;
     private readonly Dictionary<int, Comment> ownLineComments = new();
 
-    public LanguageService(string source, AnalysisResult analysis)
+    // The script's own path, for finding the files it imports, and the analyses of those files.
+    private readonly string? filePath;
+    private readonly ImportedFiles imports;
+
+    // What this file's tokens carry as their File: null for the script being edited.
+    private readonly string? ownFile;
+
+    /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
+    /// <param name="imports">Shared analyses of imported files; a new set, read from disk, when null.</param>
+    public LanguageService(string source, AnalysisResult analysis, string? filePath = null, ImportedFiles? imports = null)
     {
         Analysis = analysis;
+        this.filePath = filePath;
+        this.imports = imports ?? new ImportedFiles();
+        ownFile = analysis.Tokens.FirstOrDefault()?.File;
         lines = source.Replace("\r\n", "\n").Split('\n');
         tokens = analysis.Tokens;
         symbols = analysis.Symbols ?? throw new ArgumentException("Analysis has no symbol table.", nameof(analysis));
@@ -60,7 +77,8 @@ public sealed partial class LanguageService
         }
     }
 
-    public static LanguageService Create(string source) => new(source, SmoltLang.Analyze(source));
+    public static LanguageService Create(string source, string? filePath = null, ImportedFiles? imports = null) =>
+        new(source, SmoltLang.Analyze(source), filePath, imports);
 
     public AnalysisResult Analysis { get; }
 
@@ -98,7 +116,61 @@ public sealed partial class LanguageService
     /// <summary>True when the token at an index is the name in 'object.name' or 'base.name'.</summary>
     private bool IsMemberName(int index) => index > 0 && tokens[index - 1].Type == TokenType.DOT;
 
-    private static SourceLocation LocationOf(Token token) => new(token.Line, token.Column, token.Lexeme.Length);
+    private SourceLocation LocationOf(Token token) =>
+        new(token.Line, token.Column, token.Lexeme.Length) { File = token.File == ownFile ? null : token.File };
+
+    // ---- Imports ----
+
+    /// <summary>The service for the file a token came from: this one, or that of an imported file.</summary>
+    private LanguageService ServiceOf(Token? token) =>
+        token?.File is { } file && file != ownFile ? imports.ServiceFor(file) ?? this : this;
+
+    /// <summary>The full path an import names, relative to this file; null if this file isn't saved.</summary>
+    private string? ImportedPath(string written)
+    {
+        string? directory = Path.GetDirectoryName(filePath);
+        return directory == null ? null : Path.GetFullPath(written, directory);
+    }
+
+    /// <summary>The service for the file a module name was imported from, or null if it can't be read.</summary>
+    private LanguageService? ImportedService(Symbol module)
+    {
+        LanguageService owner = ServiceOf(module.Declaration);
+        return module.ImportPath is { } written && owner.ImportedPath(written) is { } path
+            ? imports.ServiceFor(path)
+            : null;
+    }
+
+    /// <summary>The globals another file declares, as its module's members.</summary>
+    private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
+        ImportedService(module)?.symbols.Global.Symbols.DistinctBy(s => s.Name) ?? [];
+
+    /// <summary>
+    /// Problems with the script's imports that only show when the files are read: a file that
+    /// can't be found, or one with errors of its own. Empty when the script isn't saved.
+    /// </summary>
+    public IReadOnlyList<Diagnostic> GetImportDiagnostics()
+    {
+        List<Diagnostic> found = [];
+        foreach (ImportStmt import in Analysis.Statements.OfType<ImportStmt>())
+        {
+            if (import.Path.Literal?.AsString() is not { } written || ImportedPath(written) is not { } path)
+                continue;
+
+            LanguageService? service = imports.ServiceFor(path);
+            string? problem = service == null
+                ? $"Can't find '{written}'."
+                : service.Analysis.HasErrors ? $"'{written}' has errors, so it can't be imported." : null;
+
+            if (problem != null)
+            {
+                found.Add(new Diagnostic(DiagnosticKind.Semantic, import.Path.Line, import.Path.Column,
+                    import.Path.Lexeme.Length, problem, $" at {import.Path.Lexeme}"));
+            }
+        }
+
+        return found;
+    }
 
     // ---- Completion ----
 
@@ -194,6 +266,12 @@ public sealed partial class LanguageService
             case TypeKind.List or TypeKind.String or TypeKind.Set or TypeKind.Map or TypeKind.Module:
                 return NativeTypeOf(receiver)!.Methods
                     .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
+                    .ToList();
+
+            case TypeKind.Import:
+                return ModuleMembers(receiver.Symbol!)
+                    .Select(m => new CompletionItem(m.Name, KindOf(m), m.Signature, ServiceOf(m.Declaration).DocFor(m.Declaration)))
+                    .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
             case TypeKind.Instance or TypeKind.Class:
@@ -346,6 +424,10 @@ public sealed partial class LanguageService
 
     private string Describe(Symbol symbol)
     {
+        LanguageService owner = ServiceOf(symbol.Declaration);
+        if (owner != this)
+            return owner.Describe(symbol) + $" In {Path.GetFileName(symbol.Declaration!.File)}.";
+
         int line = symbol.Declaration?.Line ?? 0;
         string where = symbol.Kind switch
         {
@@ -367,6 +449,9 @@ public sealed partial class LanguageService
     {
         if (declaration == null)
             return null;
+
+        if (ServiceOf(declaration) is var owner && owner != this)
+            return owner.DocFor(declaration);
 
         List<string> docLines = [];
         for (int line = declaration.Line - 1; ownLineComments.TryGetValue(line, out Comment? comment); line--)
@@ -402,5 +487,7 @@ public sealed partial class LanguageService
 
     /// <summary>The symbol a name token refers to, looked up by name if it wasn't resolved (e.g. mid-edit).</summary>
     private Symbol? SymbolFor(Token name) =>
-        symbols.SymbolAt(name) ?? VisibleSymbols(name.Line, name.Column).FirstOrDefault(s => s.Name == name.Lexeme);
+        ServiceOf(name) is var owner && owner != this
+            ? owner.SymbolFor(name)
+            : symbols.SymbolAt(name) ?? VisibleSymbols(name.Line, name.Column).FirstOrDefault(s => s.Name == name.Lexeme);
 }
