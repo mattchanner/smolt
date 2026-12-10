@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="CSS" extensions=".css" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- CSS: selectors, at-rules, property names and their values. HTML uses these rules
+       inside <style>. Colours are those of Smolt Dark; ThemedHighlighting recolours them
+       for the chosen theme. -->
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="Selector" foreground="#B39DF5" />
+  <Color name="Pseudo" foreground="#8DB4FF" />
+  <Color name="AtRule" foreground="#8DB4FF" />
+  <Color name="Property" foreground="#7FD1C0" />
+  <Color name="String" foreground="#E3C281" />
+  <Color name="Number" foreground="#F4A38C" />
+  <Color name="Function" foreground="#E6EDF5" fontWeight="bold" />
+  <Color name="Important" foreground="#8DB4FF" fontWeight="bold" />
+
+  <RuleSet ignoreCase="true">
+    <Import ruleSet="Selectors" />
+  </RuleSet>
+
+  <!-- Outside braces: selectors and at-rules. -->
+  <RuleSet name="Selectors" ignoreCase="true">
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String" begin="&quot;" end="&quot;|$" />
+    <Span color="String" begin="'" end="'|$" />
+    <Span ruleSet="Block" multiline="true" begin="\{" end="\}" />
+    <!-- The conditions of @media and the like: (max-width: 600px). -->
+    <Span ruleSet="Block" multiline="true" begin="\(" end="\)" />
+    <Rule color="AtRule">@[A-Za-z-]+</Rule>
+    <Rule color="Pseudo">::?[A-Za-z-]+</Rule>
+    <Rule color="Selector">[.\#]?-?[A-Za-z_][A-Za-z0-9_-]*|\*</Rule>
+  </RuleSet>
+
+  <!-- Inside braces: declarations, and the nested rules of @media and the like. -->
+  <RuleSet name="Block" ignoreCase="true">
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String" begin="&quot;" end="&quot;|$" />
+    <Span color="String" begin="'" end="'|$" />
+    <Span ruleSet="Block" multiline="true" begin="\{" end="\}" />
+    <!-- A property name and its value, to the ';' or '}'. The name has to be found by the
+         span: a rule can't see past the next span's start, so it can't look ahead to ':'.
+         "a:hover {" is a selector, not a property. -->
+    <Span ruleSet="Value">
+      <Begin color="Property">(--?[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z][A-Za-z0-9-]*)(?=\s*:(?![A-Za-z-]+\s*[{,]))</Begin>
+      <End>(?=[;})])|$</End>
+    </Span>
+    <Rule color="AtRule">@[A-Za-z-]+</Rule>
+    <Rule color="Pseudo">::?[A-Za-z-]+</Rule>
+    <!-- Only class and id selectors: a bare word inside braces is most likely a property. -->
+    <Rule color="Selector">[.\#]-?[A-Za-z_][A-Za-z0-9_-]*|&amp;</Rule>
+  </RuleSet>
+
+  <!-- After a property's name. -->
+  <RuleSet name="Value" ignoreCase="true">
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
+    <Span color="String" begin="&quot;" end="&quot;|$" />
+    <Span color="String" begin="'" end="'|$" />
+    <!-- rgb(...), var(...) and plain brackets, which can nest: the value doesn't end at their ')'. -->
+    <Span ruleSet="Value" multiline="true">
+      <Begin color="Function">[A-Za-z-]+\(</Begin>
+      <End>\)</End>
+    </Span>
+    <Span ruleSet="Value" multiline="true" begin="\(" end="\)" />
+    <Rule color="Important">!important</Rule>
+    <Rule color="Number">\#[0-9a-f]{3,8}\b|-?(\d+(\.\d+)?|\.\d+)(px|em|rem|%|vh|vw|vmin|vmax|ch|ex|pt|cm|mm|in|s|ms|deg|rad|turn|fr|dpi)?(?![A-Za-z0-9_%-])</Rule>
+  </RuleSet>
+</SyntaxDefinition>
