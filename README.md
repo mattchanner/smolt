@@ -406,6 +406,12 @@ smolt.MaxOutput = 100_000;                   // characters written by print and 
 
 A script can't catch these errors, and its `finally` blocks don't run once one is hit. The timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting gives up. Memory isn't limited: run scripts you don't trust in a separate process.
 
+A script runs on a thread of its own, so a host on ASP.NET or a UI thread can wait for it without blocking: `await smolt.RunAsync(source)`, `await smolt.CallAsync<double>("discount", order)` and `await smolt.EvaluateAsync<bool>("order.total > 100")` work as their synchronous forms do. A delegate or module function that returns `Task` or `Task<T>` is awaited on the script's thread, so the script sees its result, and the timeout stops the wait even if the task ignores the token:
+
+```csharp
+smolt.SetGlobal("lookup", async (string sku) => await catalogue.FindAsync(sku));
+```
+
 ### Lists, sets and maps
 
 ```js

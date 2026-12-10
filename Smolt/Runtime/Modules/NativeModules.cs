@@ -65,8 +65,8 @@ public static class NativeModules
                 continue;
 
             properties.Add(new NativeProperty(CamelCase(property.Name), CamelCase(property.Name), DocOf(property),
-                Interop.KindOf(property.PropertyType),
-                (_, self) => Guarded($"{name}.{CamelCase(property.Name)}", () => property.GetValue(Target(self, instance)))));
+                Interop.KindOf(Awaited(property.PropertyType)),
+                (interpreter, self) => Guarded($"{name}.{CamelCase(property.Name)}", interpreter, () => property.GetValue(Target(self, instance)))));
         }
 
         foreach (MethodInfo value in values)
@@ -74,8 +74,8 @@ public static class NativeModules
             string valueName = CamelCase(value.Name);
             if (taken.Add(valueName))
             {
-                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(value.ReturnType),
-                    (interpreter, _) => Guarded($"{name}.{valueName}", () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
+                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(Awaited(value.ReturnType)),
+                    (interpreter, _) => Guarded($"{name}.{valueName}", interpreter, () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
             }
         }
 
@@ -137,11 +137,11 @@ public static class NativeModules
             .Select(s => s.text)
             .ToArray();
 
-        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(o.Method.ReturnType)).Distinct().ToArray();
+        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(Awaited(o.Method.ReturnType))).Distinct().ToArray();
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
         string qualified = owner == "" ? name : $"{owner}.{name}";
 
-        Type[] results = candidates.Select(o => o.Method.ReturnType).Distinct().ToArray();
+        Type[] results = candidates.Select(o => Awaited(o.Method.ReturnType)).Distinct().ToArray();
         bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
 
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
@@ -178,7 +178,7 @@ public static class NativeModules
             }
 
             object? target = overload.Method.IsStatic ? null : overload.Target ?? self.AsNative()!.Value;
-            return Guarded(function, () =>
+            return Guarded(function, interpreter, () =>
                 overload.Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture));
         }
 
@@ -186,12 +186,14 @@ public static class NativeModules
     }
 
     /// <summary>Runs module code, turning what it throws into errors the script can catch.</summary>
-    private static SmoltObject Guarded(string function, Func<object?> run)
+    private static SmoltObject Guarded(string function, Interpreter interpreter, Func<object?> run)
     {
         object? result;
         try
         {
             result = run();
+            if (result is Task task)
+                result = Await(task, interpreter.Cancellation);
         }
         catch (Exception e) when (e is not RuntimeError)
         {
@@ -205,6 +207,35 @@ public static class NativeModules
         }
 
         return Interop.FromClr(result);
+    }
+
+    /// <summary>
+    /// What a function gives once awaited: T for Task&lt;T&gt;, void for Task, and the type itself
+    /// for anything else.
+    /// </summary>
+    private static Type Awaited(Type type) =>
+        type == typeof(Task) ? typeof(void)
+        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0]
+        : type;
+
+    /// <summary>
+    /// Waits on the script's thread for a task a module function returned, giving up when the
+    /// script is stopped even if the task doesn't, and returns its result.
+    /// </summary>
+    private static object? Await(Task task, CancellationToken cancellation)
+    {
+        try
+        {
+            task.Wait(cancellation);
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count == 1)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException!);
+        }
+
+        // A Task<T> has a result; a plain Task's runtime type may still be generic, over VoidTaskResult.
+        PropertyInfo? result = task.GetType().IsGenericType ? task.GetType().GetProperty(nameof(Task<object>.Result)) : null;
+        return result != null && result.PropertyType.Name != "VoidTaskResult" ? result.GetValue(task) : null;
     }
 
     private sealed class Overload
