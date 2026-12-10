@@ -45,7 +45,7 @@ public class HelpTests
     {
         string help = string.Join("\n", Run("help();"));
 
-        Assert.Contains("Dir, Env, File, Http, Json, Math, OAuth, Path, Random", help);
+        Assert.Contains("Date, Dir, Env, File, Http, Json, Math, OAuth, Path, Random", help);
         Assert.Contains("clock, dir, help, input,", help);
     }
 
