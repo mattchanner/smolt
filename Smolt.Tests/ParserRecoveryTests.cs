@@ -18,43 +18,46 @@ public class ParserRecoveryTests
     private static string[] Globals(AnalysisResult analysis) =>
         analysis.Symbols!.Global.Symbols.Select(s => s.Name).ToArray();
 
-    // ---- Missing ';' ----
+    // ---- Statement ends ----
 
     [Fact]
-    public void Missing_semicolon_is_reported_after_the_last_token_of_its_line()
-    {
-        AnalysisResult analysis = Analyze("""
-            let a = 1
-            print a;
-            """);
-
-        Diagnostic error = Assert.Single(analysis.Diagnostics);
-        Assert.Equal("[line 1] Error after '1': Expect ';' after variable declaration.", error.ToString());
-        Assert.Equal((1, 9, 1), (error.Line, error.Column, error.Length));
-    }
-
-    [Fact]
-    public void Missing_semicolon_keeps_the_statement()
+    public void Statements_without_semicolons_are_not_errors()
     {
         AnalysisResult analysis = Analyze("""
             let a = 1
             let b = a
-            print b;
+            print b
+            fun f() { return 1 }
             """);
 
-        Assert.Equal(2, analysis.Diagnostics.Count);
-        Assert.Equal(["a", "b"], Globals(analysis));
-        Assert.Equal(3, analysis.Statements.Count);
+        Assert.Empty(analysis.Diagnostics);
+        Assert.Equal(["a", "b", "f"], Globals(analysis));
+        Assert.Equal(4, analysis.Statements.Count);
     }
 
     [Fact]
-    public void Missing_semicolon_before_a_closing_brace_keeps_the_statement()
+    public void A_declaration_missing_its_value_is_reported_at_the_next_statement()
     {
-        AnalysisResult analysis = Analyze("fun f() { return 1 }");
+        AnalysisResult analysis = Analyze("""
+            let a =
+            let b = 2
+            """);
 
-        Assert.Single(analysis.Diagnostics);
-        FunctionStmt function = Assert.IsType<FunctionStmt>(Assert.Single(analysis.Statements));
-        Assert.IsType<ReturnStmt>(Assert.Single(function.Body));
+        Assert.Equal(["[line 2] Error at 'let': Expect expression."], Errors(analysis));
+        Assert.Equal(["a", "b"], Globals(analysis));
+    }
+
+    [Fact]
+    public void An_error_skips_only_to_the_end_of_its_line()
+    {
+        AnalysisResult analysis = Analyze("""
+            let a = 1
+            a = * 5
+            a = 3
+            """);
+
+        Assert.Equal(["[line 2] Error at '*': Expect expression."], Errors(analysis));
+        Assert.Equal(2, analysis.Statements.Count);
     }
 
     [Fact]
