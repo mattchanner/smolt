@@ -8,8 +8,9 @@ namespace SmoltEditor.Editor;
 /// <summary>Outlines the bracket at the caret and its match.</summary>
 public sealed class BracketHighlightRenderer : IBackgroundRenderer
 {
-    private static readonly IBrush Fill = new SolidColorBrush(Color.Parse("#2A6FD3C1"));
-    private static readonly IPen Outline = new Pen(new SolidColorBrush(Color.Parse("#806FD3C1")), 1);
+    public IBrush Fill { get; set; } = new SolidColorBrush(Color.Parse("#2A6FD3C1"));
+
+    public IPen Outline { get; set; } = new Pen(new SolidColorBrush(Color.Parse("#806FD3C1")), 1);
 
     public BracketPair? Pair { get; set; }
 

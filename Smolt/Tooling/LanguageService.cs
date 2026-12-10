@@ -31,6 +31,18 @@ public record CompletionResult(IReadOnlyList<CompletionItem> Items, int ReplaceS
 /// <param name="Documentation">More detail, e.g. where it was declared.</param>
 public record HoverInfo(string Title, string? Documentation);
 
+/// <summary>
+/// A variable read at a place in the code, as a paused debugger can look it up: its name, then
+/// the fields after it ("p.name" is ["p", "name"]).
+/// </summary>
+/// <param name="IsGlobal">Whether the first name is a global variable rather than a local one.</param>
+/// <param name="Function">The function (or lambda) the code is in; null at the top level of the file.</param>
+public sealed record ValueReference(IReadOnlyList<string> Path, bool IsGlobal, SymbolScope? Function)
+{
+    /// <summary>The reference as written, such as "p.name".</summary>
+    public string Text => string.Join('.', Path);
+}
+
 /// <summary>A 1-based position and length in the source.</summary>
 public record SourceLocation(int Line, int Column, int Length)
 {
@@ -381,6 +393,56 @@ public sealed partial class LanguageService
 
         string? keywordDoc = KeywordDocs.For(token.Lexeme);
         return keywordDoc == null ? null : new HoverInfo(token.Lexeme, keywordDoc);
+    }
+
+    /// <summary>
+    /// The variable, or variable and fields, read by the name at a position, for showing its
+    /// value while the script is paused. Null for anything else: a function, class or method
+    /// name, a keyword, or a field of something other than a variable ("f().x").
+    /// </summary>
+    public ValueReference? ValueReferenceAt(int line, int column)
+    {
+        Token? token = TokenAt(line, column);
+        if (token is not { Type: TokenType.IDENTIFIER or TokenType.THIS })
+            return null;
+
+        // Back along "a.b.c" to the variable it starts from.
+        int first = IndexOf(token);
+        List<string> path = [NameOf(token)];
+        while (first >= 2 && tokens[first - 1].Type == TokenType.DOT
+               && tokens[first - 2].Type is TokenType.IDENTIFIER or TokenType.THIS)
+        {
+            first -= 2;
+            path.Insert(0, NameOf(tokens[first]));
+        }
+
+        if (first >= 1 && tokens[first - 1].Type == TokenType.DOT)
+            return null;
+
+        Token start = tokens[first];
+        bool isGlobal = false;
+        if (start.Type == TokenType.IDENTIFIER)
+        {
+            if (SymbolFor(start) is not { Kind: SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.Module } symbol)
+                return null;
+            isGlobal = symbol.IsGlobal;
+        }
+
+        return new ValueReference(path, isGlobal, FunctionAt(start.Line, start.Column));
+
+        static string NameOf(Token name) => name.Type == TokenType.THIS ? "self" : name.Lexeme;
+    }
+
+    /// <summary>The innermost function or lambda around a position; null at the top level.</summary>
+    public SymbolScope? FunctionAt(int line, int column)
+    {
+        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        {
+            if (scope.Kind == ScopeKind.Function)
+                return scope;
+        }
+
+        return null;
     }
 
     private HoverInfo IdentifierHover(Token token)
