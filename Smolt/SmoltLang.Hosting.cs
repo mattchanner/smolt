@@ -64,6 +64,33 @@ public sealed partial class SmoltLang
         set => interpreter.Imports = value;
     }
 
+    /// <summary>
+    /// The longest a run, call or evaluation may take before it stops with "The script took longer
+    /// than 2 seconds."; no limit when null. Module functions are asked to stop too.
+    /// </summary>
+    public TimeSpan? Timeout
+    {
+        get => interpreter.Timeout;
+        set => interpreter.Timeout = value;
+    }
+
+    /// <summary>
+    /// The most loop passes and function calls a run, call or evaluation may make, which stops a
+    /// runaway loop however fast the machine is; no limit when null.
+    /// </summary>
+    public long? MaxSteps
+    {
+        get => interpreter.MaxSteps;
+        set => interpreter.MaxSteps = value;
+    }
+
+    /// <summary>The most characters print and modules may write in a run, call or evaluation; no limit when null.</summary>
+    public long? MaxOutput
+    {
+        get => interpreter.MaxOutput;
+        set => interpreter.MaxOutput = value;
+    }
+
     /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
     /// <exception cref="ScriptException">The script has no such global.</exception>
     public object? GetGlobal(string name) => Interop.ToObject(Global(name));

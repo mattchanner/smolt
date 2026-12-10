@@ -396,6 +396,16 @@ smolt.Locator = new ModuleLocator(null, []);   // look for them only beside the 
 
 `UseBuiltins` keeps the standard built-ins named and leaves what the host added; `Builtins.Safe` leaves out `File`, `Dir`, `Env`, `Http`, `OAuth` and `input`. A script that uses one left out stops with "'File' isn't available to this script." `ImportPolicy.All`, the default, also lets a script import a .NET assembly, which runs code with the host's rights.
 
+Limits stop a script that runs away. Each applies to every run, call and evaluation, and is off unless set:
+
+```csharp
+smolt.Timeout = TimeSpan.FromSeconds(2);    // "The script took longer than 2 seconds."
+smolt.MaxSteps = 1_000_000;                  // loop passes and function calls, the same on any machine
+smolt.MaxOutput = 100_000;                   // characters written by print and modules
+```
+
+A script can't catch these errors, and its `finally` blocks don't run once one is hit. The timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting gives up. Memory isn't limited: run scripts you don't trust in a separate process.
+
 ### Lists, sets and maps
 
 ```js
