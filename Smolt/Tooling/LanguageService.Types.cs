@@ -13,9 +13,8 @@ internal enum TypeKind
     String,
     Set,
     Map,
-    Math,
 
-    /// <summary>A standard library module such as Random, in <see cref="InferredType.Module"/>.</summary>
+    /// <summary>A module such as Math, or one loaded from a .NET assembly, in <see cref="InferredType.Module"/>.</summary>
     Module,
 
     /// <summary>An instance of the class in <see cref="InferredType.Symbol"/>.</summary>
@@ -68,6 +67,7 @@ public sealed partial class LanguageService
     private InferredType TypeOf(Expr? expr) => expr switch
     {
         ListExpr list => new InferredType(TypeKind.List, Literal: list),
+        MapExpr => new InferredType(TypeKind.Map),
         LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
         LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
         LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
@@ -98,9 +98,7 @@ public sealed partial class LanguageService
             ? TypeOfSymbol(method)
             : InferredType.Unknown,
         CallExpr call => CallResult(call),
-        GetExpr get => MemberOf(TypeOf(get.Object), get.Name.Lexeme) is { } member
-            ? TypeOfSymbol(member)
-            : InferredType.Unknown,
+        GetExpr get => TypeOfMember(TypeOf(get.Object), get.Name.Lexeme),
         _ => InferredType.Unknown
     };
 
@@ -112,9 +110,6 @@ public sealed partial class LanguageService
         Symbol? symbol = SymbolFor(name);
         if (symbol != null)
             return TypeOfSymbol(symbol);
-
-        if (name.Lexeme == Builtins.Math.Name)
-            return new InferredType(TypeKind.Math);
 
         return Builtins.Find(name.Lexeme)?.Module is { } module
             ? new InferredType(TypeKind.Module, Module: module)
@@ -156,12 +151,31 @@ public sealed partial class LanguageService
             : null;
     }
 
+    private InferredType TypeOfMember(InferredType receiver, string name)
+    {
+        if (NativeTypeOf(receiver)?.FindProperty(name) is { } property)
+        {
+            return property.Module is { } module
+                ? new InferredType(TypeKind.Module, Module: module)
+                : TypeOfResult(property.Returns, receiver);
+        }
+
+        return MemberOf(receiver, name) is { } member ? TypeOfSymbol(member) : InferredType.Unknown;
+    }
+
     private InferredType CallResult(CallExpr call)
     {
         if (NativeCallee(call.Callee, out InferredType receiver) is not { } native)
             return ResultOf(TypeOf(call.Callee));
 
-        return native.Returns switch
+        // An object a .NET module returns, such as an Http response, completes like a module.
+        return native.ReturnsObject is { } members
+            ? new InferredType(TypeKind.Module, Module: members.Value)
+            : TypeOfResult(native.Returns, receiver);
+    }
+
+    private static InferredType TypeOfResult(ResultKind kind, InferredType receiver) =>
+        kind switch
         {
             ResultKind.String => new InferredType(TypeKind.String),
             ResultKind.Number => new InferredType(TypeKind.Number),
@@ -172,7 +186,6 @@ public sealed partial class LanguageService
             ResultKind.Same => receiver,
             _ => InferredType.Unknown
         };
-    }
 
     private InferredType TypeOfSymbol(Symbol symbol)
     {
@@ -183,7 +196,9 @@ public sealed partial class LanguageService
         switch (symbol.Kind)
         {
             case SymbolKind.Module:
-                return new InferredType(TypeKind.Import, symbol);
+                return ImportedAssembly(symbol) is { } assembly
+                    ? new InferredType(TypeKind.Module, Module: assembly)
+                    : new InferredType(TypeKind.Import, symbol);
             case SymbolKind.Class:
                 return new InferredType(TypeKind.Class, symbol);
             case SymbolKind.Method when symbol.IsGetter:

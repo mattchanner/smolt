@@ -33,7 +33,7 @@ public sealed class SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(SmoltMap map) : this(SmoltType.Map, 0, map) { }
     public SmoltObject(SmoltModule module) : this(SmoltType.Module, 0, module) { }
     public SmoltObject(SmoltInstance instance) : this(SmoltType.Instance, 0, instance) { }
-    public SmoltObject(SmoltNativeInstance nativeInstance) : this(SmoltType.NativeInstance, 0, nativeInstance) { }
+    public SmoltObject(NativeObject native) : this(SmoltType.Native, 0, native) { }
     public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
     public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
 
@@ -51,7 +51,7 @@ public sealed class SmoltObject : IEquatable<SmoltObject>
     public bool IsMap => SmoltType == SmoltType.Map;
     public bool IsCallable => SmoltType is SmoltType.Callable or SmoltType.Class;
     public bool IsInstance => SmoltType == SmoltType.Instance;
-    public bool IsNativeInstance => SmoltType == SmoltType.NativeInstance;
+    public bool IsNative => SmoltType == SmoltType.Native;
 
     public double? AsNumber() => IsNumber ? number : null;
     public double GetNumber() => IsNumber ? number : throw TypeError("a number");
@@ -95,12 +95,12 @@ public sealed class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Instance => "instance",
         SmoltType.Class => "class",
         SmoltType.Callable => "function",
-        SmoltType.NativeInstance or SmoltType.Module => "module",
+        SmoltType.Module => "module",
+        SmoltType.Native => "object",
         _ => SmoltType.ToString().ToLowerInvariant()
     };
 
-    public SmoltNativeInstance? AsNativeInstance() => reference as SmoltNativeInstance;
-    public SmoltNativeInstance GetNativeInstance() => AsNativeInstance() ?? throw TypeError("a native instance");
+    public NativeObject? AsNative() => reference as NativeObject;
 
     private RuntimeError TypeError(string expected) => new($"Expected {expected} but got {SmoltType}.");
 

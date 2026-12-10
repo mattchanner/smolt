@@ -94,7 +94,7 @@ public class ErrorTests
         RunResult result = SmoltRunner.RunOnce("Math.nope(1);");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Undefined property 'nope'", result.Errors);
+        Assert.Contains("Math has no 'nope'.", result.Errors);
     }
 
     [Fact]

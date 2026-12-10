@@ -132,6 +132,13 @@ public sealed class SymbolTable
 
     internal void AddReference(Token token, Symbol symbol) => references[token] = symbol;
 
+    private readonly HashSet<Token> mapKeys = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for a bare name used as a map key, as in { name: "Ada" }, which names no variable.</summary>
+    public bool IsMapKey(Token token) => mapKeys.Contains(token);
+
+    internal void AddMapKey(Token token) => mapKeys.Add(token);
+
     internal void AddMemberAccess(MemberAccess access)
     {
         memberAccesses.Add(access);

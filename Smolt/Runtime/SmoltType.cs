@@ -11,7 +11,7 @@ public enum SmoltType
     Map,
     Module,
     Instance,
-    NativeInstance,
+    Native,
     Callable,
     Class
-}
+}

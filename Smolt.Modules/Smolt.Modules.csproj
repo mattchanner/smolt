@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The contract for Smolt modules written in .NET: reference this, and nothing else from Smolt. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Smolt.Modules</RootNamespace>
+  </PropertyGroup>
+
+</Project>

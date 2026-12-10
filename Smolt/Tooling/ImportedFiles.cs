@@ -1,3 +1,6 @@
+using Smolt.Modules;
+using Smolt.Runtime;
+
 namespace Smolt.Tooling;
 
 /// <summary>
@@ -6,9 +9,32 @@ namespace Smolt.Tooling;
 /// Shared by the language services of a script and the files it imports.
 /// </summary>
 /// <param name="readFile">Reads a file by full path; null when it can't be read. Reads from disk by default.</param>
-public sealed class ImportedFiles(Func<string, string?>? readFile = null)
+/// <param name="locator">Finds the files imports name; by default as scripts do when they run.</param>
+public sealed class ImportedFiles(Func<string, string?>? readFile = null, ModuleLocator? locator = null)
 {
     private readonly Func<string, string?> read = readFile ?? ReadFromDisk;
+
+    public ModuleLocator Locator { get; } = locator ?? ModuleLocator.FromEnvironment();
+
+    /// <summary>
+    /// The full path of the file an import names, as <see cref="ModuleLocator.Find"/> finds it,
+    /// but seeing scripts as this reads them, so one open in the editor and not yet saved counts.
+    /// </summary>
+    public string? Find(string written, string? scriptFolder) =>
+        Locator.Find(written, scriptFolder, path => ModuleLocator.IsAssembly(path) ? File.Exists(path) : read(path) != null);
+
+    /// <summary>The module a .NET assembly offers, or the reason it can't be loaded.</summary>
+    public (NativeType? Module, string? Problem) AssemblyModule(string path)
+    {
+        try
+        {
+            return (AssemblyModules.Load(path), null);
+        }
+        catch (Exception e) when (e is ScriptError or IOException or UnauthorizedAccessException)
+        {
+            return (null, e.Message);
+        }
+    }
     private readonly Dictionary<string, (string Text, LanguageService Service)> analysed = new(StringComparer.OrdinalIgnoreCase);
     private readonly object gate = new();
 
