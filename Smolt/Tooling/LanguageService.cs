@@ -158,9 +158,9 @@ public sealed partial class LanguageService
     private NativeType? ImportedAssembly(Symbol module) =>
         ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path) ? imports.AssemblyModule(path).Module : null;
 
-    /// <summary>The globals another file declares, as its module's members.</summary>
+    /// <summary>The globals another file declares, as its module's members, leaving out private names.</summary>
     private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
-        ImportedService(module)?.symbols.Global.Symbols.DistinctBy(s => s.Name) ?? [];
+        ImportedService(module)?.symbols.Global.Symbols.Where(s => !SmoltModule.IsPrivate(s.Name)).DistinctBy(s => s.Name) ?? [];
 
     /// <summary>
     /// Problems with the script's imports that only show when the files are read: a file that

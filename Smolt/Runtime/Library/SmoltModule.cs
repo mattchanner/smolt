@@ -33,13 +33,19 @@ public sealed class SmoltModule
     /// <summary>For imported scripts: the script's globals.</summary>
     public Globals? Globals { get; }
 
-    /// <summary>For imported scripts: the globals the script declared, leaving out the built-ins.</summary>
+    /// <summary>For imported scripts: the globals the script declared, leaving out the built-ins and private names.</summary>
     public IEnumerable<(string Name, SmoltObject Value)> Members =>
         Globals == null
             ? []
             : Globals.Names
+                .Where(name => !IsPrivate(name))
                 .Select(name => (name, Globals.TryGet(name, out SmoltObject value) ? value : SmoltObject.Nil))
                 .Where(m => !Builtins.IsBuiltin(m.name, m.Item2));
+
+    /// <summary>A global of a script whose name starts with '_' can't be reached from a file that imports it.</summary>
+    public static bool IsPrivate(string name) => name.StartsWith('_') && name != "_";
+
+    public static string PrivateMessage(string name, string module) => $"'{name}' is private to the module '{module}'.";
 
     public SmoltObject Get(Token name, Interpreter interpreter)
     {
@@ -47,7 +53,7 @@ public sealed class SmoltModule
             return Type.Get(SmoltObject.Nil, name, interpreter);
 
         if (Globals!.TryGet(name.Lexeme, out SmoltObject value) && !Builtins.IsBuiltin(name.Lexeme, value))
-            return value;
+            return IsPrivate(name.Lexeme) ? throw new RuntimeError(name, PrivateMessage(name.Lexeme, Name)) : value;
 
         throw new RuntimeError(name, $"The module '{Name}' has no '{name.Lexeme}'.");
     }

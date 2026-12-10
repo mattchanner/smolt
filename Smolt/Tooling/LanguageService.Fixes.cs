@@ -47,8 +47,12 @@ public sealed partial class LanguageService
                 || ImportedService(module.Symbol!) == null || MemberOf(module, access.Name.Lexeme) != null)
                 continue;
 
+            bool hidden = SmoltModule.IsPrivate(access.Name.Lexeme)
+                && ImportedService(module.Symbol!)!.symbols.Global.Symbols.Any(s => s.Name == access.Name.Lexeme);
             found.Add(new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, access.Name.Lexeme.Length,
-                $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
+                hidden
+                    ? SmoltModule.PrivateMessage(access.Name.Lexeme, module.Symbol!.Name)
+                    : $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
         }
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
