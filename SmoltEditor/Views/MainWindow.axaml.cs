@@ -379,9 +379,12 @@ public partial class MainWindow : Window, IDialogService
                 Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
                 break;
             case nameof(MainWindowViewModel.SelectedIsScript):
-                // Plain text files get no Smolt colouring.
-                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.For(ViewModel.Palette) : null;
+                Editor.SyntaxHighlighting = SelectedHighlighting()?.For(ViewModel.Palette);
                 breakpointMargin.IsVisible = ViewModel.SelectedIsScript;
+                break;
+            case nameof(MainWindowViewModel.WindowTitle):
+                // Saving under another name can change which rules colour the file.
+                Editor.SyntaxHighlighting = SelectedHighlighting()?.For(ViewModel.Palette);
                 break;
             case nameof(MainWindowViewModel.SelectedDocument):
                 breakpointMargin.InvalidateVisual();

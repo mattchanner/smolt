@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets\Smolt.xshd" />
+    <EmbeddedResource Include="Assets\*.xshd" />
     <EmbeddedResource Include="Assets\welcome.smolt" />
     <EmbeddedResource Include="Assets\Themes\*.json" />
     <!-- The window's icon (title bar, taskbar, Alt+Tab). -->

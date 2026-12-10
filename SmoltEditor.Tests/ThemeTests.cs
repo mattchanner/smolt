@@ -201,11 +201,11 @@ public sealed class ThemeTests : IDisposable
         ThemeCatalog catalog = new(null);
         ThemePalette light = new(catalog.Load("light-plus"));
 
-        var definition = SmoltHighlighting.For(light);
+        var definition = ThemedHighlighting.Smolt.For(light);
 
         Assert.Equal(Color.Parse("#AF00DB"), definition.GetNamedColor("Keyword").Foreground.GetColor(null));
         Assert.Equal(Color.Parse("#A31515"), definition.GetNamedColor("String").Foreground.GetColor(null));
-        Assert.Same(definition, SmoltHighlighting.For(new ThemePalette(light.Theme)));
+        Assert.Same(definition, ThemedHighlighting.Smolt.For(new ThemePalette(light.Theme)));
     }
 
     [Fact]

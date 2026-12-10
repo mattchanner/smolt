@@ -11,7 +11,7 @@ public class HighlightingTests
     private static string?[] ColoursOf(string text)
     {
         TextDocument document = new(text);
-        DocumentHighlighter highlighter = new(document, SmoltHighlighting.Definition);
+        DocumentHighlighter highlighter = new(document, ThemedHighlighting.Smolt.Definition);
         HighlightedLine line = highlighter.HighlightLine(1);
 
         string?[] colours = new string?[text.Length];
