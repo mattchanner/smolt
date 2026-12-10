@@ -10,7 +10,8 @@ public sealed class SmoltRunner
 
     public SmoltRunner(string? input = null)
     {
-        Smolt = new SmoltLang(output, errors, new StringReader(input ?? ""));
+        // Imports look only beside the script, whatever modules this machine has.
+        Smolt = new SmoltLang(output, errors, new StringReader(input ?? "")) { Locator = new Runtime.ModuleLocator(null, []) };
     }
 
     public SmoltLang Smolt { get; }
