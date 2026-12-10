@@ -249,4 +249,32 @@ public class EditorGestureTests
         Assert.NotNull(window.FindControl<TextEditor>("Editor")!.Document);
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void The_middle_button_closes_the_tab_it_clicks()
+    {
+        MainWindow window = new();
+        window.Show();
+        window.ViewModel.NewDocumentCommand.Execute(null);
+        window.ViewModel.NewDocumentCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
+        var documents = window.ViewModel.Documents.ToList();
+        Avalonia.Point TabAt(int index) =>
+            ((Avalonia.Visual)tabs.ContainerFromIndex(index)!).TranslatePoint(new Avalonia.Point(20, 10), window)!.Value;
+
+        // Pressed on one tab and let go over another: nothing closes.
+        window.MouseDown(TabAt(0), MouseButton.Middle);
+        window.MouseUp(TabAt(1), MouseButton.Middle);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, window.ViewModel.Documents.Count);
+
+        window.MouseDown(TabAt(0), MouseButton.Middle);
+        window.MouseUp(TabAt(0), MouseButton.Middle);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(documents.Skip(1), window.ViewModel.Documents);
+        Assert.Same(documents[2], window.ViewModel.SelectedDocument);
+        window.Close();
+    }
 }
