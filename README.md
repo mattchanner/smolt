@@ -359,7 +359,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Outline**, left of the script: its classes, functions and variables, following the cursor. Click one to go to it.
 - **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.
 - **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
-- **Workspace:** tabs, recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
+- **Workspace:** tabs (the middle button closes one, as in a browser), recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
 
 ## Project layout
 
