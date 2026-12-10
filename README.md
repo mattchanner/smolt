@@ -408,7 +408,7 @@ fun add(a, b = 1) { return a + b; }
 
 help(add)   // add(a, b = 1)
             //     Adds two numbers, the second 1 if not given.
-dir(Http)   // ["delete", "get", "patch", "post", "put", "request"]
+dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
 ```
 
 ### Calling web APIs
@@ -429,6 +429,15 @@ if (response.ok) {
 ```
 
 The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
+
+`Http.all(requests)` sends several requests at once and returns their responses in the same order. Each request is a URL, sent as a GET, or a map with `url` and, optionally, `method` and the options above. At most 8 are in flight at a time; `Http.all(requests, { limit: 3 })` changes that. When any fail, the first failure's error is raised after the rest have finished.
+
+```js
+let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
+for (let page in pages) {
+  for (let ticket in page.json()) print ticket["title"]
+}
+```
 
 `OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
 
