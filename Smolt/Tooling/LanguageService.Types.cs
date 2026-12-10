@@ -118,7 +118,7 @@ public sealed partial class LanguageService
         if (symbol != null)
             return TypeOfSymbol(symbol);
 
-        return Builtins.Find(name.Lexeme)?.Module is { } module
+        return FindBuiltin(name.Lexeme)?.Module is { } module
             ? new InferredType(TypeKind.Module, Module: module)
             : InferredType.Unknown;
     }
@@ -155,7 +155,7 @@ public sealed partial class LanguageService
         }
 
         return callee is VariableExpr variable && SymbolFor(variable.Name) == null
-            ? Builtins.Find(variable.Name.Lexeme)?.Function
+            ? FindBuiltin(variable.Name.Lexeme)?.Function
             : null;
     }
 
