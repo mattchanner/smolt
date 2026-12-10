@@ -123,7 +123,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             case '*':
                 AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR); break;
             case '?':
-                AddToken(Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION); break;
+                // A number never starts with '.', so "?." is always optional chaining.
+                AddToken(Match('.') ? TokenType.QUESTION_DOT : Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION);
+                break;
             case ':':
                 AddToken(TokenType.COLON); break;
             case '!':

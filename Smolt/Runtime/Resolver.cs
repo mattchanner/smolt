@@ -134,6 +134,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
+    public object? VisitOptionalChain(OptionalChainExpr chain)
+    {
+        Resolve(chain.Expression);
+        return null;
+    }
+
     public object? VisitIndex(IndexExpr indexExpr)
     {
         Resolve(indexExpr.Object);
