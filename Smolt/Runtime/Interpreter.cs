@@ -338,8 +338,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         environment = env;
         try
         {
+            // A "..." parameter has no default: its list is filled in by the caller.
             for (int i = given; i < defaults.Count; i++)
-                env.Values[i] = Evaluate(defaults[i]!.Value);
+            {
+                if (defaults[i] is { } value)
+                    env.Values[i] = Evaluate(value.Value);
+            }
         }
         finally
         {
@@ -1047,6 +1051,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         ISmoltCallable function = callee.AsCallable()
             ?? throw new RuntimeError(call.Paren, "Can only call functions and classes.");
 
+        if (call.HasSpread)
+            return Invoke(function, call.Paren, Spread(call.Arguments));
+
         int count = call.Arguments.Count;
         if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
         {
@@ -1060,9 +1067,50 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         for (int i = 0; i < count; i++)
             arguments[i] = Evaluate(call.Arguments[i]);
 
+        return Invoke(function, call.Paren, arguments);
+    }
+
+    /// <summary>Evaluates items in order, putting each "...list"'s items in its place.</summary>
+    private List<SmoltObject> Spread(List<Expr> expressions)
+    {
+        List<SmoltObject> values = new(expressions.Count);
+        foreach (Expr expression in expressions)
+        {
+            if (expression is not SpreadExpr spread)
+            {
+                values.Add(Evaluate(expression));
+                continue;
+            }
+
+            SmoltObject value = Evaluate(spread.Value);
+            IEnumerable<SmoltObject> items = value.AsList()?.Items as IEnumerable<SmoltObject>
+                ?? value.AsSet()?.Items
+                ?? throw new RuntimeError(spread.Dots, $"Only a list or a set can be spread here, not {value.TypeName}.");
+            values.AddRange(items);
+        }
+
+        return values;
+    }
+
+    private SmoltObject Invoke(ISmoltCallable function, Token paren, List<SmoltObject> arguments)
+    {
+        int count = arguments.Count;
+        if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
+        {
+            string expected = function.MinArity == function.Arity
+                ? $"{function.Arity}"
+                : $"{function.MinArity} to {function.Arity}";
+            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.");
+        }
+
+        return Invoke(function, paren, arguments.ToArray());
+    }
+
+    private SmoltObject Invoke(ISmoltCallable function, Token paren, SmoltObject[] arguments)
+    {
         CheckCancelled();
         if (callDepth >= MaxCallDepth)
-            throw new RuntimeError(call.Paren, "Stack overflow.");
+            throw new RuntimeError(paren, "Stack overflow.");
 
         callDepth++;
         try
@@ -1071,7 +1119,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
         catch (RuntimeError error) when (error.Token == null)
         {
-            throw error.WithToken(call.Paren);
+            throw error.WithToken(paren);
         }
         finally
         {
@@ -1146,8 +1194,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitError(ErrorExpr error) =>
         throw new RuntimeError(error.Token, "Can't run code with syntax errors.");
 
+    public SmoltObject VisitSpread(SpreadExpr spread) =>
+        throw new RuntimeError(spread.Dots, "'...' only goes in a call's arguments, or in a list or map literal.");
+
     public SmoltObject VisitList(ListExpr listExpr)
     {
+        if (listExpr.Items.Exists(i => i is SpreadExpr))
+            return new SmoltObject(Spread(listExpr.Items));
+
         List<SmoltObject> items = new(listExpr.Items.Count);
         foreach (Expr expr in listExpr.Items)
             items.Add(Evaluate(expr));
@@ -1159,7 +1213,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         SmoltMap map = new();
         foreach (MapEntry entry in mapExpr.Entries)
-            map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+        {
+            if (entry.Key is not SpreadExpr spread)
+            {
+                map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+                continue;
+            }
+
+            // Later entries win, so { ...defaults, ...options } lets options override defaults.
+            SmoltObject value = Evaluate(spread.Value);
+            SmoltMap other = value.AsMap()
+                ?? throw new RuntimeError(spread.Dots, $"Only a map can be spread into a map, not {value.TypeName}.");
+            foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
+                map.Set(pair.Key, pair.Value);
+        }
 
         return new SmoltObject(map);
     }

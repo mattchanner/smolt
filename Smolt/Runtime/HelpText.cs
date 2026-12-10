@@ -270,15 +270,13 @@ public static class HelpText
     private static string Signature(ISmoltCallable callable, string? name) => callable switch
     {
         SmoltFunction { Declaration: var function } when function.IsGetter => $"{function.Name.Lexeme} (getter)",
-        SmoltFunction { Declaration: var function } => $"{function.Name.Lexeme}({Parameters(function.Parameters, function.Defaults)})",
+        SmoltFunction { Declaration: var function } =>
+            $"{function.Name.Lexeme}({string.Join(", ", Resolver.ParameterNames(function.Parameters, function.Defaults, function.HasRest))})",
         LambdaFunction { Expression: var lambda } =>
-            (name == null ? "" : name + " = ") + $"({Parameters(lambda.Parameters, lambda.Defaults)}) => ...",
+            (name == null ? "" : name + " = ") + $"({string.Join(", ", Resolver.ParameterNames(lambda.Parameters, lambda.Defaults, lambda.HasRest))}) => ...",
         NativeMethod.Bound bound => (name ?? bound.Method.Name) + Parameters(bound.Method.Signatures.MaxBy(s => s.Length)!),
         _ => $"{name ?? "function"}(...)"
     };
-
-    private static string Parameters(IReadOnlyList<Parser.Token> parameters, IReadOnlyList<ParameterDefault?> defaults) =>
-        string.Join(", ", parameters.Select((p, i) => defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}" : p.Lexeme));
 
     /// <summary>The "(a, b)" part of a signature.</summary>
     private static string Parameters(string signature)

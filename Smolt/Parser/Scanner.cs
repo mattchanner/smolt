@@ -110,7 +110,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             case ',':
                 AddToken(TokenType.COMMA); break;
             case '.':
-                AddToken(TokenType.DOT); break;
+                if (Peek() == '.' && PeekNext() == '.')
+                {
+                    Advance();
+                    Advance();
+                    AddToken(TokenType.ELLIPSIS);
+                }
+                else
+                    AddToken(TokenType.DOT);
+                break;
             case '^':
                 AddToken(TokenType.HAT); break;
             case '%':

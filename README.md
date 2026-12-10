@@ -200,6 +200,17 @@ greet("Ada")                           // Hello, Ada!
 let area = (w, h = w) => w * h         // area(3) is 9
 ```
 
+The last parameter can start with `...` to collect the arguments left over as a list, which is empty when there are none. `...` in a call spreads a list or a set into the arguments, in a list literal it spreads one list into another, and in a map literal it copies the entries of another map, with later entries winning:
+
+```js
+fun log(level, ...parts) { print "${level}: ${parts.join(" ")}" }
+log("info", "saved", 3, "files")       // info: saved 3 files
+let words = ["a", "b"]
+log("debug", ...words)                 // debug: a b
+let all = [...words, "c"]              // ["a", "b", "c"]
+let settings = { ...defaults, ...options }
+```
+
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
 ### The pipeline operator
