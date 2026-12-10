@@ -545,11 +545,17 @@ public sealed class ListPattern(Token bracket, List<Pattern> items) : Pattern
     public List<Pattern> Items { get; } = items;
 }
 
-/// <summary>"Circle c": matches an instance of the class (or a subclass), then the inner pattern.</summary>
-public sealed class ClassPattern(VariableExpr type, Pattern inner) : Pattern
+/// <summary>
+/// "Circle c" or "shapes.Circle c": matches an instance of the class (or a subclass), then the
+/// inner pattern.
+/// </summary>
+/// <param name="type">The class: a <see cref="VariableExpr"/>, or a <see cref="GetExpr"/> for one in a module.</param>
+/// <param name="name">The class's own name, the last in "shapes.Circle".</param>
+public sealed class ClassPattern(Expr type, Token name, Pattern inner) : Pattern
 {
-    public override Token Token => Type.Name;
-    public VariableExpr Type { get; } = type;
+    public override Token Token => Name;
+    public Expr Type { get; } = type;
+    public Token Name { get; } = name;
 
     /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
     public Pattern Inner { get; } = inner;

@@ -172,7 +172,7 @@ let size = match (n) {                           // where a value is expected, m
 let sign = match (n) { 0 => "zero", _ if n < 0 => "negative", _ => "positive" }
 ```
 
-A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name`, and patterns nest: `[Circle c, _]`.
+A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name` (`shapes.Circle c` for a class from an imported module), and patterns nest: `[Circle c, _]`.
 
 ### Functions and lambdas
 

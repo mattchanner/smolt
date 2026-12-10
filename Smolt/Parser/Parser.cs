@@ -579,7 +579,22 @@ public class Parser
 
             // "Circle c": a class, then the name for the matched instance.
             if (Match(TokenType.IDENTIFIER))
-                return new ClassPattern(new VariableExpr(name), NameOrWildcard(Previous()));
+                return new ClassPattern(new VariableExpr(name), name, NameOrWildcard(Previous()));
+
+            // "shapes.Circle c": a class from an imported module.
+            if (Check(TokenType.DOT))
+            {
+                Expr type = new VariableExpr(name);
+                Token last = name;
+                while (Match(TokenType.DOT))
+                {
+                    last = Consume(TokenType.IDENTIFIER, "Expect a class name after '.' in a pattern.");
+                    type = new GetExpr(type, last);
+                }
+
+                Token binding = Consume(TokenType.IDENTIFIER, $"Expect a name or '_' after '{last.Lexeme}' in a pattern, as in '{last.Lexeme} x'.");
+                return new ClassPattern(type, last, NameOrWildcard(binding));
+            }
 
             return NameOrWildcard(name);
         }
