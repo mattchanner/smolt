@@ -485,9 +485,10 @@
     <Setter Property="Background" Value="{StaticResource LineBrush}" />
   </Style>
 
-  <!-- Files panel: folders open and close as the user leaves them, and follow the open script. -->
-  <Style Selector="TreeView.files TreeViewItem" x:DataType="vm:FileNode">
-    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+  <!-- Files panel. Whether a folder is open is kept in step with its FileNode by MainWindow.Files.cs:
+       a two-way binding in a style stops following the node once the row's own arrow is clicked. -->
+  <Style Selector="TreeView.files TreeViewItem">
+    <Setter Property="MinHeight" Value="26" />
   </Style>
   <Style Selector="Viewbox.fileIcon">
     <Setter Property="Width" Value="15" />
@@ -502,6 +503,10 @@
   <Style Selector="TextBlock.fileName">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.fileName.placeholder">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    <Setter Property="FontStyle" Value="Italic" />
   </Style>
   <Style Selector="Border.folderBar">
     <Setter Property="Padding" Value="8,4,14,4" />

@@ -73,6 +73,7 @@ public partial class MainWindow : Window, IDialogService
         // A single click already opens or closes a folder, so a double click mustn't toggle it again.
         FileTree.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
         FileTree.KeyDown += OnFileTreeKeyDown;
+        SyncFolderRows(FileTree);
         FileTree.ContextRequested += OnFileTreeContextRequested;
         ViewModel.RevealFileRequested += RevealFile;
         OutlineTree.KeyDown += (_, e) =>

@@ -54,6 +54,8 @@ public sealed class FilesPanelTests : IDisposable
         await vm.ShowFolderAsync(folder);
 
         Assert.Equal(["data", "empty", "lib", "apple.smolt", "notes.txt", "zebra.smolt"], Names(vm.Files));
+        // A folder's contents are read when it is first opened.
+        await vm.Files[2].LoadAsync();
         Assert.Equal(["shapes.smolt"], Names(vm.Files[2].Children));
         Assert.True(vm.Files[3].IsScript);
         Assert.False(vm.Files[4].IsScript);
@@ -71,6 +73,7 @@ public sealed class FilesPanelTests : IDisposable
 
         await vm.OpenFileNodeCommand.ExecuteAsync(lib);
         Assert.True(lib.IsExpanded);
+        await lib.LoadAsync();
 
         await vm.OpenFileNodeCommand.ExecuteAsync(lib.Children[0]);
 
@@ -159,6 +162,63 @@ public sealed class FilesPanelTests : IDisposable
         window.ViewModel.ShowFiles = true;
         Assert.True(files.IsEffectivelyVisible);
         window.ViewModel.CloseFolderCommand.Execute(null);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_big_folder_does_not_hide_the_folders_after_it()
+    {
+        // Every folder was once read up front against one shared limit, so a big folder early on
+        // (Program Files on C:\) used it up and the folders after it were missing or empty.
+        string big = Path.Combine(folder, "big");
+        Directory.CreateDirectory(big);
+        for (int i = 0; i < FileNode.MaxEntries + 10; i++)
+            File.WriteAllText(Path.Combine(big, $"f{i:D5}.txt"), "");
+        Write("zed/last.smolt");
+        Directory.CreateDirectory(Path.Combine(folder, "empty"));
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+
+        await vm.ShowFolderAsync(folder);
+
+        Assert.Equal(["big", "empty", "zed"], Names(vm.Files));
+        // Not read yet: a folder with something in it shows "Loading..." so it has an arrow.
+        Assert.True(vm.Files[2].Children is [{ IsPlaceholder: true }]);
+        Assert.Empty(vm.Files[1].Children);
+
+        await vm.Files[0].LoadAsync();
+        await vm.Files[2].LoadAsync();
+        Assert.Equal(FileNode.MaxEntries, vm.Files[0].Children.Count);
+        Assert.Equal(["last.smolt"], Names(vm.Files[2].Children));
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task A_folder_row_and_its_entry_stay_in_step_both_ways()
+    {
+        Write("lib/deep/inner.smolt");
+        Write("lib/a.smolt");
+        MainWindow window = new();
+        window.Show();
+        MainWindowViewModel vm = window.ViewModel;
+        await vm.ShowFolderAsync(folder);
+        Dispatcher.UIThread.RunJobs();
+        TreeView tree = window.FindControl<TreeView>("FileTree")!;
+        TreeViewItem row = (TreeViewItem)tree.ContainerFromIndex(0)!;
+        FileNode lib = vm.Files[0];
+
+        // The row's own arrow opens the folder and reads it.
+        row.IsExpanded = true;
+        await WaitUntil(() => lib.IsExpanded && lib.IsLoaded);
+        Assert.Equal(["deep", "a.smolt"], Names(lib.Children));
+
+        row.IsExpanded = false;
+        Assert.False(lib.IsExpanded);
+
+        // And the entry opens the row, which once stopped working after the arrow had been used.
+        lib.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(row.IsExpanded);
+        vm.CloseFolderCommand.Execute(null);
         window.Close();
     }
 }
