@@ -622,6 +622,8 @@ In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and
 
 Imported files that are open with unsaved changes are read as they are in the editor.
 
+`editors/vscode/` is an extension for VS Code: colouring, brackets and comments for `.smolt` files, and a client that starts `smolt lsp`. Build it with `npm install` then `npm run package`, install the `.vsix` it makes with "Extensions: Install from VSIX...", and set `smolt.server.path` to the `Smolt.Cli` executable. Its README has the details.
+
 ## Project layout
 
 | Folder | |
@@ -633,6 +635,7 @@ Imported files that are open with unsaved changes are read as they are in the ed
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
+| `editors/vscode/` | The VS Code extension: a grammar for colouring and a client for the language server. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | `embedding.md`, the guide to embedding Smolt in an application, and `plans/`, the plans features were built from. |
