@@ -124,17 +124,16 @@ From loosest to tightest:
 | `=` `+=` `-=` `*=` `/=` `%=` | assignment (right to left) |
 | `? :` | `cond ? a : b`, right to left |
 | `??` | `a ?? b` is `b` only when `a` is `nil` |
-| `?.` | `a?.b`, `a?.b(c)` and `a?.[i]` are `nil` when `a` is `nil`, skipping the rest of the chain |
 | `\|>` | pipeline (left to right) |
 | `or`, `and` | logical, stopping early |
-| `==` `!=` | equality |
+| `==` `!=` `in` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x` |
 | `<` `<=` `>` `>=` | comparison of numbers, or of strings |
 | `+` `-` | |
 | `*` `/` `%` | `%` is the remainder |
 | `-x` `!x` `++x` `--x` | prefix |
 | `^` | power, right to left: `2 ^ 3 ^ 2` is `2 ^ 9` |
 | `x++` `x--` | postfix |
-| `f()` `a.b` `a[i]` | calls, properties, indexing |
+| `f()` `a.b` `a[i]` `a?.b` `a?.[i]` | calls, properties, indexing; `?.` gives `nil` when `a` is `nil`, skipping the rest of the chain |
 
 `^` binds tighter than a minus sign in front of it, so `-2 ^ 2` is `-4`, as in maths.
 

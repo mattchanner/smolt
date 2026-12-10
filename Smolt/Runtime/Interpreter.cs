@@ -813,6 +813,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             : Evaluate(conditional.ElseValue);
 
     /// <summary>Applies an arithmetic or comparison operator; errors are reported at the operator.</summary>
+    /// <summary>"item in collection": an item of a list or set, a key of a map, or text in a string.</summary>
+    private static bool Contains(SmoltObject collection, SmoltObject item) => collection.SmoltType switch
+    {
+        SmoltType.List => collection.GetList().Items.Contains(item),
+        SmoltType.Set => collection.GetSet().Contains(item),
+        SmoltType.Map => collection.GetMap().Has(item),
+        SmoltType.Str => item.AsString() is { } text
+            ? collection.GetString().Contains(text, StringComparison.Ordinal)
+            : throw new RuntimeError($"'in' a string needs a string on the left, not {item.TypeName}."),
+        _ => throw new RuntimeError($"'in' needs a list, set, map or string on the right, not {collection.TypeName}.")
+    };
+
     private static SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
         TokenType op = @operator.Type;
@@ -851,6 +863,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.LESS_EQUAL => SmoltObject.FromBool(left <= right),
                 TokenType.EQUAL_EQUAL => SmoltObject.FromBool(left == right),
                 TokenType.BANG_EQUAL => SmoltObject.FromBool(left != right),
+                TokenType.IN => SmoltObject.FromBool(Contains(right, left)),
                 _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
             };
         }
