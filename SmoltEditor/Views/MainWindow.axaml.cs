@@ -69,7 +69,7 @@ public partial class MainWindow : Window, IDialogService
 
         ReferenceList.SelectionChanged += (_, _) => ViewModel.GoToReferenceCommand.Execute(ReferenceList.SelectedItem as ReferenceItem);
         // Only a click or Enter goes to a declaration; the selection also follows the caret.
-        OutlineTree.Tapped += (_, e) => GoToOutlineEntry(e.Source);
+        ModulesTree.Tapped += (_, e) => GoToModuleEntry(e.Source);
         // A click opens a script; the selection also follows the selected tab.
         FileTree.Tapped += (_, e) => OpenFileEntry(e.Source);
         // A single click already opens or closes a folder, so a double click mustn't toggle it again.
@@ -78,10 +78,10 @@ public partial class MainWindow : Window, IDialogService
         SyncFolderRows(FileTree);
         FileTree.ContextRequested += OnFileTreeContextRequested;
         ViewModel.RevealFileRequested += RevealFile;
-        OutlineTree.KeyDown += (_, e) =>
+        ModulesTree.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
-                GoToOutlineEntry(OutlineTree.ContainerFromItem(OutlineTree.SelectedItem!));
+                GoToModuleEntry(ModulesTree.ContainerFromItem(ModulesTree.SelectedItem!));
         };
         ProblemList.SelectionChanged += (_, _) => ViewModel.GoToProblemCommand.Execute(ProblemList.SelectedItem as ProblemItem);
         CopyOutputButton.Click += async (_, _) => await CopyOutputAsync();
@@ -422,11 +422,11 @@ public partial class MainWindow : Window, IDialogService
             ViewModel.OpenFileNodeCommand.Execute(node);
     }
 
-    private void GoToOutlineEntry(object? source)
+    private void GoToModuleEntry(object? source)
     {
-        if (source is Visual visual && visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is OutlineEntry entry)
+        if (source is Visual visual && visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is ModuleEntry entry)
         {
-            ViewModel.GoToOutlineEntryCommand.Execute(entry);
+            ViewModel.GoToModuleEntryCommand.Execute(entry);
             Editor.TextArea.Focus();
         }
     }

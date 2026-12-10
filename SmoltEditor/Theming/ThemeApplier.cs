@@ -39,6 +39,7 @@ public static class ThemeApplier
         SetSymbol(app, "ClassSymbol", palette.ClassSymbol, palette);
         SetSymbol(app, "FunctionSymbol", palette.FunctionSymbol, palette);
         SetSymbol(app, "VariableSymbol", palette.VariableSymbol, palette);
+        SetSymbol(app, "ModuleSymbol", palette.KeywordSymbol, palette);
 
         ThemeVariant variant = palette.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         if (app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent

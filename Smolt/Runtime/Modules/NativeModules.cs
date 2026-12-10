@@ -82,7 +82,7 @@ public static class NativeModules
             }
         }
 
-        return new NativeType(name, type.GetCustomAttribute<DocAttribute>()?.Text ?? "", methods, properties);
+        return new NativeType(name, DocOf(type), methods, properties);
     }
 
     private static bool IsCallable(MethodInfo method) =>
@@ -101,7 +101,11 @@ public static class NativeModules
                 $"{method.DeclaringType?.Name}.{method.Name} is marked [Value], so its only parameter must be an IScriptContext.");
     }
 
-    private static string DocOf(MemberInfo member) => member.GetCustomAttribute<DocAttribute>()?.Text ?? "";
+    /// <summary>A member's [Doc] text, with lines run together, since a long one is often written over several.</summary>
+    private static string DocOf(MemberInfo member) =>
+        member.GetCustomAttribute<DocAttribute>()?.Text is { } text
+            ? string.Join(" ", text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            : "";
 
     private static object? Target(SmoltObject self, bool instance) => instance ? self.AsNative()!.Value : null;
 

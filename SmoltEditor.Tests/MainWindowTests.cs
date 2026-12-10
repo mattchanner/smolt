@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using AvaloniaEdit;
+using Avalonia.VisualTree;
 using SmoltEditor.Views;
 
 namespace SmoltEditor.Tests;
@@ -23,7 +24,7 @@ public class MainWindowTests
 
         TextEditor editor = window.FindControl<TextEditor>("Editor")!;
         Assert.Contains("class Circle", editor.Text);
-        Assert.NotEmpty(window.ViewModel.Outline);
+        Assert.NotEmpty(window.ViewModel.ScriptEntries);
 
         // Saved for visual review; set SMOLT_SCREENSHOT_DIR to choose where.
         WriteableBitmap? frame = window.CaptureRenderedFrame();
@@ -230,14 +231,41 @@ public class MainWindowTests
         editor.TextArea.Caret.Line = editor.Document.Text.Split('\n').ToList().FindIndex(l => l.Contains("area() {")) + 2;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        TreeView outline = window.FindControl<TreeView>("OutlineTree")!;
-        Assert.Equal("area", (outline.SelectedItem as SmoltEditor.ViewModels.OutlineEntry)?.Name);
+        TreeView outline = window.FindControl<TreeView>("ModulesTree")!;
+        Assert.Equal("area", (outline.SelectedItem as SmoltEditor.ViewModels.ModuleEntry)?.Name);
         SaveScreenshot(window, "outline.png");
 
         await window.ViewModel.RunCommand.ExecuteAsync(null);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.Contains(window.ViewModel.Variables, v => v.Name == "shapes");
         SaveScreenshot(window, "variables.png");
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Picking_a_built_in_function_shows_its_help()
+    {
+        MainWindow window = new();
+        window.Show();
+        await window.ViewModel.AnalyzeAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        SmoltEditor.ViewModels.ModuleEntry http = window.ViewModel.Modules
+            .Single(m => m.Kind == Smolt.Tooling.ModuleItemKind.Section).Children.Single(m => m.Name == "Http");
+        http.IsExpanded = true;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        TreeView tree = window.FindControl<TreeView>("ModulesTree")!;
+        tree.SelectedItem = http.Children.Single(m => m.Name == "get");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Border help = window.FindControl<Border>("ModuleHelp")!;
+        Assert.True(help.IsVisible);
+        string[] shown = help.GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text!).ToArray();
+        Assert.Equal("Http.get(url)\nHttp.get(url, options)", shown[0]);
+        Assert.Equal("Sends a GET request and returns the response.", shown[1]);
+        Assert.StartsWith("Returns a HttpResponse:", shown[2]);
+        SaveScreenshot(window, "modules-help.png");
 
         window.Close();
     }

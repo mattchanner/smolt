@@ -34,6 +34,8 @@
     <SolidColorBrush x:Key="FunctionSymbolBorderBrush" Color="#46608C" />
     <SolidColorBrush x:Key="VariableSymbolBrush" Color="#E3C281" />
     <SolidColorBrush x:Key="VariableSymbolBorderBrush" Color="#7A6A48" />
+    <SolidColorBrush x:Key="ModuleSymbolBrush" Color="#6FD3C1" />
+    <SolidColorBrush x:Key="ModuleSymbolBorderBrush" Color="#3F7A70" />
 
     <!-- The code font, also replaced from the preferences. -->
     <FontFamily x:Key="CodeFont">Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace</FontFamily>
