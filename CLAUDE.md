@@ -30,7 +30,7 @@ If a build fails with MSB3021/MSB3027 "file is locked by SmoltEditor", the edito
 
 `MainWindowTests` saves a rendered screenshot, `main-window.png`, to `SMOLT_SCREENSHOT_DIR` (or the test bin folder). Read it to check UI changes visually.
 
-CLI exit codes: `65` for syntax or scope errors, `70` for runtime errors. Arguments after the script's name go to `SmoltLang.Arguments`, which `IScriptContext.Arguments` and `Env.args` read.
+CLI exit codes: `64` when no script can be run (a missing file; `--help` prints the usage and exits 0), `65` for syntax or scope errors, `70` for runtime errors. Arguments after the script's name go to `SmoltLang.Arguments`, which `IScriptContext.Arguments` and `Env.args` read.
 
 ## Differences from the book's Lox
 

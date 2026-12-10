@@ -4,9 +4,35 @@ namespace Smolt;
 
 public static class Program
 {
+    /// <summary>Exit code for a command line that names no script that can be run.</summary>
+    public const int UsageError = 64;
+
+    public const string Usage = """
+        Usage:
+          smolt                      start the REPL
+          smolt script.smolt [args]  run a script; it reads the arguments as Env.args
+          smolt --help               show this message
+        """;
+
     public static int Main(string[] args)
     {
-        return args.Length == 0 ? RunPrompt() : RunFile(args[0], args[1..]);
+        if (args.Length == 0)
+            return RunPrompt();
+
+        if (args[0] is "-h" or "--help" or "/?")
+        {
+            Console.WriteLine(Usage);
+            return 0;
+        }
+
+        if (!File.Exists(args[0]))
+        {
+            Console.Error.WriteLine($"Can't find the script '{args[0]}'.");
+            Console.Error.WriteLine(Usage);
+            return UsageError;
+        }
+
+        return RunFile(args[0], args[1..]);
     }
 
     /// <param name="arguments">The arguments after the script's name, which the script reads as Env.args.</param>
