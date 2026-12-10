@@ -17,7 +17,7 @@ public static class HttpModule
 
     private static readonly string[] OptionNames = ["headers", "query", "json", "form", "body", "timeout", "token"];
 
-    private static readonly HttpClient Client = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+    internal static readonly HttpClient Client = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
     {
         Timeout = Timeout.InfiniteTimeSpan
     };
