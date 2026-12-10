@@ -58,6 +58,7 @@ public partial class MainWindowViewModel : ObservableObject
         EditorSettings saved = savedSettings = this.settings.Load();
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
         showOutline = saved.ShowOutline;
+        showFiles = saved.ShowFiles;
         showVariables = saved.ShowVariables;
         showOutput = saved.ShowOutput;
         foreach (string path in saved.RecentFiles.Take(MaxRecentFiles))
@@ -72,6 +73,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         outputTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         outputTimer.Tick += (_, _) => DrainOutput(final: false);
+
+        if (saved.FilesFolder != null && Directory.Exists(saved.FilesFolder))
+            _ = ShowFolderAsync(saved.FilesFolder, reveal: false);
 
         if (RestoreSession(saved))
             return;
@@ -246,7 +250,10 @@ public partial class MainWindowViewModel : ObservableObject
         document.PropertyChanged += (_, e) =>
         {
             if (document == SelectedDocument && e.PropertyName == nameof(DocumentViewModel.FileName))
+            {
                 OnPropertyChanged(nameof(WindowTitle));
+                UpdateCurrentFile();
+            }
         };
 
         WatchBreakpoints(document);
@@ -262,6 +269,7 @@ public partial class MainWindowViewModel : ObservableObject
         CurrentOutlineEntry = null;
         UpdateProblems();
         UpdateDebugLine();
+        UpdateCurrentFile();
         _ = AnalyzeAsync();
     }
 
@@ -480,6 +488,8 @@ public partial class MainWindowViewModel : ObservableObject
             RecentFiles = RecentFiles.Select(r => r.Path).ToList(),
             EditorFontSize = EditorFontSize,
             ShowOutline = ShowOutline,
+            ShowFiles = ShowFiles,
+            FilesFolder = FolderPath,
             ShowVariables = ShowVariables,
             ShowOutput = ShowOutput
         };

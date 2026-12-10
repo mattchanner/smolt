@@ -66,6 +66,15 @@ public partial class MainWindow : Window, IDialogService
         ReferenceList.SelectionChanged += (_, _) => ViewModel.GoToReferenceCommand.Execute(ReferenceList.SelectedItem as ReferenceItem);
         // Only a click or Enter goes to a declaration; the selection also follows the caret.
         OutlineTree.Tapped += (_, e) => GoToOutlineEntry(e.Source);
+        // A click opens a script; the selection also follows the selected tab.
+        FileTree.Tapped += (_, e) => OpenFileEntry(e.Source);
+        // A single click already opens or closes a folder, so a double click mustn't toggle it again.
+        FileTree.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
+        FileTree.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+                OpenFileEntry(FileTree.ContainerFromItem(FileTree.SelectedItem!));
+        };
         OutlineTree.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -331,6 +340,17 @@ public partial class MainWindow : Window, IDialogService
         }
     }
 
+    private void OpenFileEntry(object? source)
+    {
+        // Clicking a folder's arrow opens it already; only a click on the row itself counts.
+        if (source is not Visual visual
+            || visual.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) != null)
+            return;
+
+        if (visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is FileNode node)
+            ViewModel.OpenFileNodeCommand.Execute(node);
+    }
+
     private void GoToOutlineEntry(object? source)
     {
         if (source is Visual visual && visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is OutlineEntry entry)
@@ -390,6 +410,17 @@ public partial class MainWindow : Window, IDialogService
         });
 
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
+    }
+
+    public async Task<string?> PickFolderAsync()
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Open folder",
+            AllowMultiple = false
+        });
+
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
     public async Task<string?> PickFileToSaveAsync(string suggestedName)

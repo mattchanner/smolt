@@ -20,6 +20,12 @@ public sealed record EditorSettings
 
     public WindowLayout? Layout { get; init; }
 
+    /// <summary>The folder the Files panel shows, if one was open.</summary>
+    public string? FilesFolder { get; init; }
+
+    /// <summary>Whether the Files panel, left of the script above the Outline, is shown.</summary>
+    public bool ShowFiles { get; init; } = true;
+
     /// <summary>Whether the Outline panel, left of the script, is shown.</summary>
     public bool ShowOutline { get; init; } = true;
 
