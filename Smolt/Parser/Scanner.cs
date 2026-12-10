@@ -5,7 +5,8 @@ using Smolt.Runtime;
 
 namespace Smolt.Parser;
 
-public class Scanner(string source, IReporter reporter)
+/// <param name="file">The full path of an imported file, stamped on its tokens; null for the main script.</param>
+public class Scanner(string source, IReporter reporter, string? file = null)
 {
     private static readonly Dictionary<string, TokenType> keywords = new()
     {
@@ -27,7 +28,14 @@ public class Scanner(string source, IReporter reporter)
         { "while", TokenType.WHILE },
         { "lambda", TokenType.LAMBDA },
         { "break", TokenType.BREAK },
-        { "continue", TokenType.CONTINUE }
+        { "continue", TokenType.CONTINUE },
+        { "in", TokenType.IN },
+        { "try", TokenType.TRY },
+        { "catch", TokenType.CATCH },
+        { "throw", TokenType.THROW },
+        { "match", TokenType.MATCH },
+        { "static", TokenType.STATIC },
+        { "import", TokenType.IMPORT }
     };
 
     /// <summary>The language's reserved words.</summary>
@@ -38,6 +46,10 @@ public class Scanner(string source, IReporter reporter)
 
     /// <summary>The '//' comments seen by <see cref="ScanTokens"/>, in order.</summary>
     public IReadOnlyList<Comment> Comments => comments;
+
+    // One entry per "${" still open, innermost last: how many '{' inside it are still open,
+    // and the INTERPOLATION token that opened it, for reporting one never closed.
+    private readonly List<(int Braces, Token Opening)> interpolations = [];
 
     private int start = 0;
     private int current = 0;
@@ -52,8 +64,15 @@ public class Scanner(string source, IReporter reporter)
             ScanToken();
         }
 
+        if (interpolations.Count > 0)
+        {
+            Token opening = interpolations[0].Opening;
+            reporter.Report(new Diagnostic(DiagnosticKind.Syntax, opening.Line, opening.Column, opening.Lexeme.Length,
+                "Expect '}' to end the string's ${...}."));
+        }
+
         tokens.Add(new Token(TokenType.EOF, "", null, line, current - lineStart + 1));
-        return tokens;
+        return file == null ? tokens : tokens.Select(t => t with { File = file }).ToList();
     }
 
     private bool IsAtEnd() => current >= source.Length;
@@ -72,8 +91,20 @@ public class Scanner(string source, IReporter reporter)
             case ')':
                 AddToken(TokenType.RIGHT_PAREN); break;
             case '{':
+                if (interpolations.Count > 0)
+                    interpolations[^1] = interpolations[^1] with { Braces = interpolations[^1].Braces + 1 };
                 AddToken(TokenType.LEFT_BRACE); break;
             case '}':
+                if (interpolations is [.., { Braces: 0 }])
+                {
+                    // The end of a "${...}": the string carries on.
+                    interpolations.RemoveAt(interpolations.Count - 1);
+                    String(start, line, start - lineStart + 1);
+                    break;
+                }
+
+                if (interpolations.Count > 0)
+                    interpolations[^1] = interpolations[^1] with { Braces = interpolations[^1].Braces - 1 };
                 AddToken(TokenType.RIGHT_BRACE); break;
             case ',':
                 AddToken(TokenType.COMMA); break;
@@ -82,15 +113,19 @@ public class Scanner(string source, IReporter reporter)
             case '^':
                 AddToken(TokenType.HAT); break;
             case '%':
-                AddToken(TokenType.PERCENT); break;
+                AddToken(Match('=') ? TokenType.PERCENT_EQUAL : TokenType.PERCENT); break;
             case '-':
-                AddToken(Match('-') ? TokenType.MINUS_MINUS : TokenType.MINUS); break;
+                AddToken(Match('-') ? TokenType.MINUS_MINUS : Match('=') ? TokenType.MINUS_EQUAL : TokenType.MINUS); break;
             case '+':
-                AddToken(Match('+') ? TokenType.PLUS_PLUS : TokenType.PLUS); break;
+                AddToken(Match('+') ? TokenType.PLUS_PLUS : Match('=') ? TokenType.PLUS_EQUAL : TokenType.PLUS); break;
             case ';':
                 AddToken(TokenType.SEMICOLON); break;
             case '*':
-                AddToken(TokenType.STAR); break;
+                AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR); break;
+            case '?':
+                AddToken(Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION); break;
+            case ':':
+                AddToken(TokenType.COLON); break;
             case '!':
                 AddToken(Match('=') ? TokenType.BANG_EQUAL : TokenType.BANG);
                 break;
@@ -114,7 +149,7 @@ public class Scanner(string source, IReporter reporter)
                 }
                 else
                 {
-                    AddToken(TokenType.SLASH);
+                    AddToken(Match('=') ? TokenType.SLASH_EQUAL : TokenType.SLASH);
                 }
 
                 break;
@@ -126,7 +161,7 @@ public class Scanner(string source, IReporter reporter)
                 NewLine();
                 break;
             case '"':
-                String();
+                String(start, line, start - lineStart + 1);
                 break;
             case '|' when Match('>'):
                 AddToken(TokenType.PIPE);
@@ -189,13 +224,27 @@ public class Scanner(string source, IReporter reporter)
             || c == '_';
     }
 
-    private void String()
+    /// <summary>
+    /// Scans string text up to its closing '"', or up to a "${" that starts an interpolation.
+    /// Called after the opening '"', or after the '}' that ends an interpolation.
+    /// </summary>
+    /// <param name="pieceStart">Where this piece of the string starts: its '"' or the '}'.</param>
+    private void String(int pieceStart, int startLine, int startColumn)
     {
-        int startLine = line;
-        int startColumn = start - lineStart + 1;
         StringBuilder value = new();
         while (Peek() != '"' && !IsAtEnd())
         {
+            if (Peek() == '$' && PeekNext() == '{')
+            {
+                Advance();
+                Advance();
+                Token piece = new(TokenType.INTERPOLATION, source[pieceStart..current], new SmoltObject(value.ToString()),
+                    startLine, startColumn);
+                tokens.Add(piece);
+                interpolations.Add((0, piece));
+                return;
+            }
+
             char c = Advance();
             if (c == '\n')
                 NewLine();
@@ -214,12 +263,13 @@ public class Scanner(string source, IReporter reporter)
                 case 'r': value.Append('\r'); break;
                 case '"': value.Append('"'); break;
                 case '\\': value.Append('\\'); break;
+                case '$': value.Append('$'); break;
                 default:
                     if (escaped == '\n')
                         NewLine();
 
                     reporter.Report(new Diagnostic(DiagnosticKind.Syntax, line, current - 1 - lineStart, 2,
-                        $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\" or \\\\."));
+                        $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\", \\\\ or \\$."));
                     value.Append(escaped);
                     break;
             }
@@ -234,7 +284,7 @@ public class Scanner(string source, IReporter reporter)
 
         Advance();
 
-        string text = source.Substring(start, current - start);
+        string text = source[pieceStart..current];
         tokens.Add(new Token(TokenType.STRING, text, new SmoltObject(value.ToString()), startLine, startColumn));
     }
 

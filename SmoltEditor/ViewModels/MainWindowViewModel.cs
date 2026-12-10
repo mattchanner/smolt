@@ -1,20 +1,23 @@
+using Avalonia.Threading;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Smolt;
+using Smolt.Tooling;
+
+using SmoltEditor.Services;
+
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reflection;
-using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Smolt;
-using Smolt.Tooling;
-using SmoltEditor.Editor;
-using SmoltEditor.Services;
 
 namespace SmoltEditor.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
     public const int MaxOutputLines = 5000;
-    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2;
+    public const int OutputPanel = 0, ProblemsPanel = 1, ReferencesPanel = 2, CallStackPanel = 3;
     public const int MaxRecentFiles = 10;
     public const double DefaultFontSize = EditorSettings.DefaultFontSize, MinFontSize = 8, MaxFontSize = 40;
     private static readonly TimeSpan AnalysisDelay = TimeSpan.FromMilliseconds(300);
@@ -39,6 +42,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     // Language service for the selected document, and the document version it describes.
     private LanguageService? language;
+
+    // Analyses of the files scripts import, shared by every analysis so each file is read and
+    // analysed again only when it changes. An open tab's text wins over the file on disk.
+    private readonly ImportedFiles importedFiles;
     private DocumentViewModel? languageDocument;
     private int languageVersion = -1;
 
@@ -46,9 +53,14 @@ public partial class MainWindowViewModel : ObservableObject
     {
         this.dialogs = dialogs;
         this.settings = settings ?? new MemorySettingsStore();
+        importedFiles = new ImportedFiles(ReadImportedFile);
 
         EditorSettings saved = savedSettings = this.settings.Load();
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
+        showOutline = saved.ShowOutline;
+        showFiles = saved.ShowFiles;
+        showVariables = saved.ShowVariables;
+        showOutput = saved.ShowOutput;
         foreach (string path in saved.RecentFiles.Take(MaxRecentFiles))
             RecentFiles.Add(new RecentFile(path));
 
@@ -61,6 +73,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         outputTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         outputTimer.Tick += (_, _) => DrainOutput(final: false);
+
+        if (saved.FilesFolder != null && Directory.Exists(saved.FilesFolder))
+            _ = ShowFolderAsync(saved.FilesFolder, reveal: false);
 
         if (RestoreSession(saved))
             return;
@@ -89,6 +104,44 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsZoomed => EditorFontSize != DefaultFontSize;
 
+    /// <summary>Whether the Outline panel is shown (Ctrl+B).</summary>
+    [ObservableProperty]
+    private bool showOutline;
+
+    /// <summary>Whether the Variables panel is shown (Ctrl+Alt+B).</summary>
+    [ObservableProperty]
+    private bool showVariables;
+
+    /// <summary>Whether the bottom panel with Output, Problems and References is shown (Ctrl+J).</summary>
+    [ObservableProperty]
+    private bool showOutput;
+
+    partial void OnShowOutlineChanged(bool value) => SaveSettings();
+
+    partial void OnShowVariablesChanged(bool value) => SaveSettings();
+
+    partial void OnShowOutputChanged(bool value) => SaveSettings();
+
+    [RelayCommand]
+    private void ToggleOutline() => ShowOutline = !ShowOutline;
+
+    [RelayCommand]
+    private void ToggleVariables() => ShowVariables = !ShowVariables;
+
+    [RelayCommand]
+    private void ToggleOutput() => ShowOutput = !ShowOutput;
+
+    /// <summary>Selects a tab of the bottom panel, showing the panel if it was hidden.</summary>
+    private void RevealPanel(int panel)
+    {
+        SelectedPanel = panel;
+        ShowOutput = true;
+    }
+
+    /// <summary>Opens the Problems tab; the status bar's problem count does this.</summary>
+    [RelayCommand]
+    private void ShowProblems() => RevealPanel(ProblemsPanel);
+
     public string ZoomText => $"{Math.Round(EditorFontSize / DefaultFontSize * 100)}%";
 
     /// <summary>Foldable regions of the selected document, from the last analysis.</summary>
@@ -99,7 +152,7 @@ public partial class MainWindowViewModel : ObservableObject
     public WindowLayout? SavedLayout => savedSettings.Layout;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(SelectedIsScript))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SaveCommand), nameof(SaveAsCommand))]
     private DocumentViewModel? selectedDocument;
 
@@ -131,7 +184,7 @@ public partial class MainWindowViewModel : ObservableObject
     private IReadOnlyList<Diagnostic> editorDiagnostics = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand), nameof(PauseCommand))]
     private bool isRunning;
 
     [ObservableProperty]
@@ -163,7 +216,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string caretSymbol = "";
 
-    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/> or <see cref="ReferencesPanel"/>.</summary>
+    /// <summary><see cref="OutputPanel"/>, <see cref="ProblemsPanel"/>, <see cref="ReferencesPanel"/> or <see cref="CallStackPanel"/>.</summary>
     [ObservableProperty]
     private int selectedPanel;
 
@@ -172,6 +225,9 @@ public partial class MainWindowViewModel : ObservableObject
     public string ReferencesHeader => References.Count == 0 ? "References" : $"References ({References.Count})";
 
     public string ProblemsHeader => Problems.Count == 0 ? "Problems" : $"Problems ({Problems.Count})";
+
+    /// <summary>False when the selected document is plain text rather than a script.</summary>
+    public bool SelectedIsScript => SelectedDocument?.IsScript != false;
 
     public string WindowTitle => SelectedDocument == null ? "Smolt Editor" : $"{SelectedDocument.FileName} - Smolt Editor";
 
@@ -197,8 +253,21 @@ public partial class MainWindowViewModel : ObservableObject
         document.PropertyChanged += (_, e) =>
         {
             if (document == SelectedDocument && e.PropertyName == nameof(DocumentViewModel.FileName))
+            {
                 OnPropertyChanged(nameof(WindowTitle));
+                UpdateCurrentFile();
+            }
+
+            // Saving under another extension turns a script into plain text, or back.
+            if (document == SelectedDocument && e.PropertyName == nameof(DocumentViewModel.IsScript))
+            {
+                OnPropertyChanged(nameof(SelectedIsScript));
+                RunCommand.NotifyCanExecuteChanged();
+                _ = AnalyzeAsync();
+            }
         };
+
+        WatchBreakpoints(document);
 
         Documents.Add(document);
         SelectedDocument = document;
@@ -210,6 +279,8 @@ public partial class MainWindowViewModel : ObservableObject
         Outline = [];
         CurrentOutlineEntry = null;
         UpdateProblems();
+        UpdateDebugLine();
+        UpdateCurrentFile();
         _ = AnalyzeAsync();
     }
 
@@ -243,6 +314,13 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             string text = await File.ReadAllTextAsync(path);
+            // A NUL character means an image, program or other binary file, which would only show as noise.
+            if (text.Contains('\0'))
+            {
+                Status = $"{Path.GetFileName(path)} isn't a text file, so it can't be opened here";
+                return;
+            }
+
             DocumentViewModel document = new(text, path, Path.GetFileName(path));
             document.MarkSaved(path);
 
@@ -301,13 +379,48 @@ public partial class MainWindowViewModel : ObservableObject
         if (!await ConfirmCloseAsync(document))
             return;
 
+        // The tab strip picks another tab as soon as the selected one goes, so remember it first.
+        bool wasSelected = SelectedDocument == document;
         int index = Documents.IndexOf(document);
         Documents.Remove(document);
 
         if (Documents.Count == 0)
             NewDocument();
-        else if (SelectedDocument == document || SelectedDocument == null)
+        else if (wasSelected || SelectedDocument == null)
             SelectedDocument = Documents[Math.Min(index, Documents.Count - 1)];
+    }
+
+    /// <summary>Closes every script but one, asking about unsaved changes; stops if one is cancelled.</summary>
+    [RelayCommand]
+    private async Task CloseOtherDocumentsAsync(DocumentViewModel? keep)
+    {
+        keep ??= SelectedDocument;
+        foreach (DocumentViewModel document in Documents.Where(d => d != keep).ToList())
+        {
+            if (!await ConfirmCloseAsync(document))
+                return;
+            Documents.Remove(document);
+            if (SelectedDocument == document)
+                SelectedDocument = keep;
+        }
+
+        SelectedDocument = keep;
+    }
+
+    /// <summary>Closes every script, asking about unsaved changes, and leaves one new script.</summary>
+    [RelayCommand]
+    private async Task CloseAllDocumentsAsync()
+    {
+        foreach (DocumentViewModel document in Documents.ToList())
+        {
+            if (!await ConfirmCloseAsync(document))
+                return;
+            Documents.Remove(document);
+            if (SelectedDocument == document)
+                SelectedDocument = Documents.FirstOrDefault();
+        }
+
+        NewDocument();
     }
 
     /// <summary>Asks about unsaved changes; returns false if closing should be cancelled.</summary>
@@ -393,7 +506,12 @@ public partial class MainWindowViewModel : ObservableObject
         savedSettings = savedSettings with
         {
             RecentFiles = RecentFiles.Select(r => r.Path).ToList(),
-            EditorFontSize = EditorFontSize
+            EditorFontSize = EditorFontSize,
+            ShowOutline = ShowOutline,
+            ShowFiles = ShowFiles,
+            FilesFolder = FolderPath,
+            ShowVariables = ShowVariables,
+            ShowOutput = ShowOutput
         };
         settings.Save(savedSettings);
     }
@@ -536,6 +654,20 @@ public partial class MainWindowViewModel : ObservableObject
         DocumentViewModel? document = SelectedDocument;
         if (document == null) return;
 
+        if (!document.IsScript)
+        {
+            // Plain text: nothing to analyse, so nothing to show.
+            language = null;
+            languageDocument = null;
+            staticDiagnostics = [];
+            Outline = [];
+            CurrentOutlineEntry = null;
+            FoldingRanges = [];
+            CaretSymbol = "";
+            UpdateProblems();
+            return;
+        }
+
         int version = document.Version;
         string text = document.Text;
 
@@ -545,8 +677,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (document != SelectedDocument || version != document.Version)
             return;
 
-        staticDiagnostics = result.Diagnostics;
-        language = new LanguageService(text, result);
+        language = new LanguageService(text, result, document.FilePath, importedFiles);
+        staticDiagnostics = [.. result.Diagnostics, .. language.GetImportDiagnostics(), .. language.GetNameDiagnostics()];
         languageDocument = document;
         languageVersion = version;
         UpdateCaretSymbol();
@@ -568,14 +700,18 @@ public partial class MainWindowViewModel : ObservableObject
             ? [.. staticDiagnostics, .. runtimeDiagnostics]
             : staticDiagnostics;
 
-        Problems.ReplaceAll(all.Select(d => new ProblemItem(d)));
-        EditorDiagnostics = all;
+        // Fixes come from the analysis of the text the problems were found in.
+        LanguageService? current = language != null && languageDocument == SelectedDocument
+                                    && languageVersion == SelectedDocument?.Version ? language : null;
+        Problems.ReplaceAll(all.Select(d => new ProblemItem(d, current?.GetFixes(d))));
+        // Errors in imported files are listed, but only this file's are underlined.
+        EditorDiagnostics = all.Where(d => d.File == null).ToList();
         OnPropertyChanged(nameof(ProblemsHeader));
     }
 
     // ---- Running ----
 
-    private bool CanRun => !IsRunning && SelectedDocument != null;
+    private bool CanRun => !IsRunning && SelectedDocument is { IsScript: true };
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
@@ -592,7 +728,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsRunning = true;
         Variables = [];
         VariablesNote = "";
-        SelectedPanel = 0;
+        RevealPanel(OutputPanel);
         Status = $"Running {document.FileName}";
         Output.ReplaceAll([new OutputLine($"Running {document.FileName}", OutputKind.Info)]);
         outputTimer.Start();
@@ -601,7 +737,8 @@ public partial class MainWindowViewModel : ObservableObject
         ScriptInput input = new(() => Dispatcher.UIThread.InvokeAsync(RequestInput), token);
         SmoltLang smolt = new(runOutput, runErrors, input)
         {
-            BaseDirectory = document.FilePath is { } path ? Path.GetDirectoryName(path) : null
+            BaseDirectory = document.FilePath is { } path ? Path.GetDirectoryName(path) : null,
+            Debugger = StartDebugging(document, token)
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
         Exception? crash = null;
@@ -624,17 +761,19 @@ public partial class MainWindowViewModel : ObservableObject
         stopwatch.Stop();
         outputTimer.Stop();
         EndInput(null);
+        EndDebugging();
         DrainOutput(final: true);
         IsRunning = false;
 
         runtimeDocument = document;
         runtimeDocumentVersion = version;
-        runtimeDiagnostics = smolt.Diagnostics.Where(d => d.Kind == DiagnosticKind.Runtime).ToList();
+        runtimeDiagnostics = smolt.Diagnostics.Where(d => d.Kind == DiagnosticKind.Runtime || d.File != null).ToList();
         UpdateProblems();
 
         VariablesNote = crash != null ? ""
             : token.IsCancellationRequested ? "When the script was stopped"
-            : runtimeDiagnostics.FirstOrDefault() is { Line: > 0 } error ? $"When the error on line {error.Line} stopped the script"
+            : runtimeDiagnostics.LastOrDefault() is { Line: > 0, File: null } error ? $"When the error on line {error.Line} stopped the script"
+            : runtimeDiagnostics.LastOrDefault() is { Line: > 0 } imported ? $"When the error in {Path.GetFileName(imported.File)} stopped the script"
             : $"After running {document.FileName}";
 
         string elapsed = FormatElapsed(stopwatch.Elapsed);
@@ -669,6 +808,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         runCancellation?.Cancel();
         EndInput(null);
+        Resume(Smolt.Runtime.DebugAction.Stop);
     }
 
     /// <summary>Called on the UI thread when the script calls input(): shows the input box and waits.</summary>
@@ -683,7 +823,7 @@ public partial class MainWindowViewModel : ObservableObject
         InputText = "";
         pendingInput = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         IsWaitingForInput = true;
-        SelectedPanel = 0;
+        RevealPanel(OutputPanel);
         Status = "Waiting for input";
         return pendingInput.Task;
     }
@@ -730,10 +870,67 @@ public partial class MainWindowViewModel : ObservableObject
     // ---- Navigation ----
 
     [RelayCommand]
-    private void GoToProblem(ProblemItem? problem)
+    private async Task GoToProblem(ProblemItem? problem)
     {
         if (problem is { Diagnostic.Line: > 0 })
-            NavigateRequested?.Invoke(problem.Diagnostic.Line, Math.Max(1, problem.Diagnostic.Column));
+            await NavigateAsync(problem.Diagnostic.File, problem.Diagnostic.Line, Math.Max(1, problem.Diagnostic.Column));
+    }
+
+    // ---- Quick fixes ----
+
+    /// <summary>The fixes for the problems at a position: those covering it, else those on its line.</summary>
+    public IReadOnlyList<CodeFix> FixesAt(int line, int column)
+    {
+        List<ProblemItem> onLine = Problems.Where(p => p.Diagnostic is { File: null } d && d.Line == line && p.HasFixes).ToList();
+        List<ProblemItem> covering = onLine
+            .Where(p => column >= p.Diagnostic.Column && column <= p.Diagnostic.Column + p.Diagnostic.Length)
+            .ToList();
+
+        return (covering.Count > 0 ? covering : onLine).SelectMany(p => p.AvailableFixes).ToList();
+    }
+
+    /// <summary>Makes a fix's edits to the script, as one step to undo.</summary>
+    [RelayCommand]
+    private void ApplyFix(CodeFix? fix)
+    {
+        if (fix == null || SelectedDocument is not { } document)
+            return;
+
+        AvaloniaEdit.Document.TextDocument text = document.Document;
+        text.BeginUpdate();
+        try
+        {
+            // From the end backwards, so earlier positions stay where they were.
+            foreach (TextEdit edit in fix.Edits.OrderByDescending(e => e.Line).ThenByDescending(e => e.Column))
+            {
+                if (edit.Line > text.LineCount)
+                    continue;
+
+                AvaloniaEdit.Document.DocumentLine line = text.GetLineByNumber(edit.Line);
+                int offset = line.Offset + Math.Min(edit.Column - 1, line.Length);
+                string newLine = AvaloniaEdit.Document.TextUtilities.GetNewLineFromDocument(text, edit.Line);
+                text.Replace(offset, Math.Min(edit.Length, line.EndOffset - offset), edit.NewText.Replace("\n", newLine));
+            }
+        }
+        finally
+        {
+            text.EndUpdate();
+        }
+
+        Status = fix.Title;
+    }
+
+    /// <summary>Goes to a position, opening the imported file it is in first if it has one.</summary>
+    private async Task NavigateAsync(string? file, int line, int column)
+    {
+        if (file != null && !string.Equals(file, SelectedDocument?.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            await OpenFileAsync(file);
+            if (!string.Equals(file, SelectedDocument?.FilePath, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        NavigateRequested?.Invoke(line, column);
     }
 
     /// <summary>Goes to the line an error in the output refers to: its own "[line N]" or the one after it.</summary>
@@ -771,12 +968,12 @@ public partial class MainWindowViewModel : ObservableObject
     private LanguageService? CurrentLanguage()
     {
         DocumentViewModel? document = SelectedDocument;
-        if (document == null)
+        if (document is not { IsScript: true })
             return null;
 
         if (language == null || languageDocument != document || languageVersion != document.Version)
         {
-            language = LanguageService.Create(document.Text);
+            language = LanguageService.Create(document.Text, document.FilePath, importedFiles);
             languageDocument = document;
             languageVersion = document.Version;
         }
@@ -818,14 +1015,14 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void GoToDefinition()
+    private async Task GoToDefinition()
     {
         LanguageService? service = CurrentLanguage();
         SourceLocation? location = service?.GetDefinition(CaretLine, CaretColumn)
                                    ?? (CaretColumn > 1 ? service?.GetDefinition(CaretLine, CaretColumn - 1) : null);
 
         if (location != null)
-            NavigateRequested?.Invoke(location.Line, location.Column);
+            await NavigateAsync(location.File, location.Line, location.Column);
         else
             Status = "No declaration found at the caret";
     }
@@ -854,7 +1051,7 @@ public partial class MainWindowViewModel : ObservableObject
         string[] textLines = SelectedDocument?.Text.Replace("\r\n", "\n").Split('\n') ?? [];
         References.ReplaceAll(locations
             .Select(l => new ReferenceItem(l.Line, l.Column, l.Length,
-                l.Line <= textLines.Length ? textLines[l.Line - 1].Trim() : ""))
+                l.File == null && l.Line <= textLines.Length ? textLines[l.Line - 1].Trim() : "", l.File))
             .ToList());
         OnPropertyChanged(nameof(ReferencesHeader));
 
@@ -864,17 +1061,34 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        SelectedPanel = ReferencesPanel;
+        RevealPanel(ReferencesPanel);
         Status = locations.Count == 0
             ? $"No references found for '{name.Lexeme}'"
             : $"{locations.Count} reference{(locations.Count == 1 ? "" : "s")} to '{name.Lexeme}'";
     }
 
     [RelayCommand]
-    private void GoToReference(ReferenceItem? reference)
+    private async Task GoToReference(ReferenceItem? reference)
     {
         if (reference != null)
-            NavigateRequested?.Invoke(reference.Line, reference.Column);
+            await NavigateAsync(reference.File, reference.Line, reference.Column);
+    }
+
+    /// <summary>An imported file's text: from its tab if it's open, so unsaved changes count, else from disk.</summary>
+    private string? ReadImportedFile(string path)
+    {
+        DocumentViewModel? open = Documents.FirstOrDefault(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (open != null)
+            return open.Text;
+
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     [RelayCommand]

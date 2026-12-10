@@ -28,7 +28,10 @@ internal enum TypeKind
     Function,
 
     /// <summary>The lambda in <see cref="InferredType.Lambda"/>.</summary>
-    Lambda
+    Lambda,
+
+    /// <summary>An imported file, named by the import's symbol in <see cref="InferredType.Symbol"/>.</summary>
+    Import
 }
 
 /// <summary>What a value statically appears to be. Only a best guess: Smolt is dynamically typed.</summary>
@@ -78,12 +81,19 @@ public sealed partial class LanguageService
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
         GroupingExpr grouping => TypeOf(grouping.Expression),
         AssignmentExpr assignment => TypeOf(assignment.Value),
+        CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
+            ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
+            : new InferredType(TypeKind.Number),
+        ConditionalExpr conditional => Agreed(TypeOf(conditional.ThenValue), TypeOf(conditional.ElseValue)),
+        LogicalExpr { Operator.Type: TokenType.QUESTION_QUESTION } coalesce => TypeOf(coalesce.Left) is { Kind: not TypeKind.Unknown } left
+            ? left
+            : TypeOf(coalesce.Right),
         LambdaExpression lambda => new InferredType(TypeKind.Lambda, Lambda: lambda),
         VariableExpr variable => TypeOfName(variable.Name),
         ThisExpr self => EnclosingClass(self.Keyword) is { } owner
-            ? new InferredType(TypeKind.Instance, owner)
+            ? new InferredType(InStaticMethod(self.Keyword) ? TypeKind.Class : TypeKind.Instance, owner)
             : InferredType.Unknown,
-        SuperExpr super => SuperclassAt(super.Keyword) is { } baseClass && FindMember(baseClass, super.Method.Lexeme) is { } method
+        SuperExpr super => SuperclassAt(super.Keyword) is { } baseClass && FindMember(baseClass, super.Method.Lexeme, InStaticMethod(super.Keyword)) is { } method
             ? TypeOfSymbol(method)
             : InferredType.Unknown,
         CallExpr call => CallResult(call),
@@ -92,6 +102,9 @@ public sealed partial class LanguageService
             : InferredType.Unknown,
         _ => InferredType.Unknown
     };
+
+    /// <summary>The type two branches share, or unknown when they differ.</summary>
+    private static InferredType Agreed(InferredType a, InferredType b) => a.Kind == b.Kind ? a : InferredType.Unknown;
 
     private InferredType TypeOfName(Token name)
     {
@@ -162,10 +175,18 @@ public sealed partial class LanguageService
 
     private InferredType TypeOfSymbol(Symbol symbol)
     {
+        // A symbol from an imported file is typed by that file's service, which can see its names.
+        if (ServiceOf(symbol.Declaration) is var owner && owner != this)
+            return owner.TypeOfSymbol(symbol);
+
         switch (symbol.Kind)
         {
+            case SymbolKind.Module:
+                return new InferredType(TypeKind.Import, symbol);
             case SymbolKind.Class:
                 return new InferredType(TypeKind.Class, symbol);
+            case SymbolKind.Method when symbol.IsGetter:
+                return ResultOf(new InferredType(TypeKind.Function, symbol));
             case SymbolKind.Function or SymbolKind.Method:
                 return new InferredType(TypeKind.Function, symbol);
             case SymbolKind.Variable or SymbolKind.Field when inferring.Add(symbol):
@@ -189,6 +210,9 @@ public sealed partial class LanguageService
     {
         if (callee.Kind == TypeKind.Class)
             return new InferredType(TypeKind.Instance, callee.Symbol);
+
+        if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
+            return owner.ResultOf(callee);
 
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
             return InferredType.Unknown;
@@ -227,6 +251,18 @@ public sealed partial class LanguageService
         return null;
     }
 
+    /// <summary>True inside a static method, where 'self' and 'base' mean classes rather than instances.</summary>
+    private bool InStaticMethod(Token token)
+    {
+        for (SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column); scope != null; scope = scope.Parent)
+        {
+            if (scope.Parent?.Kind == ScopeKind.Class)
+                return scope.Owner is { IsStatic: true };
+        }
+
+        return false;
+    }
+
     /// <summary>The superclass of the class around a token, which is what 'base' means there.</summary>
     private Symbol? SuperclassAt(Token token) => EnclosingClass(token) is { } owner ? SuperclassOf(owner) : null;
 
@@ -245,31 +281,36 @@ public sealed partial class LanguageService
 
     /// <summary>
     /// A member of a class or its superclasses. Fields come first, as at runtime,
-    /// where an instance's fields hide methods of the same name.
+    /// where an instance's fields hide methods of the same name. On an instance only
+    /// fields and instance methods count; on the class itself, only static methods.
     /// </summary>
-    private Symbol? FindMember(Symbol classSymbol, string name)
+    private Symbol? FindMember(Symbol classSymbol, string name, bool onClass = false) =>
+        MemberCandidates(classSymbol, onClass).FirstOrDefault(m => m.Name == name);
+
+    private Symbol? MemberOf(InferredType receiver, string name) => receiver.Kind switch
     {
-        List<Symbol> chain = ClassChain(classSymbol).ToList();
-        return chain.SelectMany(c => c.Fields).FirstOrDefault(f => f.Name == name)
-               ?? chain.SelectMany(c => c.Members).FirstOrDefault(m => m.Name == name);
-    }
+        TypeKind.Import => ModuleMembers(receiver.Symbol!).FirstOrDefault(m => m.Name == name),
+        TypeKind.Instance or TypeKind.Class when receiver.Symbol != null =>
+            FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class),
+        _ => null
+    };
 
-    private Symbol? MemberOf(InferredType receiver, string name) =>
-        receiver.Symbol != null && receiver.Kind is TypeKind.Instance or TypeKind.Class
-            ? FindMember(receiver.Symbol, name)
-            : null;
-
-    /// <summary>The fields and methods (other than 'init') of a class and its superclasses.</summary>
-    private IEnumerable<Symbol> MembersOf(Symbol classSymbol)
+    /// <summary>The members reachable on an instance, or on the class when onClass is set (other than 'init').</summary>
+    private IEnumerable<Symbol> MembersOf(Symbol classSymbol, bool onClass = false)
     {
         HashSet<string> seen = [];
-        List<Symbol> chain = ClassChain(classSymbol).ToList();
-
-        foreach (Symbol member in chain.SelectMany(c => c.Fields).Concat(chain.SelectMany(c => c.Members)))
+        foreach (Symbol member in MemberCandidates(classSymbol, onClass))
         {
             if (member.Name != "init" && seen.Add(member.Name))
                 yield return member;
         }
+    }
+
+    private IEnumerable<Symbol> MemberCandidates(Symbol classSymbol, bool onClass)
+    {
+        List<Symbol> chain = ClassChain(classSymbol).ToList();
+        IEnumerable<Symbol> methods = chain.SelectMany(c => c.Members).Where(m => m.IsStatic == onClass);
+        return onClass ? methods : chain.SelectMany(c => c.Fields).Concat(methods);
     }
 
     // ---- Receivers ----
@@ -285,7 +326,9 @@ public sealed partial class LanguageService
             return ReceiverType(index - 1);
 
         InferredType type = TypeOf(access.Object);
-        return access.ViaBase && type.Kind == TypeKind.Class ? type with { Kind = TypeKind.Instance } : type;
+        return access.ViaBase && type.Kind == TypeKind.Class && !InStaticMethod(member)
+            ? type with { Kind = TypeKind.Instance }
+            : type;
     }
 
     /// <summary>The type of the value left of the '.' token at an index.</summary>
@@ -297,7 +340,7 @@ public sealed partial class LanguageService
         Token before = tokens[dot - 1];
         if (before.Type == TokenType.SUPER)
             return SuperclassAt(before) is { } superclass
-                ? new InferredType(TypeKind.Instance, superclass)
+                ? new InferredType(InStaticMethod(before) ? TypeKind.Class : TypeKind.Instance, superclass)
                 : InferredType.Unknown;
 
         return TypeOf(ParseChain(dot - 1));

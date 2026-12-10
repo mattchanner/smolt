@@ -8,9 +8,12 @@ namespace Smolt.Parser;
 /// <summary>
 /// Recursive-descent parser. Grammar, lowest to highest precedence:
 /// <code>
-/// expression → assignment
-/// assignment → ( call "." )? IDENTIFIER "=" assignment | or
-/// or         → and ( "or" and )*
+/// expression  → assignment
+/// assignment  → target ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" ) assignment | conditional
+/// conditional → coalesce ( "?" expression ":" conditional )?
+/// coalesce    → pipe ( "??" pipe )*
+/// pipe        → or ( "|&gt;" or )*
+/// or          → and ( "or" and )*
 /// and        → equality ( "and" equality )*
 /// equality   → comparison ( ( "!=" | "==" ) comparison )*
 /// comparison → term ( ( "&gt;" | "&gt;=" | "&lt;" | "&lt;=" ) term )*
@@ -20,10 +23,19 @@ namespace Smolt.Parser;
 /// exponent   → postfix ( "^" unary )?            // right-associative
 /// postfix    → call ( "++" | "--" )?
 /// call       → primary ( "(" arguments? ")" | "." IDENTIFIER )*
-/// primary    → … | arrow | "lambda" "(" parameters? ")" block
+/// primary    → … | arrow | "lambda" "(" parameters? ")" block | interpolated string
 /// arrow      → ( "(" parameters? ")" | IDENTIFIER ) "=>" ( block | expression )
+/// parameters → parameter ( "," parameter )*      parameter → IDENTIFIER ( "=" expression )?
+/// pattern    → "_" | literal | "-" NUMBER | "[" patterns? "]" | IDENTIFIER IDENTIFIER | IDENTIFIER
 /// </code>
-/// Error recovery is tuned for code being typed in the editor: a missing ';', ')' or ']'
+/// Compound assignment, "??", interpolated strings and pipes need nothing new after the
+/// parser except <see cref="CompoundAssignExpr"/> (so a target's parts are evaluated once):
+/// "??" is a <see cref="LogicalExpr"/> and an interpolated string is a chain of '+'.
+/// A statement ends at a ';' or at the end of its line, so ';' is only needed between two
+/// statements on one line. A line break inside brackets doesn't end anything, and outside
+/// them only '(', '[', '-', '++' and '--' (which could also start a statement) end the
+/// expression when they start a line: anything else there, such as '.', '+' or '|&gt;', carries it on.
+/// Error recovery is tuned for code being typed in the editor: a missing ')' or ']'
 /// at the end of a line is reported and then assumed, a missing operand becomes an
 /// <see cref="ErrorExpr"/>, half-written declarations are kept, and a '{' with no matching
 /// '}' is closed at the first line indented no further than the line it opened on.
@@ -40,6 +52,10 @@ public class Parser
     private readonly Dictionary<int, int> lineIndent = new();
 
     private int current;
+
+    // How many brackets deep the parser is in the current statement: a line break inside
+    // them never ends an expression. A block, such as a lambda's body, starts again at 0.
+    private int nesting;
 
     // The token of the last error reported, so that one mistake isn't reported twice.
     private Token? lastErrorToken;
@@ -124,11 +140,26 @@ public class Parser
 
     private Stmt? Declaration()
     {
+        Token start = Peek();
+        Stmt? stmt = DeclarationAt();
+        if (stmt is { Line: 0 })
+        {
+            stmt.Line = start.Line;
+            stmt.File = start.File;
+        }
+
+        return stmt;
+    }
+
+    private Stmt? DeclarationAt()
+    {
         try
         {
             if (Match(TokenType.CLASS)) return ClassDeclaration();
+            if (Match(TokenType.IMPORT)) return ImportDeclaration();
             if (Match(TokenType.FUN)) return Function("function");
-            if (Match(TokenType.VAR)) return VarDeclaration();
+            if (Match(TokenType.VAR))
+                return Check(TokenType.LEFT_SQUARE) ? LetPattern() : VarDeclaration();
 
             return Statement();
         }
@@ -137,6 +168,23 @@ public class Parser
             Synchronize();
             return null;
         }
+    }
+
+    /// <summary>'import "path" as name;', after the 'import'.</summary>
+    private Stmt ImportDeclaration()
+    {
+        Token keyword = Previous();
+        if (!Check(TokenType.STRING))
+            throw Error(Peek(), "Expect a file name in quotes after 'import'.");
+
+        Token path = Advance();
+        if (!(Check(TokenType.IDENTIFIER) && Peek().Lexeme == "as"))
+            throw Error(Peek(), "Expect 'as' and a name after the file name.");
+
+        Advance();
+        Token alias = Consume(TokenType.IDENTIFIER, "Expect a name for the module after 'as'.");
+        ConsumeSemicolon("Expect ';' after the import.");
+        return new ImportStmt(keyword, path, alias);
     }
 
     private Stmt ClassDeclaration()
@@ -166,13 +214,14 @@ public class Parser
             int start = current;
             try
             {
+                bool isStatic = Match(TokenType.STATIC);
                 if (Check(TokenType.FUN))
                 {
                     Error(Peek(), "Methods don't start with 'fun'.");
                     Advance();
                 }
 
-                methods.Add(Function("method"));
+                methods.Add(Method(isStatic));
             }
             catch (ParseError)
             {
@@ -187,26 +236,44 @@ public class Parser
         return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
     }
 
+    /// <summary>A method, 'name(params) { ... }', or a getter, 'name { ... }'.</summary>
+    private FunctionStmt Method(bool isStatic)
+    {
+        if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type == TokenType.LEFT_BRACE)
+        {
+            Token name = Advance();
+            List<Stmt> body = Block(Advance());
+            return new FunctionStmt(name, [], body) { Span = SpanFrom(name), IsStatic = isStatic, IsGetter = true };
+        }
+
+        FunctionStmt method = Function("method");
+        return isStatic
+            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults) { Span = method.Span, IsStatic = true }
+            : method;
+    }
+
     private FunctionStmt Function(string kind)
     {
         Token name = Consume(TokenType.IDENTIFIER, $"Expect {kind} name.");
         Consume(TokenType.LEFT_PAREN, $"Expect '(' after {kind} name.");
-        List<Token> parameters = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults) = Parameters();
 
         if (!Check(TokenType.LEFT_BRACE))
         {
             // A header still being written: keep the name and parameters, with no body.
             Error(Peek(), $"Expect '{{' before {kind} body.");
-            return new FunctionStmt(name, parameters, []) { Span = SpanFrom(name) };
+            return new FunctionStmt(name, parameters, [], defaults) { Span = SpanFrom(name) };
         }
 
         List<Stmt> body = Block(Advance());
-        return new FunctionStmt(name, parameters, body) { Span = SpanFrom(name) };
+        return new FunctionStmt(name, parameters, body, defaults) { Span = SpanFrom(name) };
     }
 
-    private List<Token> Parameters()
+    /// <summary>Parameter names, and each one's default value if it has one ("name = value").</summary>
+    private (List<Token> Names, List<ParameterDefault?> Defaults) Parameters()
     {
         List<Token> parameters = [];
+        List<ParameterDefault?> defaults = [];
         if (!Check(TokenType.RIGHT_PAREN))
         {
             do
@@ -220,12 +287,60 @@ public class Parser
                     break;
                 }
 
-                parameters.Add(Advance());
+                Token name = Advance();
+                parameters.Add(name);
+
+                if (Match(TokenType.EQUAL))
+                {
+                    int from = current;
+                    Expr value = Nested(Expression);
+                    defaults.Add(new ParameterDefault(value, TextOf(from, current)));
+                }
+                else
+                {
+                    if (defaults.Any(d => d != null))
+                        Error(name, "A parameter without a default value can't follow one with a default.");
+                    defaults.Add(null);
+                }
             } while (Match(TokenType.COMMA));
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after parameters.", beforeBody: true);
-        return parameters;
+        return (parameters, defaults);
+    }
+
+    /// <summary>Source text for the tokens from one index up to another, spaced the usual way.</summary>
+    private string TextOf(int from, int to)
+    {
+        System.Text.StringBuilder text = new();
+        for (int i = from; i < to; i++)
+        {
+            Token token = tokens[i];
+            if (i > from && SpaceBetween(tokens[i - 1], token, i - 1 > from ? tokens[i - 2] : null))
+                text.Append(' ');
+            text.Append(token.Lexeme);
+        }
+
+        return text.ToString();
+    }
+
+    private static bool SpaceBetween(Token previous, Token next, Token? beforePrevious)
+    {
+        if (next.Type is TokenType.COMMA or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.DOT)
+            return false;
+        if (previous.Type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.DOT or TokenType.INTERPOLATION)
+            return false;
+        if (next.Type == TokenType.STRING && next.Lexeme.StartsWith('}'))
+            return false;
+        if (next.Type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE
+            && previous.Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE)
+            return false;
+
+        // A minus sign before a number, rather than a subtraction.
+        bool negation = previous.Type == TokenType.MINUS
+                        && (beforePrevious == null || beforePrevious.Type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE
+                            or TokenType.COMMA or TokenType.EQUAL);
+        return !negation;
     }
 
     private Stmt VarDeclaration()
@@ -241,7 +356,32 @@ public class Parser
         return new VarStmt(name, initializer);
     }
 
+    /// <summary>"let [a, b] = value;", after the 'let'.</summary>
+    private Stmt LetPattern()
+    {
+        Token keyword = Previous();
+        ListPattern pattern = (ListPattern)Pattern();
+        Consume(TokenType.EQUAL, "Expect '=' after the names to unpack into.");
+        Expr initializer = Expression();
+        ConsumeSemicolon("Expect ';' after variable declaration.");
+        return new LetPatternStmt(keyword, pattern, initializer);
+    }
+
+    /// <summary>A statement, with the line it starts on recorded for the debugger.</summary>
     private Stmt Statement()
+    {
+        Token start = Peek();
+        Stmt stmt = StatementAt();
+        if (stmt.Line == 0)
+        {
+            stmt.Line = start.Line;
+            stmt.File = start.File;
+        }
+
+        return stmt;
+    }
+
+    private Stmt StatementAt()
     {
         if (Match(TokenType.FOR)) return ForStatement();
         if (Match(TokenType.IF)) return IfStatement();
@@ -250,6 +390,9 @@ public class Parser
         if (Match(TokenType.RETURN)) return ReturnStatement();
         if (Match(TokenType.BREAK)) return BreakStatement();
         if (Match(TokenType.CONTINUE)) return ContinueStatement();
+        if (Match(TokenType.THROW)) return ThrowStatement();
+        if (Match(TokenType.TRY)) return TryStatement();
+        if (Match(TokenType.MATCH)) return MatchStatement();
         if (Match(TokenType.LEFT_BRACE))
         {
             Token open = Previous();
@@ -275,12 +418,130 @@ public class Parser
         return new ContinueStmt(keyword);
     }
 
+    private Stmt ThrowStatement()
+    {
+        Token keyword = Previous();
+        Expr value = Expression();
+        ConsumeSemicolon("Expect ';' after the value to throw.");
+        return new ThrowStmt(keyword, value);
+    }
+
+    /// <summary>"try { ... } catch (name) { ... }", after the 'try'; "(name)" is optional.</summary>
+    private Stmt TryStatement()
+    {
+        Token keyword = Previous();
+        BlockStmt body = BlockStatement("try");
+
+        Token catchKeyword = Consume(TokenType.CATCH, "Expect 'catch' after the try block.");
+        Token? name = null;
+        if (Match(TokenType.LEFT_PAREN))
+        {
+            name = Consume(TokenType.IDENTIFIER, "Expect a name for the error.");
+            ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the error's name.", beforeBody: true);
+        }
+
+        BlockStmt catchBody = BlockStatement("catch");
+        return new TryStmt(keyword, body, catchKeyword, name, catchBody);
+    }
+
+    private BlockStmt BlockStatement(string after)
+    {
+        Token open = Consume(TokenType.LEFT_BRACE, $"Expect '{{' after '{after}'.");
+        return new BlockStmt(Block(open)) { Span = SpanFrom(open) };
+    }
+
+    /// <summary>"match (value) { pattern (if guard)? => statement ... }", after the 'match'.</summary>
+    private Stmt MatchStatement()
+    {
+        Token keyword = Previous();
+        Consume(TokenType.LEFT_PAREN, "Expect '(' after 'match'.");
+        Expr subject = Nested(Expression);
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the value to match.", beforeBody: true);
+        Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before the match arms.");
+
+        List<MatchArm> arms = [];
+        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+        {
+            int start = current;
+            try
+            {
+                Token first = Peek();
+                Pattern pattern = Pattern();
+                Expr? guard = Match(TokenType.IF) ? Expression() : null;
+                Consume(TokenType.ARROW, "Expect '=>' after the pattern.");
+                Stmt body = Statement();
+                arms.Add(new MatchArm(pattern, guard, body) { Span = SpanFrom(first) });
+            }
+            catch (ParseError)
+            {
+                Synchronize();
+            }
+
+            if (current == start)
+                Advance();
+        }
+
+        CloseBrace(open, "match");
+        return new MatchStmt(keyword, subject, arms) { Span = SpanFrom(keyword) };
+    }
+
+    /// <summary>A pattern, as in a match arm, a for-in loop or "let [a, b] = ...".</summary>
+    private Pattern Pattern()
+    {
+        if (Match(TokenType.NUMBER, TokenType.STRING))
+            return new LiteralPattern(Previous(), Previous().Literal!);
+        if (Match(TokenType.TRUE)) return new LiteralPattern(Previous(), SmoltObject.True);
+        if (Match(TokenType.FALSE)) return new LiteralPattern(Previous(), SmoltObject.False);
+        if (Match(TokenType.NIL)) return new LiteralPattern(Previous(), SmoltObject.Nil);
+
+        if (Match(TokenType.MINUS))
+        {
+            Token minus = Previous();
+            Token number = Consume(TokenType.NUMBER, "Expect a number after '-' in a pattern.");
+            return new LiteralPattern(minus, new SmoltObject(-number.Literal!.GetNumber()));
+        }
+
+        if (Match(TokenType.LEFT_SQUARE))
+        {
+            Token bracket = Previous();
+            List<Pattern> items = [];
+            if (!Check(TokenType.RIGHT_SQUARE))
+            {
+                do
+                {
+                    items.Add(Pattern());
+                } while (Match(TokenType.COMMA));
+            }
+
+            ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after the list pattern.");
+            return new ListPattern(bracket, items);
+        }
+
+        if (Match(TokenType.IDENTIFIER))
+        {
+            Token name = Previous();
+
+            // "Circle c": a class, then the name for the matched instance.
+            if (Match(TokenType.IDENTIFIER))
+                return new ClassPattern(new VariableExpr(name), NameOrWildcard(Previous()));
+
+            return NameOrWildcard(name);
+        }
+
+        throw Error(Peek(), "Expect a pattern: a value, a name, '_' or a list of patterns.");
+    }
+
+    private static Pattern NameOrWildcard(Token name) =>
+        name.Lexeme == "_" ? new WildcardPattern(name) : new BindingPattern(name);
+
     private Stmt ReturnStatement()
     {
         Token keyword = Previous();
         Expr? value = null;
 
-        if (!Check(TokenType.SEMICOLON) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd())
+        // A value must start on the same line: "return" on its own line returns nil.
+        if (!Check(TokenType.SEMICOLON) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd()
+            && Peek().Line == keyword.Line)
         {
             value = Expression();
         }
@@ -296,6 +557,12 @@ public class Parser
 
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'for'.");
 
+        bool forIn = Check(TokenType.VAR)
+                     && (PeekAt(1).Type == TokenType.LEFT_SQUARE
+                         || PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.IN);
+        if (forIn)
+            return ForInStatement(forToken);
+
         Stmt? initializer;
         if (Match(TokenType.SEMICOLON))
             initializer = null;
@@ -306,13 +573,13 @@ public class Parser
 
         Expr? condition = null;
         if (!Check(TokenType.SEMICOLON))
-            condition = Expression();
+            condition = Nested(Expression);
 
         Consume(TokenType.SEMICOLON, "Expect ';' after loop condition.");
 
         Expr? increment = null;
         if (!Check(TokenType.RIGHT_PAREN))
-            increment = Expression();
+            increment = Nested(Expression);
 
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after for clauses.");
 
@@ -326,10 +593,23 @@ public class Parser
             body) { Span = SpanFrom(forToken) };
     }
 
+    /// <summary>"for (let pattern in collection) body", after the '('.</summary>
+    private Stmt ForInStatement(Token forToken)
+    {
+        Advance(); // let
+        Pattern target = Pattern();
+        Consume(TokenType.IN, "Expect 'in' after the loop variable.");
+        Expr collection = Nested(Expression);
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the collection to loop over.", beforeBody: true);
+        Stmt body = Statement();
+
+        return new ForInStmt(forToken, target, collection, body) { Span = SpanFrom(forToken) };
+    }
+
     private Stmt IfStatement()
     {
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'if'.");
-        Expr condition = Expression();
+        Expr condition = Nested(Expression);
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after if condition.");
 
         Stmt thenBranch = Statement();
@@ -345,7 +625,7 @@ public class Parser
     private Stmt WhileStatement()
     {
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'while'.");
-        Expr condition = Expression();
+        Expr condition = Nested(Expression);
 
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after while condition.");
         Stmt body = Statement();
@@ -358,19 +638,45 @@ public class Parser
     {
         List<Stmt> statements = [];
 
-        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+        // A block inside brackets, such as a lambda passed to a call, has statements of its own.
+        int outer = nesting;
+        nesting = 0;
+        try
         {
-            int start = current;
-            Stmt? stmt = Declaration();
-            if (current == start)
-                Advance();
-            else if (stmt != null)
-                statements.Add(stmt);
+            while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+            {
+                int start = current;
+                Stmt? stmt = Declaration();
+                if (current == start)
+                    Advance();
+                else if (stmt != null)
+                    statements.Add(stmt);
+            }
+        }
+        finally
+        {
+            nesting = outer;
         }
 
         CloseBrace(open, "block");
         return statements;
     }
+
+    private T Nested<T>(Func<T> parse)
+    {
+        nesting++;
+        try
+        {
+            return parse();
+        }
+        finally
+        {
+            nesting--;
+        }
+    }
+
+    /// <summary>True when the next token starts a new line outside any brackets, so it could start a new statement.</summary>
+    private bool OnNewLine() => nesting == 0 && current > 0 && Peek().Line > Previous().Line;
 
     /// <summary>Consumes the '}' closing a block, or reports the '{' that was never closed.</summary>
     private void CloseBrace(Token open, string what)
@@ -399,7 +705,30 @@ public class Parser
 
     private Expr Assignment()
     {
-        Expr expr = Pipe();
+        Expr expr = Conditional();
+
+        if (Match(TokenType.PLUS_EQUAL, TokenType.MINUS_EQUAL, TokenType.STAR_EQUAL, TokenType.SLASH_EQUAL,
+                TokenType.PERCENT_EQUAL))
+        {
+            Token compound = Previous();
+            Expr value = Assignment();
+
+            if (expr is VariableExpr or GetExpr or IndexExpr)
+            {
+                TokenType arithmetic = compound.Type switch
+                {
+                    TokenType.PLUS_EQUAL => TokenType.PLUS,
+                    TokenType.MINUS_EQUAL => TokenType.MINUS,
+                    TokenType.STAR_EQUAL => TokenType.STAR,
+                    TokenType.SLASH_EQUAL => TokenType.SLASH,
+                    _ => TokenType.PERCENT
+                };
+                return new CompoundAssignExpr(expr, compound with { Type = arithmetic }, value);
+            }
+
+            Error(compound, "Invalid assignment target.");
+            return expr;
+        }
 
         if (Match(TokenType.EQUAL))
         {
@@ -416,6 +745,38 @@ public class Parser
                 return new IndexSetExpr(index.Object, index.Bracket, index.Index, value);
 
             Error(equals, "Invalid assignment target.");
+        }
+
+        return expr;
+    }
+
+    /// <summary>"condition ? a : b". Right-associative, so "a ? b : c ? d : e" needs no parentheses.</summary>
+    private Expr Conditional()
+    {
+        Expr expr = Coalesce();
+
+        if (Match(TokenType.QUESTION))
+        {
+            Token question = Previous();
+            Expr thenValue = Expression();
+            Consume(TokenType.COLON, "Expect ':' after the value used when the condition is true.");
+            Expr elseValue = Conditional();
+            return new ConditionalExpr(expr, question, thenValue, elseValue);
+        }
+
+        return expr;
+    }
+
+    /// <summary>"a ?? b" is a unless a is nil, when it is b (which is only evaluated then).</summary>
+    private Expr Coalesce()
+    {
+        Expr expr = Pipe();
+
+        while (Match(TokenType.QUESTION_QUESTION))
+        {
+            Token op = Previous();
+            Expr right = Pipe();
+            expr = new LogicalExpr(expr, op, right);
         }
 
         return expr;
@@ -486,7 +847,8 @@ public class Parser
     {
         Expr expr = operand();
 
-        while (Match(operators))
+        // "-" starting a line is a new statement's negation, not a subtraction.
+        while (!(Check(TokenType.MINUS) && OnNewLine()) && Match(operators))
         {
             Token op = Previous();
             Expr right = operand();
@@ -533,7 +895,7 @@ public class Parser
     {
         Expr expr = Call();
 
-        if (Match(TokenType.PLUS_PLUS, TokenType.MINUS_MINUS))
+        if (!OnNewLine() && Match(TokenType.PLUS_PLUS, TokenType.MINUS_MINUS))
         {
             Token op = Previous();
             CheckIncrementTarget(op, expr);
@@ -555,6 +917,13 @@ public class Parser
 
         while (true)
         {
+            // "(" or "[" starting a line starts a new statement rather than calling or indexing.
+            if (Check(TokenType.LEFT_PAREN) || Check(TokenType.LEFT_SQUARE))
+            {
+                if (OnNewLine())
+                    break;
+            }
+
             if (Match(TokenType.LEFT_PAREN))
             {
                 expr = FinishCall(expr);
@@ -573,7 +942,7 @@ public class Parser
             else if (Match(TokenType.LEFT_SQUARE))
             {
                 Token bracket = Previous();
-                Expr index = Expression();
+                Expr index = Nested(Expression);
                 ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after index.");
                 expr = new IndexExpr(expr, bracket, index);
             }
@@ -594,7 +963,7 @@ public class Parser
                 if (arguments.Count >= MaxParameters)
                     Error(Peek(), $"Can't have more than {MaxParameters} arguments.");
 
-                arguments.Add(Expression());
+                arguments.Add(Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -610,6 +979,9 @@ public class Parser
 
         if (Match(TokenType.NUMBER, TokenType.STRING))
             return new LiteralExpr(Previous().Literal!);
+
+        if (Match(TokenType.INTERPOLATION))
+            return Interpolation();
 
         if (Match(TokenType.SUPER))
         {
@@ -628,7 +1000,7 @@ public class Parser
 
         if (Match(TokenType.LEFT_PAREN))
         {
-            Expr expr = Expression();
+            Expr expr = Nested(Expression);
             ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after expression.");
             return new GroupingExpr(expr);
         }
@@ -648,14 +1020,63 @@ public class Parser
         throw error;
     }
 
+    /// <summary>
+    /// "text ${a} more ${b} end", after its first piece: the pieces and the values between
+    /// them joined with '+'. The first piece is a string (even when empty), and '+' with a
+    /// string on the left converts the right side to its printed form.
+    /// </summary>
+    private Expr Interpolation()
+    {
+        Token piece = Previous();
+        Expr result = new LiteralExpr(piece.Literal!);
+        while (true)
+        {
+            // The next piece of this string starts with the '}' that closes the "${".
+            bool empty = Peek().Type is TokenType.INTERPOLATION or TokenType.STRING && Peek().Lexeme.StartsWith('}');
+            Expr value = empty ? EmptyInterpolation() : Nested(Expression);
+            result = new BinaryExpr(result, Plus(piece), value);
+
+            if (Match(TokenType.INTERPOLATION))
+            {
+                piece = Previous();
+            }
+            else if (Match(TokenType.STRING))
+            {
+                piece = Previous();
+                if (piece.Literal!.GetString().Length > 0)
+                    result = new BinaryExpr(result, Plus(piece), new LiteralExpr(piece.Literal!));
+                return result;
+            }
+            else
+            {
+                // The scanner reports a "${" that is never closed.
+                if (!IsAtEnd())
+                    Error(Peek(), "Expect '}' to end the string's ${...}.");
+                return result;
+            }
+
+            if (piece.Literal!.GetString().Length > 0)
+                result = new BinaryExpr(result, Plus(piece), new LiteralExpr(piece.Literal!));
+        }
+    }
+
+    private ErrorExpr EmptyInterpolation()
+    {
+        Error(Peek(), "Expect an expression inside ${...}.");
+        return new ErrorExpr(Peek());
+    }
+
+    private static Token Plus(Token at) => new(TokenType.PLUS, "+", null, at.Line, at.Column);
+
     private bool CanFollowExpression() =>
         Peek().Type is TokenType.SEMICOLON or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE
-            or TokenType.RIGHT_BRACE or TokenType.COMMA or TokenType.EOF
+            or TokenType.RIGHT_BRACE or TokenType.COMMA or TokenType.COLON or TokenType.EOF
         || current > 0 && Peek().Line > Previous().Line && StartsStatement(Peek().Type);
 
     private static bool StartsStatement(TokenType type) => type is TokenType.CLASS or TokenType.FUN
         or TokenType.VAR or TokenType.FOR or TokenType.IF or TokenType.WHILE or TokenType.PRINT
-        or TokenType.RETURN or TokenType.BREAK or TokenType.CONTINUE;
+        or TokenType.RETURN or TokenType.BREAK or TokenType.CONTINUE or TokenType.THROW or TokenType.TRY
+        or TokenType.MATCH or TokenType.IMPORT;
 
     private Expr List()
     {
@@ -665,7 +1086,7 @@ public class Parser
         {
             do
             {
-                items.Add(Expression());
+                items.Add(Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -686,15 +1107,24 @@ public class Parser
         if (!Check(TokenType.LEFT_PAREN))
             return false;
 
+        // Names separated by commas, each perhaps with "= default" (whose brackets must balance).
         int i = current + 1;
-        if (tokens[i].Type == TokenType.IDENTIFIER)
+        int depth = 0;
+        while (tokens[i].Type != TokenType.EOF)
         {
+            TokenType type = tokens[i].Type;
+            if (depth == 0 && type == TokenType.RIGHT_PAREN)
+                return tokens[i + 1].Type == TokenType.ARROW;
+            if (depth == 0 && type is TokenType.SEMICOLON or TokenType.LEFT_BRACE or TokenType.RIGHT_BRACE)
+                return false;
+            if (type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE)
+                depth++;
+            else if (type is TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE)
+                depth--;
             i++;
-            while (tokens[i].Type == TokenType.COMMA && tokens[i + 1].Type == TokenType.IDENTIFIER)
-                i += 2;
         }
 
-        return tokens[i].Type == TokenType.RIGHT_PAREN && tokens[i + 1].Type == TokenType.ARROW;
+        return false;
     }
 
     /// <summary>
@@ -705,8 +1135,9 @@ public class Parser
     {
         Token start = Peek();
         List<Token> parameters;
+        List<ParameterDefault?>? defaults = null;
         if (Match(TokenType.LEFT_PAREN))
-            parameters = Parameters();
+            (parameters, defaults) = Parameters();
         else
             parameters = [Advance()];
 
@@ -719,11 +1150,12 @@ public class Parser
         }
         else
         {
+            Token valueStart = Peek();
             Expr value = Expression();
-            body = [new ReturnStmt(arrow, value)];
+            body = [new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }];
         }
 
-        return new LambdaExpression(start, parameters, body) { Span = SpanFrom(start) };
+        return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start) };
     }
 
     private Token PeekAt(int distance) => tokens[Math.Min(current + distance, tokens.Count - 1)];
@@ -732,11 +1164,11 @@ public class Parser
     {
         Token keyword = Previous();
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'lambda'.");
-        List<Token> parameters = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults) = Parameters();
         Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before lambda body.");
         List<Stmt> body = Block(open);
 
-        return new LambdaExpression(keyword, parameters, body) { Span = SpanFrom(keyword) };
+        return new LambdaExpression(keyword, parameters, body, defaults) { Span = SpanFrom(keyword) };
     }
 
     /// <summary>The span from a start token to the last token consumed.</summary>
@@ -756,6 +1188,10 @@ public class Parser
             if (current > 0 && Previous().Type == TokenType.SEMICOLON)
                 return;
 
+            // A line break ends a statement too ('nesting' is back to the statement's own by now).
+            if (OnNewLine())
+                return;
+
             switch (Peek().Type)
             {
                 case TokenType.CLASS:
@@ -768,6 +1204,10 @@ public class Parser
                 case TokenType.RETURN:
                 case TokenType.BREAK:
                 case TokenType.CONTINUE:
+                case TokenType.THROW:
+                case TokenType.TRY:
+                case TokenType.MATCH:
+                case TokenType.IMPORT:
                 case TokenType.RIGHT_BRACE:
                     return;
             }
@@ -788,8 +1228,9 @@ public class Parser
         while (!IsAtEnd() && !Check(TokenType.RIGHT_BRACE))
         {
             bool methodStart = Check(TokenType.IDENTIFIER) && IsFirstOnLine(current)
-                               && tokens[current + 1].Type == TokenType.LEFT_PAREN;
-            if (methodStart || Peek().Type is TokenType.FUN or TokenType.CLASS or TokenType.VAR)
+                               && tokens[current + 1].Type is TokenType.LEFT_PAREN or TokenType.LEFT_BRACE;
+            bool staticStart = Check(TokenType.STATIC) && IsFirstOnLine(current);
+            if (methodStart || staticStart || Peek().Type is TokenType.FUN or TokenType.CLASS or TokenType.VAR)
                 return;
 
             Advance();
@@ -797,9 +1238,8 @@ public class Parser
     }
 
     /// <summary>
-    /// Consumes a ';'. When it's missing at the end of a line (or before a '}' or the end of
-    /// the file), reports it after the line's last token and carries on as if it were there,
-    /// so the statement is kept. Otherwise the code is too confused to keep, so this throws.
+    /// Ends a statement: at a ';', or with nothing at the end of a line, before a '}' or at
+    /// the end of the file. Anything else on the same line is a mistake, so this throws.
     /// </summary>
     private void ConsumeSemicolon(string message)
     {
@@ -807,19 +1247,8 @@ public class Parser
             return;
 
         Token next = Peek();
-        if (next.Type == TokenType.EOF)
-        {
-            Error(next, message);
+        if (next.Type is TokenType.EOF or TokenType.RIGHT_BRACE || current > 0 && next.Line > Previous().Line)
             return;
-        }
-
-        if (next.Type == TokenType.RIGHT_BRACE || next.Line > Previous().Line)
-        {
-            // Already reported here, e.g. "let a =" followed by a new statement.
-            if (!ReferenceEquals(lastErrorToken, next))
-                ErrorAfter(Previous(), message);
-            return;
-        }
 
         throw Error(next, message);
     }
@@ -854,11 +1283,6 @@ public class Parser
             DiagnosticKind.Syntax, token.Line, token.Column, token.Lexeme.Length, message, where));
         return new ParseError(token, message);
     }
-
-    /// <summary>Reports something missing after a token, such as the ';' at the end of its line.</summary>
-    private void ErrorAfter(Token token, string message) =>
-        Report(token, new Diagnostic(
-            DiagnosticKind.Syntax, token.Line, token.Column, token.Lexeme.Length, message, $" after '{token.Lexeme}'"));
 
     private void Report(Token token, Diagnostic diagnostic)
     {

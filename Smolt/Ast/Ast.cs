@@ -8,6 +8,12 @@ namespace Smolt.Ast;
 
 public abstract class Stmt
 {
+    /// <summary>Where the statement starts, for the debugger; 0 when the parser didn't set it.</summary>
+    public int Line { get; internal set; }
+
+    /// <summary>The imported file the statement is in; null for the script being run.</summary>
+    public string? File { get; internal set; }
+
     public abstract R Accept<R>(IStmtVisitor<R> visitor);
 }
 
@@ -20,6 +26,9 @@ public abstract class Expr
 public interface IScopeNode
 {
     int SlotCount { get; set; }
+
+    /// <summary>The name in each slot, so the debugger can show local variables.</summary>
+    string[] SlotNames { get; set; }
 
     /// <summary>The source text the scope covers, for tooling.</summary>
     SourceSpan Span { get; }
@@ -67,13 +76,28 @@ public class ExpressionStmt(Expr expr) : Stmt
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitExpression(this);
 }
 
-public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body) : Declaration, IScopeNode
+/// <summary>A parameter's default value, and how it was written (for signatures in the editor).</summary>
+public sealed record ParameterDefault(Expr Value, string Text);
+
+public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
+    : Declaration, IScopeNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Name { get; } = name;
     public List<Token> Parameters { get; } = parameters;
+
+    /// <summary>One entry per parameter: its default value, or null if it must be passed.</summary>
+    public List<ParameterDefault?> Defaults { get; } = defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
+
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
+
+    /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
+    public bool IsStatic { get; init; }
+
+    /// <summary>For methods: a getter, 'name { ... }', which runs when the property is read.</summary>
+    public bool IsGetter { get; init; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFunction(this);
 }
@@ -98,6 +122,7 @@ public class ForStatement(Token keyword, Stmt? initializer, Expr? condition, Stm
     public Stmt? Increment { get; } = increment;
     public Stmt Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFor(this);
 }
@@ -115,6 +140,7 @@ public class BlockStmt(List<Stmt> statements) : Stmt, IScopeNode
     public SourceSpan Span { get; internal set; }
     public List<Stmt> Statements { get; } = statements;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitBlock(this);
 }
@@ -235,13 +261,19 @@ public class VariableExpr(Token name) : VariableReference
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitVariable(this);
 }
 
-public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> body) : Expr, IScopeNode
+public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
+    : Expr, IScopeNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
     public List<Token> Parameters { get; } = parameters;
+
+    /// <summary>One entry per parameter: its default value, or null if it must be passed.</summary>
+    public List<ParameterDefault?> Defaults { get; } = defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
+
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
 }
@@ -317,4 +349,168 @@ public class ErrorExpr(Token token) : Expr
     public Token Token { get; } = token;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitError(this);
+}
+
+/// <summary>
+/// "target op= value" for a variable, a field or a list or map item. The target's parts
+/// (the object, the index) are evaluated once. Operator is the arithmetic operator,
+/// e.g. PLUS for "+=", with the "+=" token's text and position.
+/// </summary>
+public class CompoundAssignExpr(Expr target, Token op, Expr value) : Expr
+{
+    /// <summary>A <see cref="VariableExpr"/>, <see cref="GetExpr"/> or <see cref="IndexExpr"/>.</summary>
+    public Expr Target { get; } = target;
+    public Token Operator { get; } = op;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCompoundAssign(this);
+}
+
+/// <summary>condition ? thenValue : elseValue</summary>
+public class ConditionalExpr(Expr condition, Token question, Expr thenValue, Expr elseValue) : Expr
+{
+    public Expr Condition { get; } = condition;
+    public Token Question { get; } = question;
+    public Expr ThenValue { get; } = thenValue;
+    public Expr ElseValue { get; } = elseValue;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitConditional(this);
+}
+
+/// <summary>
+/// "for (let pattern in collection) body". Each pass gets a fresh environment holding the
+/// pattern's names, so closures made in the body keep that pass's values.
+/// </summary>
+public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body) : Stmt, IScopeNode
+{
+    public SourceSpan Span { get; internal set; }
+    public Token Keyword { get; } = keyword;
+    public Pattern Target { get; } = target;
+    public Expr Collection { get; } = collection;
+    public Stmt Body { get; } = body;
+    public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitForIn(this);
+}
+
+/// <summary>"let [a, b] = value;": unpacks a list into new variables.</summary>
+public class LetPatternStmt(Token keyword, ListPattern pattern, Expr initializer) : Stmt
+{
+    public Token Keyword { get; } = keyword;
+    public ListPattern Pattern { get; } = pattern;
+    public Expr Initializer { get; } = initializer;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
+}
+
+/// <summary>'import "path" as name;': runs another file once and names its globals as a module.</summary>
+public class ImportStmt(Token keyword, Token path, Token alias) : Declaration
+{
+    public Token Keyword { get; } = keyword;
+
+    /// <summary>The quoted file name; its literal is the path as written.</summary>
+    public Token Path { get; } = path;
+
+    public Token Alias { get; } = alias;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitImport(this);
+}
+
+public class ThrowStmt(Token keyword, Expr value) : Stmt
+{
+    public Token Keyword { get; } = keyword;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitThrow(this);
+}
+
+/// <summary>
+/// "try { ... } catch (name) { ... }"; the name is optional. When there is one, it lives in a
+/// one-slot scope around the catch block.
+/// </summary>
+public class TryStmt(Token keyword, BlockStmt body, Token catchKeyword, Token? catchName, BlockStmt catchBody) : Stmt
+{
+    public Token Keyword { get; } = keyword;
+    public BlockStmt Body { get; } = body;
+    public Token CatchKeyword { get; } = catchKeyword;
+    public Token? CatchName { get; } = catchName;
+    public BlockStmt CatchBody { get; } = catchBody;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitTry(this);
+}
+
+/// <summary>"match (value) { pattern => statement ... }": runs the first arm whose pattern matches.</summary>
+public class MatchStmt(Token keyword, Expr subject, List<MatchArm> arms) : Stmt
+{
+    public SourceSpan Span { get; internal set; }
+    public Token Keyword { get; } = keyword;
+    public Expr Subject { get; } = subject;
+    public List<MatchArm> Arms { get; } = arms;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitMatch(this);
+}
+
+/// <summary>One arm of a match: its own scope holds the names its pattern binds.</summary>
+public class MatchArm(Pattern pattern, Expr? guard, Stmt body) : IScopeNode
+{
+    public SourceSpan Span { get; internal set; }
+    public Pattern Pattern { get; } = pattern;
+
+    /// <summary>The "if" condition after the pattern, if any.</summary>
+    public Expr? Guard { get; } = guard;
+
+    public Stmt Body { get; } = body;
+    public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
+}
+
+/// <summary>
+/// A shape a value can be tested against, in match arms, for-in loops and "let [a, b] = ...".
+/// Patterns aren't visited: the resolver and interpreter switch on their type.
+/// </summary>
+public abstract class Pattern
+{
+    /// <summary>The pattern's first token, for error locations.</summary>
+    public abstract Token Token { get; }
+}
+
+/// <summary>A number, string, true, false or nil: matches an equal value.</summary>
+public sealed class LiteralPattern(Token token, SmoltObject value) : Pattern
+{
+    public override Token Token { get; } = token;
+    public SmoltObject Value { get; } = value;
+}
+
+/// <summary>"_": matches anything and binds nothing.</summary>
+public sealed class WildcardPattern(Token token) : Pattern
+{
+    public override Token Token { get; } = token;
+}
+
+/// <summary>A name: matches anything and binds it to the name.</summary>
+public sealed class BindingPattern(Token name) : Pattern
+{
+    public override Token Token => Name;
+    public Token Name { get; } = name;
+
+    /// <summary>The local slot the name is stored in, or -1 for a global.</summary>
+    public int Slot { get; internal set; } = -1;
+}
+
+/// <summary>"[p, q]": matches a list with exactly that many items, each matching its pattern.</summary>
+public sealed class ListPattern(Token bracket, List<Pattern> items) : Pattern
+{
+    public override Token Token { get; } = bracket;
+    public List<Pattern> Items { get; } = items;
+}
+
+/// <summary>"Circle c": matches an instance of the class (or a subclass), then the inner pattern.</summary>
+public sealed class ClassPattern(VariableExpr type, Pattern inner) : Pattern
+{
+    public override Token Token => Type.Name;
+    public VariableExpr Type { get; } = type;
+
+    /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
+    public Pattern Inner { get; } = inner;
 }
