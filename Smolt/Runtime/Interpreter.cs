@@ -696,6 +696,22 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 }
 
                 return true;
+            case MapPattern map:
+                Func<string, SmoltObject>? read = value.AsMap() is { } entries
+                    ? key => entries.Get(new SmoltObject(key))
+                    : value.AsSmoltInstance() is { } fields
+                        ? key => fields.Fields.FirstOrDefault(f => f.Key == key).Value ?? SmoltObject.Nil
+                        : null;
+                if (read == null)
+                    return false;
+
+                foreach (MapPatternEntry entry in map.Entries)
+                {
+                    if (!Matches(entry.Value, read(entry.KeyText)))
+                        return false;
+                }
+
+                return true;
             case ClassPattern @class:
                 SmoltClass type = Evaluate(@class.Type).AsClass()
                     ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
@@ -711,6 +727,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         if (Matches(pattern, value))
             return;
+
+        if (pattern is MapPattern { Entries: var entries })
+            throw new RuntimeError(pattern.Token, value.IsMap || value.IsInstance
+                ? $"The values of {string.Join(", ", entries.Select(e => e.KeyText))} don't fit their patterns."
+                : $"Expected a map or an instance to unpack but got {value.TypeName}.");
 
         if (pattern is ListPattern list)
         {
