@@ -10,15 +10,27 @@
   <Color name="SelfBase" foreground="#7FD1C0" fontStyle="italic" />
   <Color name="FunctionName" foreground="#E6EDF5" fontWeight="bold" />
   <Color name="Builtin" foreground="#7FD1C0" />
+  <Color name="Interpolation" foreground="#7FD1C0" />
+  <!-- The editor's plain text colour, so code inside ${...} doesn't take the string colour. -->
+  <Color name="Code" foreground="#D9E1EB" />
 
   <RuleSet ignoreCase="false">
+    <Import ruleSet="Code" />
+  </RuleSet>
+
+  <RuleSet name="Code" ignoreCase="false">
     <Span color="Comment" begin="//" />
     <Span color="String" multiline="true">
       <Begin>"</Begin>
       <End>"</End>
       <RuleSet>
-        <!-- \" and \\ don't end the string. -->
+        <!-- \", \\ and \$ don't end the string or start an interpolation. -->
         <Span begin="\\" end="." />
+        <!-- ${...} holds code, highlighted as code. -->
+        <Span color="Code" ruleSet="Code" multiline="true">
+          <Begin color="Interpolation">\$\{</Begin>
+          <End color="Interpolation">\}</End>
+        </Span>
       </RuleSet>
     </Span>
 
@@ -34,10 +46,15 @@
       <Word>else</Word>
       <Word>for</Word>
       <Word>while</Word>
+      <Word>in</Word>
       <Word>return</Word>
       <Word>break</Word>
       <Word>continue</Word>
       <Word>print</Word>
+      <Word>try</Word>
+      <Word>catch</Word>
+      <Word>throw</Word>
+      <Word>match</Word>
       <Word>and</Word>
       <Word>or</Word>
     </Keywords>
@@ -64,6 +81,7 @@
       <Word>Map</Word>
       <Word>Random</Word>
       <Word>File</Word>
+      <Word>range</Word>
     </Keywords>
 
     <!-- Name after 'fun' or 'class' -->

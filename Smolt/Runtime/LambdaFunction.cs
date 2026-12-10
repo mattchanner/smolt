@@ -6,10 +6,14 @@ internal class LambdaFunction(LambdaExpression expression, Environment? closure)
 {
     public int Arity => expression.Parameters.Count;
 
+    public int MinArity => expression.Defaults.TakeWhile(d => d == null).Count();
+
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         Environment env = new(closure, expression.SlotCount);
         Array.Copy(arguments, env.Values, arguments.Length);
+        if (arguments.Length < expression.Parameters.Count)
+            interpreter.ApplyDefaults(expression.Defaults, arguments.Length, env);
 
         return interpreter.ExecuteFunctionBody(expression.Body, env);
     }

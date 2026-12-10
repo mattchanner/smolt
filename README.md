@@ -57,7 +57,7 @@ The command-line runner exits with `65` for a syntax or scope error, `70` for a 
 | Type | Examples | Notes |
 |---|---|---|
 | number | `42`, `3.75` | All numbers are 64-bit floating point. |
-| string | `"text"`, `"say \"hi\"\n"` | Escapes: `\n \t \r \" \\`. Strings can't be changed. |
+| string | `"text"`, `"total: ${n}"` | Escapes: `\n \t \r \" \\ \$`. Strings can't be changed. |
 | boolean | `true`, `false` | |
 | nil | `nil` | The absence of a value. |
 | list | `[1, "two", nil]` | Ordered, indexed from 0. |
@@ -80,11 +80,16 @@ The command-line runner exits with `65` for a syntax or scope error, `70` for a 
 let count = 0;           // 'let' declares; a variable without a value starts as nil
 count = count + 1;
 count++;                 // ++ and -- work on variables and on list and map items
+count += 10;             // also -=, *=, /= and %=
+
+let [x, y] = [3, 4];     // unpacks a list into variables
 
 {
   let count = "inner";   // a block makes a new scope
 }
 ```
+
+Unpacking needs a list of exactly that many items.
 
 Scope is lexical, and the resolver checks it before anything runs. Using a local variable in its own initializer, or declaring the same name twice in one scope, is an error found before the script starts.
 
@@ -94,7 +99,9 @@ From loosest to tightest:
 
 | Operators | |
 |---|---|
-| `=` | assignment (right to left) |
+| `=` `+=` `-=` `*=` `/=` `%=` | assignment (right to left) |
+| `? :` | `cond ? a : b`, right to left |
+| `??` | `a ?? b` is `b` only when `a` is `nil` |
 | `\|>` | pipeline (left to right) |
 | `or`, `and` | logical, stopping early |
 | `==` `!=` | equality |
@@ -108,6 +115,8 @@ From loosest to tightest:
 
 `^` binds tighter than a minus sign in front of it, so `-2 ^ 2` is `-4`, as in maths.
 
+`??` differs from `or` in treating `false`, `0` and `""` as values: `settings["volume"] ?? 5` keeps a volume of `0`. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once.
+
 ### Control flow
 
 ```js
@@ -120,7 +129,21 @@ for (let i = 0; i < 10; i++) {
   if (i > 7) break;
   print i;
 }
+
+for (let name in ["ada", "grace"]) print name;   // lists, sets, strings, and a map's keys
+for (let i in range(3)) print i;                 // 0, 1, 2; also range(start, end, step)
+for (let [key, value] in ages.entries()) print key + ": " + value;
+
+match (shape) {
+  0 => print "zero";
+  [a, b] => print "a pair";                      // a list of exactly two items
+  Circle c if c.radius > 10 => print "a big circle";
+  Circle c => print "a circle";                  // an instance of Circle or a subclass
+  _ => print "something else";
+}
 ```
+
+A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. `match` runs the first arm that fits and nothing if none do. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name`, and patterns nest: `[Circle c, _]`.
 
 ### Functions and lambdas
 
@@ -137,6 +160,14 @@ let positive = (n) => {                // a block body uses 'return'
   if (n < 0) return 0;
   return n;
 };
+```
+
+Parameters can have defaults, which are worked out at each call and can use the parameters before them:
+
+```js
+fun greet(name, greeting = "Hello") { print "${greeting}, ${name}!"; }
+greet("Ada");                          // Hello, Ada!
+let area = (w, h = w) => w * h;        // area(3) is 9
 ```
 
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x; }` form from the original dialect still works.
@@ -209,6 +240,8 @@ Sets and maps keep the order things were added, so printing them is predictable.
 
 Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace` and `repeat`. `s[i]` gives a one-character string. All of them return new strings, because strings never change.
 
+`${...}` puts the value of any expression into a string, in its printed form: `"${name} has ${items.count()} items"`. Write `\$` for a dollar sign that doesn't start one.
+
 ### Built-ins
 
 | | |
@@ -219,11 +252,28 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `Math` | Everything in .NET's `System.Math`, in camelCase: `Math.sqrt(2)`, `Math.round(x, 2)`, `Math.PI`. |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
 | `File` | `read`, `lines`, `write`, `append` and `exists`. Relative paths start from the script's folder. |
+| `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
 
 ### Errors
 
 Mistakes are reported with a line number, and the parser keeps going after one, so a single run lists every syntax error in the script. Runtime errors such as calling a function with the wrong number of arguments, adding a number to `nil` or indexing past the end of a list stop the script with a message saying what went wrong and where.
+
+`throw` raises an error with any value, and `try ... catch` handles it. Runtime errors are caught too, with their message as the value:
+
+```js
+fun parse(text) {
+  let n = num(text);
+  if (n == nil) throw "not a number: " + text;
+  return n;
+}
+
+try {
+  print parse("12") + parse("abc");
+} catch (problem) {
+  print problem;                       // not a number: abc
+}
+```
 
 Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works.
 
@@ -233,7 +283,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **One way to do common things, with built-in methods rather than global functions.** Values carry their own methods (`list.map`, `s.upper()`), and the editor can offer them after a `.`. The pipeline operator covers chains of standalone functions.
 - **Values don't change behind your back.** Numbers, strings, booleans and `nil` are immutable. Lists, sets, maps and instances are shared by reference, and methods say clearly whether they change the receiver (`sort`, `reverse`, `add`) or return something new (`map`, `filter`, `union`).
 - **Forgiving where it's harmless, strict where it isn't.** A missing map key reads as `nil` and `+` turns values into text for you. An out-of-range list index, the wrong number of arguments or a type mismatch is an error straight away.
-- **No exceptions for control flow.** `break`, `continue` and `return` are passed back as ordinary values through the interpreter. Only real errors throw, which keeps loops and calls fast.
+- **No exceptions for control flow.** `break`, `continue` and `return` are passed back as ordinary values through the interpreter. Only errors, including the script's own `throw`, use .NET exceptions, which keeps loops and calls fast.
 - **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
 - **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `;` or `)` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
 

@@ -78,6 +78,13 @@ public sealed partial class LanguageService
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
         GroupingExpr grouping => TypeOf(grouping.Expression),
         AssignmentExpr assignment => TypeOf(assignment.Value),
+        CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
+            ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
+            : new InferredType(TypeKind.Number),
+        ConditionalExpr conditional => Agreed(TypeOf(conditional.ThenValue), TypeOf(conditional.ElseValue)),
+        LogicalExpr { Operator.Type: TokenType.QUESTION_QUESTION } coalesce => TypeOf(coalesce.Left) is { Kind: not TypeKind.Unknown } left
+            ? left
+            : TypeOf(coalesce.Right),
         LambdaExpression lambda => new InferredType(TypeKind.Lambda, Lambda: lambda),
         VariableExpr variable => TypeOfName(variable.Name),
         ThisExpr self => EnclosingClass(self.Keyword) is { } owner
@@ -92,6 +99,9 @@ public sealed partial class LanguageService
             : InferredType.Unknown,
         _ => InferredType.Unknown
     };
+
+    /// <summary>The type two branches share, or unknown when they differ.</summary>
+    private static InferredType Agreed(InferredType a, InferredType b) => a.Kind == b.Kind ? a : InferredType.Unknown;
 
     private InferredType TypeOfName(Token name)
     {

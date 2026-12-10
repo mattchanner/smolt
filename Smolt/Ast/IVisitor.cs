@@ -19,6 +19,8 @@ public interface IExprVisitor<R>
     R VisitSuper(SuperExpr superExpr);
     R VisitList(ListExpr listExpr);
     R VisitError(ErrorExpr error);
+    R VisitCompoundAssign(CompoundAssignExpr compound);
+    R VisitConditional(ConditionalExpr conditional);
 }
 
 public interface IStmtVisitor<R>
@@ -35,4 +37,9 @@ public interface IStmtVisitor<R>
     R VisitExpression(ExpressionStmt expression);
     R VisitClass(ClassStmt @class);
     R VisitFor(ForStatement forStatement);
+    R VisitForIn(ForInStmt forIn);
+    R VisitLetPattern(LetPatternStmt letPattern);
+    R VisitThrow(ThrowStmt throwStmt);
+    R VisitTry(TryStmt tryStmt);
+    R VisitMatch(MatchStmt match);
 }

@@ -187,6 +187,22 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
+    /// <summary>Fills in the parameters a call left out with their default values.</summary>
+    public void ApplyDefaults(List<ParameterDefault?> defaults, int given, Environment env)
+    {
+        Environment? previous = environment;
+        environment = env;
+        try
+        {
+            for (int i = given; i < defaults.Count; i++)
+                env.Values[i] = Evaluate(defaults[i]!.Value);
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
     /// <summary>Runs a function body in its environment and returns the function's result.</summary>
     public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env)
     {
@@ -256,6 +272,154 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
+    public Completion VisitForIn(ForInStmt forIn)
+    {
+        SmoltObject collection = Evaluate(forIn.Collection);
+
+        // A snapshot, so changing the collection inside the loop doesn't upset it.
+        List<SmoltObject> items = collection.SmoltType switch
+        {
+            SmoltType.List => collection.GetList().Items.ToList(),
+            SmoltType.Set => collection.GetSet().Items.ToList(),
+            SmoltType.Map => collection.GetMap().Keys.ToList(),
+            SmoltType.Str => collection.GetString().Select(c => new SmoltObject(c.ToString())).ToList(),
+            _ => throw new RuntimeError(forIn.Keyword,
+                $"Can only loop over a list, set, map or string, not {collection.TypeName}.")
+        };
+
+        Environment? previous = environment;
+        try
+        {
+            foreach (SmoltObject item in items)
+            {
+                CheckCancelled();
+
+                // A fresh environment each pass, so closures keep that pass's values.
+                environment = new Environment(previous, forIn.SlotCount);
+                Unpack(forIn.Target, item);
+
+                Completion completion = Execute(forIn.Body);
+                if (completion == Completion.Break)
+                    return Completion.Normal;
+                if (completion == Completion.Return)
+                    return completion;
+            }
+
+            return Completion.Normal;
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
+    public Completion VisitLetPattern(LetPatternStmt letPattern)
+    {
+        Unpack(letPattern.Pattern, Evaluate(letPattern.Initializer));
+        return Completion.Normal;
+    }
+
+    public Completion VisitThrow(ThrowStmt throwStmt) =>
+        throw new ThrownError(throwStmt.Keyword, Evaluate(throwStmt.Value));
+
+    public Completion VisitTry(TryStmt tryStmt)
+    {
+        try
+        {
+            return Execute(tryStmt.Body);
+        }
+        catch (RuntimeError error) when (!cancellation.IsCancellationRequested)
+        {
+            // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
+            SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
+            if (tryStmt.CatchName == null)
+                return Execute(tryStmt.CatchBody);
+
+            Environment? previous = environment;
+            environment = new Environment(environment, 1);
+            environment.Values[0] = value;
+            try
+            {
+                return Execute(tryStmt.CatchBody);
+            }
+            finally
+            {
+                environment = previous;
+            }
+        }
+    }
+
+    public Completion VisitMatch(MatchStmt match)
+    {
+        SmoltObject value = Evaluate(match.Subject);
+
+        Environment? previous = environment;
+        try
+        {
+            foreach (MatchArm arm in match.Arms)
+            {
+                environment = new Environment(previous, arm.SlotCount);
+                if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
+                    return Execute(arm.Body);
+            }
+
+            return Completion.Normal;
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
+    /// <summary>Tests a value against a pattern, storing what it binds as it goes.</summary>
+    private bool Matches(Pattern pattern, SmoltObject value)
+    {
+        switch (pattern)
+        {
+            case WildcardPattern:
+                return true;
+            case LiteralPattern literal:
+                return literal.Value == value;
+            case BindingPattern binding:
+                DefineVariable(binding.Slot, binding.Name, value);
+                return true;
+            case ListPattern list:
+                if (value.AsList() is not { } items || items.Items.Count != list.Items.Count)
+                    return false;
+                for (int i = 0; i < list.Items.Count; i++)
+                {
+                    if (!Matches(list.Items[i], items.Items[i]))
+                        return false;
+                }
+
+                return true;
+            case ClassPattern @class:
+                SmoltClass type = Evaluate(@class.Type).AsClass()
+                    ?? throw new RuntimeError(@class.Type.Name, $"'{@class.Type.Name.Lexeme}' is not a class.");
+                return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type)
+                    && Matches(@class.Inner, value);
+            default:
+                throw new RuntimeError(pattern.Token, "Unknown pattern.");
+        }
+    }
+
+    /// <summary>Binds a pattern in a for-in loop or "let [a, b] = ...", where it must match.</summary>
+    private void Unpack(Pattern pattern, SmoltObject value)
+    {
+        if (Matches(pattern, value))
+            return;
+
+        if (pattern is ListPattern list)
+        {
+            string expected = list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items";
+            throw new RuntimeError(list.Token, value.AsList() is { } items
+                ? $"Expected a list of {expected} to unpack but got {items.Items.Count}."
+                : $"Expected a list of {expected} to unpack but got {value.TypeName}.");
+        }
+
+        throw new RuntimeError(pattern.Token, $"{value.Repr()} doesn't match the pattern.");
+    }
+
     public Completion VisitReturn(ReturnStmt returnStatement)
     {
         returnValue = returnStatement.Value == null ? SmoltObject.Nil : Evaluate(returnStatement.Value);
@@ -303,11 +467,52 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         reference.GlobalCell ??= globals.Find(name.Lexeme)
             ?? throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
 
-    public SmoltObject VisitBinary(BinaryExpr binary)
+    public SmoltObject VisitBinary(BinaryExpr binary) =>
+        Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
+
+    public SmoltObject VisitCompoundAssign(CompoundAssignExpr compound)
     {
-        SmoltObject left = Evaluate(binary.Left);
-        SmoltObject right = Evaluate(binary.Right);
-        TokenType op = binary.Operator.Type;
+        Token op = compound.Operator;
+        switch (compound.Target)
+        {
+            case VariableExpr variable:
+            {
+                SmoltObject current = Read(variable, variable.Name);
+                SmoltObject updated = Apply(op, current, Evaluate(compound.Value));
+                Write(variable, variable.Name, updated);
+                return updated;
+            }
+            case GetExpr get:
+            {
+                SmoltInstance instance = Evaluate(get.Object).AsSmoltInstance()
+                    ?? throw new RuntimeError(get.Name, "Only instances have fields.");
+                SmoltObject updated = Apply(op, instance.Get(get.Name), Evaluate(compound.Value));
+                instance.Set(get.Name, updated);
+                return updated;
+            }
+            case IndexExpr item:
+            {
+                SmoltObject target = Evaluate(item.Object);
+                SmoltObject index = Evaluate(item.Index);
+                SmoltObject current = ReadItem(target, index, item.Bracket);
+                SmoltObject updated = Apply(op, current, Evaluate(compound.Value));
+                WriteItem(target, index, updated, item.Bracket);
+                return updated;
+            }
+            default:
+                throw new RuntimeError(op, "Invalid assignment target.");
+        }
+    }
+
+    public SmoltObject VisitConditional(ConditionalExpr conditional) =>
+        Evaluate(conditional.Condition).IsTruthy()
+            ? Evaluate(conditional.ThenValue)
+            : Evaluate(conditional.ElseValue);
+
+    /// <summary>Applies an arithmetic or comparison operator; errors are reported at the operator.</summary>
+    private static SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
+    {
+        TokenType op = @operator.Type;
 
         // Fast path: arithmetic and comparison on two numbers.
         if (left.IsNumber && right.IsNumber)
@@ -343,19 +548,25 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.LESS_EQUAL => SmoltObject.FromBool(left <= right),
                 TokenType.EQUAL_EQUAL => SmoltObject.FromBool(left == right),
                 TokenType.BANG_EQUAL => SmoltObject.FromBool(left != right),
-                _ => throw new RuntimeError($"Unknown binary operator '{binary.Operator.Lexeme}'.")
+                _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
             };
         }
         catch (RuntimeError error) when (error.Token == null)
         {
-            throw error.WithToken(binary.Operator);
+            throw error.WithToken(@operator);
         }
     }
 
     public SmoltObject VisitLogical(LogicalExpr logical)
     {
         SmoltObject left = Evaluate(logical.Left);
-        if (logical.Operator.Type == TokenType.OR ? left.IsTruthy() : !left.IsTruthy())
+        bool done = logical.Operator.Type switch
+        {
+            TokenType.OR => left.IsTruthy(),
+            TokenType.QUESTION_QUESTION => !left.IsNil,
+            _ => !left.IsTruthy()
+        };
+        if (done)
             return left;
 
         return Evaluate(logical.Right);
@@ -484,8 +695,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             ?? throw new RuntimeError(call.Paren, "Can only call functions and classes.");
 
         int count = call.Arguments.Count;
-        if (function.Arity != ISmoltCallable.Variadic && function.Arity != count)
-            throw new RuntimeError(call.Paren, $"Expected {function.Arity} arguments but got {count}.");
+        if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
+        {
+            string expected = function.MinArity == function.Arity
+                ? $"{function.Arity}"
+                : $"{function.MinArity} to {function.Arity}";
+            throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.");
+        }
 
         SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
         for (int i = 0; i < count; i++)

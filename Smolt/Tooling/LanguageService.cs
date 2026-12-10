@@ -128,19 +128,45 @@ public sealed partial class LanguageService
 
     private static bool IsIdentifierChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
 
-    /// <summary>Scans a line up to the caret, tracking strings and '//' comments.</summary>
+    /// <summary>
+    /// Scans a line up to the caret, tracking strings and '//' comments. Code inside a string's
+    /// ${...} counts as code, so completion works there.
+    /// </summary>
     private static bool IsInStringOrComment(string text, int caret)
     {
         bool inString = false;
+        // One entry per open ${...}: the braces opened inside it and not yet closed.
+        Stack<int> interpolations = new();
         for (int i = 0; i < caret; i++)
         {
             char c = text[i];
-            if (inString && c == '\\')
-                i++;
+            if (inString)
+            {
+                if (c == '\\')
+                    i++;
+                else if (c == '"')
+                    inString = false;
+                else if (c == '$' && i + 1 < caret && text[i + 1] == '{')
+                {
+                    interpolations.Push(0);
+                    inString = false;
+                    i++;
+                }
+            }
             else if (c == '"')
-                inString = !inString;
-            else if (!inString && c == '/' && i + 1 < text.Length && text[i + 1] == '/' && i + 1 < caret)
+                inString = true;
+            else if (c == '/' && i + 1 < text.Length && text[i + 1] == '/' && i + 1 < caret)
                 return true;
+            else if (c == '{' && interpolations.Count > 0)
+                interpolations.Push(interpolations.Pop() + 1);
+            else if (c == '}' && interpolations.Count > 0)
+            {
+                int braces = interpolations.Pop();
+                if (braces == 0)
+                    inString = true;
+                else
+                    interpolations.Push(braces - 1);
+            }
         }
 
         return inString;

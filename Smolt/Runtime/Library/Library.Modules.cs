@@ -96,6 +96,25 @@ public static partial class Library
     public static NativeMethod NewMap { get; } = Method("Map", "Makes a map: empty, or from a list of [key, value] pairs.", ResultKind.Map,
         (_, _, a) => new SmoltObject(a.Length == 0 ? new SmoltMap() : MapFromPairs(a[0].GetList())), "Map()", "Map(pairs)");
 
+    public static NativeMethod Range { get; } = Method("range",
+        "Returns a list of whole numbers from start (0 if not given) up to, but not including, end, counting by step (1 if not given). A negative step counts down.",
+        ResultKind.List, (_, _, a) => NumberRange(a), "range(end)", "range(start, end)", "range(start, end, step)");
+
+    private static SmoltObject NumberRange(SmoltObject[] arguments)
+    {
+        double start = arguments.Length > 1 ? arguments[0].GetNumber() : 0;
+        double end = arguments[arguments.Length > 1 ? 1 : 0].GetNumber();
+        double step = arguments.Length > 2 ? arguments[2].GetNumber() : 1;
+        if (step == 0)
+            throw new RuntimeError("The step of a range can't be 0.");
+
+        List<SmoltObject> numbers = [];
+        for (double n = start; step > 0 ? n < end : n > end; n += step)
+            numbers.Add(new SmoltObject(n));
+
+        return new SmoltObject(new SmoltList(numbers));
+    }
+
     private static SmoltObject ToNumber(SmoltObject value)
     {
         if (value.IsNumber)
