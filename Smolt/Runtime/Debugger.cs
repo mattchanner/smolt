@@ -23,7 +23,8 @@ public enum DebugAction
 
 /// <summary>A function call in progress, as the debugger's call stack shows it.</summary>
 /// <param name="Locals">The variables in scope where the function is, innermost first.</param>
-public sealed record StackFrameInfo(string Name, string? File, int Line, IReadOnlyList<VariableNode> Locals);
+/// <param name="IsFile">True for the code at the top level of a file (the script, or a file it imports) rather than a function.</param>
+public sealed record StackFrameInfo(string Name, string? File, int Line, IReadOnlyList<VariableNode> Locals, bool IsFile = false);
 
 /// <summary>Where and why a script paused, with its call stack (innermost first) and globals.</summary>
 public sealed record PauseInfo(string? File, int Line, string Reason, IReadOnlyList<StackFrameInfo> Frames,

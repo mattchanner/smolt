@@ -14,6 +14,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 
+using Smolt;
 using Smolt.Tooling;
 
 using SmoltEditor.Editor;
@@ -272,15 +273,73 @@ public partial class MainWindow : Window, IDialogService
         textView.PointerHover += (_, e) =>
         {
             TextViewPosition? position = textView.GetPositionFloor(e.GetPosition(textView) + textView.ScrollOffset);
-            HoverInfo? info = position == null ? null : ViewModel.GetHover(position.Value.Line, position.Value.Column);
-            if (info == null)
+            Control? content = position == null ? null : HoverContentAt(position.Value.Line, position.Value.Column);
+            if (content == null)
                 return;
 
-            ToolTip.SetTip(textView, HoverContent(info));
+            ToolTip.SetTip(textView, content);
             ToolTip.SetIsOpen(textView, true);
             e.Handled = true;
         };
         textView.PointerHoverStopped += (_, _) => ToolTip.SetIsOpen(textView, false);
+    }
+
+    /// <summary>
+    /// What hovering a position shows: while paused, the value of a variable there; otherwise
+    /// what the name is and its documentation. Null when there is nothing to show.
+    /// </summary>
+    internal Control? HoverContentAt(int line, int column)
+    {
+        if (ViewModel.DebugValueAt(line, column) is { } value)
+            return ValueContent(value);
+
+        return ViewModel.GetHover(line, column) is { } info ? HoverContent(info) : null;
+    }
+
+    /// <summary>The most fields or items a value tooltip lists; the Variables panel shows the rest.</summary>
+    internal const int MaxHoverChildren = 12;
+
+    private Control ValueContent(VariableNode value)
+    {
+        FontFamily code = (FontFamily)this.FindResource("CodeFont")!;
+        IBrush muted = (IBrush)this.FindResource("MutedBrush")!;
+
+        StackPanel panel = new() { Spacing = 2, MaxWidth = 460 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{value.Name} = {value.Value}",
+            FontFamily = code,
+            TextWrapping = TextWrapping.Wrap
+        });
+        if (value.Type != value.Value)
+            panel.Children.Add(new TextBlock { Text = value.Type, Foreground = muted });
+
+        if (value.Children.Count > 0)
+        {
+            StackPanel children = new() { Spacing = 1, Margin = new Thickness(10, 4, 0, 0) };
+            foreach (VariableNode child in value.Children.Take(MaxHoverChildren))
+            {
+                children.Children.Add(new TextBlock
+                {
+                    Text = $"{child.Name} = {child.Value}",
+                    FontFamily = code,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+
+            if (value.Children.Count > MaxHoverChildren)
+            {
+                children.Children.Add(new TextBlock
+                {
+                    Text = $"and {value.Children.Count - MaxHoverChildren} more in Variables",
+                    Foreground = muted
+                });
+            }
+
+            panel.Children.Add(children);
+        }
+
+        return panel;
     }
 
     private Control HoverContent(HoverInfo info)
