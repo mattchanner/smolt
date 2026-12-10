@@ -85,6 +85,7 @@ public sealed partial class LanguageService
             ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
             : new InferredType(TypeKind.Number),
         ConditionalExpr conditional => Agreed(TypeOf(conditional.ThenValue), TypeOf(conditional.ElseValue)),
+        MatchExpr { Arms.Count: > 0 } match => match.Arms.Select(a => TypeOf(a.Value)).Aggregate(Agreed),
         LogicalExpr { Operator.Type: TokenType.QUESTION_QUESTION } coalesce => TypeOf(coalesce.Left) is { Kind: not TypeKind.Unknown } left
             ? left
             : TypeOf(coalesce.Right),
