@@ -667,7 +667,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 return true;
             case ClassPattern @class:
                 SmoltClass type = Evaluate(@class.Type).AsClass()
-                    ?? throw new RuntimeError(@class.Type.Name, $"'{@class.Type.Name.Lexeme}' is not a class.");
+                    ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
                 return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type)
                     && Matches(@class.Inner, value);
             default:
