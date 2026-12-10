@@ -1067,4 +1067,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         return new SmoltObject(items);
     }
+
+    public SmoltObject VisitMap(MapExpr mapExpr)
+    {
+        SmoltMap map = new();
+        foreach (MapEntry entry in mapExpr.Entries)
+            map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+
+        return new SmoltObject(map);
+    }
 }
