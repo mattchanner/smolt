@@ -123,7 +123,7 @@ public class ModulesPanelTests
         IReadOnlyList<ModuleItem> builtins = LanguageService.BuiltinModules.Children;
 
         string[] modules = builtins.TakeWhile(b => b.Kind == ModuleItemKind.Module).Select(b => b.Name).ToArray();
-        Assert.Equal(["Dir", "Env", "File", "Http", "Json", "Math", "OAuth", "Path", "Random"], modules);
+        Assert.Equal(["Date", "Dir", "Env", "File", "Http", "Json", "Math", "OAuth", "Path", "Random"], modules);
         Assert.All(builtins.Skip(modules.Length), b => Assert.Equal(ModuleItemKind.Function, b.Kind));
         Assert.Contains(builtins, b => b.Name == "range");
         Assert.True(LanguageService.BuiltinModules.StartsExpanded);
