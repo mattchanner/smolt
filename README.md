@@ -14,25 +14,25 @@ It started life as Lox, the language from Robert Nystrom's [*Crafting Interprete
 ```js
 class Order {
   init(item, qty, price) {
-    self.item = item;
-    self.qty = qty;
-    self.price = price;
+    self.item = item
+    self.qty = qty
+    self.price = price
   }
 
-  total() { return self.qty * self.price; }
+  total() { return self.qty * self.price }
 }
 
-let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)];
+let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)]
 
-let spend = Map();
-orders.forEach((o) => { spend[o.item] = spend.get(o.item, 0) + o.total(); });
-print spend;                                    // Map {"tea": 10.5, "cake": 4}
+let spend = Map()
+orders.forEach((o) => { spend[o.item] = spend.get(o.item, 0) + o.total() })
+print spend                                     // Map {"tea": 10.5, "cake": 4}
 
-fun cheaperThan(list, limit) { return list.filter((o) => o.total() < limit); }
+fun cheaperThan(list, limit) { return list.filter((o) => o.total() < limit) }
 
-let cheap = orders |> cheaperThan(5) |> ((list) => list.map((o) => o.item));
-print Set(cheap);                               // Set {"cake", "tea"}
-print "items: " + orders.map((o) => o.item).join(", ");
+let cheap = orders |> cheaperThan(5) |> ((list) => list.map((o) => o.item))
+print Set(cheap)                                // Set {"cake", "tea"}
+print "items: " + orders.map((o) => o.item).join(", ")
 ```
 
 ## Getting started
@@ -96,15 +96,15 @@ A `return` takes a value only if it starts on the same line, so `return` on a li
 ### Variables and scope
 
 ```js
-let count = 0;           // 'let' declares; a variable without a value starts as nil
-count = count + 1;
-count++;                 // ++ and -- work on variables and on list and map items
-count += 10;             // also -=, *=, /= and %=
+let count = 0            // 'let' declares; a variable without a value starts as nil
+count = count + 1
+count++                  // ++ and -- work on variables and on list and map items
+count += 10              // also -=, *=, /= and %=
 
-let [x, y] = [3, 4];     // unpacks a list into variables
+let [x, y] = [3, 4]      // unpacks a list into variables
 
 {
-  let count = "inner";   // a block makes a new scope
+  let count = "inner"    // a block makes a new scope
 }
 ```
 
@@ -139,26 +139,26 @@ From loosest to tightest:
 ### Control flow
 
 ```js
-if (score > 90) print "great"; else print "ok";
+if (score > 90) print "great"; else print "ok"
 
-while (n < 100) n = n * 2;
+while (n < 100) n = n * 2
 
 for (let i = 0; i < 10; i++) {
-  if (i % 2 == 0) continue;
-  if (i > 7) break;
-  print i;
+  if (i % 2 == 0) continue
+  if (i > 7) break
+  print i
 }
 
-for (let name in ["ada", "grace"]) print name;   // lists, sets, strings, and a map's keys
-for (let i in range(3)) print i;                 // 0, 1, 2; also range(start, end, step)
-for (let [key, value] in ages.entries()) print key + ": " + value;
+for (let name in ["ada", "grace"]) print name    // lists, sets, strings, and a map's keys
+for (let i in range(3)) print i                  // 0, 1, 2; also range(start, end, step)
+for (let [key, value] in ages.entries()) print key + ": " + value
 
 match (shape) {
-  0 => print "zero";
-  [a, b] => print "a pair";                      // a list of exactly two items
-  Circle c if c.radius > 10 => print "a big circle";
-  Circle c => print "a circle";                  // an instance of Circle or a subclass
-  _ => print "something else";
+  0 => print "zero"
+  [a, b] => print "a pair"                       // a list of exactly two items
+  Circle c if c.radius > 10 => print "a big circle"
+  Circle c => print "a circle"                   // an instance of Circle or a subclass
+  _ => print "something else"
 }
 ```
 
@@ -168,41 +168,41 @@ A `for ... in` loop walks a copy of the collection, so changing it inside the lo
 
 ```js
 fun fib(n) {
-  if (n < 2) return n;
-  return fib(n - 1) + fib(n - 2);
+  if (n < 2) return n
+  return fib(n - 1) + fib(n - 2)
 }
 
-let square = (x) => x * x;             // an expression body is returned
-let add = (a, b) => a + b;
-let twice = x => x * 2;                // one parameter needs no parentheses
+let square = (x) => x * x              // an expression body is returned
+let add = (a, b) => a + b
+let twice = x => x * 2                 // one parameter needs no parentheses
 let positive = (n) => {                // a block body uses 'return'
-  if (n < 0) return 0;
-  return n;
-};
+  if (n < 0) return 0
+  return n
+}
 ```
 
 Parameters can have defaults, which are worked out at each call and can use the parameters before them:
 
 ```js
-fun greet(name, greeting = "Hello") { print "${greeting}, ${name}!"; }
-greet("Ada");                          // Hello, Ada!
-let area = (w, h = w) => w * h;        // area(3) is 9
+fun greet(name, greeting = "Hello") { print "${greeting}, ${name}!" }
+greet("Ada")                           // Hello, Ada!
+let area = (w, h = w) => w * h         // area(3) is 9
 ```
 
-Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x; }` form from the original dialect still works.
+Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
 ### The pipeline operator
 
 `x |> f` is `f(x)`, and `x |> f(a, b)` is `f(x, a, b)`: the value on the left becomes the **first argument** of the call on the right. A chain reads in the order things happen:
 
 ```js
-fun clamp(n, low, high) { return Math.min(Math.max(n, low), high); }
+fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
 
 let result = "12.5"
   |> num               // num("12.5")
   |> square            // square(12.5)
-  |> clamp(0, 150);    // clamp(156.25, 0, 150)
-print result;          // 150
+  |> clamp(0, 150)     // clamp(156.25, 0, 150)
+print result           // 150
 ```
 
 This is the Elixir style of pipe rather than the F# one. F#'s `x |> f a` relies on every function being curried, which would clash with Smolt's argument-count checks and make errors much harder to understand. Putting the value first needs nothing new at runtime: the parser rewrites each pipe into an ordinary call. Methods already chain with `.`, so pipes are mostly for standalone functions. An arrow lambda on the right needs parentheses, `x |> ((n) => n + 1)`, or its body would take in the rest of the chain.
@@ -211,22 +211,22 @@ This is the Elixir style of pipe rather than the F# one. F#'s `x |> f a` relies 
 
 ```js
 class Shape {
-  init(name) { self.name = name; }               // 'init' runs when an instance is made
-  describe() { return self.name + " with area " + self.area(); }
+  init(name) { self.name = name }                // 'init' runs when an instance is made
+  describe() { return self.name + " with area " + self.area() }
 }
 
 class Circle < Shape {                           // '<' inherits
   init(radius) {
-    base.init("Circle");                         // 'base' calls the superclass's version
-    self.radius = radius;
+    base.init("Circle")                          // 'base' calls the superclass's version
+    self.radius = radius
   }
 
-  area() { return Math.PI * self.radius ^ 2; }
+  area() { return Math.PI * self.radius ^ 2 }
 }
 
-let c = Circle(2);
-print c.describe();
-let describe = c.describe;                       // a method taken from an instance keeps its 'self'
+let c = Circle(2)
+print c.describe()
+let describe = c.describe                        // a method taken from an instance keeps its 'self'
 ```
 
 Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name.
@@ -235,13 +235,13 @@ A method marked `static` belongs to the class rather than its instances, and a m
 
 ```js
 class Temperature {
-  init(celsius) { self.celsius = celsius; }
+  init(celsius) { self.celsius = celsius }
 
-  static freezing() { return self(0); }          // 'self' in a static method is the class
-  fahrenheit { return self.celsius * 9 / 5 + 32; } // a getter: read as t.fahrenheit
+  static freezing() { return self(0) }           // 'self' in a static method is the class
+  fahrenheit { return self.celsius * 9 / 5 + 32 } // a getter: read as t.fahrenheit
 }
 
-print Temperature.freezing().fahrenheit;          // 32
+print Temperature.freezing().fahrenheit           // 32
 ```
 
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
@@ -252,13 +252,13 @@ A script can use the functions, classes and variables of another file:
 
 ```js
 // shapes.smolt
-fun square(n) { return n * n; }
-class Circle { init(r) { self.r = r; } }
+fun square(n) { return n * n }
+class Circle { init(r) { self.r = r } }
 
 // main.smolt
-import "shapes.smolt" as shapes;
-print shapes.square(3);
-let c = shapes.Circle(2);
+import "shapes.smolt" as shapes
+print shapes.square(3)
+let c = shapes.Circle(2)
 ```
 
 The path is relative to the file doing the importing. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
@@ -266,23 +266,23 @@ The path is relative to the file doing the importing. Each file runs once, howev
 ### Lists, sets and maps
 
 ```js
-let xs = [3, 1, 2];
-xs[0] = 10;                       // read and write by index
-xs.add(4);
-print xs.sort();                  // [1, 2, 4, 10]: sort and reverse change the list
-print xs.map((x) => x * 2);       // map, filter, slice... return new lists
-print xs.reduce((a, b) => a + b, 0);
+let xs = [3, 1, 2]
+xs[0] = 10                        // read and write by index
+xs.add(4)
+print xs.sort()                   // [1, 2, 4, 10]: sort and reverse change the list
+print xs.map((x) => x * 2)        // map, filter, slice... return new lists
+print xs.reduce((a, b) => a + b, 0)
 
-let seen = Set(["a", "b"]);
-print seen.add("a");              // false: it was already there
-print seen.union(Set(["c"]));     // also intersect, difference, symmetricDifference,
+let seen = Set(["a", "b"])
+print seen.add("a")               // false: it was already there
+print seen.union(Set(["c"]))      // also intersect, difference, symmetricDifference,
                                   // isSubsetOf, isSupersetOf, isDisjointFrom; a + b, a - b
 
-let ages = Map();
-ages["ada"] = 36;
-ages["ada"]++;
-print ages["nobody"];             // nil: a missing key isn't an error
-print ages.get("nobody", 0);      // or give a default
+let ages = Map()
+ages["ada"] = 36
+ages["ada"]++
+print ages["nobody"]              // nil: a missing key isn't an error
+print ages.get("nobody", 0)       // or give a default
 ```
 
 Sets and maps keep the order things were added, so printing them is predictable. They compare values by content, so `[1, 2]` can be a set item or map key. If you change a list after using it as a key, though, it can no longer be found, as with mutable keys in other languages.
@@ -297,7 +297,7 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 
 | | |
 |---|---|
-| `print value;` | A statement, not a function: prints the value and a new line. |
+| `print value` | A statement, not a function: prints the value and a new line. |
 | `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
 | `Math` | Everything in .NET's `System.Math`, in camelCase: `Math.sqrt(2)`, `Math.round(x, 2)`, `Math.PI`. |
@@ -314,15 +314,15 @@ Mistakes are reported with a line number, and the parser keeps going after one, 
 
 ```js
 fun parse(text) {
-  let n = num(text);
-  if (n == nil) throw "not a number: " + text;
-  return n;
+  let n = num(text)
+  if (n == nil) throw "not a number: " + text
+  return n
 }
 
 try {
-  print parse("12") + parse("abc");
+  print parse("12") + parse("abc")
 } catch (problem) {
-  print problem;                       // not a number: abc
+  print problem                        // not a number: abc
 }
 ```
 
