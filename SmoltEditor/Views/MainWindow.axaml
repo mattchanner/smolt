@@ -95,6 +95,7 @@
                     IsChecked="{Binding ShowVariables, Mode=OneWay}" Command="{Binding ToggleVariablesCommand}" />
           <MenuItem Header="Output _panel" InputGesture="Ctrl+J" ToggleType="CheckBox"
                     IsChecked="{Binding ShowOutput, Mode=OneWay}" Command="{Binding ToggleOutputCommand}" />
+          <MenuItem Header="_REPL" Command="{Binding ShowReplCommand}" />
           <Separator />
           <MenuItem Header="Zoom _in" InputGesture="Ctrl+OemPlus" Command="{Binding ZoomInCommand}" />
           <MenuItem Header="Zoom _out" InputGesture="Ctrl+OemMinus" Command="{Binding ZoomOutCommand}" />
@@ -512,6 +513,44 @@
                          IsVisible="{Binding !CallStack.Count}" TextWrapping="Wrap"
                          Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
             </Panel>
+          </TabItem>
+          <TabItem Header="REPL">
+            <DockPanel>
+              <!-- The entry being typed: Enter runs it once it is whole, Shift+Enter starts a new line. -->
+              <Border DockPanel.Dock="Bottom" Classes="inputBar">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Classes="inputPrompt replPrompt" Text="&gt;" VerticalAlignment="Top" Margin="0,6,8,0" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="8,0,0,0">
+                    <Button Classes="tool" x:Name="StopReplButton" Command="{Binding StopReplCommand}" ToolTip.Tip="Stop the entry that is running">
+                      <Viewbox Classes="icon"><Path Classes="glyph" Data="M6 6h12v12H6z" /></Viewbox>
+                    </Button>
+                    <Button Classes="tool" x:Name="ResetReplButton" Command="{Binding ResetReplCommand}"
+                            ToolTip.Tip="Reset: forget every variable, function and class defined in the REPL">
+                      <Viewbox Classes="icon"><Path Classes="glyph" Data="M3 12a9 9 0 1 0 3-6.7 M3 3v6h6" /></Viewbox>
+                    </Button>
+                  </StackPanel>
+                  <TextBox x:Name="ReplBox" Classes="scriptInput" Text="{Binding ReplText}"
+                           AcceptsReturn="True" TextWrapping="NoWrap" MaxHeight="160"
+                           PlaceholderText="{Binding ReplPlaceholder}" />
+                </DockPanel>
+              </Border>
+              <Panel>
+                <ListBox x:Name="ReplList" Classes="output" ItemsSource="{Binding ReplLines}" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OutputLine">
+                      <TextBlock Classes="outputLine"
+                                 Classes.error="{Binding IsError}"
+                                 Classes.info="{Binding IsInfo}"
+                                 Classes.entry="{Binding IsEntry}"
+                                 Text="{Binding Text}" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock IsVisible="{Binding !ReplLines.Count}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource FaintBrush}" Margin="14,8"
+                           Text="Try out Smolt a line at a time. What you define stays until Reset, and an expression on its own shows its value. help() lists the built-ins and help(x) describes x." />
+              </Panel>
+            </DockPanel>
           </TabItem>
         </TabControl>
 

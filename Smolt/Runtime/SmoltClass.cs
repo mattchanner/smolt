@@ -21,6 +21,15 @@ public class SmoltClass : ISmoltCallable
 
     public SmoltClass? Superclass => superclass;
 
+    /// <summary>The comment lines above the class's declaration, which help() shows.</summary>
+    public string? Documentation { get; init; }
+
+    /// <summary>The instance methods and getters this class declares, not those it inherits.</summary>
+    public IReadOnlyDictionary<string, SmoltFunction> Methods => methods;
+
+    /// <summary>The static methods and getters this class declares, not those it inherits.</summary>
+    public IReadOnlyDictionary<string, SmoltFunction> Statics => statics;
+
     /// <summary>An instance method or getter, here or in a superclass.</summary>
     public SmoltFunction? FindMethod(string methodName) =>
         methods.GetValueOrDefault(methodName) ?? superclass?.FindMethod(methodName);

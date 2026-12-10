@@ -218,6 +218,7 @@ public sealed class SmoltLang
         Scanner scanner = new(source, collector, file);
         List<Token> tokens = scanner.ScanTokens();
         List<Stmt> statements = new Parser.Parser(tokens, collector).Parse();
+        DocComments.Attach(statements, scanner.Comments);
 
         bool syntaxErrors = collector.Diagnostics.Count > 0;
         SymbolTable? symbols = collectSymbols ? new SymbolTable() : null;
