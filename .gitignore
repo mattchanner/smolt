@@ -301,3 +301,6 @@ etc/bicep/keyvault/uat/keyvault.workers.secrets.csv
 
 # Alternative build output (dotnet build --artifacts-path .artifacts)
 .artifacts/
+
+# Written by samples/json/rota.smolt
+samples/json/rota.out.json

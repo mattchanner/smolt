@@ -1,0 +1,13 @@
+{
+  "team": "Platform",
+  "rotaStarts": "2027-01-04",
+  "people": [
+    { "name": "Ada",    "skills": ["postgres", "kubernetes", "networking"], "away": [2] },
+    { "name": "Grace",  "skills": ["kubernetes", "terraform"],              "away": [] },
+    { "name": "Linus",  "skills": ["postgres", "linux", "networking"],      "away": [4, 5] },
+    { "name": "Barbara","skills": ["terraform", "linux"],                   "away": [1] },
+    { "name": "Ken",    "skills": ["linux", "dns"],                         "away": [3] }
+  ],
+  "needs": ["postgres", "kubernetes", "terraform", "linux", "networking", "dns", "certificates"],
+  "weeks": 6
+}
