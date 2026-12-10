@@ -35,6 +35,12 @@ public class HighlightingTests
     }
 
     [AvaloniaFact]
+    public void Static_is_highlighted_as_a_declaration()
+    {
+        Assert.Equal("Declaration", ColourAt("static origin() {}", "static"));
+    }
+
+    [AvaloniaFact]
     public void Range_is_highlighted_as_a_built_in()
     {
         Assert.Equal("Builtin", ColourAt("range(3)", "range"));

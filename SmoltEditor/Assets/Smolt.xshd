@@ -39,6 +39,7 @@
       <Word>fun</Word>
       <Word>class</Word>
       <Word>lambda</Word>
+      <Word>static</Word>
     </Keywords>
 
     <Keywords color="Keyword">

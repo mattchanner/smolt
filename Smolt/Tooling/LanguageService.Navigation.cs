@@ -242,7 +242,7 @@ public sealed partial class LanguageService
     private string? IsTaken(Symbol symbol, string newName)
     {
         if (symbol.Owner is { } owner)
-            return FindMember(owner, newName) != null ? $"in class {owner.Name}" : null;
+            return (FindMember(owner, newName) ?? FindMember(owner, newName, onClass: true)) != null ? $"in class {owner.Name}" : null;
 
         SymbolScope? scope = symbols.ScopeOf(symbol);
         if (scope != null && scope.Symbols.Any(s => s.Name == newName))

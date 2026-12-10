@@ -11,14 +11,18 @@ public class SmoltInstance(SmoltClass @class)
     /// <summary>The instance's fields, in the order they were first set.</summary>
     public IEnumerable<KeyValuePair<string, SmoltObject>> Fields => fields;
 
-    public SmoltObject Get(Token name)
+    /// <summary>A field, a method bound to this instance, or a getter's value.</summary>
+    public SmoltObject Get(Token name, Interpreter interpreter)
     {
         if (fields.TryGetValue(name.Lexeme, out SmoltObject? value))
             return value;
 
         SmoltFunction? method = @class.FindMethod(name.Lexeme);
         if (method != null)
-            return new SmoltObject(method.Bind(this));
+            return interpreter.Member(method.Bind(this));
+
+        if (@class.FindStatic(name.Lexeme) != null)
+            throw new RuntimeError(name, $"'{name.Lexeme}' is a static method; call it on the class, as {@class.Name}.{name.Lexeme}.");
 
         throw new RuntimeError(name, $"Undefined property '{name.Lexeme}'.");
     }

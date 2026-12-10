@@ -42,6 +42,12 @@ public sealed class Symbol
     /// <summary>For fields: every value assigned through 'self'.</summary>
     public List<Expr> Assignments { get; } = [];
 
+    /// <summary>For methods: declared 'static', so reached through the class.</summary>
+    public bool IsStatic { get; init; }
+
+    /// <summary>For methods: a getter, read as a property rather than called.</summary>
+    public bool IsGetter { get; init; }
+
     /// <summary>For methods and fields: the class that declares them.</summary>
     public Symbol? Owner { get; init; }
 
@@ -83,7 +89,7 @@ public sealed class SymbolScope(ScopeKind kind, SourceSpan? span, SymbolScope? p
 
     public SymbolScope? Parent { get; } = parent;
 
-    /// <summary>For class scopes: the class whose methods the scope holds.</summary>
+    /// <summary>For class scopes: the class whose methods the scope holds. For a method's own scope: the method.</summary>
     public Symbol? Owner { get; init; }
     public List<Symbol> Symbols { get; } = [];
     public List<SymbolScope> Children { get; } = [];

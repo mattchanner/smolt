@@ -175,13 +175,14 @@ public class Parser
             int start = current;
             try
             {
+                bool isStatic = Match(TokenType.STATIC);
                 if (Check(TokenType.FUN))
                 {
                     Error(Peek(), "Methods don't start with 'fun'.");
                     Advance();
                 }
 
-                methods.Add(Function("method"));
+                methods.Add(Method(isStatic));
             }
             catch (ParseError)
             {
@@ -194,6 +195,22 @@ public class Parser
 
         CloseBrace(open, "class body");
         return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
+    }
+
+    /// <summary>A method, 'name(params) { ... }', or a getter, 'name { ... }'.</summary>
+    private FunctionStmt Method(bool isStatic)
+    {
+        if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type == TokenType.LEFT_BRACE)
+        {
+            Token name = Advance();
+            List<Stmt> body = Block(Advance());
+            return new FunctionStmt(name, [], body) { Span = SpanFrom(name), IsStatic = isStatic, IsGetter = true };
+        }
+
+        FunctionStmt method = Function("method");
+        return isStatic
+            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults) { Span = method.Span, IsStatic = true }
+            : method;
     }
 
     private FunctionStmt Function(string kind)
@@ -1116,8 +1133,9 @@ public class Parser
         while (!IsAtEnd() && !Check(TokenType.RIGHT_BRACE))
         {
             bool methodStart = Check(TokenType.IDENTIFIER) && IsFirstOnLine(current)
-                               && tokens[current + 1].Type == TokenType.LEFT_PAREN;
-            if (methodStart || Peek().Type is TokenType.FUN or TokenType.CLASS or TokenType.VAR)
+                               && tokens[current + 1].Type is TokenType.LEFT_PAREN or TokenType.LEFT_BRACE;
+            bool staticStart = Check(TokenType.STATIC) && IsFirstOnLine(current);
+            if (methodStart || staticStart || Peek().Type is TokenType.FUN or TokenType.CLASS or TokenType.VAR)
                 return;
 
             Advance();

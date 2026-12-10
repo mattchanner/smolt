@@ -8,6 +8,7 @@ public static class KeywordDocs
         ["and"] = "Logical and: evaluates the right side only if the left is truthy.",
         ["or"] = "Logical or: evaluates the right side only if the left is falsy.",
         ["class"] = "Declares a class: class Name < Base { method() { ... } }",
+        ["static"] = "Marks a method that belongs to the class rather than its instances: static origin() { ... }, called as Point.origin(). Inside it, self is the class.",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",
         ["lambda"] = "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
         ["let"] = "Declares a variable: let name = value;",

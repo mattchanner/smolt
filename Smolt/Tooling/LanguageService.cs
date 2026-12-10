@@ -197,10 +197,10 @@ public sealed partial class LanguageService
                     .ToList();
 
             case TypeKind.Instance or TypeKind.Class:
-                return MembersOf(receiver.Symbol!)
+                return MembersOf(receiver.Symbol!, receiver.Kind == TypeKind.Class)
                     .Select(m => new CompletionItem(
                         m.Name,
-                        m.Kind == SymbolKind.Field ? CompletionKind.Field : CompletionKind.Method,
+                        m.Kind == SymbolKind.Field || m.IsGetter ? CompletionKind.Field : CompletionKind.Method,
                         m.Signature,
                         DocFor(m.Declaration)))
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)

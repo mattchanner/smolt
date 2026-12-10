@@ -4,20 +4,30 @@ public class SmoltClass : ISmoltCallable
 {
     private readonly SmoltClass? superclass;
     private readonly Dictionary<string, SmoltFunction> methods;
+    private readonly Dictionary<string, SmoltFunction> statics;
     private readonly SmoltFunction? initializer;
 
-    public SmoltClass(string name, SmoltClass? superclass, Dictionary<string, SmoltFunction> methods)
+    public SmoltClass(string name, SmoltClass? superclass, Dictionary<string, SmoltFunction> methods,
+        Dictionary<string, SmoltFunction>? statics = null)
     {
         Name = name;
         this.superclass = superclass;
         this.methods = methods;
+        this.statics = statics ?? new Dictionary<string, SmoltFunction>();
         initializer = FindMethod("init");
     }
 
     public string Name { get; }
 
+    public SmoltClass? Superclass => superclass;
+
+    /// <summary>An instance method or getter, here or in a superclass.</summary>
     public SmoltFunction? FindMethod(string methodName) =>
         methods.GetValueOrDefault(methodName) ?? superclass?.FindMethod(methodName);
+
+    /// <summary>A static method or getter, here or in a superclass.</summary>
+    public SmoltFunction? FindStatic(string methodName) =>
+        statics.GetValueOrDefault(methodName) ?? superclass?.FindStatic(methodName);
 
     public int Arity => initializer?.Arity ?? 0;
 

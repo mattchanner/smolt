@@ -212,6 +212,21 @@ let describe = c.describe;                       // a method taken from an insta
 
 Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name.
 
+A method marked `static` belongs to the class rather than its instances, and a method written without parentheses is a getter, which runs when its property is read:
+
+```js
+class Temperature {
+  init(celsius) { self.celsius = celsius; }
+
+  static freezing() { return self(0); }          // 'self' in a static method is the class
+  fahrenheit { return self.celsius * 9 / 5 + 32; } // a getter: read as t.fahrenheit
+}
+
+print Temperature.freezing().fahrenheit;          // 32
+```
+
+Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
+
 ### Lists, sets and maps
 
 ```js
