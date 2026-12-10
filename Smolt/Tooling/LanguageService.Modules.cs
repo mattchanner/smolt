@@ -241,16 +241,7 @@ public sealed partial class LanguageService
             return text.ToString();
         }
 
-        return method.Returns switch
-        {
-            ResultKind.Number => "Returns a number.",
-            ResultKind.String => "Returns a string.",
-            ResultKind.Bool => "Returns true or false.",
-            ResultKind.List => "Returns a list.",
-            ResultKind.Set => "Returns a set.",
-            ResultKind.Map => "Returns a map.",
-            _ => null
-        };
+        return HelpText.Returns(method);
     }
 
     private static string Describe(string documentation) => documentation.Length == 0 ? "" : $": {documentation}";

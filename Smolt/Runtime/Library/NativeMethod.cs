@@ -80,8 +80,10 @@ public sealed class NativeMethod
         return inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
     }
 
-    private sealed class Bound(NativeMethod method, SmoltObject self) : ISmoltCallable
+    internal sealed class Bound(NativeMethod method, SmoltObject self) : ISmoltCallable
     {
+        public NativeMethod Method => method;
+
         public int Arity => method.ArgumentCounts.Count == 1 ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
 
         public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) => method.Invoke(interpreter, self, arguments);

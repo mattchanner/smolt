@@ -67,6 +67,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>The script's globals (not those of the files it imports).</summary>
     public Globals Globals => rootGlobals;
 
+    /// <summary>The globals of the file whose code is running now: the script's, or an imported file's.</summary>
+    internal Globals CurrentGlobals => globals;
+
     /// <summary>Where input() reads lines from.</summary>
     public TextReader Input { get; set; } = TextReader.Null;
 
@@ -291,7 +294,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init", globals);
         }
 
-        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics);
+        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics) { Documentation = @class.Documentation };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
     }
