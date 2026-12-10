@@ -198,14 +198,8 @@ public sealed partial class SmoltLanguageServer
 
     private async Task PublishDiagnosticsAsync(OpenDocument document)
     {
-        LanguageService service = ServiceFor(document);
-        IEnumerable<Diagnostic> problems = service.Analysis.Diagnostics
-            .Concat(service.GetImportDiagnostics())
-            .Concat(service.GetNameDiagnostics())
-            .Where(d => d.File == null);
-
         JsonArray diagnostics = [];
-        foreach (Diagnostic problem in problems)
+        foreach (Diagnostic problem in Problems(ServiceFor(document)))
         {
             diagnostics.Add(new JsonObject
             {
@@ -223,6 +217,12 @@ public sealed partial class SmoltLanguageServer
             ["diagnostics"] = diagnostics
         });
     }
+
+    /// <summary>The problems the editor shows for a script: syntax and scope errors, imports and names.</summary>
+    private static IEnumerable<Diagnostic> Problems(LanguageService service) => service.Analysis.Diagnostics
+        .Concat(service.GetImportDiagnostics())
+        .Concat(service.GetNameDiagnostics())
+        .Where(d => d.File == null);
 
     private Task SendAsync(string method, JsonNode parameters) =>
         send(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
