@@ -1,6 +1,6 @@
 # A formatter and a language server
 
-Status: in progress on `feature/formatter-and-lsp`, one commit per step.
+Status: built on `feature/formatter-and-lsp`, one commit per step.
 
 Two additions that reuse what the library already has. The formatter gives every script the
 same layout, in the editor, from the command line and in any other editor. The language server
