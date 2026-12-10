@@ -2,7 +2,8 @@ using Smolt.Ast;
 
 namespace Smolt.Runtime;
 
-public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer) : ISmoltCallable
+/// <param name="globals">The globals of the file the function was declared in, which its body reads.</param>
+public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer, Globals? globals = null) : ISmoltCallable
 {
     public int Arity => function.Parameters.Count;
 
@@ -22,7 +23,7 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     {
         Environment environment = new(closure, 1);
         environment.Values[0] = self;
-        return new SmoltFunction(function, environment, isInitializer);
+        return new SmoltFunction(function, environment, isInitializer, globals);
     }
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
@@ -32,7 +33,7 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
         if (arguments.Length < function.Parameters.Count)
             interpreter.ApplyDefaults(function.Defaults, arguments.Length, env);
 
-        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env);
+        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals);
 
         // An initializer always returns the instance, even after a bare 'return;'.
         return isInitializer ? closure!.Values[0]! : result;

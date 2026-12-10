@@ -189,7 +189,8 @@ public sealed partial class LanguageService
     private IReadOnlyList<SourceLocation> ReferencesOf(Symbol symbol)
     {
         IEnumerable<Token> found;
-        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field)
+        bool imported = ServiceOf(symbol.Declaration) != this;
+        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field || imported)
         {
             found = symbols.MemberAccesses
                 .Where(a => a.Name.Lexeme == symbol.Name && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) == symbol)
@@ -231,6 +232,9 @@ public sealed partial class LanguageService
                 ? $"'{token.Lexeme}' is built-in, so it can't be renamed."
                 : $"'{token.Lexeme}' isn't declared anywhere this editor can see.");
         }
+
+        if (ServiceOf(symbol.Declaration) != this)
+            return RenameResult.Failed($"'{symbol.Name}' is declared in {Path.GetFileName(symbol.Declaration!.File)}; rename it there.");
 
         if (newName != symbol.Name && IsTaken(symbol, newName) is { } where)
             return RenameResult.Failed($"'{newName}' is already declared {where}.");

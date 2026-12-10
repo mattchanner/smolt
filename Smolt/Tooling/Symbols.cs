@@ -13,7 +13,10 @@ public enum SymbolKind
     Builtin,
 
     /// <summary>An instance field, declared by its first 'self.name = ...' assignment.</summary>
-    Field
+    Field,
+
+    /// <summary>The name an import gives another file's globals.</summary>
+    Module
 }
 
 /// <summary>A declared name: a variable, parameter, function, class or method.</summary>
@@ -41,6 +44,9 @@ public sealed class Symbol
 
     /// <summary>For fields: every value assigned through 'self'.</summary>
     public List<Expr> Assignments { get; } = [];
+
+    /// <summary>For imports: the file name as written in the import.</summary>
+    public string? ImportPath { get; init; }
 
     /// <summary>For methods: declared 'static', so reached through the class.</summary>
     public bool IsStatic { get; init; }

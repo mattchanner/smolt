@@ -46,4 +46,8 @@ public static class Builtins
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
+
+    /// <summary>True when a global still holds the built-in it started with.</summary>
+    public static bool IsBuiltin(string name, SmoltObject value) =>
+        Find(name) is { } builtin && ReferenceEquals(builtin.Value, value);
 }

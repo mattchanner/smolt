@@ -22,7 +22,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Maximum Smolt call depth before a "Stack overflow." runtime error.</summary>
     public const int MaxCallDepth = 10_000;
 
-    private readonly Globals globals = new();
+    // The script's own globals, and those of the file whose code is running now: an imported
+    // file's functions read its globals, wherever they are called from.
+    private readonly Globals rootGlobals = new();
+    private Globals globals;
+
+    // Imported files by full path, each run once per run of the script, and those being run now.
+    private readonly Dictionary<string, SmoltModule> modules = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> importing = [];
+    private string? currentDirectory;
     private Environment? environment;
     private SmoltObject returnValue = SmoltObject.Nil;
     private int callDepth;
@@ -31,10 +39,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Interpreter()
     {
-        DefineNatives();
+        globals = rootGlobals;
+        DefineNatives(rootGlobals);
     }
 
-    public Globals Globals => globals;
+    /// <summary>The script's globals (not those of the files it imports).</summary>
+    public Globals Globals => rootGlobals;
 
     /// <summary>Where input() reads lines from.</summary>
     public TextReader Input { get; set; } = TextReader.Null;
@@ -62,15 +72,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public void Reset()
     {
-        globals.Clear();
+        rootGlobals.Clear();
+        globals = rootGlobals;
         environment = null;
-        DefineNatives();
+        modules.Clear();
+        DefineNatives(rootGlobals);
     }
 
-    private void DefineNatives()
+    private static void DefineNatives(Globals target)
     {
         foreach (Builtin builtin in Builtins.All)
-            globals.Define(builtin.Name, builtin.Value);
+            target.Define(builtin.Name, builtin.Value);
     }
 
     /// <summary>Runs resolved statements. Throws <see cref="RuntimeError"/> on failure.</summary>
@@ -80,6 +92,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         cancellation = cancellationToken;
         environment = null;
         callDepth = 0;
+        globals = rootGlobals;
+        currentDirectory = BaseDirectory;
+
+        // Imported files are read again on each run, so changes to them are picked up.
+        modules.Clear();
+        importing.Clear();
 
         try
         {
@@ -126,7 +144,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitFunction(FunctionStmt function)
     {
-        DefineVariable(function.Slot, function.Name, new SmoltObject(new SmoltFunction(function, environment, false)));
+        DefineVariable(function.Slot, function.Name, new SmoltObject(new SmoltFunction(function, environment, false, globals)));
         return Completion.Normal;
     }
 
@@ -152,7 +170,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         foreach (FunctionStmt method in @class.Methods)
         {
             (method.IsStatic ? statics : methods)[method.Name.Lexeme] =
-                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init");
+                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init", globals);
         }
 
         SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics);
@@ -208,15 +226,94 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    /// <summary>Runs a function body in its environment and returns the function's result.</summary>
-    public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env)
+    /// <summary>
+    /// Runs a function body in its environment and returns the function's result.
+    /// <paramref name="functionGlobals"/> are the globals of the file the function came from.
+    /// </summary>
+    public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, Globals? functionGlobals = null)
     {
-        if (ExecuteBlock(body, env) != Completion.Return)
-            return SmoltObject.Nil;
+        Globals previousGlobals = globals;
+        globals = functionGlobals ?? globals;
+        try
+        {
+            if (ExecuteBlock(body, env) != Completion.Return)
+                return SmoltObject.Nil;
 
-        SmoltObject value = returnValue;
-        returnValue = SmoltObject.Nil;
-        return value;
+            SmoltObject value = returnValue;
+            returnValue = SmoltObject.Nil;
+            return value;
+        }
+        finally
+        {
+            globals = previousGlobals;
+        }
+    }
+
+    public Completion VisitImport(ImportStmt import)
+    {
+        string written = import.Path.Literal!.GetString();
+        string directory = currentDirectory ?? Directory.GetCurrentDirectory();
+        string path = Path.GetFullPath(written, directory);
+
+        if (!modules.TryGetValue(path, out SmoltModule? module))
+        {
+            if (importing.Contains(path, StringComparer.OrdinalIgnoreCase))
+            {
+                IEnumerable<string> cycle = importing.SkipWhile(p => !string.Equals(p, path, StringComparison.OrdinalIgnoreCase))
+                    .Append(path)
+                    .Select(Path.GetFileName)!;
+                throw new RuntimeError(import.Path, $"These files import each other: {string.Join(" imports ", cycle)}.");
+            }
+
+            module = RunModule(import, path);
+            modules[path] = module;
+        }
+
+        DefineVariable(import.Slot, import.Alias, new SmoltObject(module));
+        return Completion.Normal;
+    }
+
+    /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
+    private SmoltModule RunModule(ImportStmt import, string path)
+    {
+        string source;
+        try
+        {
+            source = File.ReadAllText(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}");
+        }
+
+        AnalysisResult analysis = SmoltLang.AnalyzeForRun(source, path);
+        if (analysis.HasErrors)
+            throw new ImportError(import.Path, path, analysis.Diagnostics);
+
+        Globals moduleGlobals = new();
+        DefineNatives(moduleGlobals);
+
+        Globals previousGlobals = globals;
+        Environment? previousEnvironment = environment;
+        string? previousDirectory = currentDirectory;
+        globals = moduleGlobals;
+        environment = null;
+        currentDirectory = Path.GetDirectoryName(path);
+        importing.Add(path);
+        try
+        {
+            foreach (Stmt stmt in analysis.Statements)
+                Execute(stmt);
+        }
+        finally
+        {
+            importing.RemoveAt(importing.Count - 1);
+            globals = previousGlobals;
+            environment = previousEnvironment;
+            currentDirectory = previousDirectory;
+        }
+
+        return new SmoltModule(import.Alias.Lexeme, path, moduleGlobals);
     }
 
     public Completion VisitIfStmt(IfStmt ifStatement)
@@ -731,7 +828,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    public SmoltObject VisitLambda(LambdaExpression lambda) => new(new LambdaFunction(lambda, environment));
+    public SmoltObject VisitLambda(LambdaExpression lambda) => new(new LambdaFunction(lambda, environment, globals));
 
     public SmoltObject VisitGet(GetExpr getExpr)
     {
