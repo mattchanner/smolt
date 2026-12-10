@@ -49,6 +49,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         EditorSettings saved = savedSettings = this.settings.Load();
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
+        showOutline = saved.ShowOutline;
+        showVariables = saved.ShowVariables;
+        showOutput = saved.ShowOutput;
         foreach (string path in saved.RecentFiles.Take(MaxRecentFiles))
             RecentFiles.Add(new RecentFile(path));
 
@@ -88,6 +91,44 @@ public partial class MainWindowViewModel : ObservableObject
     private double editorFontSize;
 
     public bool IsZoomed => EditorFontSize != DefaultFontSize;
+
+    /// <summary>Whether the Outline panel is shown (Ctrl+B).</summary>
+    [ObservableProperty]
+    private bool showOutline;
+
+    /// <summary>Whether the Variables panel is shown (Ctrl+Alt+B).</summary>
+    [ObservableProperty]
+    private bool showVariables;
+
+    /// <summary>Whether the bottom panel with Output, Problems and References is shown (Ctrl+J).</summary>
+    [ObservableProperty]
+    private bool showOutput;
+
+    partial void OnShowOutlineChanged(bool value) => SaveSettings();
+
+    partial void OnShowVariablesChanged(bool value) => SaveSettings();
+
+    partial void OnShowOutputChanged(bool value) => SaveSettings();
+
+    [RelayCommand]
+    private void ToggleOutline() => ShowOutline = !ShowOutline;
+
+    [RelayCommand]
+    private void ToggleVariables() => ShowVariables = !ShowVariables;
+
+    [RelayCommand]
+    private void ToggleOutput() => ShowOutput = !ShowOutput;
+
+    /// <summary>Selects a tab of the bottom panel, showing the panel if it was hidden.</summary>
+    private void RevealPanel(int panel)
+    {
+        SelectedPanel = panel;
+        ShowOutput = true;
+    }
+
+    /// <summary>Opens the Problems tab; the status bar's problem count does this.</summary>
+    [RelayCommand]
+    private void ShowProblems() => RevealPanel(ProblemsPanel);
 
     public string ZoomText => $"{Math.Round(EditorFontSize / DefaultFontSize * 100)}%";
 
@@ -310,6 +351,39 @@ public partial class MainWindowViewModel : ObservableObject
             SelectedDocument = Documents[Math.Min(index, Documents.Count - 1)];
     }
 
+    /// <summary>Closes every script but one, asking about unsaved changes; stops if one is cancelled.</summary>
+    [RelayCommand]
+    private async Task CloseOtherDocumentsAsync(DocumentViewModel? keep)
+    {
+        keep ??= SelectedDocument;
+        foreach (DocumentViewModel document in Documents.Where(d => d != keep).ToList())
+        {
+            if (!await ConfirmCloseAsync(document))
+                return;
+            Documents.Remove(document);
+            if (SelectedDocument == document)
+                SelectedDocument = keep;
+        }
+
+        SelectedDocument = keep;
+    }
+
+    /// <summary>Closes every script, asking about unsaved changes, and leaves one new script.</summary>
+    [RelayCommand]
+    private async Task CloseAllDocumentsAsync()
+    {
+        foreach (DocumentViewModel document in Documents.ToList())
+        {
+            if (!await ConfirmCloseAsync(document))
+                return;
+            Documents.Remove(document);
+            if (SelectedDocument == document)
+                SelectedDocument = Documents.FirstOrDefault();
+        }
+
+        NewDocument();
+    }
+
     /// <summary>Asks about unsaved changes; returns false if closing should be cancelled.</summary>
     private async Task<bool> ConfirmCloseAsync(DocumentViewModel document)
     {
@@ -393,7 +467,10 @@ public partial class MainWindowViewModel : ObservableObject
         savedSettings = savedSettings with
         {
             RecentFiles = RecentFiles.Select(r => r.Path).ToList(),
-            EditorFontSize = EditorFontSize
+            EditorFontSize = EditorFontSize,
+            ShowOutline = ShowOutline,
+            ShowVariables = ShowVariables,
+            ShowOutput = ShowOutput
         };
         settings.Save(savedSettings);
     }
@@ -592,7 +669,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsRunning = true;
         Variables = [];
         VariablesNote = "";
-        SelectedPanel = 0;
+        RevealPanel(OutputPanel);
         Status = $"Running {document.FileName}";
         Output.ReplaceAll([new OutputLine($"Running {document.FileName}", OutputKind.Info)]);
         outputTimer.Start();
@@ -683,7 +760,7 @@ public partial class MainWindowViewModel : ObservableObject
         InputText = "";
         pendingInput = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         IsWaitingForInput = true;
-        SelectedPanel = 0;
+        RevealPanel(OutputPanel);
         Status = "Waiting for input";
         return pendingInput.Task;
     }
@@ -864,7 +941,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        SelectedPanel = ReferencesPanel;
+        RevealPanel(ReferencesPanel);
         Status = locations.Count == 0
             ? $"No references found for '{name.Lexeme}'"
             : $"{locations.Count} reference{(locations.Count == 1 ? "" : "s")} to '{name.Lexeme}'";
