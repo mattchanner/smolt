@@ -249,7 +249,7 @@ public class Parser
 
         FunctionStmt method = Function("method");
         return isStatic
-            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults) { Span = method.Span, IsStatic = true }
+            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults) { Span = method.Span, IsStatic = true, HasRest = method.HasRest }
             : method;
     }
 
@@ -257,30 +257,48 @@ public class Parser
     {
         Token name = Consume(TokenType.IDENTIFIER, $"Expect {kind} name.");
         Consume(TokenType.LEFT_PAREN, $"Expect '(' after {kind} name.");
-        (List<Token> parameters, List<ParameterDefault?> defaults) = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) = Parameters();
 
         if (!Check(TokenType.LEFT_BRACE))
         {
             // A header still being written: keep the name and parameters, with no body.
             Error(Peek(), $"Expect '{{' before {kind} body.");
-            return new FunctionStmt(name, parameters, [], defaults) { Span = SpanFrom(name) };
+            return new FunctionStmt(name, parameters, [], defaults) { Span = SpanFrom(name), HasRest = hasRest };
         }
 
         List<Stmt> body = Block(Advance());
-        return new FunctionStmt(name, parameters, body, defaults) { Span = SpanFrom(name) };
+        return new FunctionStmt(name, parameters, body, defaults) { Span = SpanFrom(name), HasRest = hasRest };
     }
 
-    /// <summary>Parameter names, and each one's default value if it has one ("name = value").</summary>
-    private (List<Token> Names, List<ParameterDefault?> Defaults) Parameters()
+    /// <summary>
+    /// Parameter names, each one's default value if it has one ("name = value"), and whether the
+    /// last is "...name", which collects the remaining arguments.
+    /// </summary>
+    private (List<Token> Names, List<ParameterDefault?> Defaults, bool HasRest) Parameters()
     {
         List<Token> parameters = [];
         List<ParameterDefault?> defaults = [];
+        bool hasRest = false;
         if (!Check(TokenType.RIGHT_PAREN))
         {
             do
             {
                 if (parameters.Count >= MaxParameters)
                     Error(Peek(), $"Can't have more than {MaxParameters} parameters.");
+
+                if (hasRest)
+                    Error(Previous(), "The '...' parameter must be the last.");
+
+                if (Match(TokenType.ELLIPSIS))
+                {
+                    hasRest = true;
+                    Token rest = Consume(TokenType.IDENTIFIER, "Expect a parameter name after '...'.");
+                    parameters.Add(rest);
+                    defaults.Add(null);
+                    if (Check(TokenType.EQUAL))
+                        Error(Peek(), "A '...' parameter can't have a default value: it is an empty list when nothing is left.");
+                    continue;
+                }
 
                 if (!Check(TokenType.IDENTIFIER))
                 {
@@ -307,7 +325,7 @@ public class Parser
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after parameters.", beforeBody: true);
-        return (parameters, defaults);
+        return (parameters, defaults, hasRest);
     }
 
     /// <summary>Source text for the tokens from one index up to another, spaced the usual way.</summary>
@@ -1094,7 +1112,7 @@ public class Parser
                 if (arguments.Count >= MaxParameters)
                     Error(Peek(), $"Can't have more than {MaxParameters} arguments.");
 
-                arguments.Add(Nested(Expression));
+                arguments.Add(Match(TokenType.ELLIPSIS) ? new SpreadExpr(Previous(), Nested(Expression)) : Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -1223,7 +1241,7 @@ public class Parser
         {
             do
             {
-                items.Add(Nested(Expression));
+                items.Add(Match(TokenType.ELLIPSIS) ? new SpreadExpr(Previous(), Nested(Expression)) : Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -1244,6 +1262,13 @@ public class Parser
         {
             do
             {
+                if (Match(TokenType.ELLIPSIS))
+                {
+                    SpreadExpr spread = new(Previous(), Nested(Expression));
+                    entries.Add(new MapEntry(spread, spread, null));
+                    continue;
+                }
+
                 Token? name = null;
                 Expr key;
                 if (Match(TokenType.IDENTIFIER))
@@ -1316,8 +1341,9 @@ public class Parser
         Token start = Peek();
         List<Token> parameters;
         List<ParameterDefault?>? defaults = null;
+        bool hasRest = false;
         if (Match(TokenType.LEFT_PAREN))
-            (parameters, defaults) = Parameters();
+            (parameters, defaults, hasRest) = Parameters();
         else
             parameters = [Advance()];
 
@@ -1335,7 +1361,7 @@ public class Parser
             body = [new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }];
         }
 
-        return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start) };
+        return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start), HasRest = hasRest };
     }
 
     private Token PeekAt(int distance) => tokens[Math.Min(current + distance, tokens.Count - 1)];
@@ -1344,11 +1370,11 @@ public class Parser
     {
         Token keyword = Previous();
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'lambda'.");
-        (List<Token> parameters, List<ParameterDefault?> defaults) = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) = Parameters();
         Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before lambda body.");
         List<Stmt> body = Block(open);
 
-        return new LambdaExpression(keyword, parameters, body, defaults) { Span = SpanFrom(keyword) };
+        return new LambdaExpression(keyword, parameters, body, defaults) { Span = SpanFrom(keyword), HasRest = hasRest };
     }
 
     /// <summary>The span from a start token to the last token consumed.</summary>
