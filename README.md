@@ -160,9 +160,16 @@ match (shape) {
   Circle c => print "a circle"                   // an instance of Circle or a subclass
   _ => print "something else"
 }
+
+let size = match (n) {                           // where a value is expected, match gives one
+  0 => "none"
+  1 => "one"
+  _ => "many"
+}
+let sign = match (n) { 0 => "zero", _ if n < 0 => "negative", _ => "positive" }
 ```
 
-A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. `match` runs the first arm that fits and nothing if none do. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name`, and patterns nest: `[Circle c, _]`.
+A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name`, and patterns nest: `[Circle c, _]`.
 
 ### Functions and lambdas
 
@@ -348,7 +355,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). A missing `)`, `]` or `}`, or a `;` between two statements on one line, can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
 - **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
 - **Debugging:** click left of a line number or press F9 to set a breakpoint. The script pauses there, and the Call stack tab lists the calls it is in; pick one to see its variables and line. F5 continues, F10 steps over, F11 steps into a call and Shift+F11 steps out. Pause stops a script that is running where it is. Breakpoints in an open file that the script imports work too, and the file opens when the script pauses in it.
-- **Files**, left of the script above the Outline: File > Open folder shows a folder's files and subfolders, reading each folder as you open it, and keeps the list up to date as files change on disk. Click a file to open it; the open script is marked, and the target button finds it. Make, rename and delete files and folders from the header buttons or the right-click menu (Ctrl+N, Ctrl+Shift+N, F2 and Delete while the list has the focus; deleted files go to the Recycle Bin on Windows). The arrow above the list, or Alt+Up, moves to the folder above, and "Show only this folder" moves into one. Files other than `.smolt` scripts, such as the text a script reads with `File`, open as plain text: no colouring, checks or Run. Ctrl+Shift+E shows or hides the panel, and the folder is reopened next time.
+- **Files**, left of the script above the Outline: File > Open folder shows a folder's files and subfolders, reading each folder as you open it, and keeps the list up to date as files change on disk. Click a file to open it; the open script is marked, and the target button finds it. Make, rename and delete files and folders from the header buttons or the right-click menu (Ctrl+N, Ctrl+Shift+N, F2 and Delete while the list has the focus; deleted files go to the Recycle Bin on Windows). The arrow above the list, or Alt+Up, moves to the folder above, and "Show only this folder" moves into one. Files other than `.smolt` scripts, such as the text a script reads with `File`, open as plain text: no colouring, checks or Run. Ctrl+Shift+E shows or hides the panel, and the folder is reopened next time. Ctrl+B, or the left toggle in the toolbar, hides or shows the whole left side, Files and the Outline together.
 - **Outline**, left of the script: its classes, functions and variables, following the cursor. Click one to go to it.
 - **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.
 - **Workspace:** tabs, recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.

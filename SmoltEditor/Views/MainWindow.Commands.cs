@@ -63,7 +63,8 @@ public partial class MainWindow
 
     private void OnPanelVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainWindowViewModel.ShowOutline)
+        if (e.PropertyName is nameof(MainWindowViewModel.ShowSidePanel)
+            or nameof(MainWindowViewModel.ShowOutline)
             or nameof(MainWindowViewModel.ShowFiles)
             or nameof(MainWindowViewModel.ShowVariables)
             or nameof(MainWindowViewModel.ShowOutput))
@@ -100,7 +101,7 @@ public partial class MainWindow
         OutputPanel.IsVisible = OutputSplitter.IsVisible = ViewModel.ShowOutput;
     }
 
-    private bool ShowSidePanel => ViewModel.ShowFiles || ViewModel.ShowOutline;
+    private bool ShowSidePanel => ViewModel.ShowSidePanel && (ViewModel.ShowFiles || ViewModel.ShowOutline);
 
     // The share of the left side the Files panel had when the Outline was last shown below it.
     private GridLength filesShare = new(2, GridUnitType.Star), outlineShare = new(3, GridUnitType.Star);

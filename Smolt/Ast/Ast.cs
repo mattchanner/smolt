@@ -451,8 +451,25 @@ public class MatchStmt(Token keyword, Expr subject, List<MatchArm> arms) : Stmt
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitMatch(this);
 }
 
-/// <summary>One arm of a match: its own scope holds the names its pattern binds.</summary>
-public class MatchArm(Pattern pattern, Expr? guard, Stmt body) : IScopeNode
+/// <summary>
+/// "match (value) { pattern => value, ... }": the value of the first arm whose pattern
+/// matches. It is a runtime error when no arm matches.
+/// </summary>
+public class MatchExpr(Token keyword, Expr subject, List<MatchArm> arms) : Expr
+{
+    public SourceSpan Span { get; internal set; }
+    public Token Keyword { get; } = keyword;
+    public Expr Subject { get; } = subject;
+    public List<MatchArm> Arms { get; } = arms;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitMatch(this);
+}
+
+/// <summary>
+/// One arm of a match: its own scope holds the names its pattern binds. An arm of a match
+/// statement has a <see cref="Body"/>, and an arm of a match expression a <see cref="Value"/>.
+/// </summary>
+public class MatchArm(Pattern pattern, Expr? guard, Stmt? body, Expr? value = null) : IScopeNode
 {
     public SourceSpan Span { get; internal set; }
     public Pattern Pattern { get; } = pattern;
@@ -460,7 +477,8 @@ public class MatchArm(Pattern pattern, Expr? guard, Stmt body) : IScopeNode
     /// <summary>The "if" condition after the pattern, if any.</summary>
     public Expr? Guard { get; } = guard;
 
-    public Stmt Body { get; } = body;
+    public Stmt? Body { get; } = body;
+    public Expr? Value { get; } = value;
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 }
