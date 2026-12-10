@@ -24,6 +24,43 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
+    public void A_match_pattern_can_name_a_class_in_a_module()
+    {
+        Write("errors.smolt", """
+            class ApiError { init(status) { self.status = status; } }
+            class NotFound < ApiError { init() { base.init(404); } }
+            """);
+
+        RunResult result = Run("""
+            import "errors.smolt" as errors;
+            fun describe(e) {
+              return match (e) {
+                errors.NotFound _ => "not found",
+                errors.ApiError err if err.status >= 500 => "server error ${err.status}",
+                errors.ApiError err => "error ${err.status}",
+                _ => "not an error"
+              }
+            }
+            print describe(errors.NotFound());
+            print describe(errors.ApiError(503));
+            print describe(errors.ApiError(400));
+            print describe(5);
+            """);
+
+        Assert.False(result.HasError, result.Errors);
+        Assert.Equal(["not found", "server error 503", "error 400", "not an error"], result.Output);
+    }
+
+    [Fact]
+    public void A_module_pattern_must_name_what_it_binds()
+    {
+        RunResult result = Run("match (1) { errors.ApiError => print 1 }");
+
+        Assert.True(result.HasError);
+        Assert.Contains("Expect a name or '_' after 'ApiError' in a pattern", result.Errors);
+    }
+
+    [Fact]
     public void An_imported_file_is_reached_through_its_name()
     {
         Write("shapes.smolt", """
