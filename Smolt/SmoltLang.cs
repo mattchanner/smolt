@@ -75,6 +75,13 @@ public sealed class SmoltLang
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
     public string? BaseDirectory { get; set; }
 
+    /// <summary>Finds the files imports name: by default in the user's modules folder and on SMOLT_PATH as well.</summary>
+    public ModuleLocator Locator
+    {
+        get => interpreter.Locator;
+        set => interpreter.Locator = value;
+    }
+
     private TextWriter Output => output ?? Console.Out;
     private TextWriter Errors => errors ?? Console.Error;
 

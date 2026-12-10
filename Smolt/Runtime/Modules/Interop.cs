@@ -1,0 +1,313 @@
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
+
+namespace Smolt.Runtime;
+
+/// <summary>
+/// Converts between Smolt values and the plain .NET values module functions take and return.
+/// Lists and maps go in as live views of the script's own (<see cref="ScriptList"/>,
+/// <see cref="ScriptMap"/>), and come back out as the same value; other values the module
+/// can't use, such as a function or an instance, go in as a <see cref="ScriptValue"/> handle.
+/// </summary>
+internal static class Interop
+{
+    private static readonly NullabilityInfoContext Nullability = new();
+
+    /// <summary>A Smolt value as a .NET value of a parameter's type; a RuntimeError if it can't be.</summary>
+    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function)
+    {
+        Type type = parameter.ParameterType;
+        string what = parameter.Name ?? "argument";
+
+        if (value.IsNil)
+        {
+            return AcceptsNull(parameter)
+                ? null
+                : throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got nil.");
+        }
+
+        Type target = Nullable.GetUnderlyingType(type) ?? type;
+        object? converted = Convert(value, target, what);
+        return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
+    }
+
+    /// <summary>Null when the value isn't of the type.</summary>
+    private static object? Convert(SmoltObject value, Type target, string what)
+    {
+        if (target == typeof(object))
+            return ToObject(value);
+
+        if (value.AsNumber() is { } number)
+        {
+            if (target == typeof(double)) return number;
+            if (target == typeof(float)) return (float)number;
+            if (target == typeof(decimal)) return (decimal)number;
+            if (target == typeof(int)) return (int)Whole(value, number, int.MinValue, int.MaxValue, what);
+            if (target == typeof(long)) return (long)Whole(value, number, long.MinValue, long.MaxValue, what);
+            if (target == typeof(short)) return (short)Whole(value, number, short.MinValue, short.MaxValue, what);
+            if (target == typeof(byte)) return (byte)Whole(value, number, byte.MinValue, byte.MaxValue, what);
+            return null;
+        }
+
+        if (value.AsString() is { } text)
+            return target == typeof(string) ? text : null;
+
+        if (value.AsBool() is { } flag)
+            return target == typeof(bool) ? flag : null;
+
+        if (value.AsList() is { } list)
+            return target.IsAssignableFrom(typeof(ScriptList)) ? new ScriptList(value, list) : null;
+
+        if (value.AsMap() is { } map)
+            return target.IsAssignableFrom(typeof(ScriptMap)) ? new ScriptMap(value, map) : null;
+
+        if (value.AsNative() is { } native)
+            return target.IsInstanceOfType(native.Value) ? native.Value : null;
+
+        return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
+    }
+
+    /// <summary>A value as a module sees it when it asks for object.</summary>
+    public static object? ToObject(SmoltObject value)
+    {
+        if (value.IsNil) return null;
+        if (value.AsNumber() is { } number) return number;
+        if (value.AsString() is { } text) return text;
+        if (value.AsBool() is { } flag) return flag;
+        if (value.AsList() is { } list) return new ScriptList(value, list);
+        if (value.AsMap() is { } map) return new ScriptMap(value, map);
+        if (value.AsSet() is { } set) return set.Items.Select(ToObject).ToHashSet();
+        if (value.AsNative() is { } native) return native.Value;
+        return new ScriptValue(value);
+    }
+
+    /// <summary>A .NET value as a Smolt value.</summary>
+    public static SmoltObject FromClr(object? value) => value switch
+    {
+        null => SmoltObject.Nil,
+        SmoltObject smolt => smolt,
+        ScriptValue handle => handle.Value,
+        ScriptList list => list.Value,
+        ScriptMap map => map.Value,
+        string text => new SmoltObject(text),
+        char c => new SmoltObject(c.ToString()),
+        bool flag => SmoltObject.FromBool(flag),
+        double number => new SmoltObject(number),
+        float or decimal or int or long or short or byte or sbyte or ushort or uint or ulong =>
+            new SmoltObject(System.Convert.ToDouble(value, CultureInfo.InvariantCulture)),
+        Enum e => new SmoltObject(e.ToString()),
+        IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
+        IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
+        IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),
+        _ when IsSet(value.GetType()) => new SmoltObject(new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr))),
+        IEnumerable items => new SmoltObject(new SmoltList(items.Cast<object?>().Select(FromClr).ToList())),
+        _ => new SmoltObject(new NativeObject(value, NativeModules.TypeOfObject(value.GetType())))
+    };
+
+    private static SmoltMap MapOf(IDictionary dictionary)
+    {
+        SmoltMap map = new();
+        foreach (DictionaryEntry entry in dictionary)
+            map.Set(FromClr(entry.Key), FromClr(entry.Value));
+        return map;
+    }
+
+    private static SmoltMap MapOf(IEnumerable<KeyValuePair<string, object?>> pairs)
+    {
+        SmoltMap map = new();
+        foreach ((string key, object? item) in pairs)
+            map.Set(new SmoltObject(key), FromClr(item));
+        return map;
+    }
+
+    private static bool IsSet(Type type) =>
+        type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>));
+
+    private static double Whole(SmoltObject value, double number, double min, double max, string what) =>
+        number == Math.Floor(number) && number >= min && number <= max
+            ? number
+            : throw new RuntimeError($"The {what} must be a whole number, not {value}.");
+
+    private static bool AcceptsNull(ParameterInfo parameter)
+    {
+        Type type = parameter.ParameterType;
+        if (type.IsValueType)
+            return Nullable.GetUnderlyingType(type) != null;
+
+        return Nullability.Create(parameter).WriteState != NullabilityState.NotNull
+               || parameter is { HasDefaultValue: true, DefaultValue: null };
+    }
+
+    /// <summary>How an error names what a parameter expects: "a number", "a list".</summary>
+    public static string Describe(Type type) => KindOf(Nullable.GetUnderlyingType(type) ?? type) switch
+    {
+        ResultKind.Number => "a number",
+        ResultKind.String => "a string",
+        ResultKind.Bool => "a boolean",
+        ResultKind.List => "a list",
+        ResultKind.Map => "a map",
+        ResultKind.Set => "a set",
+        _ => type == typeof(object) ? "a value" : $"a {type.Name}"
+    };
+
+    /// <summary>The kind of Smolt value a .NET type becomes, for the editor.</summary>
+    public static ResultKind KindOf(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(void)) return ResultKind.Nil;
+        if (type == typeof(string) || type == typeof(char) || type.IsEnum) return ResultKind.String;
+        if (type == typeof(bool)) return ResultKind.Bool;
+        if (type.IsPrimitive || type == typeof(decimal)) return ResultKind.Number;
+        if (type == typeof(object)) return ResultKind.Unknown;
+        if (typeof(IDictionary).IsAssignableFrom(type) || type.IsAssignableFrom(typeof(ScriptMap))
+            || typeof(IEnumerable<KeyValuePair<string, object?>>).IsAssignableFrom(type)
+            || typeof(IEnumerable<KeyValuePair<string, string>>).IsAssignableFrom(type))
+            return ResultKind.Map;
+        if (IsSet(type) || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ISet<>)) return ResultKind.Set;
+        if (typeof(IEnumerable).IsAssignableFrom(type)) return ResultKind.List;
+        return ResultKind.Unknown;
+    }
+}
+
+/// <summary>A Smolt value a module can hold and give back but not look into, such as a function.</summary>
+public sealed class ScriptValue(SmoltObject value)
+{
+    internal SmoltObject Value { get; } = value;
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>A script's list as a module sees it: changes go straight to the script's list.</summary>
+public sealed class ScriptList : IList<object?>, IReadOnlyList<object?>
+{
+    private readonly SmoltList list;
+
+    internal ScriptList(SmoltObject value, SmoltList list)
+    {
+        Value = value;
+        this.list = list;
+    }
+
+    internal SmoltObject Value { get; }
+
+    public object? this[int index]
+    {
+        get => Interop.ToObject(list.Items[index]);
+        set => list.Items[index] = Interop.FromClr(value);
+    }
+
+    public int Count => list.Items.Count;
+
+    public bool IsReadOnly => false;
+
+    public void Add(object? item) => list.Items.Add(Interop.FromClr(item));
+
+    public void Clear() => list.Items.Clear();
+
+    public bool Contains(object? item) => list.Items.Contains(Interop.FromClr(item));
+
+    public void CopyTo(object?[] array, int arrayIndex)
+    {
+        foreach (object? item in this)
+            array[arrayIndex++] = item;
+    }
+
+    public IEnumerator<object?> GetEnumerator() => list.Items.Select(Interop.ToObject).GetEnumerator();
+
+    public int IndexOf(object? item) => list.Items.IndexOf(Interop.FromClr(item));
+
+    public void Insert(int index, object? item) => list.Items.Insert(index, Interop.FromClr(item));
+
+    public bool Remove(object? item) => list.Items.Remove(Interop.FromClr(item));
+
+    public void RemoveAt(int index) => list.Items.RemoveAt(index);
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>
+/// A script's map as a module sees it, keyed by string: changes go straight to the script's
+/// map. Reading it when it has a key that isn't a string is a RuntimeError.
+/// </summary>
+public sealed class ScriptMap : IDictionary<string, object?>, IReadOnlyDictionary<string, object?>
+{
+    private readonly SmoltMap map;
+
+    internal ScriptMap(SmoltObject value, SmoltMap map)
+    {
+        Value = value;
+        this.map = map;
+    }
+
+    internal SmoltObject Value { get; }
+
+    public object? this[string key]
+    {
+        get => TryGetValue(key, out object? value) ? value : throw new KeyNotFoundException($"The map has no key \"{key}\".");
+        set => map.Set(new SmoltObject(key), Interop.FromClr(value));
+    }
+
+    public ICollection<string> Keys => map.Keys.Select(KeyOf).ToList();
+
+    public ICollection<object?> Values => map.Values.Select(Interop.ToObject).ToList();
+
+    IEnumerable<string> IReadOnlyDictionary<string, object?>.Keys => Keys;
+
+    IEnumerable<object?> IReadOnlyDictionary<string, object?>.Values => Values;
+
+    public int Count => map.Count;
+
+    public bool IsReadOnly => false;
+
+    public void Add(string key, object? value)
+    {
+        if (ContainsKey(key))
+            throw new ArgumentException($"The map already has the key \"{key}\".");
+
+        this[key] = value;
+    }
+
+    public void Add(KeyValuePair<string, object?> item) => Add(item.Key, item.Value);
+
+    public void Clear() => map.Clear();
+
+    public bool Contains(KeyValuePair<string, object?> item) =>
+        TryGetValue(item.Key, out object? value) && Equals(value, item.Value);
+
+    public bool ContainsKey(string key) => map.Has(new SmoltObject(key));
+
+    public void CopyTo(KeyValuePair<string, object?>[] array, int arrayIndex)
+    {
+        foreach (KeyValuePair<string, object?> pair in this)
+            array[arrayIndex++] = pair;
+    }
+
+    public IEnumerator<KeyValuePair<string, object?>> GetEnumerator() =>
+        map.Entries.Select(e => KeyValuePair.Create(KeyOf(e.Key), Interop.ToObject(e.Value))).GetEnumerator();
+
+    public bool Remove(string key)
+    {
+        bool had = ContainsKey(key);
+        map.Remove(new SmoltObject(key));
+        return had;
+    }
+
+    public bool Remove(KeyValuePair<string, object?> item) => Contains(item) && Remove(item.Key);
+
+    public bool TryGetValue(string key, out object? value)
+    {
+        SmoltObject smoltKey = new(key);
+        value = map.Has(smoltKey) ? Interop.ToObject(map.Get(smoltKey)) : null;
+        return map.Has(smoltKey);
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    private static string KeyOf(SmoltObject key) =>
+        key.AsString() ?? throw new RuntimeError($"Expected a map with string keys but found the key {key.Repr()}.");
+
+    public override string ToString() => Value.ToString();
+}

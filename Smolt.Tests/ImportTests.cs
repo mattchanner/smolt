@@ -145,8 +145,9 @@ public sealed class ImportTests : IDisposable
             """);
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Can't read 'nowhere.smolt'", result.Errors);
+        Assert.Contains("Can't find the module 'nowhere.smolt'.", result.Errors);
         Assert.Contains("[line 1]", result.Errors);
+        Assert.Contains("Can't read 'lib/nowhere.smolt'", Run("""import "lib/nowhere.smolt" as nowhere;""").Errors);
     }
 
     [Fact]

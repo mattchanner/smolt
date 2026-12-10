@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Smolt\Smolt.csproj" />
+    <!-- Copied beside the tests for them to import; never loaded as a reference. -->
+    <ProjectReference Include="..\Smolt.Tests.Modules\Smolt.Tests.Modules.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

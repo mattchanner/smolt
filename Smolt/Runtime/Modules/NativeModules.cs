@@ -1,0 +1,190 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Reflection;
+using Smolt.Modules;
+
+namespace Smolt.Runtime;
+
+/// <summary>
+/// Turns .NET types into what scripts see: a class marked <see cref="SmoltModuleAttribute"/>
+/// into a module, from its public static members, and the type of an object a module returned
+/// into its public instance members. Names become camelCase. Built once per type.
+/// </summary>
+public static class NativeModules
+{
+    private static readonly ConcurrentDictionary<Type, NativeType> Modules = new();
+    private static readonly ConcurrentDictionary<Type, NativeType> Objects = new();
+
+    public static bool IsModule(Type type) => type.GetCustomAttribute<SmoltModuleAttribute>() != null;
+
+    /// <summary>The name a module class is used by in scripts.</summary>
+    public static string ModuleName(Type type) =>
+        type.GetCustomAttribute<SmoltModuleAttribute>()?.Name
+        ?? throw new ArgumentException($"{type.FullName} has no [SmoltModule] attribute.", nameof(type));
+
+    /// <summary>The functions and values of a module class.</summary>
+    public static NativeType TypeOfModule(Type type) => Modules.GetOrAdd(type, t => Build(t, ModuleName(t), instance: false));
+
+    /// <summary>The properties and methods of an object a module returned.</summary>
+    public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true));
+
+    public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+
+    private static NativeType Build(Type type, string name, bool instance)
+    {
+        BindingFlags flags = BindingFlags.Public | (instance ? BindingFlags.Instance : BindingFlags.Static);
+
+        List<NativeMethod> methods = type.GetMethods(flags)
+            .Where(m => IsCallable(m) && (!instance || m.DeclaringType != typeof(object)))
+            .GroupBy(m => CamelCase(m.Name))
+            .Select(group => Method(name, group.Key, group.ToList()))
+            .ToList();
+
+        HashSet<string> taken = methods.Select(m => m.Name).ToHashSet();
+        List<NativeProperty> properties = [];
+
+        foreach (PropertyInfo property in type.GetProperties(flags))
+        {
+            if (property.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length > 0
+                || !taken.Add(CamelCase(property.Name)))
+                continue;
+
+            properties.Add(new NativeProperty(CamelCase(property.Name), CamelCase(property.Name), DocOf(property),
+                Interop.KindOf(property.PropertyType),
+                (_, self) => Guarded($"{name}.{CamelCase(property.Name)}", () => property.GetValue(Target(self, instance)))));
+        }
+
+        if (!instance)
+        {
+            foreach (FieldInfo field in type.GetFields(flags))
+            {
+                // A name in capitals keeps them, as in Math.PI; the editor shows a constant's value.
+                string fieldName = field.Name.All(c => !char.IsLower(c)) ? field.Name : CamelCase(field.Name);
+                if (!taken.Add(fieldName))
+                    continue;
+
+                string signature = field.IsLiteral || field.IsInitOnly
+                    ? $"{fieldName} = {Interop.FromClr(field.GetValue(null))}"
+                    : fieldName;
+                properties.Add(new NativeProperty(fieldName, signature, DocOf(field), Interop.KindOf(field.FieldType),
+                    (_, _) => Interop.FromClr(field.GetValue(null))));
+            }
+        }
+
+        return new NativeType(name, type.GetCustomAttribute<DocAttribute>()?.Text ?? "", methods, properties);
+    }
+
+    private static bool IsCallable(MethodInfo method) =>
+        !method.IsSpecialName && !method.IsGenericMethodDefinition
+        && method.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer);
+
+    private static string DocOf(MemberInfo member) => member.GetCustomAttribute<DocAttribute>()?.Text ?? "";
+
+    private static object? Target(SmoltObject self, bool instance) => instance ? self.AsNative()!.Value : null;
+
+    /// <summary>One function, from the overloads that share its name.</summary>
+    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads)
+    {
+        List<Overload> candidates = overloads.Select(m => new Overload(m)).ToList();
+
+        string[] signatures = candidates
+            .SelectMany(o => Enumerable.Range(o.Required, o.Parameters.Length - o.Required + 1)
+                .Select(count => (count, text: $"{name}({string.Join(", ", o.Parameters.Take(count).Select(p => p.Name))})")))
+            .DistinctBy(s => s.count)
+            .OrderBy(s => s.count)
+            .Select(s => s.text)
+            .ToArray();
+
+        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(o.Method.ReturnType)).Distinct().ToArray();
+        string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
+        string qualified = $"{owner}.{name}";
+
+        return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
+            (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures);
+    }
+
+    /// <summary>
+    /// Calls the first overload that takes this many arguments of these types. Overloads with
+    /// exactly that many parameters come first, then those whose numbers are doubles, as Smolt's are.
+    /// </summary>
+    private static SmoltObject Call(string function, List<Overload> candidates, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
+    {
+        RuntimeError? firstError = null;
+        IEnumerable<Overload> fitting = candidates
+            .Where(o => arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length)
+            .OrderBy(o => o.Parameters.Length == arguments.Length ? 0 : 1)
+            .ThenBy(o => o.Parameters.All(p => p.ParameterType != typeof(int) && p.ParameterType != typeof(long)) ? 0 : 1);
+
+        foreach (Overload overload in fitting)
+        {
+            object?[] values;
+            try
+            {
+                values = overload.Convert(arguments, interpreter, function);
+            }
+            catch (RuntimeError e)
+            {
+                firstError ??= e;
+                continue;
+            }
+
+            object? target = overload.Method.IsStatic ? null : self.AsNative()!.Value;
+            return Guarded(function, () =>
+                overload.Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture));
+        }
+
+        throw firstError ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
+    }
+
+    /// <summary>Runs module code, turning what it throws into errors the script can catch.</summary>
+    private static SmoltObject Guarded(string function, Func<object?> run)
+    {
+        object? result;
+        try
+        {
+            result = run();
+        }
+        catch (Exception e) when (e is not (RuntimeError or OperationCanceledException))
+        {
+            throw e is ScriptError
+                ? new RuntimeError(e.Message)
+                : new RuntimeError($"{function} failed: {e.Message}");
+        }
+
+        return Interop.FromClr(result);
+    }
+
+    private sealed class Overload
+    {
+        private readonly bool takesContext;
+
+        public Overload(MethodInfo method)
+        {
+            Method = method;
+            ParameterInfo[] all = method.GetParameters();
+            takesContext = all.Length > 0 && all[0].ParameterType == typeof(IScriptContext);
+            Parameters = takesContext ? all[1..] : all;
+            Required = Parameters.Count(p => !p.IsOptional);
+        }
+
+        public MethodInfo Method { get; }
+
+        /// <summary>The parameters the script passes, leaving out the context.</summary>
+        public ParameterInfo[] Parameters { get; }
+
+        public int Required { get; }
+
+        public object?[] Convert(SmoltObject[] arguments, Interpreter interpreter, string function)
+        {
+            List<object?> values = takesContext ? [interpreter] : [];
+            for (int i = 0; i < Parameters.Length; i++)
+            {
+                values.Add(i < arguments.Length
+                    ? Interop.ToClr(arguments[i], Parameters[i], function)
+                    : Type.Missing);
+            }
+
+            return values.ToArray();
+        }
+    }
+}
