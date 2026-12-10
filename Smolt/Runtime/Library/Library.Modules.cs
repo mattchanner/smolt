@@ -29,6 +29,25 @@ public static partial class Library
         "Returns a list of whole numbers from start (0 if not given) up to, but not including, end, counting by step (1 if not given). A negative step counts down.",
         ResultKind.List, (_, _, a) => NumberRange(a), "range(end)", "range(start, end)", "range(start, end, step)");
 
+    public static NativeMethod Help { get; } = Method("help",
+        "Prints what a value is and what it has: a module's functions and values, a class's methods, an instance's fields, a function's parameters, each with its documentation. With no value, lists the built-in modules and functions.",
+        ResultKind.Nil, (i, _, a) => WriteLines(i, a.Length == 0 ? HelpText.Overview() : HelpText.Describe(a[0])), "help()", "help(value)");
+
+    public static NativeMethod Dir { get; } = Method("dir",
+        "Returns the names you can write after 'value.', in order: a module's functions and values, an instance's fields and methods, a class's static methods, a string's or list's methods. With no value, returns the names of the global variables.",
+        ResultKind.List, (i, _, a) => new SmoltObject(
+            (a.Length == 0 ? i.CurrentGlobals.Names.Order(StringComparer.OrdinalIgnoreCase).ToList() : HelpText.Names(a[0]))
+            .Select(name => new SmoltObject(name)).ToList()),
+        "dir()", "dir(value)");
+
+    private static SmoltObject WriteLines(Interpreter interpreter, IEnumerable<string> lines)
+    {
+        foreach (string line in lines)
+            interpreter.Output.WriteLine(line);
+
+        return SmoltObject.Nil;
+    }
+
     private static SmoltObject NumberRange(SmoltObject[] arguments)
     {
         double start = arguments.Length > 1 ? arguments[0].GetNumber() : 0;
