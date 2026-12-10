@@ -1,0 +1,39 @@
+// A last parameter written ...name collects whatever arguments are left
+// as a list (empty when there are none). ... before a value spreads it:
+// a list or set into a call's arguments or into a list, and a map into
+// a map, where later entries win.
+
+fun sum(...numbers) {
+  return numbers.reduce((a, b) => a + b, 0)
+}
+print sum()               // 0
+print sum(1, 2, 3)        // 6
+
+// Fixed parameters and defaults come before the rest.
+fun tag(name, cls = "", ...children) {
+  let attribute = cls == "" ? "" : " class=\"${cls}\""
+  return "<${name}${attribute}>${children.join("")}</${name}>"
+}
+print tag("p")
+print tag("ul", "menu", tag("li", "", "Home"), tag("li", "", "About"))
+
+// Spreading into a call.
+let scores = [4, 8, 15]
+print sum(...scores)
+print Math.max(...[3, 9])   // a list of exactly two, for max(a, b)
+
+// Spreading into a list.
+let more = [...scores, 16, ...[23, 42]]
+print more
+
+// Merging maps: defaults first, so the options given win.
+fun connect(options) {
+  let settings = { host: "localhost", port: 80, secure: false, ...options }
+  return "${settings["secure"] ? "https" : "http"}://${settings["host"]}:${settings["port"]}"
+}
+print connect({})
+print connect({ host: "example.com", secure: true, port: 443 })
+
+// Arrow functions take a rest parameter too.
+let first = (...items) => items.count() == 0 ? nil : items[0]
+print first("a", "b")

@@ -19,4 +19,26 @@ dotnet run --project Smolt -- samples/web/weather.smolt Edinburgh
 | `files/folder-report.smolt` | What takes up room in a folder (the samples folder unless you give a path): size by kind of file, the largest files, what changed lately, and files that are copies of each other. Only reads. | `Dir.files` through the folders below, `File.size`, `File.modified` and `File.read`, `Path`, grouping in maps, comparing only files of the same size. |
 | `todo/todo.smolt` | A to-do list on the command line: `add "Renew the car tax" due 2026-12-31 #home`, `done 2`, `tag home`, `tidy` and more. Keeps the list in `todo.json` beside it, or where `TODO_FILE` says. | `Env.args` as commands picked by `match`, a JSON file read with `Json.parse` and written with `Json.stringify(list, 2)` to a new file that replaces the old with `File.move`, map literals. |
 
+## Language features
+
+`features/` has a short file for each newer part of the language, each with a comment at the top saying what it shows. Run any of them the same way, such as `dotnet run --project Smolt -- samples/features/rest-and-spread.smolt`.
+
+| File | What it shows |
+|---|---|
+| `features/numbers-and-padding.smolt` | `fixed`, `round`, `floor`, `ceiling`, `abs` and `isWhole` on numbers, and `padStart` and `padEnd` lining up a table. |
+| `features/dates.smolt` | The `Date` module: making, formatting, shifting and comparing dates, and counting working days. |
+| `features/indexes-and-slices.smolt` | Negative indexes from the end, and slices that stop at the ends of a list or string. |
+| `features/optional-chaining.smolt` | `a?.b`, `a?.b()` and `a?.[i]`, with `??` for a fallback. |
+| `features/in-operator.smolt` | `x in xs` for lists, sets, map keys and text in a string. |
+| `features/destructuring.smolt` | `let [a, b]` and `let { name, email: e }` from maps and instances, nested, and in `for` loops. |
+| `features/rest-and-spread.smolt` | `...rest` parameters, and spreading into calls, lists and maps. |
+| `features/finally.smolt` | `try` with `finally`, with and without `catch`. |
+| `features/iterate.smolt` | Looping over your own classes with `iterate()`. |
+| `features/match-patterns.smolt` | Match patterns naming a class from an imported module (`geometry.smolt`). |
+| `features/private-names.smolt` | Names starting with `_` kept private to their module. |
+| `features/type-hints.smolt` | Type hints on parameters, variables and results, and what the editor does with them. |
+| `features/help-and-dir.smolt` | `help` and `dir`, and doc comments. |
+| `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
+| `features/parallel-requests.smolt` | `Http.all` fetching the weather in five cities at once. Needs an internet connection. |
+
 `json/rota.smolt` writes `json/rota.out.json` next to itself, and `todo/todo.smolt` keeps `todo/todo.json`; neither is kept in the repository. The two `web` samples need an internet connection. Smolt has `Json` built in, so scripts don't need `json.smolt`; it is here to show a parser written in Smolt.

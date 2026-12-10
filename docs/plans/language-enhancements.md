@@ -1,6 +1,6 @@
 # Language enhancements
 
-Status: in progress on `feature/language-enhancements`, one commit per step.
+Status: built on `feature/language-enhancements`, one commit per step. `samples/features/` has an example of each, and the welcome tour covers them.
 
 Each step lists what it adds, the decision taken where there was a choice, and where the work
 lands. Every step adds tests to `Smolt.Tests`, updates the README's language section and

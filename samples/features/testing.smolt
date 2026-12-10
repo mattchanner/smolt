@@ -1,0 +1,44 @@
+// assert(condition, message) stops with "Assertion failed: message" when
+// the condition is false or nil.
+//
+// Run this file's tests with:
+//
+//   smolt test samples/features/testing.smolt
+//
+// Each function whose name starts with 'test' and that takes no arguments
+// is a test. The file runs again before each one, so every test starts
+// from fresh globals. A test passes when it ends without an error; a
+// failing test shows its error and anything it printed.
+// Run normally, the file only defines the functions, so it prints nothing.
+
+// Turns "Hello, World!" into "hello-world", for a web address.
+fun slug(title) {
+  let words = []
+  let word = ""
+  for (let c in title.lower() + " ") {
+    if (c in "abcdefghijklmnopqrstuvwxyz0123456789") {
+      word += c
+    } else if (word != "") {
+      words.add(word)
+      word = ""
+    }
+  }
+  return words.join("-")
+}
+
+fun testLowersAndJoinsWords() {
+  assert(slug("Hello World") == "hello-world")
+}
+
+fun testDropsPunctuation() {
+  let result = slug("Hello, World!")
+  assert(result == "hello-world", "got '${result}'")
+}
+
+fun testKeepsNumbers() {
+  assert(slug("Top 10 Tips") == "top-10-tips")
+}
+
+fun testEmptyTitle() {
+  assert(slug("") == "")
+}
