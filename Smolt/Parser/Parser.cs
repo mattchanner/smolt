@@ -160,7 +160,7 @@ public class Parser
             if (Match(TokenType.IMPORT)) return ImportDeclaration();
             if (Match(TokenType.FUN)) return Function("function");
             if (Match(TokenType.VAR))
-                return Check(TokenType.LEFT_SQUARE) ? LetPattern() : VarDeclaration();
+                return Check(TokenType.LEFT_SQUARE) || Check(TokenType.LEFT_BRACE) ? LetPattern() : VarDeclaration();
 
             return Statement();
         }
@@ -357,11 +357,11 @@ public class Parser
         return new VarStmt(name, initializer);
     }
 
-    /// <summary>"let [a, b] = value;", after the 'let'.</summary>
+    /// <summary>"let [a, b] = value;" or "let { a, b } = value;", after the 'let'.</summary>
     private Stmt LetPattern()
     {
         Token keyword = Previous();
-        ListPattern pattern = (ListPattern)Pattern();
+        Pattern pattern = Pattern();
         Consume(TokenType.EQUAL, "Expect '=' after the names to unpack into.");
         Expr initializer = Expression();
         ConsumeSemicolon("Expect ';' after variable declaration.");
@@ -582,6 +582,9 @@ public class Parser
             return new ListPattern(bracket, items);
         }
 
+        if (Match(TokenType.LEFT_BRACE))
+            return MapPatternAfterBrace();
+
         if (Match(TokenType.IDENTIFIER))
         {
             Token name = Previous();
@@ -611,6 +614,35 @@ public class Parser
         throw Error(Peek(), "Expect a pattern: a value, a name, '_' or a list of patterns.");
     }
 
+    /// <summary>"{ name, email: address, "a b": c }", after the '{'.</summary>
+    private Pattern MapPatternAfterBrace()
+    {
+        Token brace = Previous();
+        List<MapPatternEntry> entries = [];
+        if (!Check(TokenType.RIGHT_BRACE))
+        {
+            do
+            {
+                if (Check(TokenType.RIGHT_BRACE))
+                    break;
+
+                if (Match(TokenType.STRING))
+                {
+                    Token key = Previous();
+                    Consume(TokenType.COLON, "Expect ':' and a name after a quoted key, as in { \"a b\": name }.");
+                    entries.Add(new MapPatternEntry(key, key.Literal!.GetString(), Pattern()));
+                    continue;
+                }
+
+                Token name = Consume(TokenType.IDENTIFIER, "Expect a key name in the map pattern.");
+                entries.Add(new MapPatternEntry(name, name.Lexeme, Match(TokenType.COLON) ? Pattern() : new BindingPattern(name)));
+            } while (Match(TokenType.COMMA));
+        }
+
+        ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the map pattern.");
+        return new MapPattern(brace, entries);
+    }
+
     private static Pattern NameOrWildcard(Token name) =>
         name.Lexeme == "_" ? new WildcardPattern(name) : new BindingPattern(name);
 
@@ -638,7 +670,7 @@ public class Parser
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'for'.");
 
         bool forIn = Check(TokenType.VAR)
-                     && (PeekAt(1).Type == TokenType.LEFT_SQUARE
+                     && (PeekAt(1).Type is TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE
                          || PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.IN);
         if (forIn)
             return ForInStatement(forToken);

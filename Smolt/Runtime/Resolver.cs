@@ -422,6 +422,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 foreach (Pattern item in list.Items)
                     DeclarePattern(item);
                 break;
+            case MapPattern map:
+                foreach (MapPatternEntry entry in map.Entries)
+                {
+                    // A renamed key is a key, not a use of a variable.
+                    if (entry.Value is not BindingPattern { Name: var bound } || bound != entry.Key)
+                        symbols?.AddMapKey(entry.Key);
+                    DeclarePattern(entry.Value);
+                }
+                break;
             case ClassPattern @class:
                 Resolve(@class.Type);
                 DeclarePattern(@class.Inner);
@@ -440,6 +449,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             case ListPattern list:
                 foreach (Pattern item in list.Items)
                     DefinePattern(item);
+                break;
+            case MapPattern map:
+                foreach (MapPatternEntry entry in map.Entries)
+                    DefinePattern(entry.Value);
                 break;
             case ClassPattern @class:
                 DefinePattern(@class.Inner);
