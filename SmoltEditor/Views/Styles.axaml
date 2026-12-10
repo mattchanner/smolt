@@ -1,49 +1,140 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:cc="using:AvaloniaEdit.CodeCompletion">
+        xmlns:cc="using:AvaloniaEdit.CodeCompletion"
+        xmlns:vm="using:SmoltEditor.ViewModels">
 
   <Style Selector="Window">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
 
-  <!-- Outline icons drawn with a stroke. -->
-  <Style Selector="Path.icon">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
+  <!-- Icons: outline glyphs all drawn on the same 24-unit grid (after Lucide, ISC licence), so they
+       share one scale, one stroke weight and one optical size. The Viewbox sets the size on screen;
+       never stretch a glyph to its own bounds, or each icon is scaled differently. -->
+  <Style Selector="Viewbox.icon">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
     <Setter Property="Stretch" Value="Uniform" />
+  </Style>
+  <Style Selector="Path.glyph">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Stretch" Value="None" />
     <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
-    <Setter Property="StrokeThickness" Value="1.5" />
+    <Setter Property="StrokeThickness" Value="2" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="StrokeJoin" Value="Round" />
   </Style>
 
-  <!-- Quiet toolbar buttons: no fill until hovered. -->
-  <Style Selector="Button.tool">
+  <!-- Toolbar buttons: square icon buttons, no fill until hovered. -->
+  <Style Selector=":is(Button).tool">
+    <!-- Clicking a toolbar button leaves the keyboard focus where it was, in the script. -->
+    <Setter Property="Focusable" Value="False" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="MinWidth" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+  <Style Selector="Border.toolbar Viewbox.icon">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+  </Style>
+  <Style Selector=":is(Button).tool:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
   </Style>
-  <Style Selector="Button.tool:pointerover">
+  <Style Selector=":is(Button).tool:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+  </Style>
+  <Style Selector=":is(Button).tool:pointerover">
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
-  <Style Selector="Button.tool:disabled /template/ ContentPresenter">
+  <Style Selector=":is(Button).tool:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style Selector=":is(Button).tool:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <!-- A button that opens a menu: icon then a small chevron. -->
+  <!-- Panel toggles: bright when the panel is shown, faint when hidden. -->
+  <Style Selector="ToggleButton.tool">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.tool:checked">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.tool:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.tool:checked:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.tool:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
 
-  <!-- The one loud element: Run. -->
+  <!-- The menu bar, above the toolbar: quiet text that lights up like the buttons. -->
+  <Style Selector="Border.menuBar">
+    <Setter Property="Padding" Value="6,2,8,0" />
+    <Setter Property="Background" Value="{StaticResource ChromeBrush}" />
+  </Style>
+  <Style Selector="Menu.main">
+    <Setter Property="Height" Value="28" />
+  </Style>
+  <Style Selector="Menu.main > MenuItem">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Menu.main > MenuItem:pointerover, Menu.main > MenuItem:open">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
+  <Style Selector="Menu.main > MenuItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Menu.main > MenuItem:pointerover /template/ Border#PART_LayoutRoot, Menu.main > MenuItem:open /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+  </Style>
+  <Style Selector="Menu.main MenuItem MenuItem">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MinWidth" Value="240" />
+  </Style>
+
+  <Style Selector="Button.tool.menu">
+    <Setter Property="Padding" Value="5,5,3,5" />
+  </Style>
+  <Style Selector="Viewbox.chevron">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Rectangle.toolSeparator">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Margin" Value="6,0" />
+    <Setter Property="Fill" Value="{StaticResource LineBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The one loud element: Run. Same height and corners as the other toolbar buttons. -->
+  <Style Selector="Button.run, Button.stop">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Button.run">
     <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     <Setter Property="Foreground" Value="#0E2A26" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="CornerRadius" Value="16" />
-    <Setter Property="Padding" Value="14,6,16,6" />
+    <Setter Property="Padding" Value="10,0,10,0" />
   </Style>
   <Style Selector="Button.run:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#8FE0D1" />
@@ -56,28 +147,51 @@
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
     <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
   </Style>
+  <!-- The key hint inside Run, quieter than its label. -->
+  <Style Selector="TextBlock.shortcut">
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Opacity" Value="0.6" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="2,0,0,0" />
+  </Style>
 
   <Style Selector="Button.stop">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+    <Setter Property="BorderBrush" Value="#7A3E3E" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="16" />
-    <Setter Property="Padding" Value="12,5,14,5" />
+    <Setter Property="Padding" Value="10,0,12,0" />
+  </Style>
+  <Style Selector="Button.stop:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#33F0716A" />
+    <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
   </Style>
 
-  <!-- Document tabs -->
+  <!-- Headers of the side panels and the tab strip: one height, so their edges line up. -->
+  <Style Selector="Border.panelHeader">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Background" Value="{StaticResource ChromeBrush}" />
+  </Style>
+
+  <!-- Document tabs, above the editor: the selected one joins the editor's ground. -->
   <Style Selector="ListBox.tabs">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="ListBox.tabs ListBoxItem">
-    <Setter Property="Padding" Value="12,0,4,0" />
-    <Setter Property="Margin" Value="0,0,2,0" />
-    <Setter Property="Height" Value="44" />
+    <Setter Property="Padding" Value="12,0,6,0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Height" Value="33" />
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderThickness" Value="0,2,0,0" />
     <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.tabs ListBoxItem /template/ ContentPresenter">
+    <Setter Property="CornerRadius" Value="0" />
   </Style>
   <Style Selector="ListBox.tabs ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource GroundBrush}" />
@@ -89,12 +203,69 @@
   <Style Selector="ListBox.tabs ListBoxItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
   </Style>
+  <Style Selector="ListBox.tabs ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource GroundBrush}" />
+  </Style>
+
+  <!-- A tab's close button shows on the selected or hovered tab only. -->
+  <Style Selector="Button.tabClose">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Button.tabClose, ListBoxItem:pointerover Button.tabClose">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Panel.tabEnd">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.dirtyDot">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Fill" Value="{StaticResource MutedBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Ellipse.dirtyDot">
+    <Setter Property="Fill" Value="{StaticResource TextBrush}" />
+  </Style>
+  <!-- These come after the rules above so they win: a dirty tab shows its dot until hovered. -->
+  <Style Selector="Panel.tabEnd.dirty Ellipse.dirtyDot">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Panel.tabEnd.dirty Button.tabClose">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Panel.tabEnd.dirty Ellipse.dirtyDot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Panel.tabEnd.dirty Button.tabClose">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.tabClose:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource LineBrush}" />
+  </Style>
+  <Style Selector="Button.tabClose:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+  </Style>
 
   <!-- Side and bottom panels -->
   <Style Selector="TextBlock.panelTitle">
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-    <Setter Property="Margin" Value="14,10,14,6" />
+    <Setter Property="Margin" Value="14,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="TabControl.panel">
@@ -256,6 +427,54 @@
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
   </Style>
 
+  <!-- The Fix button on a problem: a small accent-coloured link, so it reads as an action. -->
+  <Style Selector="Button.fix">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.fix:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+  </Style>
+
+  <!-- Status bar: muted text on the chrome; a deep teal band, with light text, while a script runs. -->
+  <Style Selector="Border.statusBar">
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Background" Value="{StaticResource ChromeBrush}" />
+  </Style>
+  <Style Selector="Border.statusBar.running">
+    <Setter Property="Background" Value="#1C5C53" />
+    <Setter Property="BorderBrush" Value="#1C5C53" />
+  </Style>
+  <Style Selector="TextBlock.statusText">
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Rectangle.statusSeparator">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Margin" Value="12,0" />
+    <Setter Property="Fill" Value="{StaticResource LineBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.statusBar.running TextBlock.statusText">
+    <Setter Property="Foreground" Value="#E8F7F3" />
+  </Style>
+  <Style Selector="Border.statusBar.running Button.status">
+    <Setter Property="Foreground" Value="#E8F7F3" />
+  </Style>
+  <Style Selector="Border.statusBar.running Rectangle.statusSeparator">
+    <Setter Property="Fill" Value="#3F8C80" />
+  </Style>
+  <Style Selector="Button.status.problemCount.hasProblems">
+    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+  </Style>
+
   <!-- Signature help. -->
   <Style Selector="cc|OverloadViewer">
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
@@ -268,5 +487,49 @@
 
   <Style Selector="GridSplitter">
     <Setter Property="Background" Value="{StaticResource LineBrush}" />
+  </Style>
+
+  <!-- Files panel. Whether a folder is open is kept in step with its FileNode by MainWindow.Files.cs:
+       a two-way binding in a style stops following the node once the row's own arrow is clicked. -->
+  <Style Selector="TreeView.files TreeViewItem">
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+  <Style Selector="Viewbox.fileIcon">
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+  </Style>
+  <Style Selector="Viewbox.fileIcon Path.glyph">
+    <Setter Property="Stroke" Value="{StaticResource MutedBrush}" />
+  </Style>
+  <Style Selector="Viewbox.fileIcon.script Path.glyph">
+    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.fileName">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.fileName.placeholder">
+    <Setter Property="Foreground" Value="{StaticResource FaintBrush}" />
+    <Setter Property="FontStyle" Value="Italic" />
+  </Style>
+  <Style Selector="Border.folderBar">
+    <Setter Property="Padding" Value="8,4,14,4" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="TextBlock.folderName">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="6,0,0,0" />
+  </Style>
+  <Style Selector="Button.tool.small">
+    <Setter Property="MinWidth" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="5" />
+  </Style>
+  <Style Selector="Button.tool.small Viewbox.icon">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
   </Style>
 </Styles>

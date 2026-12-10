@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Search;
 using SmoltEditor.Views;
@@ -54,6 +56,48 @@ public class EditorGestureTests
 
         window.SaveScreenshotForReview("find-replace.png");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_close_button_on_the_find_panel_closes_it()
+    {
+        var (window, _) = Open("let a = 1;");
+        window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
+        SearchPanel search = window.SearchPanel;
+        Assert.True(search.IsOpened);
+
+        Click(window, search.GetVisualDescendants().OfType<Button>()
+            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+
+        Assert.False(search.IsOpened);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_close_button_closes_the_find_panel_opened_from_the_toolbar()
+    {
+        // The panel's buttons are routed commands, found from the focused control: if the
+        // toolbar button kept focus, they had nowhere to go and the close button did nothing.
+        var (window, _) = Open("let a = 1;");
+        Click(window, window.FindControl<Button>("FindButton")!);
+        SearchPanel search = window.SearchPanel;
+        Assert.True(search.IsOpened);
+
+        Click(window, search.GetVisualDescendants().OfType<Button>()
+            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+
+        Assert.False(search.IsOpened);
+        window.Close();
+    }
+
+    /// <summary>Clicks a control as a person would, so focus moves as it would for real.</summary>
+    private static void Click(MainWindow window, Control control)
+    {
+        Avalonia.Point centre = Avalonia.VisualExtensions.TranslatePoint(control,
+            new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
@@ -180,6 +224,29 @@ public class EditorGestureTests
         Assert.InRange(topLeft.Value.X + selected.Bounds.Width, 0, tabs.Bounds.Width + 1);
 
         window.SaveScreenshotForReview("many-tabs.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Ctrl_click_on_the_selected_tab_keeps_it_and_the_editor_still_takes_clicks()
+    {
+        MainWindow window = new();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
+        Avalonia.Point tab = ((Avalonia.Visual)tabs.ContainerFromIndex(0)!).TranslatePoint(new Avalonia.Point(20, 10), window)!.Value;
+
+        // Ctrl is often still held from Ctrl+S or Ctrl+N; once this left no script, and the next click in the editor crashed.
+        window.MouseDown(tab, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseUp(tab, MouseButton.Left, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.ViewModel.SelectedDocument);
+
+        window.MouseDown(new Avalonia.Point(600, 150), MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(620, 150));
+        window.MouseUp(new Avalonia.Point(620, 150), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.FindControl<TextEditor>("Editor")!.Document);
         window.Close();
     }
 }

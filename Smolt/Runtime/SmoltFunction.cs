@@ -2,28 +2,45 @@ using Smolt.Ast;
 
 namespace Smolt.Runtime;
 
-public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer) : ISmoltCallable
+/// <param name="globals">The globals of the file the function was declared in, which its body reads.</param>
+public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer, Globals? globals = null) : ISmoltCallable
 {
     public int Arity => function.Parameters.Count;
 
+    public int MinArity => function.Defaults.TakeWhile(d => d == null).Count();
+
+    /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
+    public bool IsGetter => function.IsGetter;
+
     /// <summary>Returns a copy of the method with 'self' bound, in its own one-slot scope.</summary>
-    public SmoltFunction Bind(SmoltInstance instance)
+    public SmoltFunction Bind(SmoltInstance instance) => Bind(new SmoltObject(instance));
+
+    /// <summary>
+    /// Returns a copy with 'self' bound to any value: an instance for an ordinary method,
+    /// the class it was called on for a static one.
+    /// </summary>
+    public SmoltFunction Bind(SmoltObject self)
     {
-        Environment environment = new(closure, 1);
-        environment.Values[0] = new SmoltObject(instance);
-        return new SmoltFunction(function, environment, isInitializer);
+        Environment environment = new(closure, 1, Environment.SelfNames);
+        environment.Values[0] = self;
+        return new SmoltFunction(function, environment, isInitializer, globals);
     }
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        Environment env = new(closure, function.SlotCount);
+        Environment env = new(closure, function.SlotCount, function.SlotNames);
         Array.Copy(arguments, env.Values, arguments.Length);
+        if (arguments.Length < function.Parameters.Count)
+            interpreter.ApplyDefaults(function.Defaults, arguments.Length, env);
 
-        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env);
+        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals, Name, function.Name.Line);
 
         // An initializer always returns the instance, even after a bare 'return;'.
         return isInitializer ? closure!.Values[0]! : result;
     }
+
+    /// <summary>The name the debugger's call stack shows.</summary>
+    private string Name => function.IsGetter ? $"{function.Name.Lexeme} (getter)" : function.Name.Lexeme;
 
     public override string ToString() => $"<fn {function.Name.Lexeme}>";
 }

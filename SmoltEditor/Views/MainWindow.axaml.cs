@@ -33,6 +33,8 @@ public partial class MainWindow : Window, IDialogService
     private static readonly FilePickerFileType AnyScripts = new("Smolt and Lox scripts") { Patterns = ["*.smolt", "*.lox"] };
 
     private readonly DiagnosticRenderer diagnosticRenderer = new();
+    private readonly BreakpointMargin breakpointMargin = new();
+    private readonly PausedLineRenderer pausedLineRenderer = new();
     private bool closeConfirmed;
     private CompletionWindow? completionWindow;
     private OverloadInsightWindow? signatureWindow;
@@ -52,15 +54,28 @@ public partial class MainWindow : Window, IDialogService
 
         ConfigureEditor();
         ConfigureEditing();
+        ConfigureCommands();
         RestoreLayout();
+        ApplyPanelVisibility();
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        // The restored session may have opened on a plain text file.
+        OnViewModelPropertyChanged(ViewModel, new PropertyChangedEventArgs(nameof(MainWindowViewModel.SelectedIsScript)));
+        ViewModel.PropertyChanged += OnPanelVisibilityChanged;
         ViewModel.NavigateRequested += NavigateTo;
         ViewModel.Output.CollectionChanged += OnOutputChanged;
 
         ReferenceList.SelectionChanged += (_, _) => ViewModel.GoToReferenceCommand.Execute(ReferenceList.SelectedItem as ReferenceItem);
         // Only a click or Enter goes to a declaration; the selection also follows the caret.
         OutlineTree.Tapped += (_, e) => GoToOutlineEntry(e.Source);
+        // A click opens a script; the selection also follows the selected tab.
+        FileTree.Tapped += (_, e) => OpenFileEntry(e.Source);
+        // A single click already opens or closes a folder, so a double click mustn't toggle it again.
+        FileTree.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
+        FileTree.KeyDown += OnFileTreeKeyDown;
+        SyncFolderRows(FileTree);
+        FileTree.ContextRequested += OnFileTreeContextRequested;
+        ViewModel.RevealFileRequested += RevealFile;
         OutlineTree.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -80,6 +95,13 @@ public partial class MainWindow : Window, IDialogService
         Editor.Options.HighlightCurrentLine = true;
         Editor.Options.EnableHyperlinks = false;
         Editor.TextArea.TextView.BackgroundRenderers.Add(diagnosticRenderer);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(pausedLineRenderer);
+
+        // Breakpoints sit left of the line numbers, as in most editors.
+        Editor.TextArea.LeftMargins.Insert(0, breakpointMargin);
+        breakpointMargin.HasBreakpoint = line => ViewModel.SelectedDocument?.HasBreakpoint(line) == true;
+        breakpointMargin.LineClicked += line => ViewModel.SelectedDocument?.ToggleBreakpoint(line);
+        ViewModel.BreakpointsChanged += breakpointMargin.InvalidateVisual;
 
         // Breathing room between the line numbers and the code, and a quiet current-line band.
         Editor.TextArea.TextView.Margin = new Thickness(14, 0, 0, 0);
@@ -293,7 +315,18 @@ public partial class MainWindow : Window, IDialogService
                 diagnosticRenderer.Diagnostics = ViewModel.EditorDiagnostics;
                 Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
                 break;
+            case nameof(MainWindowViewModel.DebugLine):
+                breakpointMargin.PausedLine = ViewModel.DebugLine;
+                pausedLineRenderer.Line = ViewModel.DebugLine;
+                Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+                break;
+            case nameof(MainWindowViewModel.SelectedIsScript):
+                // Plain text files get no Smolt colouring.
+                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.Definition : null;
+                breakpointMargin.IsVisible = ViewModel.SelectedIsScript;
+                break;
             case nameof(MainWindowViewModel.SelectedDocument):
+                breakpointMargin.InvalidateVisual();
                 Editor.Focus();
                 BringSelectedTabIntoView();
                 break;
@@ -311,6 +344,17 @@ public partial class MainWindow : Window, IDialogService
                 });
                 break;
         }
+    }
+
+    private void OpenFileEntry(object? source)
+    {
+        // Clicking a folder's arrow opens it already; only a click on the row itself counts.
+        if (source is not Visual visual
+            || visual.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) != null)
+            return;
+
+        if (visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is FileNode node)
+            ViewModel.OpenFileNodeCommand.Execute(node);
     }
 
     private void GoToOutlineEntry(object? source)
@@ -372,6 +416,17 @@ public partial class MainWindow : Window, IDialogService
         });
 
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
+    }
+
+    public async Task<string?> PickFolderAsync()
+    {
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Open folder",
+            AllowMultiple = false
+        });
+
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
     public async Task<string?> PickFileToSaveAsync(string suggestedName)

@@ -7,6 +7,9 @@ public interface IDialogService
 
     Task<string?> PickFileToSaveAsync(string suggestedName);
 
+    /// <summary>Asks for a folder; null when cancelled.</summary>
+    Task<string?> PickFolderAsync();
+
     /// <summary>Asks whether to save changes to a document before closing it.</summary>
     Task<UnsavedChangesChoice> ConfirmUnsavedChangesAsync(string documentName);
 

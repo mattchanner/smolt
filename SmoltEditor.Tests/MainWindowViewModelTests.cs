@@ -34,7 +34,8 @@ public class MainWindowViewModelTests
 
         Assert.Empty(vm.Problems);
         string[] output = ProgramOutput(vm);
-        Assert.Equal("--- Values ---", output[0]);
+        Assert.Equal("--- Statements ---", output[0]);
+        Assert.Contains("--- Values ---", output);
         Assert.Contains("[1, 4, 9, 16, 25, 36]", output);   // lambdas and lists
         Assert.Contains("Circle with area 7.07", output);   // classes and inheritance
         Assert.Contains("fib(25) = 75025", output);

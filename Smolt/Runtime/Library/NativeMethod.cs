@@ -144,7 +144,8 @@ internal static class Native
         ISmoltCallable callable = function.AsCallable()
             ?? throw new RuntimeError($"{method} expects a function but got {function.TypeName}.");
 
-        if (callable.Arity != ISmoltCallable.Variadic && callable.Arity != arguments.Length)
+        if (callable.Arity != ISmoltCallable.Variadic
+            && (arguments.Length < callable.MinArity || arguments.Length > callable.Arity))
         {
             string parameters = arguments.Length == 1 ? "1 parameter" : $"{arguments.Length} parameters";
             throw new RuntimeError($"The function given to {method} must take {parameters}, but it takes {callable.Arity}.");
