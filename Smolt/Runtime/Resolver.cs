@@ -207,6 +207,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
+    public object? VisitMap(MapExpr mapExpr)
+    {
+        foreach (MapEntry entry in mapExpr.Entries)
+        {
+            if (entry.Name != null)
+                symbols?.AddMapKey(entry.Name);
+            Resolve(entry.Key);
+            Resolve(entry.Value);
+        }
+
+        return null;
+    }
+
     public object? VisitReturn(ReturnStmt returnStatement)
     {
         if (currentFunction == FunctionType.None)
