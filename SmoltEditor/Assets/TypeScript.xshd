@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="TypeScript" extensions=".ts;.mts;.cts;.tsx" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Basic TypeScript: JavaScript.xshd's rules, plus TypeScript's own keywords, the built-in
+       types, decorators, and names starting with a capital letter, which are nearly always
+       types or classes. Type syntax such as <T> and JSX tags in .tsx files stay plain.
+       Colours are those of Smolt Dark; ThemedHighlighting recolours them for the chosen
+       theme, and loads the JavaScript rules coloured by the same theme. -->
+  <Color name="Keyword" foreground="#8DB4FF" />
+  <Color name="Declaration" foreground="#B39DF5" />
+  <Color name="Type" foreground="#7FD1C0" />
+
+  <RuleSet ignoreCase="false">
+    <Keywords color="Declaration">
+      <Word>interface</Word><Word>type</Word><Word>enum</Word><Word>namespace</Word><Word>module</Word>
+      <Word>declare</Word><Word>abstract</Word><Word>readonly</Word><Word>private</Word>
+      <Word>protected</Word><Word>public</Word><Word>implements</Word><Word>override</Word>
+      <Word>accessor</Word>
+    </Keywords>
+    <Keywords color="Keyword">
+      <Word>as</Word><Word>is</Word><Word>keyof</Word><Word>infer</Word><Word>satisfies</Word>
+      <Word>asserts</Word><Word>unique</Word>
+    </Keywords>
+    <Keywords color="Type">
+      <Word>string</Word><Word>number</Word><Word>boolean</Word><Word>bigint</Word><Word>symbol</Word>
+      <Word>object</Word><Word>any</Word><Word>unknown</Word><Word>never</Word><Word>void</Word>
+    </Keywords>
+    <Rule color="Declaration">@[A-Za-z_$][A-Za-z0-9_$]*</Rule>
+    <Rule color="Type">\b[A-Z][A-Za-z0-9_$]*\b(?!\s*\()</Rule>
+    <Import ruleSet="JavaScript/Code" />
+  </RuleSet>
+</SyntaxDefinition>
