@@ -23,6 +23,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "host", "host", "{9FF18EFB-9
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PricingHost", "samples\host\PricingHost.csproj", "{302C7FC0-3529-4213-9E98-9D0F43B18C67}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.LanguageServer", "Smolt.LanguageServer\Smolt.LanguageServer.csproj", "{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,6 +131,18 @@ Global
 		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x64.Build.0 = Release|Any CPU
 		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x86.ActiveCfg = Release|Any CPU
 		{302C7FC0-3529-4213-9E98-9D0F43B18C67}.Release|x86.Build.0 = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|x64.Build.0 = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Debug|x86.Build.0 = Debug|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|x64.ActiveCfg = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|x64.Build.0 = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|x86.ActiveCfg = Release|Any CPU
+		{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
