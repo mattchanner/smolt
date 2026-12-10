@@ -21,7 +21,8 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
 
     private static VariableNode Of(string name, SmoltObject value, HashSet<object> path)
     {
-        object? container = value.AsList() ?? value.AsSet() ?? value.AsMap() ?? (object?)value.AsSmoltInstance();
+        object? container = value.AsList() ?? value.AsSet() ?? value.AsMap() ?? (object?)value.AsSmoltInstance()
+            ?? value.AsModule();
         if (container != null && path.Contains(container))
             return new VariableNode(name, "(shown above)", TypeOf(value), []);
 
@@ -53,6 +54,7 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
             : value.AsSet() is { } set ? set.Items.Select(item => (Preview(item), item))
             : value.AsMap() is { } map ? map.Entries.Select(e => (Preview(e.Key), e.Value))
             : value.AsSmoltInstance() is { } instance ? instance.Fields.Select(f => (f.Key, f.Value))
+            : value.AsModule() is { } module ? module.Members.Where(m => !m.Value.IsCallable)
             : [];
 
         List<VariableNode> children = [];

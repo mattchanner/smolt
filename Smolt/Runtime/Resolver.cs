@@ -303,6 +303,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
+    public object? VisitImport(ImportStmt import)
+    {
+        if (scopes.Count > 0)
+            Error(import.Keyword, "An import must be at the top level of a script.");
+
+        import.Slot = Declare(import.Alias);
+        Define(import.Alias);
+
+        string path = import.Path.Literal?.AsString() ?? "";
+        Record(import.Alias, SymbolKind.Module, $"import \"{path}\" as {import.Alias.Lexeme}", importPath: path);
+        return null;
+    }
+
     public object? VisitThrow(ThrowStmt throwStmt)
     {
         Resolve(throwStmt.Value);
@@ -567,7 +580,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
     private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
-        IReadOnlyList<string>? parameters = null, Token? superclass = null)
+        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null)
     {
         if (symbols == null) return null;
 
@@ -580,7 +593,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             IsGlobal = scopes.Count == 0,
             Initializer = initializer,
             Parameters = parameters ?? [],
-            Superclass = superclass
+            Superclass = superclass,
+            ImportPath = importPath
         };
 
         CurrentSymbolScope!.Symbols.Add(symbol);

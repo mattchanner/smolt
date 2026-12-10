@@ -28,7 +28,10 @@ internal enum TypeKind
     Function,
 
     /// <summary>The lambda in <see cref="InferredType.Lambda"/>.</summary>
-    Lambda
+    Lambda,
+
+    /// <summary>An imported file, named by the import's symbol in <see cref="InferredType.Symbol"/>.</summary>
+    Import
 }
 
 /// <summary>What a value statically appears to be. Only a best guess: Smolt is dynamically typed.</summary>
@@ -172,8 +175,14 @@ public sealed partial class LanguageService
 
     private InferredType TypeOfSymbol(Symbol symbol)
     {
+        // A symbol from an imported file is typed by that file's service, which can see its names.
+        if (ServiceOf(symbol.Declaration) is var owner && owner != this)
+            return owner.TypeOfSymbol(symbol);
+
         switch (symbol.Kind)
         {
+            case SymbolKind.Module:
+                return new InferredType(TypeKind.Import, symbol);
             case SymbolKind.Class:
                 return new InferredType(TypeKind.Class, symbol);
             case SymbolKind.Method when symbol.IsGetter:
@@ -201,6 +210,9 @@ public sealed partial class LanguageService
     {
         if (callee.Kind == TypeKind.Class)
             return new InferredType(TypeKind.Instance, callee.Symbol);
+
+        if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
+            return owner.ResultOf(callee);
 
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
             return InferredType.Unknown;
@@ -275,10 +287,13 @@ public sealed partial class LanguageService
     private Symbol? FindMember(Symbol classSymbol, string name, bool onClass = false) =>
         MemberCandidates(classSymbol, onClass).FirstOrDefault(m => m.Name == name);
 
-    private Symbol? MemberOf(InferredType receiver, string name) =>
-        receiver.Symbol != null && receiver.Kind is TypeKind.Instance or TypeKind.Class
-            ? FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class)
-            : null;
+    private Symbol? MemberOf(InferredType receiver, string name) => receiver.Kind switch
+    {
+        TypeKind.Import => ModuleMembers(receiver.Symbol!).FirstOrDefault(m => m.Name == name),
+        TypeKind.Instance or TypeKind.Class when receiver.Symbol != null =>
+            FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class),
+        _ => null
+    };
 
     /// <summary>The members reachable on an instance, or on the class when onClass is set (other than 'init').</summary>
     private IEnumerable<Symbol> MembersOf(Symbol classSymbol, bool onClass = false)

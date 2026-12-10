@@ -491,6 +491,11 @@ print Random.next() < 1;
 //   print File.lines("notes.txt");    // ["one", "two"]
 //   File.append, File.read and File.exists work the same way.
 
+// import runs another script once and names its globals. The path is
+// relative to this file, so save the script first:
+//   import "shapes.smolt" as shapes;
+//   print shapes.square(3);
+
 // input() reads a line typed by the user; in the editor a box opens under
 // the output. Try it: remove the // from the next line and run again.
 // print "Hello, " + input("What's your name? ");

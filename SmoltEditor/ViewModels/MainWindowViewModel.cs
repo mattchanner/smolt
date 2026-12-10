@@ -42,6 +42,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     // Language service for the selected document, and the document version it describes.
     private LanguageService? language;
+
+    // Analyses of the files scripts import, shared by every analysis so each file is read and
+    // analysed again only when it changes. An open tab's text wins over the file on disk.
+    private readonly ImportedFiles importedFiles;
     private DocumentViewModel? languageDocument;
     private int languageVersion = -1;
 
@@ -49,6 +53,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         this.dialogs = dialogs;
         this.settings = settings ?? new MemorySettingsStore();
+        importedFiles = new ImportedFiles(ReadImportedFile);
 
         EditorSettings saved = savedSettings = this.settings.Load();
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
@@ -548,8 +553,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (document != SelectedDocument || version != document.Version)
             return;
 
-        staticDiagnostics = result.Diagnostics;
-        language = new LanguageService(text, result);
+        language = new LanguageService(text, result, document.FilePath, importedFiles);
+        staticDiagnostics = [.. result.Diagnostics, .. language.GetImportDiagnostics()];
         languageDocument = document;
         languageVersion = version;
         UpdateCaretSymbol();
@@ -572,7 +577,8 @@ public partial class MainWindowViewModel : ObservableObject
             : staticDiagnostics;
 
         Problems.ReplaceAll(all.Select(d => new ProblemItem(d)));
-        EditorDiagnostics = all;
+        // Errors in imported files are listed, but only this file's are underlined.
+        EditorDiagnostics = all.Where(d => d.File == null).ToList();
         OnPropertyChanged(nameof(ProblemsHeader));
     }
 
@@ -632,12 +638,13 @@ public partial class MainWindowViewModel : ObservableObject
 
         runtimeDocument = document;
         runtimeDocumentVersion = version;
-        runtimeDiagnostics = smolt.Diagnostics.Where(d => d.Kind == DiagnosticKind.Runtime).ToList();
+        runtimeDiagnostics = smolt.Diagnostics.Where(d => d.Kind == DiagnosticKind.Runtime || d.File != null).ToList();
         UpdateProblems();
 
         VariablesNote = crash != null ? ""
             : token.IsCancellationRequested ? "When the script was stopped"
-            : runtimeDiagnostics.FirstOrDefault() is { Line: > 0 } error ? $"When the error on line {error.Line} stopped the script"
+            : runtimeDiagnostics.LastOrDefault() is { Line: > 0, File: null } error ? $"When the error on line {error.Line} stopped the script"
+            : runtimeDiagnostics.LastOrDefault() is { Line: > 0 } imported ? $"When the error in {Path.GetFileName(imported.File)} stopped the script"
             : $"After running {document.FileName}";
 
         string elapsed = FormatElapsed(stopwatch.Elapsed);
@@ -733,10 +740,23 @@ public partial class MainWindowViewModel : ObservableObject
     // ---- Navigation ----
 
     [RelayCommand]
-    private void GoToProblem(ProblemItem? problem)
+    private async Task GoToProblem(ProblemItem? problem)
     {
         if (problem is { Diagnostic.Line: > 0 })
-            NavigateRequested?.Invoke(problem.Diagnostic.Line, Math.Max(1, problem.Diagnostic.Column));
+            await NavigateAsync(problem.Diagnostic.File, problem.Diagnostic.Line, Math.Max(1, problem.Diagnostic.Column));
+    }
+
+    /// <summary>Goes to a position, opening the imported file it is in first if it has one.</summary>
+    private async Task NavigateAsync(string? file, int line, int column)
+    {
+        if (file != null && !string.Equals(file, SelectedDocument?.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            await OpenFileAsync(file);
+            if (!string.Equals(file, SelectedDocument?.FilePath, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        NavigateRequested?.Invoke(line, column);
     }
 
     /// <summary>Goes to the line an error in the output refers to: its own "[line N]" or the one after it.</summary>
@@ -779,7 +799,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (language == null || languageDocument != document || languageVersion != document.Version)
         {
-            language = LanguageService.Create(document.Text);
+            language = LanguageService.Create(document.Text, document.FilePath, importedFiles);
             languageDocument = document;
             languageVersion = document.Version;
         }
@@ -821,14 +841,14 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void GoToDefinition()
+    private async Task GoToDefinition()
     {
         LanguageService? service = CurrentLanguage();
         SourceLocation? location = service?.GetDefinition(CaretLine, CaretColumn)
                                    ?? (CaretColumn > 1 ? service?.GetDefinition(CaretLine, CaretColumn - 1) : null);
 
         if (location != null)
-            NavigateRequested?.Invoke(location.Line, location.Column);
+            await NavigateAsync(location.File, location.Line, location.Column);
         else
             Status = "No declaration found at the caret";
     }
@@ -857,7 +877,7 @@ public partial class MainWindowViewModel : ObservableObject
         string[] textLines = SelectedDocument?.Text.Replace("\r\n", "\n").Split('\n') ?? [];
         References.ReplaceAll(locations
             .Select(l => new ReferenceItem(l.Line, l.Column, l.Length,
-                l.Line <= textLines.Length ? textLines[l.Line - 1].Trim() : ""))
+                l.File == null && l.Line <= textLines.Length ? textLines[l.Line - 1].Trim() : "", l.File))
             .ToList());
         OnPropertyChanged(nameof(ReferencesHeader));
 
@@ -874,10 +894,27 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void GoToReference(ReferenceItem? reference)
+    private async Task GoToReference(ReferenceItem? reference)
     {
         if (reference != null)
-            NavigateRequested?.Invoke(reference.Line, reference.Column);
+            await NavigateAsync(reference.File, reference.Line, reference.Column);
+    }
+
+    /// <summary>An imported file's text: from its tab if it's open, so unsaved changes count, else from disk.</summary>
+    private string? ReadImportedFile(string path)
+    {
+        DocumentViewModel? open = Documents.FirstOrDefault(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (open != null)
+            return open.Text;
+
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     [RelayCommand]
