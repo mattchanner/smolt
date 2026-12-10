@@ -93,6 +93,9 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 
+    /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
+    public bool HasRest { get; init; }
+
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
 
@@ -204,6 +207,9 @@ public class CallExpr(Expr callee, Token paren, List<Expr> arguments) : Expr
     public Token Paren { get; } = paren;
     public List<Expr> Arguments { get; } = arguments;
 
+    /// <summary>Some argument is "...list", so the count is known only once they are evaluated.</summary>
+    public bool HasSpread { get; } = arguments.Exists(a => a is SpreadExpr);
+
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCall(this);
 }
 
@@ -280,6 +286,9 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
+
+    /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
+    public bool HasRest { get; init; }
 
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }
@@ -365,9 +374,25 @@ public class ListExpr(Token token, List<Expr> items) : Expr
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitList(this);
 }
 
+/// <summary>
+/// "...value" in a call's arguments or a list literal (a list's items go in its place), or in a map
+/// literal (a map's entries go in its place).
+/// </summary>
+public class SpreadExpr(Token dots, Expr value) : Expr
+{
+    public Token Dots { get; } = dots;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSpread(this);
+}
+
 /// <summary>One "key: value" of a map literal.</summary>
 /// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
-public sealed record MapEntry(Expr Key, Expr Value, Token? Name);
+/// <param name="Key">The key; for "...map", the <see cref="SpreadExpr"/> itself, as is the value.</param>
+public sealed record MapEntry(Expr Key, Expr Value, Token? Name)
+{
+    public bool IsSpread => Key is SpreadExpr;
+}
 
 /// <summary>{ key: value, ... }: a map with its entries in the order written.</summary>
 public class MapExpr(Token token, List<MapEntry> entries) : Expr

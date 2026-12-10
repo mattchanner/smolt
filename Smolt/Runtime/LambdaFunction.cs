@@ -4,9 +4,9 @@ namespace Smolt.Runtime;
 
 internal class LambdaFunction(LambdaExpression expression, Environment? closure, Globals globals) : ISmoltCallable
 {
-    public int Arity => expression.Parameters.Count;
+    public int Arity => expression.HasRest ? ISmoltCallable.Variadic : expression.Parameters.Count;
 
-    public int MinArity => expression.Defaults.TakeWhile(d => d == null).Count();
+    public int MinArity => Parameters.FixedCount(expression.Parameters.Count, expression.Defaults, expression.HasRest);
 
     /// <summary>Its source, for help(): the parameters and documentation.</summary>
     public LambdaExpression Expression => expression;
@@ -14,9 +14,7 @@ internal class LambdaFunction(LambdaExpression expression, Environment? closure,
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         Environment env = new(closure, expression.SlotCount, expression.SlotNames);
-        Array.Copy(arguments, env.Values, arguments.Length);
-        if (arguments.Length < expression.Parameters.Count)
-            interpreter.ApplyDefaults(expression.Defaults, arguments.Length, env);
+        Parameters.Bind(interpreter, arguments, expression.Parameters.Count, expression.Defaults, expression.HasRest, env);
 
         return interpreter.ExecuteFunctionBody(expression.Body, env, globals, "<lambda>", expression.Keyword.Line);
     }

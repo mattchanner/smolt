@@ -134,6 +134,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
+    public object? VisitSpread(SpreadExpr spread)
+    {
+        Resolve(spread.Value);
+        return null;
+    }
+
     public object? VisitOptionalChain(OptionalChainExpr chain)
     {
         Resolve(chain.Expression);
@@ -220,7 +226,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             if (entry.Name != null)
                 symbols?.AddMapKey(entry.Name);
             Resolve(entry.Key);
-            Resolve(entry.Value);
+            if (!entry.IsSpread)
+                Resolve(entry.Value);
         }
 
         return null;
@@ -251,8 +258,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         function.Slot = Declare(function.Name);
         Define(function.Name);
         Symbol? symbol = Record(function.Name, SymbolKind.Function,
-            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters, function.Defaults)}",
-            parameters: ParameterNames(function.Parameters, function.Defaults));
+            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters, function.Defaults, function.HasRest)}",
+            parameters: ParameterNames(function.Parameters, function.Defaults, function.HasRest));
 
         function.SlotCount = ResolveFunctionBody(
             function.Parameters, function.Defaults, function.Body, FunctionType.Function, function.Span, symbol);
@@ -679,8 +686,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Declaration = method.Name,
             Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
                 ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
-                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults)}"),
-            Parameters = ParameterNames(method.Parameters, method.Defaults),
+                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults, method.HasRest)}"),
+            Parameters = ParameterNames(method.Parameters, method.Defaults, method.HasRest),
             Owner = classSymbol,
             IsStatic = method.IsStatic,
             IsGetter = method.IsGetter
@@ -711,12 +718,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         field.Assignments.Add(set.Value);
     }
 
-    private static string ParameterList(List<Token> parameters, List<ParameterDefault?> defaults) =>
-        "(" + string.Join(", ", ParameterNames(parameters, defaults)) + ")";
+    private static string ParameterList(List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) =>
+        "(" + string.Join(", ", ParameterNames(parameters, defaults, hasRest)) + ")";
 
-    /// <summary>Each parameter as shown in signatures: its name, and "= value" when it has a default.</summary>
-    internal static List<string> ParameterNames(List<Token> parameters, List<ParameterDefault?> defaults) =>
-        parameters.Select((p, i) => i < defaults.Count && defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}" : p.Lexeme).ToList();
+    /// <summary>Each parameter as shown in signatures: its name, "= value" when it has a default, "...name" for the rest.</summary>
+    internal static List<string> ParameterNames(List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest = false) =>
+        parameters.Select((p, i) =>
+            hasRest && i == parameters.Count - 1 ? "..." + p.Lexeme
+            : i < defaults.Count && defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}"
+            : p.Lexeme).ToList();
 
     /// <returns>The number of slots the scope used.</returns>
     private int EndScope()
