@@ -14,6 +14,7 @@ public static class Program
           smolt test script.smolt    run the script's test functions
           smolt fmt [--check] path   format scripts, or the .smolt files in a folder;
                                      --check lists those not formatted and changes nothing
+          smolt lsp                  run the language server, for editors, over stdin and stdout
           smolt --help               show this message
         """;
 
@@ -27,6 +28,9 @@ public static class Program
             Console.WriteLine(Usage);
             return 0;
         }
+
+        if (args[0] == "lsp" && args.Skip(1).All(a => a == "--stdio"))
+            return RunLanguageServer();
 
         if (args[0] == "fmt" && args.Length > 1)
             return FormatCommand.Run(args[1..], Console.Out, Console.Error);
@@ -61,6 +65,14 @@ public static class Program
         if (smolt.HasError) return 65;
         if (smolt.HasRuntimeError) return 70;
         return 0;
+    }
+
+    private static int RunLanguageServer()
+    {
+        // Standard output carries the protocol, so anything else written there goes to errors.
+        Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
+        Console.SetOut(Console.Error);
+        return Smolt.LanguageServer.SmoltLanguageServer.RunAsync(input, output).GetAwaiter().GetResult();
     }
 
     private static int RunPrompt()

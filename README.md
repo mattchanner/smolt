@@ -45,6 +45,7 @@ dotnet run --project Smolt.Cli -- script.smolt      # run a script
 dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
 dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
 dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
+dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
 dotnet run --project Smolt.Cli                      # a REPL
 dotnet test Smolt.sln                               # the tests
 ```
@@ -610,12 +611,17 @@ In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and
 - **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size, and Format on save. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
 - **Workspace:** tabs (the middle button closes one, as in a browser), recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
 
+## Other editors
+
+`smolt lsp` is a language server: it speaks the Language Server Protocol over standard input and output, so any editor that supports LSP can check Smolt scripts as you type. Point the editor's LSP client at `smolt lsp` for `.smolt` files. It reports the problems the Smolt editor underlines (syntax and scope errors, names that aren't declared, imports that can't be found), seeing unsaved changes in other open files that a script imports.
+
 ## Project layout
 
 | Folder | |
 |---|---|
 | `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
-| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server. |
+| `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
