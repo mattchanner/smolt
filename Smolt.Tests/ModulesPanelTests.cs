@@ -18,6 +18,9 @@ public class ModulesPanelTests
           init(r) { self.r = r; }
           area() { return 3 * self.r ^ 2; }
         }
+
+        // Private to the file, so left out of the panel.
+        fun _helper() { return 1; }
         """;
 
     private static IReadOnlyList<ModuleItem> Modules(string source, string? path = null, ImportedFiles? imports = null) =>

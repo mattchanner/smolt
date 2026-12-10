@@ -162,6 +162,30 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
+    public void Names_starting_with_an_underscore_are_private_to_the_module()
+    {
+        Write("money.smolt", """
+            let _rate = 1.2
+            fun _round(n) { return n.round(2) }
+            fun convert(n) { return _round(n * _rate) }
+            """);
+
+        RunResult result = Run("""
+            import "money.smolt" as money
+            print money.convert(10)
+            print dir(money)
+            help(money)
+            print money._rate
+            """);
+
+        Assert.Equal("12", result.Output[0]);
+        Assert.Equal("[\"convert\"]", result.Output[1]);
+        Assert.DoesNotContain(result.Output, line => line.Contains("_round") || line.Contains("_rate"));
+        Assert.Contains("'_rate' is private to the module 'money'.", result.Errors);
+        Assert.Contains("[line 5]", result.Errors);
+    }
+
+    [Fact]
     public void Built_ins_are_not_members()
     {
         Write("empty.smolt", "let x = 1;");
