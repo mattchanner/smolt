@@ -131,7 +131,7 @@ public sealed partial class LanguageService
 
             case TypeKind.Lambda:
             {
-                List<string> parameters = type.Lambda!.Parameters.Select(p => p.Lexeme).ToList();
+                List<string> parameters = Resolver.ParameterNames(type.Lambda!.Parameters, type.Lambda.Defaults);
                 return [new SignatureInfo(Call(name.Lexeme, parameters), parameters)];
             }
         }

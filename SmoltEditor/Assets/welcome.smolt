@@ -16,12 +16,15 @@ print "--- Values ---";
 print 42;              // numbers are all double precision
 print 3.75;
 print "text";          // strings use double quotes
-print "say \"hi\"\tand\\or";  // escapes: \" \\ \n \t
+print "say \"hi\"\tand\\or";  // escapes: \" \\ \n \t \$
 print true;            // booleans: true and false
 print nil;             // the absence of a value
 
 // '+' joins strings, converting the other side to text.
 print "answer = " + 42 + ", " + true;
+
+// ${...} puts the value of any expression into a string.
+print "6 times 7 is ${6 * 7}, and that is ${6 * 7 == 42}";
 
 // ---------------------------------------------------------------
 // Variables and scope
@@ -67,6 +70,18 @@ print count++;         // 5: the value before adding
 print count;           // 6
 print --count;         // 5: the value after subtracting
 
+// Compound assignment updates a variable in place: also -=, *=, /= and %=.
+count += 10;
+count *= 2;
+print count;           // 30
+
+// cond ? a : b picks a value.
+print count > 20 ? "big" : "small";
+
+// a ?? b gives b only when a is nil. Unlike 'or', it keeps false, 0 and "".
+print nil ?? "default";
+print 0 ?? "default";  // 0
+
 // ---------------------------------------------------------------
 // Control flow
 // ---------------------------------------------------------------
@@ -96,6 +111,34 @@ for (let i = 0; i < 10; i++) {
 }
 print "odd numbers below 8: " + odds;
 
+// for ... in walks a list, set, string, or a map's keys.
+// range(end), range(start, end) and range(start, end, step) count for you.
+for (let fruit in ["apple", "pear"]) print fruit;
+let squares = [];
+for (let i in range(1, 6)) squares.add(i * i);
+print squares;
+for (let letter in "abc") print letter;
+
+// let [a, b] = ... unpacks a list into variables.
+let [low, high] = [10, 20];
+print "from ${low} to ${high}";
+
+// match runs the first arm whose pattern fits the value.
+fun describeValue(value) {
+  match (value) {
+    0 => return "zero";
+    "hi" => return "a greeting";
+    [first, _] => return "a pair starting with ${first}";
+    _ if type(value) == "number" => return "the number ${value}";
+    _ => return "something else";
+  }
+}
+print describeValue(0);
+print describeValue("hi");
+print describeValue([7, 8]);
+print describeValue(12);
+print describeValue(true);
+
 // ---------------------------------------------------------------
 // Functions
 // ---------------------------------------------------------------
@@ -114,6 +157,14 @@ fun factorial(k) {
   return k * factorial(k - 1);
 }
 print "10! = " + factorial(10);
+
+// Parameters can have defaults, used when an argument is left out.
+// A default can use the parameters before it.
+fun greet(name, greeting = "Hello", punctuation = greeting == "Hello" ? "." : "!") {
+  return "${greeting}, ${name}${punctuation}";
+}
+print greet("Ada");
+print greet("Alan", "Welcome");
 
 // A function with no 'return' gives nil.
 fun shout(text) {
@@ -299,6 +350,9 @@ let counts = Map();
 print counts;
 counts.forEach((word, n) => { if (n > 1) print word + " appears " + n + " times"; });
 
+// entries() gives [key, value] pairs, which a for loop can unpack.
+for (let [person, age] in ages.entries()) print "${person} is ${age}";
+
 // ---------------------------------------------------------------
 // Classes
 // ---------------------------------------------------------------
@@ -346,8 +400,18 @@ class Square < Shape {
 }
 
 let shapes = [Circle(1.5), Square(3)];
-for (let i = 0; i < shapes.count(); i++) {
-  print shapes[i].describe();
+for (let shape in shapes) {
+  print shape.describe();
+}
+
+// A class pattern matches an instance of that class or a subclass,
+// and names it. 'if' adds a further condition to an arm.
+for (let shape in shapes) {
+  match (shape) {
+    Circle c if c.radius > 1 => print "a circle wider than 2";
+    Circle c => print "a small circle";
+    Square s => print "a square with side ${s.side}";
+  }
 }
 
 let box = Square(2);
@@ -362,6 +426,34 @@ let describeBox = box.describe;
 print describeBox();
 print box;
 print Square;
+
+// ---------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------
+print "--- Errors ---";
+
+// throw raises an error with any value; try ... catch handles it.
+fun parseAge(text) {
+  let age = num(text);
+  if (age == nil) throw "not a number: " + text;
+  if (age < 0) throw ["negative", age];
+  return age;
+}
+
+for (let text in ["42", "forty", "-1"]) {
+  try {
+    print "age ${parseAge(text)}";
+  } catch (problem) {
+    print "rejected, ${problem}";
+  }
+}
+
+// Runtime errors are caught too, with their message as the value.
+try {
+  print [1, 2][5];
+} catch (problem) {
+  print "caught: " + problem;
+}
 
 // ---------------------------------------------------------------
 // Built-ins
