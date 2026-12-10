@@ -10,23 +10,23 @@
 // another type isn't an error.
 
 class Order {
-  init(id: number, lines: list) {
-    self.id = id
-    self.lines = lines
-  }
+    init(id: number, lines: list) {
+        self.id = id
+        self.lines = lines
+    }
 
-  total(): number {
-    return self.lines.reduce((sum, line) => sum + line["price"] * line["quantity"], 0)
-  }
+    total(): number {
+        return self.lines.reduce((sum, line) => sum + line["price"] * line["quantity"], 0)
+    }
 }
 
 fun describe(order: Order, currency: string = "£"): string {
-  return "order ${order.id}: ${currency}${order.total().fixed(2)}"
+    return "order ${order.id}: ${currency}${order.total().fixed(2)}"
 }
 
 let orders: list = [
-  Order(1, [{ price: 2.5, quantity: 4 }]),
-  Order(2, [{ price: 10, quantity: 1 }, { price: 0.99, quantity: 3 }])
+    Order(1, [{ price: 2.5, quantity: 4 }]),
+    Order(2, [{ price: 10, quantity: 1 }, { price: 0.99, quantity: 3 }])
 ]
 
 for (let order in orders) print describe(order)

@@ -9,16 +9,16 @@
 // Halves round away from zero: 2.5.round() is 3 and (-2.5).round() is -3.
 
 let prices = [
-  ["Coffee", 3.2],
-  ["Sandwich", 6.75],
-  ["Cake", 2.5],
-  ["Water", 1]
+    ["Coffee", 3.2],
+    ["Sandwich", 6.75],
+    ["Cake", 2.5],
+    ["Water", 1]
 ]
 
 let total = 0
 for (let [item, price] in prices) {
-  print item.padEnd(12, ".") + price.fixed(2).padStart(8)
-  total += price
+    print item.padEnd(12, ".") + price.fixed(2).padStart(8)
+    total += price
 }
 print "Total".padEnd(12, ".") + total.fixed(2).padStart(8)
 

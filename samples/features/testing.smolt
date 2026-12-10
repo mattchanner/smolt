@@ -13,32 +13,32 @@
 
 // Turns "Hello, World!" into "hello-world", for a web address.
 fun slug(title) {
-  let words = []
-  let word = ""
-  for (let c in title.lower() + " ") {
-    if (c in "abcdefghijklmnopqrstuvwxyz0123456789") {
-      word += c
-    } else if (word != "") {
-      words.add(word)
-      word = ""
+    let words = []
+    let word = ""
+    for (let c in title.lower() + " ") {
+        if (c in "abcdefghijklmnopqrstuvwxyz0123456789") {
+            word += c
+        } else if (word != "") {
+            words.add(word)
+            word = ""
+        }
     }
-  }
-  return words.join("-")
+    return words.join("-")
 }
 
 fun testLowersAndJoinsWords() {
-  assert(slug("Hello World") == "hello-world")
+    assert(slug("Hello World") == "hello-world")
 }
 
 fun testDropsPunctuation() {
-  let result = slug("Hello, World!")
-  assert(result == "hello-world", "got '${result}'")
+    let result = slug("Hello, World!")
+    assert(result == "hello-world", "got '${result}'")
 }
 
 fun testKeepsNumbers() {
-  assert(slug("Top 10 Tips") == "top-10-tips")
+    assert(slug("Top 10 Tips") == "top-10-tips")
 }
 
 fun testEmptyTitle() {
-  assert(slug("") == "")
+    assert(slug("") == "")
 }

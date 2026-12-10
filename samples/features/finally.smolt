@@ -5,36 +5,36 @@
 let log = []
 
 fun withLock(name, work) {
-  log.add("lock ${name}")
-  try {
-    return work()
-  } finally {
-    log.add("unlock ${name}")      // runs even when work() fails
-  }
+    log.add("lock ${name}")
+    try {
+        return work()
+    } finally {
+        log.add("unlock ${name}")      // runs even when work() fails
+    }
 }
 
 print withLock("a", () => 1 + 1)
 
 try {
-  withLock("b", () => { throw "disk full" })
+    withLock("b", () => { throw "disk full" })
 } catch (problem) {
-  log.add("caught: ${problem}")
+    log.add("caught: ${problem}")
 }
 
 for (let line in log) print line
 
 // try, catch and finally together.
 fun parse(text) {
-  try {
-    let value = num(text)
-    if (value == nil) throw "'${text}' isn't a number"
-    return value
-  } catch (problem) {
-    print "problem: ${problem}"
-    return 0
-  } finally {
-    print "parsed '${text}'"
-  }
+    try {
+        let value = num(text)
+        if (value == nil) throw "'${text}' isn't a number"
+        return value
+    } catch (problem) {
+        print "problem: ${problem}"
+        return 0
+    } finally {
+        print "parsed '${text}'"
+    }
 }
 print parse("12")
 print parse("twelve")
