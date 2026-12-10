@@ -18,8 +18,8 @@ public sealed record HighlightRole(string Name, string[] Scopes, bool Plain = fa
 
 /// <summary>
 /// Rules for highlighting one kind of file (an .xshd file in Assets), coloured by a theme.
-/// Smolt scripts, Markdown, HTML, JavaScript, TypeScript, CSS, JSON, CSV and XML have rules; other files
-/// are shown as plain text.
+/// Smolt scripts, Markdown, HTML, JavaScript, TypeScript, CSS, C#, JSON, YAML, CSV and XML have
+/// rules; other files are shown as plain text.
 /// </summary>
 public sealed class ThemedHighlighting
 {
@@ -88,6 +88,34 @@ public sealed class ThemedHighlighting
         new("Type", ["entity.name.type.ts", "support.class"])
     ]);
 
+    public static readonly ThemedHighlighting CSharp = new("CSharp.xshd",
+    [
+        new("Comment", ["comment.line.double-slash.cs"]),
+        new("String", ["string.quoted.double.cs"]),
+        new("Number", ["constant.numeric.cs"]),
+        new("Keyword", ["keyword.control.cs"]),
+        new("Declaration", ["storage.modifier.cs", "storage.type"]),
+        new("BuiltinType", ["keyword.type.cs", "storage.type"]),
+        new("Type", ["entity.name.type.cs", "support.class"]),
+        new("Function", ["entity.name.function.cs"]),
+        new("Literal", ["constant.language.cs"]),
+        new("This", ["variable.language.this.cs"]),
+        new("Preprocessor", ["meta.preprocessor.cs", "comment.block"]),
+        new("Interpolation", ["punctuation.definition.interpolation.begin.cs", "punctuation.definition.template-expression"]),
+        new("Code", ["source.cs"], Plain: true)
+    ]);
+
+    public static readonly ThemedHighlighting Yaml = new("Yaml.xshd",
+    [
+        new("Comment", ["comment.line.number-sign.yaml"]),
+        new("Key", ["entity.name.tag.yaml", "variable.parameter", "support.function"]),
+        new("String", ["string.quoted.double.yaml"]),
+        new("Number", ["constant.numeric.yaml"]),
+        new("Literal", ["constant.language.yaml"]),
+        new("Punctuation", ["punctuation.definition.block.sequence.item.yaml", "keyword.control"]),
+        new("Anchor", ["entity.name.type.anchor.yaml", "storage.type"])
+    ]);
+
     public static readonly ThemedHighlighting Css = new("Css.xshd",
     [
         new("Comment", ["comment.block.css"]),
@@ -141,6 +169,8 @@ public sealed class ThemedHighlighting
         [".js"] = JavaScript, [".mjs"] = JavaScript, [".cjs"] = JavaScript,
         [".ts"] = TypeScript, [".mts"] = TypeScript, [".cts"] = TypeScript, [".tsx"] = TypeScript,
         [".css"] = Css,
+        [".cs"] = CSharp, [".csx"] = CSharp,
+        [".yaml"] = Yaml, [".yml"] = Yaml,
         [".json"] = Json, [".jsonc"] = Json,
         [".csv"] = Csv,
         [".xml"] = Xml, [".svg"] = Xml, [".xaml"] = Xml, [".axaml"] = Xml, [".xshd"] = Xml,
