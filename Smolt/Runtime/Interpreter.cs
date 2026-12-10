@@ -155,16 +155,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Runs resolved statements. Throws <see cref="RuntimeError"/> on failure.</summary>
     public void Interpret(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
     {
-        this.output = output;
-        cancellation = cancellationToken;
-        environment = null;
-        callDepth = 0;
-        globals = rootGlobals;
-        currentDirectory = BaseDirectory;
-        executing = null;
-        frames.Clear();
-        if (Debugger != null)
-            frames.Add(new Frame("script", null, 0, null, isFile: true));
+        Begin(output, cancellationToken);
 
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
@@ -180,10 +171,85 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
         finally
         {
-            showing = null;
-            environment = null;
-            returnValue = SmoltObject.Nil;
+            End();
         }
+    }
+
+    /// <summary>
+    /// Runs resolved statements in the script's globals, as after a run, and returns the value of
+    /// the last one if it is an expression; nil otherwise. Files already imported stay imported.
+    /// </summary>
+    public SmoltObject Evaluate(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        Begin(output, cancellationToken);
+        try
+        {
+            SmoltObject value = SmoltObject.Nil;
+            foreach (Stmt stmt in statements)
+            {
+                value = SmoltObject.Nil;
+                if (stmt is ExpressionStmt expression)
+                    value = Evaluate(expression.Expr);
+                else
+                    Execute(stmt);
+            }
+
+            return value;
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    /// <summary>Calls a function from outside a run, such as one the script defined, with its globals as the run left them.</summary>
+    public SmoltObject Call(SmoltObject function, SmoltObject[] arguments, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        ISmoltCallable callable = function.AsCallable()
+            ?? throw new RuntimeError($"Only functions and classes can be called, not {function.TypeName}.");
+
+        Begin(output, cancellationToken);
+        try
+        {
+            return Invoke(callable, HostCall, arguments.ToList());
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    /// <summary>Where a call made by the host or a module stands in the script: nowhere.</summary>
+    private static readonly Token HostCall = new(TokenType.RIGHT_PAREN, ")", null, 0);
+
+    private void Begin(TextWriter output, CancellationToken cancellationToken)
+    {
+        this.output = output;
+        cancellation = cancellationToken;
+        environment = null;
+        callDepth = 0;
+        globals = rootGlobals;
+        currentDirectory = BaseDirectory;
+        executing = null;
+        frames.Clear();
+        if (Debugger != null)
+            frames.Add(new Frame("script", null, 0, null, isFile: true));
+    }
+
+    private void End()
+    {
+        showing = null;
+        environment = null;
+        returnValue = SmoltObject.Nil;
+    }
+
+    /// <summary>For module functions: calls a function the script passed them, while the script runs.</summary>
+    public object? Invoke(object function, params object?[] arguments)
+    {
+        SmoltObject callee = Interop.FromClr(function);
+        ISmoltCallable callable = callee.AsCallable()
+            ?? throw new RuntimeError($"Only functions and classes can be called, not {callee.TypeName}.");
+        return Interop.ToObject(Invoke(callable, HostCall, arguments.Select(Interop.FromClr).ToList()));
     }
 
     private Completion Execute(Stmt stmt)

@@ -371,6 +371,21 @@ if (smolt.HasError || smolt.HasRuntimeError)
 
 `SetGlobal` takes any .NET value. Numbers, strings and booleans become Smolt's own, lists and dictionaries are copied into a list or map, a delegate becomes a function whose parameters convert as a module function's do, and any other object is used through its public properties and methods in camelCase. `AddModule` takes a `[SmoltModule]` class, whose static members are the module's, or an object, whose instance members are, named by its `[SmoltModule]` attribute or the name given. What the host adds is a built-in of that `SmoltLang`: files the script imports see it too, `Reset` keeps it, and `help()` lists it.
 
+After a run, the host can read the script's globals and call what it defined:
+
+```csharp
+smolt.Run("""
+    let threshold = 100
+    fun discount(order) { return order.total > threshold ? order.total * 0.1 : 0 }
+    """);
+
+int threshold = smolt.GetGlobal<int>("threshold");
+double off = smolt.Call<double>("discount", order);
+bool large = smolt.Evaluate<bool>("order.total > threshold");
+```
+
+`GetGlobal`, `Call` and `Evaluate` return `object?` (a number is a `double`, a list an `IList<object?>` and a map an `IDictionary<string, object?>`, both the script's own), and their generic forms convert to a number type, `string`, `bool`, those interfaces, or an object the host passed in, throwing `InvalidCastException` when the value is something else. A script that fails throws `ScriptException`, whose `Diagnostics` say what and where. A function the script hands the host arrives as a `ScriptValue`: the host calls it later with `smolt.Call(function, args)`, and a module function or delegate calls it while the script runs with `IScriptContext.Invoke(function, args)`. A `SmoltLang` does one thing at a time, so a call made while it is running is an `InvalidOperationException`; use one per script.
+
 ### Lists, sets and maps
 
 ```js
