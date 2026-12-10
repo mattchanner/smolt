@@ -89,8 +89,8 @@
                     IsChecked="{Binding ShowSidePanel, Mode=OneWay}" Command="{Binding ToggleSidePanelCommand}" />
           <MenuItem Header="_Files" InputGesture="Ctrl+Shift+E" ToggleType="CheckBox"
                     IsChecked="{Binding ShowFiles, Mode=OneWay}" Command="{Binding ToggleFilesCommand}" />
-          <MenuItem Header="_Outline" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowOutline, Mode=OneWay}" Command="{Binding ToggleOutlineCommand}" />
+          <MenuItem Header="_Modules" ToggleType="CheckBox"
+                    IsChecked="{Binding ShowModules, Mode=OneWay}" Command="{Binding ToggleModulesCommand}" />
           <MenuItem Header="_Variables" InputGesture="Ctrl+Alt+B" ToggleType="CheckBox"
                     IsChecked="{Binding ShowVariables, Mode=OneWay}" Command="{Binding ToggleVariablesCommand}" />
           <MenuItem Header="Output _panel" InputGesture="Ctrl+J" ToggleType="CheckBox"
@@ -206,7 +206,7 @@
 
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
         <ToggleButton Classes="tool" x:Name="SidePanelToggle" IsChecked="{Binding ShowSidePanel, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the left side: Files and the Outline (Ctrl+B)">
+                      ToolTip.Tip="Show or hide the left side: Files and Modules (Ctrl+B)">
           <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18" /></Viewbox>
         </ToggleButton>
         <ToggleButton Classes="tool" x:Name="OutputToggle" IsChecked="{Binding ShowOutput, Mode=TwoWay}"
@@ -221,7 +221,7 @@
     </Grid>
     </Border>
 
-    <!-- Body: outline on the left and variables on the right, full height; between them the open scripts' tabs and the editor, with output and problems below -->
+    <!-- Body: files and modules on the left and variables on the right, full height; between them the open scripts' tabs and the editor, with output and problems below -->
     <Grid Grid.Row="2" x:Name="BodyGrid" RowDefinitions="*,1,230" ColumnDefinitions="220,1,*,1,270">
 
       <DockPanel Grid.Row="0" Grid.Column="2">
@@ -335,36 +335,49 @@
 
       <GridSplitter Grid.Row="1" x:Name="FilesSplitter" ResizeDirection="Rows" />
 
-      <DockPanel Grid.Row="2" x:Name="OutlinePanel">
+      <DockPanel Grid.Row="2" x:Name="ModulesPanel">
         <Border DockPanel.Dock="Top" Classes="panelHeader">
-          <TextBlock Classes="panelTitle" Text="Outline" />
+          <TextBlock Classes="panelTitle" Text="Modules" />
         </Border>
-        <Panel>
-          <TreeView x:Name="OutlineTree" Classes="outline" ItemsSource="{Binding Outline}"
-                    SelectedItem="{Binding CurrentOutlineEntry, Mode=OneWay}">
-            <TreeView.ItemTemplate>
-              <TreeDataTemplate x:DataType="vm:OutlineEntry" ItemsSource="{Binding Children}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Border Classes="glyph"
-                          Classes.type="{Binding IsType}"
-                          Classes.callable="{Binding IsCallable}"
-                          Classes.value="{Binding IsValue}">
-                    <TextBlock Text="{Binding Glyph}" />
-                  </Border>
-                  <TextBlock Classes="outlineName" Text="{Binding Name}" />
-                  <TextBlock Classes="outlineDetail" Text="{Binding Detail}" />
-                </StackPanel>
-              </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-          </TreeView>
-          <TextBlock Text="Classes, functions and variables appear here as you write them."
-                     IsVisible="{Binding !Outline.Count}"
-                     Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
-        </Panel>
+        <!-- Help for the selected entry: how to use it, what it does and what it gives back. -->
+        <Border DockPanel.Dock="Bottom" x:Name="ModuleHelp" Classes="moduleHelp"
+                DataContext="{Binding #ModulesTree.SelectedItem}" x:DataType="vm:ModuleEntry"
+                IsVisible="{Binding HasHelp, FallbackValue=False}">
+          <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8" Margin="14,10">
+              <SelectableTextBlock Classes="helpUsage" Text="{Binding Usage}" IsVisible="{Binding HasUsage}" />
+              <SelectableTextBlock Classes="helpText" Text="{Binding Documentation}" IsVisible="{Binding HasDocumentation}" />
+              <SelectableTextBlock Classes="helpReturns" Text="{Binding Returns}" IsVisible="{Binding HasReturns}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <TreeView x:Name="ModulesTree" Classes="modules" ItemsSource="{Binding Modules}"
+                  SelectedItem="{Binding CurrentModuleEntry, Mode=OneWay}">
+          <TreeView.ItemContainerTheme>
+            <ControlTheme TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}" x:DataType="vm:ModuleEntry">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            </ControlTheme>
+          </TreeView.ItemContainerTheme>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:ModuleEntry" ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Classes="glyph"
+                        Classes.type="{Binding IsType}"
+                        Classes.module="{Binding IsModule}"
+                        Classes.callable="{Binding IsCallable}"
+                        Classes.value="{Binding IsValue}">
+                  <TextBlock Text="{Binding Glyph}" />
+                </Border>
+                <TextBlock Classes="symbolName" Text="{Binding Name}" />
+                <TextBlock Classes="symbolDetail" Text="{Binding Detail}" />
+              </StackPanel>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
       </DockPanel>
       </Grid>
 
-      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" x:Name="OutlineSplitter" ResizeDirection="Columns" />
+      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" x:Name="SideSplitter" ResizeDirection="Columns" />
       <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" x:Name="VariablesSplitter" ResizeDirection="Columns" />
 
       <!-- Right: the global variables of the last run. -->

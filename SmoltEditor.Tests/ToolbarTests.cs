@@ -74,21 +74,21 @@ public class ToolbarTests
         Grid body = Named<Grid>(window, "BodyGrid");
         body.ColumnDefinitions[0].Width = new GridLength(250);
 
-        // The left side holds Files above the Outline; it goes when both are hidden.
+        // The left side holds Files above Modules; it goes when both are hidden.
         window.ViewModel.ShowFiles = false;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
-        window.ViewModel.ShowOutline = false;
+        window.ViewModel.ShowModules = false;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(0, body.ColumnDefinitions[0].Width.Value);
         Assert.Equal(0, body.ColumnDefinitions[1].Width.Value);
-        Assert.False(Named<Control>(window, "OutlinePanel").IsVisible);
+        Assert.False(Named<Control>(window, "ModulesPanel").IsVisible);
         Assert.False(Named<ToggleButton>(window, "SidePanelToggle").IsChecked);
 
-        window.ViewModel.ShowOutline = true;
+        window.ViewModel.ShowModules = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
-        Assert.True(Named<Control>(window, "OutlinePanel").IsVisible);
+        Assert.True(Named<Control>(window, "ModulesPanel").IsVisible);
         window.Close();
     }
 
@@ -100,7 +100,7 @@ public class ToolbarTests
         body.ColumnDefinitions[0].Width = new GridLength(250);
         ToggleButton toggle = Named<ToggleButton>(window, "SidePanelToggle");
         Assert.True(window.ViewModel.ShowFiles);
-        Assert.True(window.ViewModel.ShowOutline);
+        Assert.True(window.ViewModel.ShowModules);
 
         toggle.IsChecked = false;
         Dispatcher.UIThread.RunJobs();
@@ -108,13 +108,13 @@ public class ToolbarTests
         Assert.False(Named<Control>(window, "SidePanel").IsVisible);
         // Which panels the side holds is kept for when it comes back.
         Assert.True(window.ViewModel.ShowFiles);
-        Assert.True(window.ViewModel.ShowOutline);
+        Assert.True(window.ViewModel.ShowModules);
 
         toggle.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
         Assert.True(Named<Control>(window, "FilesPanel").IsVisible);
-        Assert.True(Named<Control>(window, "OutlinePanel").IsVisible);
+        Assert.True(Named<Control>(window, "ModulesPanel").IsVisible);
 
         // Showing one panel while the side is hidden brings the side back with it.
         window.ViewModel.ShowSidePanel = false;

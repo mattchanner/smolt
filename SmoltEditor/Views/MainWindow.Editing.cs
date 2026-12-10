@@ -327,10 +327,10 @@ public partial class MainWindow
         Width = Math.Max(MinWidth, layout.Width);
         Height = Math.Max(MinHeight, layout.Height);
         outputHeight = Math.Clamp(layout.OutputHeight, 80, 900);
-        outlineWidth = Math.Clamp(layout.OutlineWidth, 120, 900);
+        sideWidth = Math.Clamp(layout.SideWidth, 120, 900);
         variablesWidth = Math.Clamp(layout.VariablesWidth, 120, 900);
         BodyGrid.RowDefinitions[2].Height = new GridLength(outputHeight);
-        BodyGrid.ColumnDefinitions[0].Width = new GridLength(outlineWidth);
+        BodyGrid.ColumnDefinitions[0].Width = new GridLength(sideWidth);
         BodyGrid.ColumnDefinitions[4].Width = new GridLength(variablesWidth);
 
         Opened += (_, _) =>
@@ -362,7 +362,7 @@ public partial class MainWindow
             maximized,
             OutputHeightToSave,
             VariablesWidthToSave,
-            OutlineWidthToSave);
+            SideWidthToSave);
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel) =>

@@ -28,12 +28,16 @@
     <SolidColorBrush x:Key="RunningTextBrush" Color="#E8F7F3" />
     <SolidColorBrush x:Key="RunningLineBrush" Color="#3F8C80" />
     <SolidColorBrush x:Key="PopupBorderBrush" Color="#3A4A5E" />
+    <SolidColorBrush x:Key="ListSelectionTextBrush" Color="#D9E1EB" />
+    <SolidColorBrush x:Key="ListSelectionDetailBrush" Color="#A8B8C4" />
     <SolidColorBrush x:Key="ClassSymbolBrush" Color="#B39DF5" />
     <SolidColorBrush x:Key="ClassSymbolBorderBrush" Color="#5C4F8A" />
     <SolidColorBrush x:Key="FunctionSymbolBrush" Color="#8DB4FF" />
     <SolidColorBrush x:Key="FunctionSymbolBorderBrush" Color="#46608C" />
     <SolidColorBrush x:Key="VariableSymbolBrush" Color="#E3C281" />
     <SolidColorBrush x:Key="VariableSymbolBorderBrush" Color="#7A6A48" />
+    <SolidColorBrush x:Key="ModuleSymbolBrush" Color="#6FD3C1" />
+    <SolidColorBrush x:Key="ModuleSymbolBorderBrush" Color="#3F7A70" />
 
     <!-- The code font, also replaced from the preferences. -->
     <FontFamily x:Key="CodeFont">Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace</FontFamily>

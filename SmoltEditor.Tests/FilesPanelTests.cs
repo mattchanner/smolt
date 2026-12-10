@@ -146,7 +146,7 @@ public sealed class FilesPanelTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Control files = window.FindControl<Control>("FilesPanel")!;
-        Control outline = window.FindControl<Control>("OutlinePanel")!;
+        Control outline = window.FindControl<Control>("ModulesPanel")!;
         Assert.True(files.IsEffectivelyVisible);
         Assert.True(outline.IsEffectivelyVisible);
         window.SaveScreenshotForReview("files.png");
@@ -156,7 +156,7 @@ public sealed class FilesPanelTests : IDisposable
         Assert.False(files.IsEffectivelyVisible);
         Assert.True(outline.IsEffectivelyVisible);
 
-        window.ViewModel.ShowOutline = false;
+        window.ViewModel.ShowModules = false;
         Assert.False(window.FindControl<Control>("SidePanel")!.IsVisible);
 
         window.ViewModel.ShowFiles = true;

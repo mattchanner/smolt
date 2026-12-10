@@ -193,6 +193,11 @@
   <Style Selector="ListBox.tabs ListBoxItem /template/ ContentPresenter">
     <Setter Property="CornerRadius" Value="0" />
   </Style>
+  <!-- A selected row's text, in the colour the theme's selection is made readable against. -->
+  <Style Selector="ListBoxItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource ListSelectionTextBrush}" />
+  </Style>
+
   <Style Selector="ListBox.tabs ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource GroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -323,10 +328,9 @@
     <Setter Property="Padding" Value="14,6" />
   </Style>
 
-  <!-- Outline: a coloured badge per kind (same hues as the highlighting), then name and detail. -->
-  <Style Selector="TreeView.outline TreeViewItem, TreeView.variables TreeViewItem">
+  <!-- Modules: a coloured badge per kind (same hues as the highlighting), then name and detail. -->
+  <Style Selector="TreeView.modules TreeViewItem, TreeView.variables TreeViewItem">
     <Setter Property="MinHeight" Value="26" />
-    <Setter Property="IsExpanded" Value="True" />
   </Style>
   <Style Selector="TreeView.variables TreeViewItem">
     <Setter Property="IsExpanded" Value="False" />
@@ -356,19 +360,47 @@
     <Setter Property="BorderBrush" Value="{DynamicResource FunctionSymbolBorderBrush}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource FunctionSymbolBrush}" />
   </Style>
+  <Style Selector="Border.glyph.module">
+    <Setter Property="BorderBrush" Value="{DynamicResource ModuleSymbolBorderBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource ModuleSymbolBrush}" />
+  </Style>
   <Style Selector="Border.glyph.value">
     <Setter Property="BorderBrush" Value="{DynamicResource VariableSymbolBorderBrush}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource VariableSymbolBrush}" />
   </Style>
-  <Style Selector="TextBlock.outlineName, TextBlock.variableName, TextBlock.variableValue">
+  <!-- Help under the Modules tree. -->
+  <Style Selector="Border.moduleHelp">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Background" Value="{DynamicResource ChromeBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.helpUsage">
+    <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="SelectableTextBlock.helpText, SelectableTextBlock.helpReturns">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.helpReturns">
+    <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="TextBlock.symbolName, TextBlock.variableName, TextBlock.variableValue">
     <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" />
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="TextBlock.outlineDetail, TextBlock.variableType">
+  <Style Selector="TextBlock.symbolDetail, TextBlock.variableType">
     <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The faint detail would fade into a selected row's tint, so it takes the selection's own. -->
+  <Style Selector="TreeViewItem:selected > StackPanel > TextBlock.symbolDetail, TreeViewItem:selected > DockPanel > TextBlock.variableType">
+    <Setter Property="Foreground" Value="{DynamicResource ListSelectionDetailBrush}" />
   </Style>
   <Style Selector="TextBlock.variableName">
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
