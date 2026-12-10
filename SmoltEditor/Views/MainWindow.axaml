@@ -82,9 +82,11 @@
         </MenuItem>
         <MenuItem Header="_View">
           <!-- The command flips the setting; the check mark only shows it. -->
+          <MenuItem Header="_Left side" InputGesture="Ctrl+B" ToggleType="CheckBox"
+                    IsChecked="{Binding ShowSidePanel, Mode=OneWay}" Command="{Binding ToggleSidePanelCommand}" />
           <MenuItem Header="_Files" InputGesture="Ctrl+Shift+E" ToggleType="CheckBox"
                     IsChecked="{Binding ShowFiles, Mode=OneWay}" Command="{Binding ToggleFilesCommand}" />
-          <MenuItem Header="_Outline" InputGesture="Ctrl+B" ToggleType="CheckBox"
+          <MenuItem Header="_Outline" ToggleType="CheckBox"
                     IsChecked="{Binding ShowOutline, Mode=OneWay}" Command="{Binding ToggleOutlineCommand}" />
           <MenuItem Header="_Variables" InputGesture="Ctrl+Alt+B" ToggleType="CheckBox"
                     IsChecked="{Binding ShowVariables, Mode=OneWay}" Command="{Binding ToggleVariablesCommand}" />
@@ -200,8 +202,8 @@
       </StackPanel>
 
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <ToggleButton Classes="tool" x:Name="OutlineToggle" IsChecked="{Binding ShowOutline, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Outline (Ctrl+B)">
+        <ToggleButton Classes="tool" x:Name="SidePanelToggle" IsChecked="{Binding ShowSidePanel, Mode=TwoWay}"
+                      ToolTip.Tip="Show or hide the left side: Files and the Outline (Ctrl+B)">
           <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18" /></Viewbox>
         </ToggleButton>
         <ToggleButton Classes="tool" x:Name="OutputToggle" IsChecked="{Binding ShowOutput, Mode=TwoWay}"

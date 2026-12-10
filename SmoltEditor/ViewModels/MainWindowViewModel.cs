@@ -57,6 +57,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         EditorSettings saved = savedSettings = this.settings.Load();
         editorFontSize = Math.Clamp(saved.EditorFontSize, MinFontSize, MaxFontSize);
+        showSidePanel = saved.ShowSidePanel;
         showOutline = saved.ShowOutline;
         showFiles = saved.ShowFiles;
         showVariables = saved.ShowVariables;
@@ -104,7 +105,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool IsZoomed => EditorFontSize != DefaultFontSize;
 
-    /// <summary>Whether the Outline panel is shown (Ctrl+B).</summary>
+    /// <summary>Whether the left side, holding Files and the Outline, is shown (Ctrl+B).</summary>
+    [ObservableProperty]
+    private bool showSidePanel;
+
+    /// <summary>Whether the Outline is shown in the left side, under Files.</summary>
     [ObservableProperty]
     private bool showOutline;
 
@@ -116,7 +121,32 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool showOutput;
 
-    partial void OnShowOutlineChanged(bool value) => SaveSettings();
+    partial void OnShowSidePanelChanged(bool value)
+    {
+        // Bringing back an empty side would show nothing, so it brings back both of its panels.
+        if (value && !ShowFiles && !ShowOutline)
+        {
+            ShowFiles = true;
+            ShowOutline = true;
+        }
+
+        SaveSettings();
+    }
+
+    partial void OnShowOutlineChanged(bool value)
+    {
+        OnSidePanelPartChanged(value);
+        SaveSettings();
+    }
+
+    /// <summary>Showing Files or the Outline brings back the side they are in; hiding the last one hides the side.</summary>
+    private void OnSidePanelPartChanged(bool shown)
+    {
+        if (shown)
+            ShowSidePanel = true;
+        else if (!ShowFiles && !ShowOutline)
+            ShowSidePanel = false;
+    }
 
     partial void OnShowVariablesChanged(bool value) => SaveSettings();
 
@@ -124,6 +154,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleOutline() => ShowOutline = !ShowOutline;
+
+    /// <summary>Hides or shows the whole left side, keeping which of Files and the Outline it holds.</summary>
+    [RelayCommand]
+    private void ToggleSidePanel() => ShowSidePanel = !ShowSidePanel;
 
     [RelayCommand]
     private void ToggleVariables() => ShowVariables = !ShowVariables;
@@ -507,6 +541,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             RecentFiles = RecentFiles.Select(r => r.Path).ToList(),
             EditorFontSize = EditorFontSize,
+            ShowSidePanel = ShowSidePanel,
             ShowOutline = ShowOutline,
             ShowFiles = ShowFiles,
             FilesFolder = FolderPath,
