@@ -15,17 +15,23 @@ public static class Formatter
     public const int IndentSize = 4;
 
     /// <summary>The script laid out in the house style, or unchanged if it has syntax errors.</summary>
-    public static string Format(string source)
+    public static string Format(string source) => TryFormat(source) ?? source;
+
+    /// <summary>
+    /// The script laid out in the house style; null if it has syntax errors, or if the layout
+    /// would scan differently (a fault in the formatter, never in the script).
+    /// </summary>
+    public static string? TryFormat(string source)
     {
         if (source.Length == 0)
             return source;
 
         AnalysisResult analysis = SmoltLang.Analyze(source);
         if (analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax))
-            return source;
+            return null;
 
         string formatted = LayOut(source, analysis);
-        return SameTokens(source, formatted) ? formatted : source;
+        return SameTokens(source, formatted) ? formatted : null;
     }
 
     /// <summary>The layout alone, without the check that it keeps the tokens: for tests.</summary>
