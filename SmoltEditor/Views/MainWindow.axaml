@@ -25,13 +25,11 @@
     <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
   </Window.KeyBindings>
 
-  <Grid RowDefinitions="40,*,26">
+  <Grid RowDefinitions="Auto,40,*,26">
 
-    <!-- Toolbar: the menus, then file, edit and search actions; panel toggles and run controls on the right.
-         Menu shortcuts are shown for reference: the keys themselves are handled by the window. -->
-    <Border Grid.Row="0" Classes="toolbar" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="6,0,8,0">
-      <Menu Grid.Column="0" x:Name="MainMenu" Classes="main" VerticalAlignment="Center">
+    <!-- Menu bar. Menu shortcuts are shown for reference: the keys themselves are handled by the window. -->
+    <Border Grid.Row="0" Classes="menuBar">
+      <Menu x:Name="MainMenu" Classes="main" VerticalAlignment="Center">
         <MenuItem Header="_File">
           <MenuItem Header="_New script" InputGesture="Ctrl+N" Command="{Binding NewDocumentCommand}" />
           <MenuItem Header="_Open..." InputGesture="Ctrl+O" Command="{Binding OpenCommand}" />
@@ -98,9 +96,13 @@
           <MenuItem Header="_Reset zoom" InputGesture="Ctrl+D0" Command="{Binding ResetZoomCommand}" />
         </MenuItem>
       </Menu>
+    </Border>
 
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <Rectangle Classes="toolSeparator" />
+    <!-- Toolbar, under the menus: file, edit and search actions, then Run and the debugging controls;
+         panel toggles on the right. -->
+    <Border Grid.Row="1" Classes="toolbar" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,8,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
         <Button Classes="tool" Command="{Binding NewDocumentCommand}" ToolTip.Tip="New script (Ctrl+N)">
           <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6" /></Viewbox>
         </Button>
@@ -157,24 +159,26 @@
         <Button Classes="tool" x:Name="FindButton" ToolTip.Tip="Find (Ctrl+F)">
           <Viewbox Classes="icon"><Path Classes="glyph" Data="M11 3a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M21 21l-4.3-4.3" /></Viewbox>
         </Button>
-      </StackPanel>
-
-      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <ToggleButton Classes="tool" x:Name="OutlineToggle" IsChecked="{Binding ShowOutline, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Outline (Ctrl+B)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18" /></Viewbox>
-        </ToggleButton>
-        <ToggleButton Classes="tool" x:Name="OutputToggle" IsChecked="{Binding ShowOutput, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Output panel (Ctrl+J)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M3 15h18" /></Viewbox>
-        </ToggleButton>
-        <ToggleButton Classes="tool" x:Name="VariablesToggle" IsChecked="{Binding ShowVariables, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Variables (Ctrl+Alt+B)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18" /></Viewbox>
-        </ToggleButton>
-        <Rectangle Classes="toolSeparator" Margin="8,0" />
+        <Rectangle Classes="toolSeparator" />
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,6,0">
+          <Button Classes="run" Command="{Binding RunCommand}" ToolTip.Tip="Run this script (F5)">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Path Data="M0 0L8 5L0 10Z" Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
+              <TextBlock Text="Run" />
+              <TextBlock Classes="shortcut" Text="F5" />
+            </StackPanel>
+          </Button>
+          <Button Classes="stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
+                  ToolTip.Tip="Stop the running script (Shift+F5)">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Rectangle Width="8" Height="8" RadiusX="1" RadiusY="1" Fill="{StaticResource ErrorBrush}"
+                         VerticalAlignment="Center" />
+              <TextBlock Text="Stop" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
         <!-- Debugging, while a script runs: pause or continue, then the steps, enabled while paused. -->
-        <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsRunning}" Margin="0,0,6,0">
+        <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsRunning}">
           <Button Classes="tool" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}"
                   ToolTip.Tip="Pause the script at the line it is on">
             <Viewbox Classes="icon"><Path Classes="glyph" Data="M9 5v14 M15 5v14" /></Viewbox>
@@ -193,29 +197,27 @@
             <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 13V3 M8 7l4-4l4 4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
           </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <Button Classes="stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
-                  ToolTip.Tip="Stop the running script (Shift+F5)">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Rectangle Width="8" Height="8" RadiusX="1" RadiusY="1" Fill="{StaticResource ErrorBrush}"
-                         VerticalAlignment="Center" />
-              <TextBlock Text="Stop" />
-            </StackPanel>
-          </Button>
-          <Button Classes="run" Command="{Binding RunCommand}" ToolTip.Tip="Run this script (F5)">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Path Data="M0 0L8 5L0 10Z" Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
-              <TextBlock Text="Run" />
-              <TextBlock Classes="shortcut" Text="F5" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+        <ToggleButton Classes="tool" x:Name="OutlineToggle" IsChecked="{Binding ShowOutline, Mode=TwoWay}"
+                      ToolTip.Tip="Show or hide the Outline (Ctrl+B)">
+          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18" /></Viewbox>
+        </ToggleButton>
+        <ToggleButton Classes="tool" x:Name="OutputToggle" IsChecked="{Binding ShowOutput, Mode=TwoWay}"
+                      ToolTip.Tip="Show or hide the Output panel (Ctrl+J)">
+          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M3 15h18" /></Viewbox>
+        </ToggleButton>
+        <ToggleButton Classes="tool" x:Name="VariablesToggle" IsChecked="{Binding ShowVariables, Mode=TwoWay}"
+                      ToolTip.Tip="Show or hide the Variables (Ctrl+Alt+B)">
+          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18" /></Viewbox>
+        </ToggleButton>
       </StackPanel>
     </Grid>
     </Border>
 
     <!-- Body: outline on the left and variables on the right, full height; between them the open scripts' tabs and the editor, with output and problems below -->
-    <Grid Grid.Row="1" x:Name="BodyGrid" RowDefinitions="*,1,230" ColumnDefinitions="220,1,*,1,270">
+    <Grid Grid.Row="2" x:Name="BodyGrid" RowDefinitions="*,1,230" ColumnDefinitions="220,1,*,1,270">
 
       <DockPanel Grid.Row="0" Grid.Column="2">
         <Border DockPanel.Dock="Top" Classes="panelHeader" Padding="0">
@@ -508,7 +510,7 @@
     </Grid>
 
     <!-- Status bar: the name, the problem count, what's happening, then zoom and the caret. Coloured while a script runs. -->
-    <Border Grid.Row="2" x:Name="StatusBar" Classes="statusBar" Classes.running="{Binding IsRunning}">
+    <Border Grid.Row="3" x:Name="StatusBar" Classes="statusBar" Classes.running="{Binding IsRunning}">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,0,8,0">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <views:LogoMark x:Name="StatusLogo" Width="14" Height="14" />

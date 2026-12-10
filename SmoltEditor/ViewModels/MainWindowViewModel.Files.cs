@@ -50,7 +50,7 @@ public partial class MainWindowViewModel
 
     /// <summary>What the Files panel says when it lists nothing.</summary>
     public string FilesPlaceholder => FolderPath == null
-        ? "Open a folder to see its scripts here."
+        ? "Open a folder to see its files here."
         : "This folder is empty.";
 
     partial void OnShowFilesChanged(bool value) => SaveSettings();
