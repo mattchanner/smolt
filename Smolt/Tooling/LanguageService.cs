@@ -464,7 +464,7 @@ public sealed partial class LanguageService
         if (symbol != null)
         {
             string title = symbol.Signature;
-            if (symbol.Kind == SymbolKind.Variable && TypeOfSymbol(symbol).Description is { } type)
+            if (symbol is { Kind: SymbolKind.Variable, Hint: null } && TypeOfSymbol(symbol).Description is { } type)
                 title += $": {type}";
 
             return new HoverInfo(title, Describe(symbol));

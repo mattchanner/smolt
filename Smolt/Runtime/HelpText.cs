@@ -271,9 +271,9 @@ public static class HelpText
     {
         SmoltFunction { Declaration: var function } when function.IsGetter => $"{function.Name.Lexeme} (getter)",
         SmoltFunction { Declaration: var function } =>
-            $"{function.Name.Lexeme}({string.Join(", ", Resolver.ParameterNames(function.Parameters, function.Defaults, function.HasRest))})",
+            function.Name.Lexeme + Resolver.ParameterList(function),
         LambdaFunction { Expression: var lambda } =>
-            (name == null ? "" : name + " = ") + $"({string.Join(", ", Resolver.ParameterNames(lambda.Parameters, lambda.Defaults, lambda.HasRest))}) => ...",
+            (name == null ? "" : name + " = ") + Resolver.ParameterList(lambda) + " => ...",
         NativeMethod.Bound bound => (name ?? bound.Method.Name) + Parameters(bound.Method.Signatures.MaxBy(s => s.Length)!),
         _ => $"{name ?? "function"}(...)"
     };

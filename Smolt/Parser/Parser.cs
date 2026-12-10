@@ -249,7 +249,11 @@ public class Parser
 
         FunctionStmt method = Function("method");
         return isStatic
-            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults) { Span = method.Span, IsStatic = true, HasRest = method.HasRest }
+            ? new FunctionStmt(method.Name, method.Parameters, method.Body, method.Defaults)
+            {
+                Span = method.Span, IsStatic = true, HasRest = method.HasRest,
+                ParameterHints = method.ParameterHints, ReturnHint = method.ReturnHint
+            }
             : method;
     }
 
@@ -257,27 +261,31 @@ public class Parser
     {
         Token name = Consume(TokenType.IDENTIFIER, $"Expect {kind} name.");
         Consume(TokenType.LEFT_PAREN, $"Expect '(' after {kind} name.");
-        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest, List<TypeHint?> hints) = Parameters();
+        TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
 
         if (!Check(TokenType.LEFT_BRACE))
         {
             // A header still being written: keep the name and parameters, with no body.
             Error(Peek(), $"Expect '{{' before {kind} body.");
-            return new FunctionStmt(name, parameters, [], defaults) { Span = SpanFrom(name), HasRest = hasRest };
+            return new FunctionStmt(name, parameters, [], defaults)
+                { Span = SpanFrom(name), HasRest = hasRest, ParameterHints = hints, ReturnHint = returns };
         }
 
         List<Stmt> body = Block(Advance());
-        return new FunctionStmt(name, parameters, body, defaults) { Span = SpanFrom(name), HasRest = hasRest };
+        return new FunctionStmt(name, parameters, body, defaults)
+            { Span = SpanFrom(name), HasRest = hasRest, ParameterHints = hints, ReturnHint = returns };
     }
 
     /// <summary>
-    /// Parameter names, each one's default value if it has one ("name = value"), and whether the
-    /// last is "...name", which collects the remaining arguments.
+    /// Parameter names, each one's default value if it has one ("name = value"), whether the
+    /// last is "...name", which collects the remaining arguments, and each one's type hint ("name: number").
     /// </summary>
-    private (List<Token> Names, List<ParameterDefault?> Defaults, bool HasRest) Parameters()
+    private (List<Token> Names, List<ParameterDefault?> Defaults, bool HasRest, List<TypeHint?> Hints) Parameters()
     {
         List<Token> parameters = [];
         List<ParameterDefault?> defaults = [];
+        List<TypeHint?> hints = [];
         bool hasRest = false;
         if (!Check(TokenType.RIGHT_PAREN))
         {
@@ -295,6 +303,7 @@ public class Parser
                     Token rest = Consume(TokenType.IDENTIFIER, "Expect a parameter name after '...'.");
                     parameters.Add(rest);
                     defaults.Add(null);
+                    hints.Add(Match(TokenType.COLON) ? Hint() : null);
                     if (Check(TokenType.EQUAL))
                         Error(Peek(), "A '...' parameter can't have a default value: it is an empty list when nothing is left.");
                     continue;
@@ -308,6 +317,7 @@ public class Parser
 
                 Token name = Advance();
                 parameters.Add(name);
+                hints.Add(Match(TokenType.COLON) ? Hint() : null);
 
                 if (Match(TokenType.EQUAL))
                 {
@@ -325,7 +335,19 @@ public class Parser
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after parameters.", beforeBody: true);
-        return (parameters, defaults, hasRest);
+        return (parameters, defaults, hasRest, hints);
+    }
+
+    /// <summary>A type hint after its ':': a name, or a module's class as in "shapes.Circle".</summary>
+    private TypeHint Hint()
+    {
+        int from = current;
+        Token name = Consume(TokenType.IDENTIFIER, "Expect a type after ':', such as number, string or a class name.");
+        Expr type = new VariableExpr(name);
+        while (Match(TokenType.DOT))
+            type = new GetExpr(type, Consume(TokenType.IDENTIFIER, "Expect a class name after '.' in a type."));
+
+        return new TypeHint(type, TextOf(from, current));
     }
 
     /// <summary>Source text for the tokens from one index up to another, spaced the usual way.</summary>
@@ -365,6 +387,7 @@ public class Parser
     private Stmt VarDeclaration()
     {
         Token name = Consume(TokenType.IDENTIFIER, "Expect variable name.");
+        TypeHint? hint = Match(TokenType.COLON) ? Hint() : null;
 
         Expr? initializer = null;
         if (Match(TokenType.EQUAL))
@@ -372,7 +395,7 @@ public class Parser
 
         ConsumeSemicolon("Expect ';' after variable declaration.");
 
-        return new VarStmt(name, initializer);
+        return new VarStmt(name, initializer) { Hint = hint };
     }
 
     /// <summary>"let [a, b] = value;" or "let { a, b } = value;", after the 'let'.</summary>
@@ -1341,9 +1364,10 @@ public class Parser
         Token start = Peek();
         List<Token> parameters;
         List<ParameterDefault?>? defaults = null;
+        List<TypeHint?> hints = [];
         bool hasRest = false;
         if (Match(TokenType.LEFT_PAREN))
-            (parameters, defaults, hasRest) = Parameters();
+            (parameters, defaults, hasRest, hints) = Parameters();
         else
             parameters = [Advance()];
 
@@ -1361,7 +1385,7 @@ public class Parser
             body = [new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }];
         }
 
-        return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start), HasRest = hasRest };
+        return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start), HasRest = hasRest, ParameterHints = hints };
     }
 
     private Token PeekAt(int distance) => tokens[Math.Min(current + distance, tokens.Count - 1)];
@@ -1370,11 +1394,13 @@ public class Parser
     {
         Token keyword = Previous();
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'lambda'.");
-        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) = Parameters();
+        (List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest, List<TypeHint?> hints) = Parameters();
+        TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
         Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before lambda body.");
         List<Stmt> body = Block(open);
 
-        return new LambdaExpression(keyword, parameters, body, defaults) { Span = SpanFrom(keyword), HasRest = hasRest };
+        return new LambdaExpression(keyword, parameters, body, defaults)
+            { Span = SpanFrom(keyword), HasRest = hasRest, ParameterHints = hints, ReturnHint = returns };
     }
 
     /// <summary>The span from a start token to the last token consumed.</summary>
