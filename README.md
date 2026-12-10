@@ -40,12 +40,12 @@ print "items: " + orders.map((o) => o.item).join(", ")
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
-dotnet run --project Smolt -- script.smolt         # run a script
-dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
-dotnet run --project Smolt -- test script.smolt    # run the script's tests
-dotnet run --project Smolt                         # a REPL
-dotnet test Smolt.sln                              # the tests
+dotnet run --project SmoltEditor                    # the editor, which opens a tour of the language
+dotnet run --project Smolt.Cli -- script.smolt      # run a script
+dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
+dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
+dotnet run --project Smolt.Cli                      # a REPL
+dotnet test Smolt.sln                               # the tests
 ```
 
 Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
@@ -535,7 +535,8 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 
 | Folder | |
 |---|---|
-| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
