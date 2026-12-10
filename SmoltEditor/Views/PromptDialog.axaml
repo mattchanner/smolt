@@ -3,10 +3,10 @@
         x:Class="SmoltEditor.Views.PromptDialog"
         Width="380" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource ChromeBrush}">
+        Background="{DynamicResource ChromeBrush}">
   <StackPanel Margin="22" Spacing="12">
     <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="14" />
-    <TextBox x:Name="Input" FontFamily="{StaticResource CodeFont}" />
+    <TextBox x:Name="Input" FontFamily="{DynamicResource CodeFont}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
       <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
       <Button x:Name="OkButton" Classes="run" IsDefault="True" />

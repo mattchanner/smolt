@@ -5,11 +5,12 @@ using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using Smolt.Tooling;
+using SmoltEditor.Theming;
 
 namespace SmoltEditor.Editor;
 
 /// <summary>One row in the completion list: a coloured kind marker, the name and its signature.</summary>
-public sealed class SmoltCompletionData(CompletionItem item) : ICompletionData
+public sealed class SmoltCompletionData(CompletionItem item, ThemePalette palette) : ICompletionData
 {
     public CompletionItem Item => item;
 
@@ -50,14 +51,15 @@ public sealed class SmoltCompletionData(CompletionItem item) : ICompletionData
     public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
         textArea.Document.Replace(completionSegment, item.Label);
 
-    /// <summary>Matches the syntax highlighting colours for each kind.</summary>
-    private static Color KindColor(CompletionKind kind) => Color.Parse(kind switch
+    /// <summary>The theme's colour for each kind of symbol.</summary>
+    private Color KindColor(CompletionKind kind) => kind switch
     {
-        CompletionKind.Keyword => "#8DB4FF",
-        CompletionKind.Function or CompletionKind.Method => "#E6EDF5",
-        CompletionKind.Class => "#B39DF5",
-        CompletionKind.Builtin or CompletionKind.Constant => "#7FD1C0",
-        CompletionKind.Parameter => "#E3C281",
-        _ => "#8696AA"
-    });
+        CompletionKind.Keyword => palette.KeywordSymbol,
+        CompletionKind.Function => palette.FunctionSymbol,
+        CompletionKind.Method => palette.MethodSymbol,
+        CompletionKind.Class => palette.ClassSymbol,
+        CompletionKind.Builtin or CompletionKind.Constant => palette.ConstantSymbol,
+        CompletionKind.Parameter => palette.Parameter,
+        _ => palette.Muted
+    };
 }
