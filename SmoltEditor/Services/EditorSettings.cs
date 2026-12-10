@@ -19,6 +19,15 @@ public sealed record EditorSettings
     public string? SelectedFile { get; init; }
 
     public WindowLayout? Layout { get; init; }
+
+    /// <summary>Whether the Outline panel, left of the script, is shown.</summary>
+    public bool ShowOutline { get; init; } = true;
+
+    /// <summary>Whether the Variables panel, right of the script, is shown.</summary>
+    public bool ShowVariables { get; init; } = true;
+
+    /// <summary>Whether the bottom panel (Output, Problems, References) is shown.</summary>
+    public bool ShowOutput { get; init; } = true;
 }
 
 /// <summary>The window's size and position, and the sizes of its panels.</summary>

@@ -27,16 +27,14 @@ public partial class DocumentViewModel : ObservableObject
     public int Version { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(FileName))]
     private string? filePath;
 
+    /// <summary>True when there are unsaved changes; the tab shows a dot.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title))]
     private bool isDirty;
 
     public string FileName => FilePath is null ? untitledName : Path.GetFileName(FilePath);
-
-    public string Title => IsDirty ? FileName + " •" : FileName;
 
     public event EventHandler? TextChanged;
 
@@ -57,7 +55,6 @@ public partial class DocumentViewModel : ObservableObject
         IsDirty = false;
         IsMissingOnDisk = false;
         DiskWriteTimeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
-        OnPropertyChanged(nameof(FileName));
     }
 
     /// <summary>Replaces the text with the file's current contents (one undo step).</summary>
