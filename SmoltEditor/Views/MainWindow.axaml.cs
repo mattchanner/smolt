@@ -92,7 +92,7 @@ public partial class MainWindow : Window, IDialogService
     private void ConfigureEditor()
     {
         Editor.Options.ConvertTabsToSpaces = true;
-        Editor.Options.IndentationSize = 2;
+        Editor.Options.IndentationSize = IndentSize;
         Editor.Options.HighlightCurrentLine = true;
         Editor.Options.EnableHyperlinks = false;
         Editor.TextArea.TextView.BackgroundRenderers.Add(diagnosticRenderer);

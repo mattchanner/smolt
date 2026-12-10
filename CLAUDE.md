@@ -116,7 +116,7 @@ Extensions:
 - Editing conveniences live in `Views/MainWindow.Editing.cs`, with the text logic in `Editor/EditorCommands.cs` (pure functions on strings and `TextDocument`, unit-tested without a window):
   - Find and replace (AvaloniaEdit `SearchPanel`, Ctrl+F / Ctrl+H) and toggle comment (Ctrl+/).
   - Auto-closing brackets and quotes. Only single typed characters trigger it, so pasted text isn't changed. Typing a closer steps over the same closer, and Backspace in an empty pair removes both.
-  - Indentation via `SmoltIndentationStrategy`; Enter between `{}` opens an indented line.
+  - Indentation via `SmoltIndentationStrategy`, four spaces a level (`IndentSize`); Enter between `{}` opens an indented line.
   - Bracket highlighting (`BracketHighlightRenderer`) and folding. Folding comes from `LanguageService.GetFoldingRanges`, and there is one `FoldingManager` per document, reinstalled on `Editor.DocumentChanged`.
   - Window shortcuts that the text area would otherwise swallow (Ctrl+Tab, zoom, find, comment) are handled in a window-level tunnel `KeyDown`, not XAML `KeyBinding`s. Zoom applies to the script only.
 - The workspace also does the following:

@@ -151,7 +151,7 @@ public class EditorGestureTests
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Type(window, editor, "print 1;");
 
-        Assert.Equal("fun f() {\n  print 1;\n}", editor.Text.Replace("\r\n", "\n"));
+        Assert.Equal("fun f() {\n    print 1;\n}", editor.Text.Replace("\r\n", "\n"));
         window.Close();
     }
 
