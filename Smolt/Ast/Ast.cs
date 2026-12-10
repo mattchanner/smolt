@@ -99,6 +99,9 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     /// <summary>For methods: a getter, 'name { ... }', which runs when the property is read.</summary>
     public bool IsGetter { get; init; }
 
+    /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
+    public string? Documentation { get; set; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFunction(this);
 }
 
@@ -189,6 +192,9 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
     public VariableExpr? Superclass { get; } = superclass;
     public List<FunctionStmt> Methods { get; } = methods;
 
+    /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
+    public string? Documentation { get; set; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitClass(this);
 }
 
@@ -274,6 +280,9 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
+
+    /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
+    public string? Documentation { get; set; }
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
 }

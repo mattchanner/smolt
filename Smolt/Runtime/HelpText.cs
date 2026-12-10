@@ -1,0 +1,334 @@
+using Smolt.Ast;
+
+namespace Smolt.Runtime;
+
+/// <summary>
+/// What help() prints about a value and the names dir() gives for it. Both come from the same
+/// definitions the editor's completion and hover use: a native method's signatures and
+/// documentation, and the '//' comments above a script's own functions and classes.
+/// </summary>
+public static class HelpText
+{
+    private const string Indent = "    ";
+    private const int LongestValue = 60;
+
+    /// <summary>What help() with no value prints: how to use it, and the built-ins there are.</summary>
+    public static IReadOnlyList<string> Overview()
+    {
+        string modules = string.Join(", ", Builtins.All.Where(b => b.Module != null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
+        string functions = string.Join(", ", Builtins.All.Where(b => b.Module == null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
+        return
+        [
+            "help(value) describes a module, class, function, instance or other value: what it is,",
+            "what it has and how to call it. dir(value) gives the names you can write after 'value.'.",
+            "",
+            "Built-in modules",
+            Indent + modules,
+            "",
+            "Built-in functions",
+            Indent + functions
+        ];
+    }
+
+    /// <summary>What help(value) prints.</summary>
+    public static IReadOnlyList<string> Describe(SmoltObject value)
+    {
+        List<string> lines = [];
+        switch (value.SmoltType)
+        {
+            case SmoltType.Module:
+                DescribeModule(value.AsModule()!, lines);
+                break;
+            case SmoltType.Class:
+                DescribeClass(value.GetClass(), lines);
+                break;
+            case SmoltType.Instance:
+                DescribeInstance(value.GetSmoltInstance(), lines);
+                break;
+            case SmoltType.Callable:
+                DescribeCallable(value.GetCallable(), lines);
+                break;
+            case SmoltType.Native:
+                NativeObject native = value.AsNative()!;
+                lines.Add($"{native.Type.Name} object");
+                Documentation(native.Type.Documentation, Indent, lines);
+                Members(native.Type, "", "Methods", lines);
+                break;
+            case SmoltType.Str:
+            case SmoltType.List:
+            case SmoltType.Set:
+            case SmoltType.Map:
+                NativeType type = TypeOf(value)!;
+                lines.Add($"A {value.TypeName}: {Shorten(value.Repr())}");
+                Documentation(type.Documentation, Indent, lines);
+                Members(type, value.TypeName + ".", "Methods", lines);
+                break;
+            case SmoltType.Num:
+                lines.Add($"A number: {value}");
+                Documentation("Numbers have no methods. Math has functions for them, and str(n) turns one into a string.", Indent, lines);
+                break;
+            case SmoltType.Bool:
+                lines.Add($"A boolean: {value}");
+                break;
+            default:
+                lines.Add("nil: no value.");
+                break;
+        }
+
+        return lines;
+    }
+
+    /// <summary>What dir(value) gives: the names that can follow 'value.', in order.</summary>
+    public static IReadOnlyList<string> Names(SmoltObject value)
+    {
+        IEnumerable<string> names = value.SmoltType switch
+        {
+            SmoltType.Module => value.AsModule() is { Type: { } type }
+                ? NamesOf(type)
+                : value.AsModule()!.Members.Select(m => m.Name),
+            SmoltType.Instance => value.GetSmoltInstance() is var instance
+                ? instance.Fields.Select(f => f.Key).Concat(Chain(instance.Class).SelectMany(c => c.Methods.Keys))
+                : [],
+            SmoltType.Class => Chain(value.GetClass()).SelectMany(c => c.Statics.Keys),
+            SmoltType.Native => NamesOf(value.AsNative()!.Type),
+            _ => TypeOf(value) is { } type ? NamesOf(type) : []
+        };
+
+        return names.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>What a native function gives back, as a sentence; null when that isn't known.</summary>
+    public static string? Returns(NativeMethod method)
+    {
+        if (method.ReturnsObject is { } members)
+        {
+            string name = members.Value.Name;
+            return $"Returns {("AEIOU".Contains(char.ToUpperInvariant(name[0])) ? "an" : "a")} {name}.";
+        }
+
+        return method.Returns switch
+        {
+            ResultKind.Number => "Returns a number.",
+            ResultKind.String => "Returns a string.",
+            ResultKind.Bool => "Returns true or false.",
+            ResultKind.List => "Returns a list.",
+            ResultKind.Set => "Returns a set.",
+            ResultKind.Map => "Returns a map.",
+            _ => null
+        };
+    }
+
+    private static NativeType? TypeOf(SmoltObject value) => value.SmoltType switch
+    {
+        SmoltType.Str => Library.String,
+        SmoltType.List => Library.List,
+        SmoltType.Set => Library.Set,
+        SmoltType.Map => Library.Map,
+        _ => null
+    };
+
+    private static IEnumerable<string> NamesOf(NativeType type) =>
+        type.Properties.Select(p => p.Name).Concat(type.Methods.Select(m => m.Name));
+
+    /// <summary>The class, then its superclass, and so on.</summary>
+    private static IEnumerable<SmoltClass> Chain(SmoltClass? @class)
+    {
+        for (; @class != null; @class = @class.Superclass)
+            yield return @class;
+    }
+
+    // ---- Modules ----
+
+    private static void DescribeModule(SmoltModule module, List<string> lines)
+    {
+        lines.Add($"Module {module.Name}");
+        if (module.Type != null)
+        {
+            Documentation(module.Type.Documentation, Indent, lines);
+            Members(module.Type, module.Name + ".", "Functions", lines);
+            return;
+        }
+
+        Documentation($"From {module.Path}", Indent, lines);
+        List<(string Name, SmoltObject Value)> members = module.Members.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        Section("Classes", members.Where(m => m.Value.IsClass),
+            m => ClassHeading(m.Value.GetClass()), m => m.Value.GetClass().Documentation, lines);
+        Section("Functions", members.Where(m => m.Value.SmoltType == SmoltType.Callable),
+            m => Signature(m.Value.GetCallable(), m.Name), m => DocumentationOf(m.Value.GetCallable()), lines);
+        Section("Values", members.Where(m => !m.Value.IsCallable),
+            m => $"{m.Name} = {Shorten(m.Value.Repr())}", _ => null, lines);
+    }
+
+    /// <summary>A native type's values, then its functions, each written as prefix.name.</summary>
+    private static void Members(NativeType type, string prefix, string methodsHeading, List<string> lines)
+    {
+        Section("Values", type.Properties, p => prefix + p.Signature, p => p.Documentation, lines);
+
+        if (type.Methods.Count == 0)
+            return;
+
+        lines.Add("");
+        lines.Add(methodsHeading);
+        foreach (NativeMethod method in type.Methods)
+            Method(method, prefix, Indent, lines);
+    }
+
+    /// <param name="indent">Before each signature; the documentation goes one step further in.</param>
+    private static void Method(NativeMethod method, string prefix, string indent, List<string> lines)
+    {
+        foreach (string signature in method.Signatures)
+            lines.Add(indent + prefix + signature);
+
+        Documentation(method.Documentation, indent + Indent, lines);
+        // The documentation usually says what comes back; a .NET object's type is worth naming anyway.
+        if (Returns(method) is { } returns
+            && (method.ReturnsObject != null || !method.Documentation.Contains("returns", StringComparison.OrdinalIgnoreCase)))
+            lines.Add(indent + Indent + returns);
+    }
+
+    // ---- Classes and instances ----
+
+    private static void DescribeClass(SmoltClass @class, List<string> lines)
+    {
+        lines.Add(ClassHeading(@class));
+        Documentation(@class.Documentation, Indent, lines);
+        ClassMembers(@class, lines);
+    }
+
+    private static void DescribeInstance(SmoltInstance instance, List<string> lines)
+    {
+        lines.Add($"An instance of {ClassHeading(instance.Class)}");
+        Documentation(instance.Class.Documentation, Indent, lines);
+        Section("Fields", instance.Fields, f => $"{f.Key} = {Shorten(f.Value.Repr())}", _ => null, lines);
+        ClassMembers(instance.Class, lines);
+    }
+
+    private static string ClassHeading(SmoltClass @class) =>
+        @class.Superclass == null ? $"class {@class.Name}" : $"class {@class.Name} < {@class.Superclass.Name}";
+
+    /// <summary>Methods, getters and static methods, with those inherited marked by the class they come from.</summary>
+    private static void ClassMembers(SmoltClass @class, List<string> lines)
+    {
+        Section("Methods", Inherited(@class, c => c.Methods),
+            m => Signature(m.Function, m.Name) + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
+        Section("Static methods", Inherited(@class, c => c.Statics),
+            m => $"{@class.Name}.{Signature(m.Function, m.Name)}" + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
+    }
+
+    /// <summary>Each name once, from the nearest class that declares it, in name order.</summary>
+    private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> Inherited(
+        SmoltClass @class, Func<SmoltClass, IReadOnlyDictionary<string, SmoltFunction>> table)
+    {
+        Dictionary<string, (string, SmoltFunction, SmoltClass)> found = new();
+        foreach (SmoltClass owner in Chain(@class))
+        {
+            foreach ((string name, SmoltFunction function) in table(owner))
+                found.TryAdd(name, (name, function, owner));
+        }
+
+        return found.Values.OrderBy(m => m.Item1, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static string From(SmoltClass @class, SmoltClass owner) => owner == @class ? "" : $"  (from {owner.Name})";
+
+    // ---- Functions ----
+
+    private static void DescribeCallable(ISmoltCallable callable, List<string> lines)
+    {
+        if (callable is NativeMethod.Bound bound)
+        {
+            Method(bound.Method, Owner(bound.Method), "", lines);
+            return;
+        }
+
+        if (Builtins.All.FirstOrDefault(b => ReferenceEquals(b.Value.AsCallable(), callable)) is { } builtin)
+        {
+            lines.Add(builtin.Signature);
+            Documentation(builtin.Documentation, Indent, lines);
+            return;
+        }
+
+        lines.Add(Signature(callable, null));
+        Documentation(DocumentationOf(callable), Indent, lines);
+    }
+
+    /// <summary>"Math." for a function of a built-in module, "string." for a string method, otherwise nothing.</summary>
+    private static string Owner(NativeMethod method)
+    {
+        if (Builtins.All.FirstOrDefault(b => b.Module?.Methods.Contains(method) == true) is { } module)
+            return module.Name + ".";
+
+        foreach (NativeType type in (NativeType[])[Library.String, Library.List, Library.Set, Library.Map])
+        {
+            if (type.Methods.Contains(method))
+                return type.Name.ToLowerInvariant() + ".";
+        }
+
+        return "";
+    }
+
+    /// <param name="name">The name it is known by, when the callable doesn't carry one.</param>
+    private static string Signature(ISmoltCallable callable, string? name) => callable switch
+    {
+        SmoltFunction { Declaration: var function } when function.IsGetter => $"{function.Name.Lexeme} (getter)",
+        SmoltFunction { Declaration: var function } => $"{function.Name.Lexeme}({Parameters(function.Parameters, function.Defaults)})",
+        LambdaFunction { Expression: var lambda } =>
+            (name == null ? "" : name + " = ") + $"({Parameters(lambda.Parameters, lambda.Defaults)}) => ...",
+        NativeMethod.Bound bound => (name ?? bound.Method.Name) + Parameters(bound.Method.Signatures.MaxBy(s => s.Length)!),
+        _ => $"{name ?? "function"}(...)"
+    };
+
+    private static string Parameters(IReadOnlyList<Parser.Token> parameters, IReadOnlyList<ParameterDefault?> defaults) =>
+        string.Join(", ", parameters.Select((p, i) => defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}" : p.Lexeme));
+
+    /// <summary>The "(a, b)" part of a signature.</summary>
+    private static string Parameters(string signature)
+    {
+        int open = signature.IndexOf('(');
+        return open < 0 ? "" : signature[open..];
+    }
+
+    private static string? DocumentationOf(ISmoltCallable callable) => callable switch
+    {
+        SmoltFunction function => function.Declaration.Documentation,
+        LambdaFunction lambda => lambda.Expression.Documentation,
+        NativeMethod.Bound bound => bound.Method.Documentation,
+        _ => null
+    };
+
+    // ---- Layout ----
+
+    /// <summary>A heading and, under it, each item with its documentation indented below; nothing when there are no items.</summary>
+    private static void Section<T>(string heading, IEnumerable<T> items, Func<T, string> line, Func<T, string?> documentation, List<string> lines)
+    {
+        bool first = true;
+        foreach (T item in items)
+        {
+            if (first)
+            {
+                lines.Add("");
+                lines.Add(heading);
+                first = false;
+            }
+
+            lines.Add(Indent + line(item));
+            Documentation(documentation(item), Indent + Indent, lines);
+        }
+    }
+
+    private static void Documentation(string? text, string indent, List<string> lines)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
+            lines.Add(line.Length == 0 ? "" : indent + line);
+    }
+
+    private static string Shorten(string text)
+    {
+        text = text.Replace("\n", " ");
+        return text.Length <= LongestValue ? text : text[..(LongestValue - 3)] + "...";
+    }
+}
