@@ -125,6 +125,106 @@ public sealed class FileHighlightingTests : IDisposable
         Assert.Null(Ts(text, "item"));
     }
 
+    private static string? Cs(string text, string part, int occurrence = 0) =>
+        ColourAt(ThemedHighlighting.CSharp.Definition, text, part, occurrence);
+
+    private static string? Yaml(string text, string part, int occurrence = 0) =>
+        ColourAt(ThemedHighlighting.Yaml.Definition, text, part, occurrence);
+
+    [AvaloniaFact]
+    public void Csharp_is_coloured()
+    {
+        const string text = """"
+            #nullable enable
+            namespace Shop;
+
+            /// <summary>An order.</summary>
+            public sealed record Order(string Item, int Qty, decimal Price)
+            {
+                public decimal Total => Qty * Price * 1.2m;
+
+                public override string ToString() =>
+                    $"{Item} x{Qty}: {Total:C} {{braces}}" + @"C:\path ""quoted""" + 'x';
+
+                static List<Order> Cheap(IEnumerable<Order> orders) => orders.Where(o => o.Total < 5 && o != null).ToList();
+            }
+            """";
+
+        Assert.Equal("Preprocessor", Cs(text, "nullable"));
+        Assert.Equal("Declaration", Cs(text, "namespace"));
+        Assert.Equal("Comment", Cs(text, "An order"));
+        Assert.Equal("Declaration", Cs(text, "public"));
+        Assert.Equal("Declaration", Cs(text, "record"));
+        Assert.Equal("Function", Cs(text, "Order("));
+        Assert.Equal("BuiltinType", Cs(text, "string Item"));
+        Assert.Equal("BuiltinType", Cs(text, "decimal Price"));
+        Assert.Equal("Number", Cs(text, "1.2m"));
+        Assert.Equal("Declaration", Cs(text, "override"));
+        Assert.Equal("Function", Cs(text, "ToString"));
+        Assert.Equal("String", Cs(text, "x{Qty"));
+        Assert.Equal("Interpolation", Cs(text, "{Item"));
+        Assert.Equal("Type", Cs(text, "Item}"));            // code inside {...}, not the string
+        Assert.Equal("String", Cs(text, "{{braces"));
+        Assert.Equal("String", Cs(text, "quoted"));
+        Assert.Equal("String", Cs(text, "'x'"));
+        Assert.Equal("Type", Cs(text, "List<"));
+        Assert.Equal("Type", Cs(text, "IEnumerable"));
+        Assert.Equal("Function", Cs(text, "Cheap"));
+        Assert.Equal("Function", Cs(text, "Where"));
+        Assert.Equal("Literal", Cs(text, "null)"));
+        Assert.Null(Cs(text, "orders.Where"));
+    }
+
+    [AvaloniaFact]
+    public void Csharp_raw_strings_span_lines()
+    {
+        const string text = "var json = \"\"\"\n  { \"name\": \"Ada\" }\n  \"\"\";\nint after = 1;";
+
+        Assert.Equal("String", Cs(text, "name"));
+        Assert.Equal("BuiltinType", Cs(text, "int"));
+    }
+
+    [AvaloniaFact]
+    public void Yaml_is_coloured()
+    {
+        const string text = """
+            # Build settings
+            ---
+            name: smolt build
+            version: 1.2
+            enabled: true
+            tags: [fast, "safe", 'it''s']
+            path: C:/tools#not-a-comment
+            defaults: &base
+              retries: 3
+            jobs:
+              - name: test   # run the tests
+                <<: *base
+                script: |
+                  dotnet test
+            empty: ~
+            """;
+
+        Assert.Equal("Comment", Yaml(text, "Build settings"));
+        Assert.Equal("Punctuation", Yaml(text, "---"));
+        Assert.Equal("Key", Yaml(text, "name"));
+        Assert.Null(Yaml(text, "smolt build"));
+        Assert.Equal("Number", Yaml(text, "1.2"));
+        Assert.Equal("Literal", Yaml(text, "true"));
+        Assert.Equal("String", Yaml(text, "\"safe\""));
+        Assert.Equal("String", Yaml(text, "s'"));
+        Assert.Null(Yaml(text, "not-a-comment"));
+        Assert.Equal("Anchor", Yaml(text, "&base"));
+        Assert.Equal("Number", Yaml(text, "3"));
+        Assert.Equal("Punctuation", Yaml(text, "- name"));
+        Assert.Equal("Key", Yaml(text, "name", occurrence: 1));
+        Assert.Equal("Comment", Yaml(text, "run the tests"));
+        Assert.Equal("Anchor", Yaml(text, "*base"));
+        Assert.Equal("Punctuation", Yaml(text, "|"));
+        Assert.Null(Yaml(text, "dotnet test"));
+        Assert.Equal("Literal", Yaml(text, "~"));
+    }
+
     [AvaloniaFact]
     public void Css_is_coloured()
     {
@@ -356,6 +456,8 @@ public sealed class FileHighlightingTests : IDisposable
     [InlineData("script.smolt", "Smolt")]
     [InlineData("app.js", "JavaScript")]
     [InlineData("site.css", "CSS")]
+    [InlineData("Program.cs", "C#")]
+    [InlineData("build.yml", "YAML")]
     [InlineData("app.ts", "TypeScript")]
     [InlineData("view.tsx", "TypeScript")]
     [InlineData("data.json", "JSON")]

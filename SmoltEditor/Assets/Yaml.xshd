@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="YAML" extensions=".yaml;.yml" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Basic YAML: keys, quoted strings, numbers, true/false/null, comments, document
+       markers, list dashes, anchors and aliases, tags, and block scalar markers (| and >).
+       Unquoted values stay plain. Colours are those of Smolt Dark; ThemedHighlighting
+       recolours them for the chosen theme. -->
+  <Color name="Comment" foreground="#6F7F94" fontStyle="italic" />
+  <Color name="Key" foreground="#7FD1C0" />
+  <Color name="String" foreground="#E3C281" />
+  <Color name="Number" foreground="#F4A38C" />
+  <Color name="Literal" foreground="#8DB4FF" />
+  <Color name="Punctuation" foreground="#F4A38C" />
+  <Color name="Anchor" foreground="#B39DF5" />
+
+  <RuleSet ignoreCase="false">
+    <!-- A # starts a comment at the start of a line or after a space, not inside a word. -->
+    <Span color="Comment" begin="(^|(?&lt;=\s))\#" />
+    <Span color="String" begin="&quot;" end="&quot;|$">
+      <RuleSet><Span begin="\\" end="." /></RuleSet>
+    </Span>
+    <Span color="String" begin="'" end="'|$">
+      <RuleSet><Span begin="''" end="" /></RuleSet>
+    </Span>
+
+    <Rule color="Punctuation">^(---|\.\.\.)(?=\s|$)</Rule>
+    <Rule color="Key">[A-Za-z0-9_$][A-Za-z0-9_$ ./-]*?(?=\s*:(\s|$))</Rule>
+    <Rule color="Punctuation">(?&lt;![^\s\[,])-(?=\s|$)|[|&gt;][+-]?(?=\s*$)</Rule>
+    <Rule color="Anchor">[&amp;*][A-Za-z0-9_-]+|!!?[A-Za-z0-9_/-]*</Rule>
+    <Rule color="Literal">\b(true|false|null|True|False|TRUE|FALSE|Null|NULL)\b(?!\s*:)|~</Rule>
+    <Rule color="Number">(?&lt;![\w.-])[-+]?(0x[0-9a-fA-F]+|0o[0-7]+|\d+(\.\d+)?([eE][-+]?\d+)?|\.inf|\.nan)(?![\w.:-])</Rule>
+  </RuleSet>
+</SyntaxDefinition>
