@@ -74,6 +74,10 @@ public class ToolbarTests
         Grid body = Named<Grid>(window, "BodyGrid");
         body.ColumnDefinitions[0].Width = new GridLength(250);
 
+        // The left side holds Files above the Outline; it goes when both are hidden.
+        window.ViewModel.ShowFiles = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(250, body.ColumnDefinitions[0].Width.Value);
         window.ViewModel.ShowOutline = false;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(0, body.ColumnDefinitions[0].Width.Value);

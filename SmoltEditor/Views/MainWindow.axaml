@@ -35,6 +35,8 @@
         <MenuItem Header="_File">
           <MenuItem Header="_New script" InputGesture="Ctrl+N" Command="{Binding NewDocumentCommand}" />
           <MenuItem Header="_Open..." InputGesture="Ctrl+O" Command="{Binding OpenCommand}" />
+          <MenuItem Header="Open _folder..." Command="{Binding OpenFolderCommand}" />
+          <MenuItem Header="Close fol_der" Command="{Binding CloseFolderCommand}" />
           <Separator />
           <MenuItem Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
           <MenuItem Header="Save _as..." InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
@@ -82,6 +84,8 @@
         </MenuItem>
         <MenuItem Header="_View">
           <!-- The command flips the setting; the check mark only shows it. -->
+          <MenuItem Header="_Files" InputGesture="Ctrl+Shift+E" ToggleType="CheckBox"
+                    IsChecked="{Binding ShowFiles, Mode=OneWay}" Command="{Binding ToggleFilesCommand}" />
           <MenuItem Header="_Outline" InputGesture="Ctrl+B" ToggleType="CheckBox"
                     IsChecked="{Binding ShowOutline, Mode=OneWay}" Command="{Binding ToggleOutlineCommand}" />
           <MenuItem Header="_Variables" InputGesture="Ctrl+Alt+B" ToggleType="CheckBox"
@@ -258,8 +262,54 @@
                        VerticalScrollBarVisibility="Auto" />
       </DockPanel>
 
-      <!-- Left: the script's classes, functions and variables, following the caret. -->
-      <DockPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" x:Name="OutlinePanel" Background="{StaticResource ChromeBrush}">
+      <!-- Left: the scripts in the open folder, then the script's classes, functions and variables, following the caret. -->
+      <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" x:Name="SidePanel" RowDefinitions="2*,1,3*" ClipToBounds="True"
+            Background="{StaticResource ChromeBrush}">
+      <DockPanel Grid.Row="0" x:Name="FilesPanel">
+        <Border DockPanel.Dock="Top" Classes="panelHeader">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Classes="panelTitle" Text="Files" />
+            <TextBlock Grid.Column="1" Classes="panelTitle folderName" Text="{Binding FolderName}"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FolderPath}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="4,0,8,0">
+              <Button Classes="tool small" Command="{Binding OpenFolderCommand}" ToolTip.Tip="Open a folder">
+                <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" /></Viewbox>
+              </Button>
+              <Button Classes="tool small" Command="{Binding CloseFolderCommand}" IsVisible="{Binding HasFolder}"
+                      ToolTip.Tip="Close the folder">
+                <Viewbox Classes="icon"><Path Classes="glyph" Data="M18 6L6 18 M6 6l12 12" /></Viewbox>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Panel>
+          <TreeView x:Name="FileTree" Classes="outline files" ItemsSource="{Binding Files}"
+                    SelectedItem="{Binding CurrentFile, Mode=OneWay}">
+            <TreeView.ItemTemplate>
+              <TreeDataTemplate x:DataType="vm:FileNode" ItemsSource="{Binding Children}">
+                <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding FullPath}">
+                  <Viewbox Classes="fileIcon" IsVisible="{Binding IsFolder}">
+                    <Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
+                  </Viewbox>
+                  <Viewbox Classes="fileIcon script" IsVisible="{Binding !IsFolder}">
+                    <Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6" />
+                  </Viewbox>
+                  <TextBlock Classes="fileName" Text="{Binding Name}" />
+                </StackPanel>
+              </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+          <StackPanel IsVisible="{Binding !Files.Count}" Margin="14,8" Spacing="10">
+            <TextBlock Text="{Binding FilesPlaceholder}" Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap" />
+            <Button Classes="fix" Content="Open folder" Command="{Binding OpenFolderCommand}"
+                    IsVisible="{Binding !HasFolder}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Panel>
+      </DockPanel>
+
+      <GridSplitter Grid.Row="1" x:Name="FilesSplitter" ResizeDirection="Rows" />
+
+      <DockPanel Grid.Row="2" x:Name="OutlinePanel">
         <Border DockPanel.Dock="Top" Classes="panelHeader">
           <TextBlock Classes="panelTitle" Text="Outline" />
         </Border>
@@ -286,6 +336,7 @@
                      Foreground="{StaticResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
         </Panel>
       </DockPanel>
+      </Grid>
 
       <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" x:Name="OutlineSplitter" ResizeDirection="Columns" />
       <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" x:Name="VariablesSplitter" ResizeDirection="Columns" />

@@ -1,0 +1,161 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using SmoltEditor.Services;
+using SmoltEditor.ViewModels;
+using SmoltEditor.Views;
+
+namespace SmoltEditor.Tests;
+
+/// <summary>The Files panel: the scripts in a folder, following changes on disk.</summary>
+public sealed class FilesPanelTests : IDisposable
+{
+    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-files-{Guid.NewGuid():N}");
+
+    public FilesPanelTests() => Directory.CreateDirectory(folder);
+
+    public void Dispose() => Directory.Delete(folder, recursive: true);
+
+    private string Write(string relative, string text = "print 1;")
+    {
+        string path = Path.GetFullPath(Path.Combine(folder, relative));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (int i = 0; i < 300 && !condition(); i++)
+        {
+            await Task.Delay(20);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(condition());
+    }
+
+    private static string[] Names(IEnumerable<FileNode> nodes) => nodes.Select(n => n.Name).ToArray();
+
+    [AvaloniaFact]
+    public async Task Lists_folders_then_scripts_leaving_out_other_files()
+    {
+        Write("zebra.smolt");
+        Write("apple.smolt");
+        Write("notes.txt", "not a script");
+        Write("lib/shapes.smolt");
+        Write("data/scores.csv", "1,2");
+        Write(".hidden/secret.smolt");
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+
+        await vm.ShowFolderAsync(folder);
+
+        Assert.Equal(["lib", "apple.smolt", "zebra.smolt"], Names(vm.Files));
+        Assert.Equal(["shapes.smolt"], Names(vm.Files[0].Children));
+        Assert.Equal(Path.GetFileName(folder), vm.FolderName);
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task Opening_an_entry_opens_the_script_and_marks_it()
+    {
+        string shapes = Write("lib/shapes.smolt", "let sides = 4;");
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+        await vm.ShowFolderAsync(folder);
+        FileNode lib = vm.Files[0];
+
+        await vm.OpenFileNodeCommand.ExecuteAsync(lib);
+        Assert.True(lib.IsExpanded);
+
+        await vm.OpenFileNodeCommand.ExecuteAsync(lib.Children[0]);
+
+        Assert.Equal(shapes, vm.SelectedDocument!.FilePath);
+        Assert.Same(lib.Children[0], vm.CurrentFile);
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task The_open_script_is_found_in_a_closed_folder()
+    {
+        string shapes = Write("lib/shapes.smolt");
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+        await vm.OpenFileAsync(shapes);
+
+        await vm.ShowFolderAsync(folder);
+
+        Assert.True(vm.Files[0].IsExpanded);
+        Assert.Equal(shapes, vm.CurrentFile?.FullPath);
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task Follows_scripts_added_and_removed_on_disk_keeping_folders_open()
+    {
+        Write("lib/shapes.smolt");
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+        await vm.ShowFolderAsync(folder);
+        vm.Files[0].IsExpanded = true;
+
+        Write("lib/colours.smolt");
+        await WaitUntil(() => vm.Files.Count == 1 && vm.Files[0].Children.Count == 2);
+        Assert.True(vm.Files[0].IsExpanded);
+
+        File.Delete(Path.Combine(folder, "lib", "shapes.smolt"));
+        await WaitUntil(() => vm.Files.Count == 1 && Names(vm.Files[0].Children) is ["colours.smolt"]);
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task The_folder_is_remembered_and_closing_forgets_it()
+    {
+        Write("main.smolt");
+        MemorySettingsStore settings = new();
+        MainWindowViewModel vm = new(new FakeDialogs { FolderPath = folder }, openWelcome: false, settings: settings);
+
+        await vm.OpenFolderCommand.ExecuteAsync(null);
+        Assert.Equal(folder, settings.Current.FilesFolder);
+
+        MainWindowViewModel reopened = new(new FakeDialogs(), openWelcome: false, settings: settings);
+        await WaitUntil(() => reopened.Files.Count == 1);
+        Assert.Equal(folder, reopened.FolderPath);
+
+        reopened.CloseFolderCommand.Execute(null);
+        Assert.Empty(reopened.Files);
+        Assert.Null(settings.Current.FilesFolder);
+        Assert.Equal("Open a folder to see its scripts here.", reopened.FilesPlaceholder);
+        vm.CloseFolderCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
+    public async Task The_side_shows_files_above_the_outline_and_each_can_be_hidden()
+    {
+        Write("lib/shapes.smolt");
+        Write("main.smolt");
+        MainWindow window = new();
+        window.Show();
+        await window.ViewModel.ShowFolderAsync(folder);
+        await window.ViewModel.OpenFileAsync(Path.Combine(folder, "main.smolt"));
+        Dispatcher.UIThread.RunJobs();
+
+        Control files = window.FindControl<Control>("FilesPanel")!;
+        Control outline = window.FindControl<Control>("OutlinePanel")!;
+        Assert.True(files.IsEffectivelyVisible);
+        Assert.True(outline.IsEffectivelyVisible);
+        window.SaveScreenshotForReview("files.png");
+
+        window.KeyPressQwerty(PhysicalKey.E, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.False(window.ViewModel.ShowFiles);
+        Assert.False(files.IsEffectivelyVisible);
+        Assert.True(outline.IsEffectivelyVisible);
+
+        window.ViewModel.ShowOutline = false;
+        Assert.False(window.FindControl<Control>("SidePanel")!.IsVisible);
+
+        window.ViewModel.ShowFiles = true;
+        Assert.True(files.IsEffectivelyVisible);
+        window.ViewModel.CloseFolderCommand.Execute(null);
+        window.Close();
+    }
+}

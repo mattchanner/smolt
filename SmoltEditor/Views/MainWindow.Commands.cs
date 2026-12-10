@@ -64,6 +64,7 @@ public partial class MainWindow
     private void OnPanelVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainWindowViewModel.ShowOutline)
+            or nameof(MainWindowViewModel.ShowFiles)
             or nameof(MainWindowViewModel.ShowVariables)
             or nameof(MainWindowViewModel.ShowOutput))
             ApplyPanelVisibility();
@@ -78,7 +79,8 @@ public partial class MainWindow
         ColumnDefinitions columns = BodyGrid.ColumnDefinitions;
         RowDefinitions rows = BodyGrid.RowDefinitions;
 
-        outlineWidth = ShowOrHide(columns[0], columns[1], OutlinePanel, OutlineSplitter, ViewModel.ShowOutline, outlineWidth);
+        outlineWidth = ShowOrHide(columns[0], columns[1], SidePanel, OutlineSplitter, ShowSidePanel, outlineWidth);
+        ArrangeSidePanel();
         variablesWidth = ShowOrHide(columns[4], columns[3], VariablesPanel, VariablesSplitter, ViewModel.ShowVariables, variablesWidth);
 
         if (ViewModel.ShowOutput)
@@ -96,6 +98,30 @@ public partial class MainWindow
         }
 
         OutputPanel.IsVisible = OutputSplitter.IsVisible = ViewModel.ShowOutput;
+    }
+
+    private bool ShowSidePanel => ViewModel.ShowFiles || ViewModel.ShowOutline;
+
+    // The share of the left side the Files panel had when the Outline was last shown below it.
+    private GridLength filesShare = new(2, GridUnitType.Star), outlineShare = new(3, GridUnitType.Star);
+
+    /// <summary>Files above the Outline on the left; either one fills the side when it is alone.</summary>
+    private void ArrangeSidePanel()
+    {
+        RowDefinitions rows = SidePanel.RowDefinitions;
+        bool both = ViewModel.ShowFiles && ViewModel.ShowOutline;
+        if (rows[1].Height.Value > 0)
+        {
+            filesShare = rows[0].Height;
+            outlineShare = rows[2].Height;
+        }
+
+        rows[0].Height = ViewModel.ShowFiles ? both ? filesShare : GridLength.Star : new GridLength(0);
+        rows[1].Height = new GridLength(both ? 1 : 0);
+        rows[2].Height = ViewModel.ShowOutline ? both ? outlineShare : GridLength.Star : new GridLength(0);
+        FilesPanel.IsVisible = ViewModel.ShowFiles;
+        OutlinePanel.IsVisible = ViewModel.ShowOutline;
+        FilesSplitter.IsVisible = both;
     }
 
     /// <summary>Shows or hides a side panel; returns the size to remember for it.</summary>
@@ -121,7 +147,7 @@ public partial class MainWindow
     }
 
     // Sizes to save: a hidden panel keeps the size it will come back at.
-    private double OutlineWidthToSave => ViewModel.ShowOutline ? BodyGrid.ColumnDefinitions[0].ActualWidth : outlineWidth;
+    private double OutlineWidthToSave => ShowSidePanel ? BodyGrid.ColumnDefinitions[0].ActualWidth : outlineWidth;
 
     private double VariablesWidthToSave => ViewModel.ShowVariables ? BodyGrid.ColumnDefinitions[4].ActualWidth : variablesWidth;
 
