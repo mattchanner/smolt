@@ -40,6 +40,7 @@ public static class Builtins
         Builtin.For(Library.Input),
         Builtin.For(Library.NewSet),
         Builtin.For(Library.NewMap),
+        Builtin.For(Library.Range),
         Builtin.For(Library.Random),
         Builtin.For(Library.File)
     ];

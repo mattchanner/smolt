@@ -64,6 +64,9 @@ public sealed partial class LanguageService
                 case VarStmt variable when topLevel:
                     items.Add(VariableItem(variable));
                     break;
+                case LetPatternStmt let when topLevel:
+                    items.AddRange(Bindings(let.Pattern).Select(name => Item(name, OutlineKind.Variable, "", default, [])));
+                    break;
             }
         }
 
@@ -95,6 +98,15 @@ public sealed partial class LanguageService
         string detail = SymbolFor(variable.Name) is { } symbol ? TypeOfSymbol(symbol).Description ?? "" : "";
         return Item(variable.Name, OutlineKind.Variable, detail, default, []);
     }
+
+    /// <summary>The names a pattern binds, in source order.</summary>
+    private static IEnumerable<Token> Bindings(Pattern pattern) => pattern switch
+    {
+        BindingPattern binding => [binding.Name],
+        ListPattern list => list.Items.SelectMany(Bindings),
+        ClassPattern @class => Bindings(@class.Inner),
+        _ => []
+    };
 
     private static string Parameters(IEnumerable<Token> parameters) => $"({string.Join(", ", parameters.Select(p => p.Lexeme))})";
 

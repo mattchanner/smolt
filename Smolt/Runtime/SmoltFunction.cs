@@ -6,6 +6,8 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
 {
     public int Arity => function.Parameters.Count;
 
+    public int MinArity => function.Defaults.TakeWhile(d => d == null).Count();
+
     /// <summary>Returns a copy of the method with 'self' bound, in its own one-slot scope.</summary>
     public SmoltFunction Bind(SmoltInstance instance)
     {
@@ -18,6 +20,8 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     {
         Environment env = new(closure, function.SlotCount);
         Array.Copy(arguments, env.Values, arguments.Length);
+        if (arguments.Length < function.Parameters.Count)
+            interpreter.ApplyDefaults(function.Defaults, arguments.Length, env);
 
         SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env);
 

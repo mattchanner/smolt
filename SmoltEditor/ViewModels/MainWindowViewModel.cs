@@ -1,13 +1,16 @@
+using Avalonia.Threading;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Smolt;
+using Smolt.Tooling;
+
+using SmoltEditor.Services;
+
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reflection;
-using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Smolt;
-using Smolt.Tooling;
-using SmoltEditor.Editor;
-using SmoltEditor.Services;
 
 namespace SmoltEditor.ViewModels;
 

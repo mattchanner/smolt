@@ -21,6 +21,11 @@ public class SmoltClass : ISmoltCallable
 
     public int Arity => initializer?.Arity ?? 0;
 
+    public int MinArity => initializer?.MinArity ?? 0;
+
+    /// <summary>True for this class and the classes that inherit from it.</summary>
+    public bool IsOrInherits(SmoltClass other) => this == other || superclass != null && superclass.IsOrInherits(other);
+
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         SmoltInstance instance = new(this);
