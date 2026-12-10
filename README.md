@@ -270,7 +270,43 @@ print shapes.square(3)
 let c = shapes.Circle(2)
 ```
 
-The path is relative to the file doing the importing. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+A path with a folder in it, such as `"lib/shapes.smolt"`, is relative to the file doing the importing. A bare name is looked for in the importing script's folder, then a `modules` folder beside it, then your own modules folder (`%AppData%\Smolt\modules` on Windows, `~/.config/Smolt/modules` elsewhere), then each folder on the `SMOLT_PATH` environment variable, separated as `PATH` is. Leave off the extension and both are tried, `.smolt` first: `import "geometry" as geo` finds `geometry.smolt` or `geometry.dll`. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+
+### Modules written in .NET
+
+A module can also be a .NET assembly. Reference `Smolt.Modules` (the contract, which has nothing else of Smolt's in it), mark a class with `[SmoltModule]`, and its public static methods become the module's functions and its public static properties and fields its values, named in camelCase. `[Doc]` gives the text the editor shows on hover and in completion.
+
+```csharp
+using Smolt.Modules;
+
+[SmoltModule("Geometry")]
+[Doc("Shapes and their sizes.")]
+public static class Geometry
+{
+    [Doc("Returns the area of a rectangle, or of a square when only one side is given.")]
+    public static double Area(double width, double? height = null) => width * (height ?? width);
+
+    [Doc("Makes a circle.")]
+    public static Circle Circle(double radius) => new(radius);
+}
+
+public sealed class Circle(double radius)
+{
+    public double Radius { get; } = radius;
+    public double Area() => Math.PI * Radius * Radius;
+}
+```
+
+```js
+import "Geometry.dll" as geo
+print geo.area(3, 4)              // 12
+let c = geo.circle(2)
+print c.radius                    // 2: an object's properties and methods are in camelCase too
+```
+
+Parameters and results are plain .NET values: the number types, `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the random numbers and the stop signal. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
+
+Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
 
 ### Lists, sets and maps
 
@@ -309,7 +345,7 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `print value` | A statement, not a function: prints the value and a new line. |
 | `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
-| `Math` | Everything in .NET's `System.Math`, in camelCase: `Math.sqrt(2)`, `Math.round(x, 2)`, `Math.PI`. |
+| `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
 | `File` | `read`, `lines`, `write`, `append` and `exists`. Relative paths start from the script's folder. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
@@ -367,9 +403,10 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 
 | Folder | |
 |---|---|
-| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
-| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. |
+| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, and a calculator. See `samples/README.md`. |

@@ -5,4 +5,8 @@
     <ApplicationIcon>..\logo\smolt.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Smolt.Modules\Smolt.Modules.csproj" />
+  </ItemGroup>
+
 </Project>

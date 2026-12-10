@@ -137,21 +137,23 @@ public sealed partial class LanguageService
     private LanguageService ServiceOf(Token? token) =>
         token?.File is { } file && file != ownFile ? imports.ServiceFor(file) ?? this : this;
 
-    /// <summary>The full path an import names, relative to this file; null if this file isn't saved.</summary>
-    private string? ImportedPath(string written)
-    {
-        string? directory = Path.GetDirectoryName(filePath);
-        return directory == null ? null : Path.GetFullPath(written, directory);
-    }
+    /// <summary>
+    /// The full path of the file an import names, found as it is when the script runs; null if
+    /// it can't be found, or names a path relative to this file and this file isn't saved.
+    /// </summary>
+    private string? ImportedPath(string written) => imports.Find(written, Path.GetDirectoryName(filePath));
 
-    /// <summary>The service for the file a module name was imported from, or null if it can't be read.</summary>
-    private LanguageService? ImportedService(Symbol module)
-    {
-        LanguageService owner = ServiceOf(module.Declaration);
-        return module.ImportPath is { } written && owner.ImportedPath(written) is { } path
-            ? imports.ServiceFor(path)
-            : null;
-    }
+    /// <summary>The full path a module name was imported from, or null.</summary>
+    private string? ImportedPathOf(Symbol module) =>
+        module.ImportPath is { } written ? ServiceOf(module.Declaration).ImportedPath(written) : null;
+
+    /// <summary>The service for the script a module name was imported from, or null if it can't be read.</summary>
+    private LanguageService? ImportedService(Symbol module) =>
+        ImportedPathOf(module) is { } path && !ModuleLocator.IsAssembly(path) ? imports.ServiceFor(path) : null;
+
+    /// <summary>The module a name was imported as from a .NET assembly, or null.</summary>
+    private NativeType? ImportedAssembly(Symbol module) =>
+        ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path) ? imports.AssemblyModule(path).Module : null;
 
     /// <summary>The globals another file declares, as its module's members.</summary>
     private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
@@ -166,13 +168,18 @@ public sealed partial class LanguageService
         List<Diagnostic> found = [];
         foreach (ImportStmt import in Analysis.Statements.OfType<ImportStmt>())
         {
-            if (import.Path.Literal?.AsString() is not { } written || ImportedPath(written) is not { } path)
+            if (import.Path.Literal?.AsString() is not { } written || filePath == null)
                 continue;
 
-            LanguageService? service = imports.ServiceFor(path);
-            string? problem = service == null
-                ? $"Can't find '{written}'."
-                : service.Analysis.HasErrors ? $"'{written}' has errors, so it can't be imported." : null;
+            string? problem;
+            if (ImportedPath(written) is not { } path)
+                problem = $"Can't find '{written}'.";
+            else if (ModuleLocator.IsAssembly(path))
+                problem = imports.AssemblyModule(path).Problem;
+            else if (imports.ServiceFor(path) is not { } service)
+                problem = $"Can't find '{written}'.";
+            else
+                problem = service.Analysis.HasErrors ? $"'{written}' has errors, so it can't be imported." : null;
 
             if (problem != null)
             {
@@ -266,19 +273,15 @@ public sealed partial class LanguageService
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.Math:
-                return Builtins.Math.Members
-                    .Select(m => new CompletionItem(
-                        m.Name,
-                        m.IsConstant ? CompletionKind.Constant : CompletionKind.Method,
-                        m.Signatures[0],
-                        m.Signatures.Count > 1 ? string.Join("\n", m.Signatures) : null))
-                    .ToList();
-
             case TypeKind.List or TypeKind.String or TypeKind.Set or TypeKind.Map or TypeKind.Module:
-                return NativeTypeOf(receiver)!.Methods
+            {
+                NativeType type = NativeTypeOf(receiver)!;
+                return type.Methods
                     .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
+                    .Concat(type.Properties.Select(p => new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)))
+                    .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
+            }
 
             case TypeKind.Import:
                 return ModuleMembers(receiver.Symbol!)
@@ -472,11 +475,11 @@ public sealed partial class LanguageService
     {
         InferredType receiver = MemberReceiverType(member, index);
 
-        if (receiver.Kind == TypeKind.Math && Builtins.Math.FindMember(member.Lexeme) is { } native)
-            return new HoverInfo(string.Join("\n", native.Signatures), "From .NET System.Math.");
-
         if (NativeTypeOf(receiver)?.Find(member.Lexeme) is { } method)
             return new HoverInfo(string.Join("\n", method.Signatures), method.Documentation);
+
+        if (NativeTypeOf(receiver)?.FindProperty(member.Lexeme) is { } property)
+            return new HoverInfo(property.Signature, property.Documentation);
 
         if (MemberOf(receiver, member.Lexeme) is { } symbol)
             return new HoverInfo(symbol.Signature, Describe(symbol));

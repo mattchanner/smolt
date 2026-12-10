@@ -41,10 +41,10 @@ public sealed class SmoltModule
                 .Select(name => (name, Globals.TryGet(name, out SmoltObject value) ? value : SmoltObject.Nil))
                 .Where(m => !Builtins.IsBuiltin(m.name, m.Item2));
 
-    public SmoltObject Get(Token name)
+    public SmoltObject Get(Token name, Interpreter interpreter)
     {
         if (Type != null)
-            return Type.Get(SmoltObject.Nil, name);
+            return Type.Get(SmoltObject.Nil, name, interpreter);
 
         if (Globals!.TryGet(name.Lexeme, out SmoltObject value) && !Builtins.IsBuiltin(name.Lexeme, value))
             return value;
