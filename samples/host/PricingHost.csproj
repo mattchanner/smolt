@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A console app that embeds Smolt: pricing rules written as a script decide each order's discount. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Smolt\Smolt.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="discounts.smolt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -353,7 +353,7 @@ Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLib
 
 ### Embedding in an application
 
-The `Smolt` project is a library, so a .NET application can run scripts as an extension language. `SmoltLang` is the one type to use: make one per script, give it what the script may use, and run it.
+The `Smolt` project is a library, so a .NET application can run scripts as an extension language. `SmoltLang` is the one type to use: make one per script, give it what the script may use, and run it. [docs/embedding.md](docs/embedding.md) walks through all of it, and `samples/host/` is a console app that prices orders with discount rules written as a script (`dotnet run --project samples/host`).
 
 ```csharp
 StringWriter output = new();
@@ -605,7 +605,8 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
-| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature. See `samples/README.md`. |
+| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
+| `docs/` | `embedding.md`, the guide to embedding Smolt in an application, and `plans/`, the plans features were built from. |
 
 `CLAUDE.md` describes the architecture in more depth.
 
