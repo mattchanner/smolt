@@ -4,28 +4,38 @@
              RequestedThemeVariant="Dark">
 
   <Application.Resources>
-    <!-- Palette: cold slate chrome, a mint "brine" accent for the one primary action
-         (Run), and salmon reserved for number literals. -->
-    <Color x:Key="GroundColor">#121A24</Color>
-    <Color x:Key="ChromeColor">#18212D</Color>
-    <Color x:Key="RaisedColor">#212C3A</Color>
-    <Color x:Key="LineColor">#283546</Color>
-    <Color x:Key="TextColor">#D9E1EB</Color>
-    <Color x:Key="MutedColor">#8696AA</Color>
-    <Color x:Key="FaintColor">#58687C</Color>
-    <Color x:Key="AccentColor">#6FD3C1</Color>
-    <Color x:Key="ErrorColor">#F0716A</Color>
+    <!-- The window's colours. These are Smolt Dark's; Theming/ThemeApplier.cs replaces them with
+         the chosen theme's at start-up and whenever the theme changes, so use them through
+         DynamicResource. Smolt Dark: cold slate chrome, a mint accent for the one primary
+         action (Run), and salmon reserved for number literals. -->
+    <SolidColorBrush x:Key="GroundBrush" Color="#121A24" />
+    <SolidColorBrush x:Key="ChromeBrush" Color="#18212D" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#212C3A" />
+    <SolidColorBrush x:Key="LineBrush" Color="#283546" />
+    <SolidColorBrush x:Key="TextBrush" Color="#D9E1EB" />
+    <SolidColorBrush x:Key="EditorTextBrush" Color="#D9E1EB" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#8696AA" />
+    <SolidColorBrush x:Key="FaintBrush" Color="#58687C" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#6FD3C1" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#F0716A" />
+    <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7A3E3E" />
+    <SolidColorBrush x:Key="ErrorWashBrush" Color="#33F0716A" />
+    <SolidColorBrush x:Key="RunBrush" Color="#6FD3C1" />
+    <SolidColorBrush x:Key="RunTextBrush" Color="#0E2A26" />
+    <SolidColorBrush x:Key="RunHoverBrush" Color="#8FE0D1" />
+    <SolidColorBrush x:Key="RunPressedBrush" Color="#5BBBAA" />
+    <SolidColorBrush x:Key="RunningBrush" Color="#1C5C53" />
+    <SolidColorBrush x:Key="RunningTextBrush" Color="#E8F7F3" />
+    <SolidColorBrush x:Key="RunningLineBrush" Color="#3F8C80" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#3A4A5E" />
+    <SolidColorBrush x:Key="ClassSymbolBrush" Color="#B39DF5" />
+    <SolidColorBrush x:Key="ClassSymbolBorderBrush" Color="#5C4F8A" />
+    <SolidColorBrush x:Key="FunctionSymbolBrush" Color="#8DB4FF" />
+    <SolidColorBrush x:Key="FunctionSymbolBorderBrush" Color="#46608C" />
+    <SolidColorBrush x:Key="VariableSymbolBrush" Color="#E3C281" />
+    <SolidColorBrush x:Key="VariableSymbolBorderBrush" Color="#7A6A48" />
 
-    <SolidColorBrush x:Key="GroundBrush" Color="{StaticResource GroundColor}" />
-    <SolidColorBrush x:Key="ChromeBrush" Color="{StaticResource ChromeColor}" />
-    <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
-    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
-    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
-    <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
-    <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource FaintColor}" />
-    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
-
+    <!-- The code font, also replaced from the preferences. -->
     <FontFamily x:Key="CodeFont">Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace</FontFamily>
   </Application.Resources>
 
@@ -41,6 +51,8 @@
                                ChromeMedium="#212C3A"
                                ChromeHigh="#283546"
                                ErrorText="#F0716A" />
+        <!-- Filled in from a light theme by ThemeApplier. -->
+        <ColorPaletteResources x:Key="Light" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />

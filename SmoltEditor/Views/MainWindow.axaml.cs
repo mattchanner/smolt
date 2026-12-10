@@ -45,15 +45,16 @@ public partial class MainWindow : Window, IDialogService
     {
     }
 
-    public MainWindow(ISettingsStore settings)
+    public MainWindow(ISettingsStore settings, Theming.ThemeCatalog? themes = null)
     {
         InitializeComponent();
 
-        ViewModel = new MainWindowViewModel(this, settings: settings);
+        ViewModel = new MainWindowViewModel(this, settings: settings, themes: themes);
         DataContext = ViewModel;
 
         ConfigureEditor();
         ConfigureEditing();
+        ApplyTheme();
         ConfigureCommands();
         RestoreLayout();
         ApplyPanelVisibility();
@@ -89,7 +90,6 @@ public partial class MainWindow : Window, IDialogService
 
     private void ConfigureEditor()
     {
-        Editor.SyntaxHighlighting = SmoltHighlighting.Definition;
         Editor.Options.ConvertTabsToSpaces = true;
         Editor.Options.IndentationSize = 2;
         Editor.Options.HighlightCurrentLine = true;
@@ -103,11 +103,10 @@ public partial class MainWindow : Window, IDialogService
         breakpointMargin.LineClicked += line => ViewModel.SelectedDocument?.ToggleBreakpoint(line);
         ViewModel.BreakpointsChanged += breakpointMargin.InvalidateVisual;
 
-        // Breathing room between the line numbers and the code, and a quiet current-line band.
+        // Breathing room between the line numbers and the code, and a current-line band with no
+        // border. The colours come from the theme (ApplyTheme).
         Editor.TextArea.TextView.Margin = new Thickness(14, 0, 0, 0);
-        Editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(Color.Parse("#18222E"));
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
-        Editor.TextArea.SelectionBrush = new SolidColorBrush(Color.Parse("#2E4A5C"));
         Editor.TextArea.SelectionCornerRadius = 2;
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
@@ -208,7 +207,7 @@ public partial class MainWindow : Window, IDialogService
             MinWidth = 280
         };
         foreach (CompletionItem item in result.Items)
-            window.CompletionList.CompletionData.Add(new SmoltCompletionData(item));
+            window.CompletionList.CompletionData.Add(new SmoltCompletionData(item, ViewModel.Palette));
         window.Closed += (_, _) =>
         {
             if (completionWindow == window)
@@ -322,13 +321,17 @@ public partial class MainWindow : Window, IDialogService
                 break;
             case nameof(MainWindowViewModel.SelectedIsScript):
                 // Plain text files get no Smolt colouring.
-                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.Definition : null;
+                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.For(ViewModel.Palette) : null;
                 breakpointMargin.IsVisible = ViewModel.SelectedIsScript;
                 break;
             case nameof(MainWindowViewModel.SelectedDocument):
                 breakpointMargin.InvalidateVisual();
                 Editor.Focus();
                 BringSelectedTabIntoView();
+                break;
+            case nameof(MainWindowViewModel.Palette):
+            case nameof(MainWindowViewModel.CodeFontFamily):
+                ApplyTheme();
                 break;
             case nameof(MainWindowViewModel.FoldingRanges):
                 UpdateFoldings();
