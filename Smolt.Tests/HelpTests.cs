@@ -179,7 +179,7 @@ public class HelpTests
     }
 
     [Theory]
-    [InlineData("Http", "[\"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]")]
+    [InlineData("Http", "[\"all\", \"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]")]
     [InlineData("Circle(2)", "[\"area\", \"describe\", \"init\", \"r\"]")]
     [InlineData("Circle", "[\"unit\"]")]
     [InlineData("\"x\".trim", "[]")]
