@@ -903,7 +903,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitIndex(IndexExpr indexExpr)
     {
         SmoltObject target = Evaluate(indexExpr.Object);
+        if (ReferenceEquals(target, Skipped) || indexExpr.Optional && target.IsNil)
+            return Skipped;
+
         return ReadItem(target, Evaluate(indexExpr.Index), indexExpr.Bracket);
+    }
+
+    // What a step of an optional chain gives once a "?." has met nil: the steps after it pass it
+    // along without running, and the chain turns it into nil. A unique object, never seen by scripts.
+    private static readonly SmoltObject Skipped = new(new SmoltList([]));
+
+    public SmoltObject VisitOptionalChain(OptionalChainExpr chain)
+    {
+        SmoltObject value = Evaluate(chain.Expression);
+        return ReferenceEquals(value, Skipped) ? SmoltObject.Nil : value;
     }
 
     public SmoltObject VisitIndexSet(IndexSetExpr indexSet)
@@ -963,6 +976,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitCall(CallExpr call)
     {
         SmoltObject callee = Evaluate(call.Callee);
+        if (ReferenceEquals(callee, Skipped))
+            return Skipped;
+
         ISmoltCallable function = callee.AsCallable()
             ?? throw new RuntimeError(call.Paren, "Can only call functions and classes.");
 
@@ -1003,6 +1019,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public SmoltObject VisitGet(GetExpr getExpr)
     {
         SmoltObject obj = Evaluate(getExpr.Object);
+        if (ReferenceEquals(obj, Skipped) || getExpr.Optional && obj.IsNil)
+            return Skipped;
 
         return obj.SmoltType switch
         {

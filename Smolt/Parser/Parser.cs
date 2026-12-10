@@ -985,6 +985,7 @@ public class Parser
     private Expr Call()
     {
         Expr expr = Primary();
+        bool optional = false;
 
         while (true)
         {
@@ -1017,11 +1018,29 @@ public class Parser
                 ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after index.");
                 expr = new IndexExpr(expr, bracket, index);
             }
+            else if (Match(TokenType.QUESTION_DOT))
+            {
+                optional = true;
+                if (Match(TokenType.LEFT_SQUARE))
+                {
+                    Token bracket = Previous();
+                    Expr index = Nested(Expression);
+                    ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after index.");
+                    expr = new IndexExpr(expr, bracket, index, optional: true);
+                }
+                else if (Check(TokenType.IDENTIFIER))
+                    expr = new GetExpr(expr, Advance(), optional: true);
+                else
+                {
+                    Error(Peek(), "Expect property name or '[' after '?.'.");
+                    break;
+                }
+            }
             else
                 break;
         }
 
-        return expr;
+        return optional ? new OptionalChainExpr(expr) : expr;
     }
 
     private Expr FinishCall(Expr callee)
