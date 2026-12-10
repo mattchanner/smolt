@@ -21,7 +21,8 @@ namespace SmoltEditor.Views;
 /// </summary>
 public partial class MainWindow
 {
-    private const int IndentSize = 2;
+    /// <summary>Spaces per level, for Tab, Enter and the indentation strategy.</summary>
+    private const int IndentSize = 4;
 
     private readonly BracketHighlightRenderer bracketRenderer = new();
     private FoldingManager? foldingManager;
