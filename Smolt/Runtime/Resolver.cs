@@ -351,21 +351,34 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitMatch(MatchStmt match)
     {
-        Resolve(match.Subject);
+        ResolveMatch(match.Subject, match.Arms);
+        return null;
+    }
 
-        foreach (MatchArm arm in match.Arms)
+    public object? VisitMatch(MatchExpr match)
+    {
+        ResolveMatch(match.Subject, match.Arms);
+        return null;
+    }
+
+    private void ResolveMatch(Expr subject, List<MatchArm> arms)
+    {
+        Resolve(subject);
+
+        foreach (MatchArm arm in arms)
         {
             BeginScope(ScopeKind.Block, arm.Span);
             DeclarePattern(arm.Pattern);
             DefinePattern(arm.Pattern);
             if (arm.Guard != null)
                 Resolve(arm.Guard);
-            Resolve(arm.Body);
+            if (arm.Body != null)
+                Resolve(arm.Body);
+            if (arm.Value != null)
+                Resolve(arm.Value);
             arm.SlotCount = EndScope();
             arm.SlotNames = endedScopeNames;
         }
-
-        return null;
     }
 
     /// <summary>Declares the names a pattern binds, and resolves the classes it tests for.</summary>

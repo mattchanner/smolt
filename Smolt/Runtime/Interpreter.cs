@@ -565,7 +565,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             {
                 environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
                 if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
-                    return Execute(arm.Body);
+                    return Execute(arm.Body!);
             }
 
             return Completion.Normal;
@@ -574,6 +574,28 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             environment = previous;
         }
+    }
+
+    public SmoltObject VisitMatch(MatchExpr match)
+    {
+        SmoltObject value = Evaluate(match.Subject);
+
+        Environment? previous = environment;
+        try
+        {
+            foreach (MatchArm arm in match.Arms)
+            {
+                environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
+                if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
+                    return Evaluate(arm.Value!);
+            }
+        }
+        finally
+        {
+            environment = previous;
+        }
+
+        throw new RuntimeError(match.Keyword, $"No arm of the match fits {value.Repr()}.");
     }
 
     /// <summary>Tests a value against a pattern, storing what it binds as it goes.</summary>
