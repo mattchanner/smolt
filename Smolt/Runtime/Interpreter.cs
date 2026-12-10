@@ -530,6 +530,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         SmoltObject collection = Evaluate(forIn.Collection);
 
+        // An instance whose class has iterate() is looped over by what that returns.
+        if (collection.AsSmoltInstance() is { } instance && instance.Class.FindMethod("iterate") is { } iterate)
+        {
+            collection = Invoke(iterate.Bind(instance), forIn.Keyword, new List<SmoltObject>());
+            if (collection.SmoltType is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str))
+                throw new RuntimeError(forIn.Keyword,
+                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.TypeName}.");
+        }
+
         // A snapshot, so changing the collection inside the loop doesn't upset it.
         List<SmoltObject> items = collection.SmoltType switch
         {
@@ -538,7 +547,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltType.Map => collection.GetMap().Keys.ToList(),
             SmoltType.Str => collection.GetString().Select(c => new SmoltObject(c.ToString())).ToList(),
             _ => throw new RuntimeError(forIn.Keyword,
-                $"Can only loop over a list, set, map or string, not {collection.TypeName}.")
+                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}.")
         };
 
         Environment? previous = environment;
