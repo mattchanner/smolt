@@ -130,7 +130,7 @@ public sealed class FilesPanelTests : IDisposable
         reopened.CloseFolderCommand.Execute(null);
         Assert.Empty(reopened.Files);
         Assert.Null(settings.Current.FilesFolder);
-        Assert.Equal("Open a folder to see its scripts here.", reopened.FilesPlaceholder);
+        Assert.Equal("Open a folder to see its files here.", reopened.FilesPlaceholder);
         vm.CloseFolderCommand.Execute(null);
     }
 

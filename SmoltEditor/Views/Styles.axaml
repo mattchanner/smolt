@@ -78,7 +78,11 @@
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
   </Style>
 
-  <!-- The menu bar, at the left of the toolbar: quiet text that lights up like the buttons. -->
+  <!-- The menu bar, above the toolbar: quiet text that lights up like the buttons. -->
+  <Style Selector="Border.menuBar">
+    <Setter Property="Padding" Value="6,2,8,0" />
+    <Setter Property="Background" Value="{StaticResource ChromeBrush}" />
+  </Style>
   <Style Selector="Menu.main">
     <Setter Property="Height" Value="28" />
   </Style>
