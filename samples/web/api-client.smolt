@@ -25,43 +25,43 @@ let scope = Env.get("OAUTH_SCOPE", demo ? "api" : "")
 let apiUrl = Env.get("API_URL", demo ? "https://demo.duendesoftware.com/api/test" : nil)
 
 fun padRight(value, width) {
-  let text = str(value)
-  return text + " ".repeat(Math.max(0, width - text.length()))
+    let text = str(value)
+    return text + " ".repeat(Math.max(0, width - text.length()))
 }
 
 if (clientId == nil or secret == nil or apiUrl == nil) {
-  print "Set OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET and API_URL as well as OAUTH_ISSUER."
+    print "Set OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET and API_URL as well as OAUTH_ISSUER."
 } else {
-  try {
-    let discovery = Http.get("${issuer}/.well-known/openid-configuration", { timeout: 20 })
-    if (!discovery.ok) throw "${issuer} has no discovery document (${discovery.status})."
-    let tokenUrl = discovery.json()["token_endpoint"]
-    print "Token endpoint: ${tokenUrl}${demo ? "  (Duende's demo server)" : ""}"
+    try {
+        let discovery = Http.get("${issuer}/.well-known/openid-configuration", { timeout: 20 })
+        if (!discovery.ok) throw "${issuer} has no discovery document (${discovery.status})."
+        let tokenUrl = discovery.json()["token_endpoint"]
+        print "Token endpoint: ${tokenUrl}${demo ? "  (Duende's demo server)" : ""}"
 
-    let token = OAuth.clientCredentials(tokenUrl, clientId, secret, { scopes: scope })
-    let left = token.expiresAt == nil ? "an unknown time" : "${Math.round((token.expiresAt - clock()) / 60)} minutes"
-    print "Got a token for ${clientId}, good for ${left}."
+        let token = OAuth.clientCredentials(tokenUrl, clientId, secret, { scopes: scope })
+        let left = token.expiresAt == nil ? "an unknown time" : "${Math.round((token.expiresAt - clock()) / 60)} minutes"
+        print "Got a token for ${clientId}, good for ${left}."
 
-    // Http sends the token as "Authorization: Bearer ...", and fetches a new one when it expires.
-    let response = Http.get(apiUrl, { token: token, timeout: 20 })
-    print ""
-    print "GET ${apiUrl}: ${response.status}"
-    if (!response.ok) throw response.text
+        // Http sends the token as "Authorization: Bearer ...", and fetches a new one when it expires.
+        let response = Http.get(apiUrl, { token: token, timeout: 20 })
+        print ""
+        print "GET ${apiUrl}: ${response.status}"
+        if (!response.ok) throw response.text
 
-    // The demo API answers with the claims it read from the token, as { type, value } pairs.
-    let body = response.json()
-    if (type(body) == "list" and body.all((c) => type(c) == "map" and c.has("type"))) {
-      for (let claim in body) print "  ${padRight(claim["type"], 22)} ${claim["value"]}"
-    } else {
-      print Json.stringify(body, 2)
+        // The demo API answers with the claims it read from the token, as { type, value } pairs.
+        let body = response.json()
+        if (type(body) == "list" and body.all((c) => type(c) == "map" and c.has("type"))) {
+            for (let claim in body) print "  ${padRight(claim["type"], 22)} ${claim["value"]}"
+        } else {
+            print Json.stringify(body, 2)
+        }
+
+        // A token refreshes itself when it has expired; refresh() does it now.
+        let first = token.accessToken
+        token.refresh()
+        print ""
+        print first == token.accessToken ? "The server gave the same token again." : "Fetched a new token, and the API still answers: ${Http.get(apiUrl, { token: token, timeout: 20 }).status}"
+    } catch (problem) {
+        print "The call failed: ${problem}"
     }
-
-    // A token refreshes itself when it has expired; refresh() does it now.
-    let first = token.accessToken
-    token.refresh()
-    print ""
-    print first == token.accessToken ? "The server gave the same token again." : "Fetched a new token, and the API still answers: ${Http.get(apiUrl, { token: token, timeout: 20 }).status}"
-  } catch (problem) {
-    print "The call failed: ${problem}"
-  }
 }

@@ -77,7 +77,16 @@ public sealed partial class LanguageService
             argument++;
 
         int active = IndexOfFirst(signatures, s => s.Parameters.Count > argument);
-        return new SignatureHelp(signatures, active < 0 ? signatures.Count - 1 : active, argument);
+        if (active < 0)
+        {
+            // Past the last parameter: a "...rest" parameter takes every argument from there on.
+            active = signatures.Count - 1;
+            IReadOnlyList<string> parameters = signatures[active].Parameters;
+            if (parameters.Count > 0 && parameters[^1].StartsWith("...", StringComparison.Ordinal))
+                argument = parameters.Count - 1;
+        }
+
+        return new SignatureHelp(signatures, active, argument);
     }
 
     /// <summary>
@@ -126,13 +135,13 @@ public sealed partial class LanguageService
             }
 
             case TypeKind.Function:
-                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters), type.Symbol.Parameters,
-                    DocFor(type.Symbol.Declaration))];
+                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters) + Resolver.HintText(type.Symbol.Hint),
+                    type.Symbol.Parameters, DocFor(type.Symbol.Declaration))];
 
             case TypeKind.Lambda:
             {
-                List<string> parameters = Resolver.ParameterNames(type.Lambda!.Parameters, type.Lambda.Defaults);
-                return [new SignatureInfo(Call(name.Lexeme, parameters), parameters)];
+                List<string> parameters = Resolver.ParameterNames(type.Lambda!);
+                return [new SignatureInfo(Call(name.Lexeme, parameters) + Resolver.HintText(type.Lambda!.ReturnHint), parameters)];
             }
         }
 

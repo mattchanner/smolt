@@ -43,6 +43,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
 dotnet run --project Smolt -- script.smolt         # run a script
 dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
+dotnet run --project Smolt -- test script.smolt    # run the script's tests
 dotnet run --project Smolt                         # a REPL
 dotnet test Smolt.sln                              # the tests
 ```
@@ -52,6 +53,15 @@ Scripts use the `.smolt` extension. `.lox` files from before the rename still op
 The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes on the same line as the `}` before it. An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
 
 The command-line runner exits with `65` for a syntax or scope error and `70` for a runtime error, so scripts can be used from build tools.
+
+`smolt test script.smolt` runs the script's tests: each function whose name starts with `test` and that takes no arguments, in the order they are written. The script runs again before each test, so every test starts from fresh globals. A test passes when it ends without an error, so `assert` is the usual way to check something. A failed test shows its error and what it printed, and the exit code is `1` when any test failed.
+
+```js
+fun add(a, b) { return a + b }
+
+fun testAdds() { assert(add(1, 2) == 3) }
+fun testAddsNegatives() { assert(add(1, -1) == 0, "1 + -1 should be 0") }
+```
 
 ## The language
 
@@ -105,13 +115,14 @@ count++                  // ++ and -- work on variables and on list and map item
 count += 10              // also -=, *=, /= and %=
 
 let [x, y] = [3, 4]      // unpacks a list into variables
+let { name, email: address } = user   // takes values from a map, or an instance's fields, by key
 
 {
   let count = "inner"    // a block makes a new scope
 }
 ```
 
-Unpacking needs a list of exactly that many items.
+Unpacking a list needs exactly that many items. Unpacking a map gives `nil` for a key it doesn't have, and `{ name: who }` keeps the value under another name; a key that isn't a name is quoted, `{ "full name": who }`. Both kinds nest, and work in `for` loops (`for (let { id, name } in users)`) and as `match` patterns, where `{ role: "admin", name }` fits a map whose role is "admin".
 
 Scope is lexical, and the resolver checks it before anything runs. Using a local variable in its own initializer, or declaring the same name twice in one scope, is an error found before the script starts.
 
@@ -126,18 +137,18 @@ From loosest to tightest:
 | `??` | `a ?? b` is `b` only when `a` is `nil` |
 | `\|>` | pipeline (left to right) |
 | `or`, `and` | logical, stopping early |
-| `==` `!=` | equality |
+| `==` `!=` `in` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x` |
 | `<` `<=` `>` `>=` | comparison of numbers, or of strings |
 | `+` `-` | |
 | `*` `/` `%` | `%` is the remainder |
 | `-x` `!x` `++x` `--x` | prefix |
 | `^` | power, right to left: `2 ^ 3 ^ 2` is `2 ^ 9` |
 | `x++` `x--` | postfix |
-| `f()` `a.b` `a[i]` | calls, properties, indexing |
+| `f()` `a.b` `a[i]` `a?.b` `a?.[i]` | calls, properties, indexing; `?.` gives `nil` when `a` is `nil`, skipping the rest of the chain |
 
 `^` binds tighter than a minus sign in front of it, so `-2 ^ 2` is `-4`, as in maths.
 
-`??` differs from `or` in treating `false`, `0` and `""` as values: `settings["volume"] ?? 5` keeps a volume of `0`. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once.
+`??` differs from `or` in treating `false`, `0` and `""` as values: `settings["volume"] ?? 5` keeps a volume of `0`. `?.` goes with it for values that may be missing: `response.json()?.["user"]?.["name"] ?? "anonymous"` gives the name, or "anonymous" if the user or the name is missing. When the value left of a `?.` is `nil`, nothing more of the chain runs, not even the arguments of a call in it. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once.
 
 ### Control flow
 
@@ -172,7 +183,7 @@ let size = match (n) {                           // where a value is expected, m
 let sign = match (n) { 0 => "zero", _ if n < 0 => "negative", _ => "positive" }
 ```
 
-A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name`, and patterns nest: `[Circle c, _]`.
+A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` or `ClassName name` (`shapes.Circle c` for a class from an imported module), and patterns nest: `[Circle c, _]`.
 
 ### Functions and lambdas
 
@@ -199,7 +210,26 @@ greet("Ada")                           // Hello, Ada!
 let area = (w, h = w) => w * h         // area(3) is 9
 ```
 
+The last parameter can start with `...` to collect the arguments left over as a list, which is empty when there are none. `...` in a call spreads a list or a set into the arguments, in a list literal it spreads one list into another, and in a map literal it copies the entries of another map, with later entries winning:
+
+```js
+fun log(level, ...parts) { print "${level}: ${parts.join(" ")}" }
+log("info", "saved", 3, "files")       // info: saved 3 files
+let words = ["a", "b"]
+log("debug", ...words)                 // debug: a b
+let all = [...words, "c"]              // ["a", "b", "c"]
+let settings = { ...defaults, ...options }
+```
+
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
+
+Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `any` or a class, such as `Circle` or `shapes.Circle`. Hints are for the editor, which completes, describes and checks with them; the script runs the same with or without them, and a value of another type isn't an error.
+
+```js
+fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
+let names: list = []
+let twice = (x: number) => x * 2
+```
 
 ### The pipeline operator
 
@@ -254,6 +284,18 @@ class Temperature {
 print Temperature.freezing().fahrenheit           // 32
 ```
 
+A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map or string that `basket.iterate()` returns.
+
+```js
+class Basket {
+  init() { self.items = [] }
+  add(item) { self.items.add(item); return self }
+  iterate() { return self.items }
+}
+
+for (let item in Basket().add("apple").add("pear")) print item
+```
+
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
 
 ### Imports
@@ -271,7 +313,7 @@ print shapes.square(3)
 let c = shapes.Circle(2)
 ```
 
-A path with a folder in it, such as `"lib/shapes.smolt"`, is relative to the file doing the importing. A bare name is looked for in the importing script's folder, then a `modules` folder beside it, then your own modules folder (`%AppData%\Smolt\modules` on Windows, `~/.config/Smolt/modules` elsewhere), then each folder on the `SMOLT_PATH` environment variable, separated as `PATH` is. Leave off the extension and both are tried, `.smolt` first: `import "geometry" as geo` finds `geometry.smolt` or `geometry.dll`. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+A path with a folder in it, such as `"lib/shapes.smolt"`, is relative to the file doing the importing. A bare name is looked for in the importing script's folder, then a `modules` folder beside it, then your own modules folder (`%AppData%\Smolt\modules` on Windows, `~/.config/Smolt/modules` elsewhere), then each folder on the `SMOLT_PATH` environment variable, separated as `PATH` is. Leave off the extension and both are tried, `.smolt` first: `import "geometry" as geo` finds `geometry.smolt` or `geometry.dll`. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. A global whose name starts with `_`, such as `fun _round(n)`, is private to its file: `shapes._round` is an error, and `help`, `dir` and the editor leave it out. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
 
 ### Modules written in .NET
 
@@ -314,6 +356,7 @@ Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLib
 ```js
 let xs = [3, 1, 2]
 xs[0] = 10                        // read and write by index
+print xs[-1]                      // a negative index counts from the end: the last item
 xs.add(4)
 print xs.sort()                   // [1, 2, 4, 10]: sort and reverse change the list
 print xs.map((x) => x * 2)        // map, filter, slice... return new lists
@@ -338,7 +381,9 @@ Sets and maps keep the order things were added, so printing them is predictable.
 
 ### Strings
 
-Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace` and `repeat`. `s[i]` gives a one-character string. All of them return new strings, because strings never change.
+Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
+
+Numbers have `fixed(digits)`, which gives a string with exactly that many decimals (`3.14159.fixed(2)` is `"3.14"`, `2.fixed(1)` is `"2.0"`), `round()` and `round(digits)`, `floor`, `ceiling`, `abs` and `isWhole`. Halves round away from zero.
 
 `${...}` puts the value of any expression into a string, in its printed form: `"${name} has ${items.count()} items"`. Write `\$` for a dollar sign that doesn't start one.
 
@@ -356,10 +401,12 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `Path` | `join(a, b)` (up to four parts), `name`, `extension`, `folder` and `full`. These work on the text and don't look at the disk, except that `full` starts from the script's folder. |
 | `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. |
 | `Json` | `parse(text)` makes maps, lists and `nil` from JSON, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
+| `Date` | `now()` (UTC), `local()`, `today()`, `of(year, month, day)` with an optional hour, minute and second, `parse(text)` and `fromTimestamp(seconds)`. A date has `year`, `month`, `day`, `hour`, `minute`, `second`, `dayOfWeek` and `timestamp`; `format("dd MMM yyyy")` and `iso()` write it; `addDays`, `addHours`, `addMinutes`, `addSeconds` and `addMonths` return a new date; `secondsUntil(other)`, `daysUntil(other)`, `isBefore`, `isAfter` and `isSame` compare two. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
 | `help(x)`, `help()` | Print what `x` is and what it has, with documentation: a module's functions and values, a class's methods (inherited ones marked), an instance's fields, a function's parameters. With nothing, list the built-ins. |
 | `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
+| `assert(condition)`, `assert(condition, message)` | Stop with "Assertion failed" and the message when the condition is false or `nil`. |
 
 The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
 
@@ -369,7 +416,7 @@ fun add(a, b = 1) { return a + b; }
 
 help(add)   // add(a, b = 1)
             //     Adds two numbers, the second 1 if not given.
-dir(Http)   // ["delete", "get", "patch", "post", "put", "request"]
+dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
 ```
 
 ### Calling web APIs
@@ -390,6 +437,15 @@ if (response.ok) {
 ```
 
 The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
+
+`Http.all(requests)` sends several requests at once and returns their responses in the same order. Each request is a URL, sent as a GET, or a map with `url` and, optionally, `method` and the options above. At most 8 are in flight at a time; `Http.all(requests, { limit: 3 })` changes that. When any fail, the first failure's error is raised after the rest have finished.
+
+```js
+let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
+for (let page in pages) {
+  for (let ticket in page.json()) print ticket["title"]
+}
+```
 
 `OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
 
@@ -431,6 +487,21 @@ try {
 }
 ```
 
+A `finally` block, after the `catch` or in place of it, runs however the `try` ends: normally, through `return`, `break` or `continue`, or with an error, which carries on after it. Use it for clean-up that must happen either way:
+
+```js
+fun report(path) {
+  File.write("report.lock", "busy")
+  try {
+    return build(path)
+  } finally {
+    File.delete("report.lock")
+  }
+}
+```
+
+A `return` inside `finally` replaces the result, and an error. Stopping a script doesn't run `finally` blocks, so it stops at once.
+
 Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works.
 
 ## Design notes
@@ -470,7 +541,7 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
-| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list. See `samples/README.md`. |
+| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature. See `samples/README.md`. |
 
 `CLAUDE.md` describes the architecture in more depth.
 

@@ -9,30 +9,30 @@ import "format.smolt" as fmt
 
 // Monthly budget per category. Anything not listed has no budget.
 let budgets = Map([
-  ["Rent", 1150], ["Groceries", 260], ["Utilities", 160], ["Travel", 120],
-  ["Eating out", 80], ["Entertainment", 40], ["Books", 30], ["Shopping", 75]
+    ["Rent", 1150], ["Groceries", 260], ["Utilities", 160], ["Travel", 120],
+    ["Eating out", 80], ["Entertainment", 40], ["Books", 30], ["Shopping", 75]
 ])
 
 // The bank leaves some categories blank; the payee usually gives it away.
 fun guessCategory(payee) {
-  let name = payee.upper()
-  return match (name) {
-    _ if name.startsWith("TESCO") or name.startsWith("SAINSBURY") or name.startsWith("ALDI") => "Groceries"
-    _ if name.contains("AMAZON") => "Shopping"
-    _ => "Other"
-  }
+    let name = payee.upper()
+    return match (name) {
+        _ if name.startsWith("TESCO") or name.startsWith("SAINSBURY") or name.startsWith("ALDI") => "Groceries"
+        _ if name.contains("AMAZON") => "Shopping"
+        _ => "Other"
+    }
 }
 
 class Expense {
-  init(row) {
-    self.date = row["Date"]
-    self.payee = row["Payee"]
-    self.category = row["Category"] == "" ? guessCategory(self.payee) : row["Category"]
-    self.amount = num(row["Amount"])
-    if (self.amount == nil) throw "Can't read the amount '${row["Amount"]}' for ${self.payee} on ${self.date}"
-  }
+    init(row) {
+        self.date = row["Date"]
+        self.payee = row["Payee"]
+        self.category = row["Category"] == "" ? guessCategory(self.payee) : row["Category"]
+        self.amount = num(row["Amount"])
+        if (self.amount == nil) throw "Can't read the amount '${row["Amount"]}' for ${self.payee} on ${self.date}"
+    }
 
-  month { return self.date.substring(0, 7) }    // "2026-09"
+    month { return self.date.substring(0, 7) }    // "2026-09"
 }
 
 // Adds amount to totals[key], starting from 0.
@@ -48,10 +48,10 @@ let byCategory = Map()
 let byMonth = Map()
 let byPayee = Map()
 for (let e in expenses) {
-  if (!byCategory.has(e.category)) byCategory[e.category] = Map()
-  tally(byCategory[e.category], e.month, e.amount)
-  tally(byMonth, e.month, e.amount)
-  tally(byPayee, e.payee.replace("Refund: ", ""), e.amount)
+    if (!byCategory.has(e.category)) byCategory[e.category] = Map()
+    tally(byCategory[e.category], e.month, e.amount)
+    tally(byMonth, e.month, e.amount)
+    tally(byPayee, e.payee.replace("Refund: ", ""), e.amount)
 }
 
 // ---- Spending by category and month ----
@@ -61,17 +61,17 @@ print fmt.padRight("Category", width) + months.map((m) => fmt.padLeft(m, 11)).jo
 print "-".repeat(width + 11 * (months.count() + 1))
 
 for (let category in categories) {
-  let row = byCategory[category]
-  let total = row.values().reduce((a, b) => a + b, 0)
-  print fmt.padRight(category, width) +
-    months.map((m) => fmt.padLeft(row.has(m) ? fmt.money(row[m]) : "-", 11)).join("") +
-    fmt.padLeft(fmt.money(total), 11)
+    let row = byCategory[category]
+    let total = row.values().reduce((a, b) => a + b, 0)
+    print fmt.padRight(category, width) +
+        months.map((m) => fmt.padLeft(row.has(m) ? fmt.money(row[m]) : "-", 11)).join("") +
+        fmt.padLeft(fmt.money(total), 11)
 }
 
 let grandTotal = byMonth.values().reduce((a, b) => a + b, 0)
 print "-".repeat(width + 11 * (months.count() + 1))
 print fmt.padRight("Total", width) + months.map((m) => fmt.padLeft(fmt.money(byMonth[m]), 11)).join("") +
-  fmt.padLeft(fmt.money(grandTotal), 11)
+    fmt.padLeft(fmt.money(grandTotal), 11)
 
 // ---- Budgets ----
 
@@ -79,16 +79,16 @@ print ""
 print "Over budget"
 let overspends = []
 for (let category in categories) {
-  let budget = budgets[category]
-  if (budget == nil) continue
-  for (let [month, spent] in byCategory[category].entries()) {
-    if (spent > budget) overspends.add([month, category, spent - budget])
-  }
+    let budget = budgets[category]
+    if (budget == nil) continue
+    for (let [month, spent] in byCategory[category].entries()) {
+        if (spent > budget) overspends.add([month, category, spent - budget])
+    }
 }
 
 if (overspends.isEmpty()) print "  Nothing went over budget."
 for (let [month, category, over] in overspends.sort((a, b) => b[2] - a[2]))
-  print "  ${month}  ${fmt.padRight(category, width)} by ${fmt.padLeft(fmt.money(over), 8)}"
+    print "  ${month}  ${fmt.padRight(category, width)} by ${fmt.padLeft(fmt.money(over), 8)}"
 
 let unbudgeted = categories.filter((c) => budgets[c] == nil)
 if (!unbudgeted.isEmpty()) print "  No budget set for: " + unbudgeted.join(", ")
@@ -98,13 +98,13 @@ if (!unbudgeted.isEmpty()) print "  No budget set for: " + unbudgeted.join(", ")
 print ""
 print "Biggest payees, leaving out rent"
 let payees = byPayee.entries()
-  .filter((entry) => entry[0] != "Riverside Lettings")
-  .sort((a, b) => b[1] - a[1])
-  .slice(0, 5)
+    .filter((entry) => entry[0] != "Riverside Lettings")
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
 
 let largest = payees[0][1]
 for (let [payee, total] in payees)
-  print "  ${fmt.padRight(payee, 22)} ${fmt.padLeft(fmt.money(total), 9)}  ${fmt.bar(total, largest)}"
+    print "  ${fmt.padRight(payee, 22)} ${fmt.padLeft(fmt.money(total), 9)}  ${fmt.bar(total, largest)}"
 
 let biggest = expenses.filter((e) => e.category != "Rent").sort((a, b) => b.amount - a.amount)[0]
 print ""

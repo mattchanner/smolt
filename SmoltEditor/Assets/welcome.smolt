@@ -105,6 +105,19 @@ print count > 20 ? "big" : "small"
 print nil ?? "default"
 print 0 ?? "default"   // 0
 
+// a?.b reads b only when a isn't nil; otherwise the whole chain is nil.
+// It works for calls, a?.b(), and indexes, a?.[i], too.
+let nobody = nil
+print nobody?.name
+print nobody?.name.upper() ?? "no name"
+print [1, 2]?.[0]
+
+// 'in' asks whether a list or set holds an item, a map has a key, or a
+// string contains some text.
+print 2 in [1, 2, 3]
+print "ada" in { ada: 36 }
+print "Smo" in "Smolt"
+
 // ---------------------------------------------------------------
 // Control flow
 // ---------------------------------------------------------------
@@ -145,6 +158,12 @@ for (let letter in "abc") print letter
 // let [a, b] = ... unpacks a list into variables.
 let [low, high] = [10, 20]
 print "from ${low} to ${high}"
+
+// let { a, b } = ... takes values from a map by key, or from an instance's
+// fields. 'key: name' keeps the value under another name; a missing key is nil.
+let user = { name: "Ada", email: "ada@example.com" }
+let { name, email: address, phone } = user
+print "${name} <${address}> ${phone}"
 
 // match picks the first arm whose pattern fits the value. Where a value
 // is expected, as after 'return' here, it gives that arm's value; as a
@@ -191,6 +210,28 @@ fun greet(name, greeting = "Hello", punctuation = greeting == "Hello" ? "." : "!
 }
 print greet("Ada")
 print greet("Alan", "Welcome")
+
+// A last parameter written ...name collects the remaining arguments as a list.
+fun logLine(level, ...parts) {
+  return "[${level}] ${parts.join(" ")}"
+}
+print logLine("info", "saved", 3, "files")
+print logLine("warn")
+
+// ... in a call spreads a list into the arguments.
+let parts = ["copied", 2, "folders"]
+print logLine("info", ...parts)
+
+// Type hints after a ':' say what a parameter, variable or result should be:
+// number, string, boolean, list, set, map, function, any, or a class.
+// The editor uses them (hover 'r', or type 'r.' inside), but the script runs
+// the same without them, and a value of another type isn't an error.
+
+// The area of a circle, rounded to a number of decimal places.
+fun circleArea(r: number, places: number = 2): number {
+  return (Math.PI * r ^ 2).round(places)
+}
+print circleArea(1.5)
 
 // A function with no 'return' gives nil.
 fun shout(text) {
@@ -295,6 +336,9 @@ items.add(99)                    // add to the end
 print "removed: " + items.remove(1)
 print items
 
+print items[-1]                  // a negative position counts from the end
+print [...grid[0], ...votes, 5]  // ...xs spreads a list into another
+
 print [1, 2] + [3, 4]            // '+' with a list joins lists...
 print [1, 2] + 3                 // ...or appends a single item
 print [1, [2, 3]] == [1, [2, 3]]  // lists compare by contents
@@ -308,6 +352,8 @@ print numbers.reduce((total, x) => total + x, 0)
 print numbers.any((x) => x > 5) + " " + numbers.all((x) => x > 0)
 print numbers.find((x) => x * x > 10)
 print numbers.slice(1, 3)         // items 1 and 2
+print numbers.slice(-2)           // the last two
+print numbers.slice(0, 100)       // positions past the end stop there
 print numbers.contains(4) + " " + numbers.indexOf(4)
 print numbers.map((x) => x * 10).join(", ")
 print [3, 1, 2].sort()
@@ -329,6 +375,16 @@ print "a,b,c".split(",")
 print "hello".chars()
 print title.replace("Tour", "Guide")
 print "=".repeat(10)
+print title[-1]                  // the last character
+print "7".padStart(3, "0") + " |" + "name".padEnd(8) + "|"
+
+// Numbers have methods too: fixed() for a set number of decimals, and
+// round, floor, ceiling, abs and isWhole. Halves round away from zero.
+print 3.14159.fixed(2)
+print 2.fixed(1)
+print 2.5.round()                // 3 (Math.round(2.5) below gives 2)
+print 1234.5678.round(2)
+print (7 / 2).isWhole()
 
 // Converting: str() to text, num() to a number (nil if it isn't one),
 // and type() names the kind of value.
@@ -378,6 +434,11 @@ counts.forEach((word, n) => { if (n > 1) print word + " appears " + n + " times"
 
 // entries() gives [key, value] pairs, which a for loop can unpack.
 for (let [person, age] in ages.entries()) print "${person} is ${age}"
+
+// { ...a, ...b } merges maps; later entries win.
+let defaults = { theme: "light", size: 12 }
+let chosen = { ...defaults, size: 14 }
+print chosen
 
 // ---------------------------------------------------------------
 // Classes
@@ -454,6 +515,15 @@ class Temperature {
 print Temperature.freezing().fahrenheit    // 32
 print Temperature(100).fahrenheit          // 212
 
+// A class with an iterate() method can be looped over: the loop runs
+// over the list, set, map or string that iterate() returns.
+class Playlist {
+  init() { self.songs = [] }
+  add(song) { self.songs.add(song); return self }
+  iterate() { return self.songs }
+}
+for (let song in Playlist().add("Blue").add("Yellow")) print "playing ${song}"
+
 // Fields can be added to any instance at any time.
 box.label = "big box"
 print box.label
@@ -492,6 +562,28 @@ try {
   print "caught: " + problem
 }
 
+// finally runs however the try block ends: normally, by an error, or by
+// a return. It can follow a catch or stand in for one.
+fun withFinally(fail) {
+  try {
+    if (fail) throw "it broke"
+    return "it worked"
+  } finally {
+    print "tidying up"
+  }
+}
+print withFinally(false)
+try { withFinally(true) } catch (problem) { print "and then: " + problem }
+
+// assert stops with an error when its condition is false or nil.
+// 'smolt test file.smolt' runs each function named test... in a file
+// and reports which ones failed an assert.
+try {
+  assert(1 + 1 == 3, "arithmetic is broken")
+} catch (problem) {
+  print problem
+}
+
 // ---------------------------------------------------------------
 // Built-ins
 // ---------------------------------------------------------------
@@ -512,6 +604,23 @@ print Random.between(1, 6) + " " + Random.choice(["heads", "tails"])
 print Random.shuffle([1, 2, 3, 4, 5])
 print Random.next() < 1
 
+// Date works with dates and times: now() and today() (both UTC unless you
+// use local()), of(), parse() and fromTimestamp().
+let launch = Date.of(2026, 3, 14, 9, 30)
+print launch.format("dddd d MMMM yyyy, HH:mm")
+print launch.addDays(30).iso()
+print launch.daysUntil(Date.of(2026, 12, 25)).floor()   // whole days
+
+// help(x) describes anything, and dir(x) lists the names after 'x.'.
+help(circleArea)
+print dir(Date)
+
+// Http talks to web APIs. Http.all sends several requests at once and gives
+// back the responses in the same order (it needs a connection, so it's
+// left as a comment):
+//   let pages = Http.all(["https://example.com/a", "https://example.com/b"])
+//   for (let page in pages) print page.status
+
 // File reads and writes text files, relative to the script's folder:
 //   File.write("notes.txt", "one\ntwo")
 //   print File.lines("notes.txt")     // ["one", "two"]
@@ -521,6 +630,8 @@ print Random.next() < 1
 // relative to this file, so save the script first:
 //   import "shapes.smolt" as shapes
 //   print shapes.square(3)
+// A name in shapes.smolt that starts with '_', such as _helper, is private
+// to that file: shapes._helper is an error.
 
 // input() reads a line typed by the user; in the editor a box opens under
 // the output. Try it: remove the // from the next line and run again.

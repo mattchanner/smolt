@@ -77,10 +77,46 @@ public class StandardLibraryTests
         Assert.Equal(["HI"], Run("let s = \"hi\"; print s.upper();"));
     }
 
-    [Fact]
-    public void Substring_out_of_range_is_a_runtime_error()
+    [Theory]
+    [InlineData("\"abc\".substring(2, 9)", "c")]
+    [InlineData("\"hello\".substring(-3)", "llo")]
+    [InlineData("\"hello\".substring(1, -1)", "ell")]
+    [InlineData("\"hello\".substring(4, 2) + \"|\"", "|")]
+    [InlineData("\"hello\".substring(-99, 2)", "he")]
+    [InlineData("\"abc\"[-1]", "c")]
+    [InlineData("\"abc\"[-3]", "a")]
+    [InlineData("[1, 2, 3, 4].slice(-2)", "[3, 4]")]
+    [InlineData("[1, 2, 3].slice(0, 10)", "[1, 2, 3]")]
+    [InlineData("[1, 2, 3].slice(5)", "[]")]
+    [InlineData("[1, 2, 3].slice(2, 1)", "[]")]
+    [InlineData("[1, 2, 3].slice(0, -1)", "[1, 2]")]
+    [InlineData("[1, 2, 3].slice()", "[1, 2, 3]")]
+    [InlineData("[1, 2, 3][-1]", "3")]
+    [InlineData("[1, 2, 3].at(-3)", "1")]
+    public void Slices_clamp_and_negative_positions_count_from_the_end(string expression, string expected)
     {
-        Assert.Contains("out of range", Error("print \"abc\".substring(2, 9);"));
+        Assert.Equal(expected, Print(expression));
+    }
+
+    [Fact]
+    public void A_slice_is_a_copy()
+    {
+        Assert.Equal(["[1, 2]", "[1, 2, 3]"], Run("let a = [1, 2]; let b = a.slice(); b.add(3); print a; print b;"));
+    }
+
+    [Fact]
+    public void Negative_indexes_write_and_remove_from_the_end()
+    {
+        Assert.Equal(["[1, 9]", "9", "[1]"], Run("let a = [1, 2]; a[-1] = 9; print a; print a.remove(-1); print a;"));
+    }
+
+    [Theory]
+    [InlineData("[1, 2][-3]")]
+    [InlineData("\"abc\"[-4]")]
+    [InlineData("[1, 2].slice(0.5)")]
+    public void An_index_past_the_start_is_still_an_error(string expression)
+    {
+        Assert.Contains(expression.Contains("slice") ? "whole number" : "out of range", Error($"print {expression};"));
     }
 
     [Fact]
@@ -137,6 +173,41 @@ public class StandardLibraryTests
     public void Type_of_classes_and_instances()
     {
         Assert.Equal(["class", "instance"], Run("class A {} print type(A); print type(A());"));
+    }
+
+    // ---- Numbers and padding ----
+
+    [Theory]
+    [InlineData("3.14159.fixed(2)", "3.14")]
+    [InlineData("2.fixed(1)", "2.0")]
+    [InlineData("2.5.fixed(0)", "3")]
+    [InlineData("1234.5678.fixed(3)", "1234.568")]
+    [InlineData("2.5.round()", "3")]
+    [InlineData("(-2.5).round()", "-3")]
+    [InlineData("3.14159.round(2)", "3.14")]
+    [InlineData("2.7.floor()", "2")]
+    [InlineData("2.1.ceiling()", "3")]
+    [InlineData("(-4).abs()", "4")]
+    [InlineData("4.isWhole()", "true")]
+    [InlineData("4.5.isWhole()", "false")]
+    [InlineData("\"7\".padStart(3, \"0\")", "007")]
+    [InlineData("\"ab\".padEnd(5, \".\") + \"|\"", "ab...|")]
+    [InlineData("\"ab\".padStart(4) + \"|\"", "  ab|")]
+    [InlineData("\"abc\".padStart(5, \"xy\")", "xyabc")]
+    [InlineData("\"long\".padEnd(2)", "long")]
+    public void Numbers_format_and_strings_pad(string expression, string expected)
+    {
+        Assert.Equal(expected, Print(expression));
+    }
+
+    [Theory]
+    [InlineData("1.fixed(16)", "from 0 to 15")]
+    [InlineData("1.fixed(1.5)", "must be a whole number")]
+    [InlineData("\"a\".padStart(3, \"\")", "The fill can't be empty.")]
+    [InlineData("1.nope()", "Number does not contain a method named 'nope'.")]
+    public void Bad_number_and_padding_arguments_are_errors(string expression, string message)
+    {
+        Assert.Contains(message, Error($"print {expression};"));
     }
 
     // ---- Lists ----

@@ -1,0 +1,39 @@
+// help(x) prints what x is and what it has, with documentation: a module's
+// functions, a class's methods, an instance's fields, a function's
+// parameters. help() with nothing lists the built-ins. dir(x) returns the
+// names you can write after 'x.', as a list; dir() gives the globals.
+//
+// The // lines right above a function, class or method are its
+// documentation, which help prints and the editor shows on hover.
+
+// A bank account that can't go below zero.
+class Account {
+    init(owner) {
+        self.owner = owner
+        self.balance = 0
+    }
+
+    // Adds money and returns the new balance.
+    deposit(amount) {
+        self.balance += amount
+        return self.balance
+    }
+}
+
+// Moves money from one account to another, if there is enough.
+fun transfer(from, to, amount) {
+    if (from.balance < amount) return false
+    from.balance -= amount
+    to.deposit(amount)
+    return true
+}
+
+help(transfer)
+help(Account)
+let account = Account("Ada")
+account.deposit(10)
+help(account)
+
+print dir(account)
+print dir("text").slice(0, 5)
+help(Math.sqrt)

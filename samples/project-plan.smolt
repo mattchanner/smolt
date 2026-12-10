@@ -6,31 +6,31 @@
 // so which tasks have no slack: the critical path. Then it draws a chart.
 
 class Task {
-  init(id, name, days, after = []) {
-    self.id = id
-    self.name = name
-    self.days = days
-    self.after = after
-    self.start = 0                 // earliest start, in days from the beginning
-    self.latestStart = 0
-  }
+    init(id, name, days, after = []) {
+        self.id = id
+        self.name = name
+        self.days = days
+        self.after = after
+        self.start = 0                 // earliest start, in days from the beginning
+        self.latestStart = 0
+    }
 
-  finish { return self.start + self.days }
-  slack { return self.latestStart - self.start }
-  critical { return self.slack == 0 }
+    finish { return self.start + self.days }
+    slack { return self.latestStart - self.start }
+    critical { return self.slack == 0 }
 }
 
 let tasks = [
-  Task("brief",    "Agree the brief",            3),
-  Task("design",   "Design the data model",      5, ["brief"]),
-  Task("ux",       "Wireframes and user tests",  8, ["brief"]),
-  Task("api",      "Build the API",             10, ["design"]),
-  Task("ui",       "Build the screens",          9, ["ux", "design"]),
-  Task("import",   "Migrate the old data",       6, ["design"]),
-  Task("security", "Security review",            4, ["api"]),
-  Task("test",     "End to end testing",         5, ["api", "ui", "import"]),
-  Task("train",    "Train the support team",     3, ["ui"]),
-  Task("launch",   "Launch",                     1, ["test", "security", "train"])
+    Task("brief",    "Agree the brief",            3),
+    Task("design",   "Design the data model",      5, ["brief"]),
+    Task("ux",       "Wireframes and user tests",  8, ["brief"]),
+    Task("api",      "Build the API",             10, ["design"]),
+    Task("ui",       "Build the screens",          9, ["ux", "design"]),
+    Task("import",   "Migrate the old data",       6, ["design"]),
+    Task("security", "Security review",            4, ["api"]),
+    Task("test",     "End to end testing",         5, ["api", "ui", "import"]),
+    Task("train",    "Train the support team",     3, ["ui"]),
+    Task("launch",   "Launch",                     1, ["test", "security", "train"])
 ]
 
 let byId = Map()
@@ -39,35 +39,35 @@ for (let task in tasks) byId[task.id] = task
 // ---- Order the tasks (Kahn's algorithm) ----
 
 fun inOrder(tasks) {
-  let ids = Set(tasks.map((t) => t.id))
-  let waiting = Map()               // id to the number of tasks it still waits for
-  let next = Map()                  // id to the tasks waiting on it
-  for (let task in tasks) {
-    waiting[task.id] = task.after.count()
-    for (let id in task.after) {
-      if (!ids.contains(id)) throw "'${task.id}' waits for '${id}', which isn't a task"
-      if (!next.has(id)) next[id] = []
-      next[id].add(task)
+    let ids = Set(tasks.map((t) => t.id))
+    let waiting = Map()               // id to the number of tasks it still waits for
+    let next = Map()                  // id to the tasks waiting on it
+    for (let task in tasks) {
+        waiting[task.id] = task.after.count()
+        for (let id in task.after) {
+            if (!ids.contains(id)) throw "'${task.id}' waits for '${id}', which isn't a task"
+            if (!next.has(id)) next[id] = []
+            next[id].add(task)
+        }
     }
-  }
 
-  let ready = tasks.filter((t) => t.after.isEmpty())
-  let ordered = []
-  while (!ready.isEmpty()) {
-    let task = ready.remove(0)
-    ordered.add(task)
-    for (let follower in next.get(task.id, [])) {
-      waiting[follower.id]--
-      if (waiting[follower.id] == 0) ready.add(follower)
+    let ready = tasks.filter((t) => t.after.isEmpty())
+    let ordered = []
+    while (!ready.isEmpty()) {
+        let task = ready.remove(0)
+        ordered.add(task)
+        for (let follower in next.get(task.id, [])) {
+            waiting[follower.id]--
+            if (waiting[follower.id] == 0) ready.add(follower)
+        }
     }
-  }
 
-  if (ordered.count() < tasks.count()) {
-    let stuck = tasks.filter((t) => waiting[t.id] > 0).map((t) => t.id)
-    throw "These tasks wait for each other in a loop: " + stuck.join(", ")
-  }
+    if (ordered.count() < tasks.count()) {
+        let stuck = tasks.filter((t) => waiting[t.id] > 0).map((t) => t.id)
+        throw "These tasks wait for each other in a loop: " + stuck.join(", ")
+    }
 
-  return ordered
+    return ordered
 }
 
 let ordered = inOrder(tasks)
@@ -75,16 +75,16 @@ let ordered = inOrder(tasks)
 // ---- Forward pass: earliest starts ----
 
 for (let task in ordered)
-  task.start = task.after.map((id) => byId[id].finish).reduce((a, b) => Math.max(a, b), 0)
+    task.start = task.after.map((id) => byId[id].finish).reduce((a, b) => Math.max(a, b), 0)
 
 let projectEnd = tasks.map((t) => t.finish).reduce((a, b) => Math.max(a, b), 0)
 
 // ---- Backward pass: latest starts ----
 
 for (let task in ordered.slice(0).reverse()) {
-  let followers = tasks.filter((t) => t.after.contains(task.id))
-  let latestFinish = followers.isEmpty() ? projectEnd : followers.map((t) => t.latestStart).reduce((a, b) => Math.min(a, b))
-  task.latestStart = latestFinish - task.days
+    let followers = tasks.filter((t) => t.after.contains(task.id))
+    let latestFinish = followers.isEmpty() ? projectEnd : followers.map((t) => t.latestStart).reduce((a, b) => Math.min(a, b))
+    task.latestStart = latestFinish - task.days
 }
 
 // ---- Report ----
@@ -95,8 +95,8 @@ print "Project: ${projectEnd} working days"
 print ""
 print pad("Task", 28) + pad("Days", 6) + pad("Start", 7) + pad("Slack", 7) + "Chart"
 for (let task in ordered) {
-  let chart = " ".repeat(task.start) + (task.critical ? "=" : "-").repeat(task.days) + ".".repeat(task.slack)
-  print pad(task.name, 28) + pad(str(task.days), 6) + pad(str(task.start), 7) + pad(task.critical ? "" : str(task.slack), 7) + chart
+    let chart = " ".repeat(task.start) + (task.critical ? "=" : "-").repeat(task.days) + ".".repeat(task.slack)
+    print pad(task.name, 28) + pad(str(task.days), 6) + pad(str(task.start), 7) + pad(task.critical ? "" : str(task.slack), 7) + chart
 }
 
 print ""
@@ -109,8 +109,8 @@ print "Most room to slip: ${slips[0].name}, ${slips[0].slack} days."
 
 // A plan with a loop in it is refused with the tasks involved.
 try {
-  inOrder([Task("a", "A", 1, ["c"]), Task("b", "B", 1, ["a"]), Task("c", "C", 1, ["b"])])
+    inOrder([Task("a", "A", 1, ["c"]), Task("b", "B", 1, ["a"]), Task("c", "C", 1, ["b"])])
 } catch (problem) {
-  print ""
-  print "A bad plan: ${problem}"
+    print ""
+    print "A bad plan: ${problem}"
 }
