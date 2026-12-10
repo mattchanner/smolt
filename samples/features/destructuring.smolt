@@ -1,0 +1,34 @@
+// let [a, b] = list takes items by position, and let { a, b } = map takes
+// values by key. A map pattern also reads an instance's fields. Write
+// key: name to keep a value under another name; a missing key gives nil.
+// Patterns nest, and work in for loops.
+
+let [first, second] = ["gold", "silver"]
+print "${first} then ${second}"
+
+let user = { name: "Ada", email: "ada@example.com", address: { town: "London" } }
+let { name, email: contact, phone } = user
+print "${name} <${contact}>, phone ${phone}"
+
+// Nesting: a pattern in place of a name.
+let { address: { town } } = user
+print "lives in ${town}"
+
+// Keys that aren't plain names are quoted.
+let row = { "first name": "Grace", "age in years": 45 }
+let { "first name": given, "age in years": age } = row
+print "${given} is ${age}"
+
+// An instance's fields.
+class Point {
+  init(x, y) { self.x = x; self.y = y }
+}
+let { x, y } = Point(3, 4)
+print "distance ${Math.sqrt(x ^ 2 + y ^ 2)}"
+
+// In a loop over a list of maps.
+let orders = [{ id: 1, total: 9.5 }, { id: 2, total: 20 }]
+for (let { id, total } in orders) print "order ${id}: ${total.fixed(2)}"
+
+// And over a map's entries, as [key, value] pairs.
+for (let [key, value] in { a: 1, b: 2 }.entries()) print "${key} = ${value}"

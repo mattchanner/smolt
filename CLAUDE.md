@@ -12,7 +12,7 @@ Smolt is a small scripting language with a tree-walking interpreter, written in 
 - `Smolt.Tests/` — xUnit (v2) tests that run Smolt source end to end through `SmoltRunner`. `Smolt.Tests.Modules/` is a module assembly copied beside them (not referenced) for `ModuleTests` to import. `WebServer` starts an ASP.NET Core server on a free local port (the project references `Microsoft.AspNetCore.App`) for the Http and OAuth tests to call. `OAuthTests` replaces `OAuthModule.OpenBrowser` (internal, as is `OAuthToken.Now`) with a stand-in that reads the sign-in URL and requests the redirect, and moves the clock past expiry through a `/advance` route.
 - `SmoltEditor.Tests/` — xUnit v3 + Avalonia.Headless tests for the view model and main window.
 - `benchmarks/` — `.smolt` scripts that print their own timings.
-- `samples/` — larger example programs (listed in `samples/README.md`). Run each after a language change: `report.smolt` and `rota.smolt` read their data files relative to the script, and `calculator.smolt` reads input until an empty line or the end of input.
+- `samples/` — larger example programs (listed in `samples/README.md`), and `samples/features/`, one short file per newer language feature, which `FeatureSampleTests` runs and checks for editor problems; add a file there with each new feature. Run each after a language change: `report.smolt` and `rota.smolt` read their data files relative to the script, and `calculator.smolt` reads input until an empty line or the end of input.
 
 ## Commands
 

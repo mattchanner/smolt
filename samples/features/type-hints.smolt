@@ -1,0 +1,37 @@
+// A type hint after a ':' says what a parameter, a variable or a function's
+// result should be: number, string, boolean, list, set, map, function, any,
+// or a class (module.Class for one from an import).
+//
+// Hints are for the editor and for readers. Open this file in the editor:
+//   - hover 'order' or 'total' to see their types
+//   - type 'order.' inside describe() to have its fields and methods offered
+//   - change 'Order' in a hint to 'Ordr' to see it listed under Problems
+// The script runs the same with or without hints, and passing a value of
+// another type isn't an error.
+
+class Order {
+  init(id: number, lines: list) {
+    self.id = id
+    self.lines = lines
+  }
+
+  total(): number {
+    return self.lines.reduce((sum, line) => sum + line["price"] * line["quantity"], 0)
+  }
+}
+
+fun describe(order: Order, currency: string = "£"): string {
+  return "order ${order.id}: ${currency}${order.total().fixed(2)}"
+}
+
+let orders: list = [
+  Order(1, [{ price: 2.5, quantity: 4 }]),
+  Order(2, [{ price: 10, quantity: 1 }, { price: 0.99, quantity: 3 }])
+]
+
+for (let order in orders) print describe(order)
+
+let total: number = orders.map((o: Order) => o.total()).reduce((a, b) => a + b, 0)
+print "all orders: £${total.fixed(2)}"
+
+help(describe)

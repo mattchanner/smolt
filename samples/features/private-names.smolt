@@ -1,0 +1,16 @@
+// A global whose name starts with '_' is private to the file that
+// declares it. A script that imports the file can't read it, and help,
+// dir and the editor leave it out, so a module can keep helpers to itself
+// without them becoming part of what it offers.
+
+import "geometry.smolt" as geometry
+
+print geometry.area(geometry.Circle(1))   // area uses _round inside the module
+print dir(geometry)                       // no _round or _places
+
+// The editor underlines this line and lists it under Problems.
+try {
+  print geometry._places
+} catch (problem) {
+  print problem                           // '_places' is private to the module 'geometry'.
+}

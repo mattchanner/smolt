@@ -1,0 +1,38 @@
+// Http.all(requests) sends several requests at once and returns their
+// responses in the same order. Each request is a URL (sent as a GET) or a
+// map with "url" and, optionally, "method" and the usual Http options.
+// { limit: n } sets how many are in flight at a time (8 if not given).
+// If any fail, the first failure's error is raised once the rest finish.
+//
+// This asks Open-Meteo, which needs no key, for the temperature now in
+// several cities. It needs an internet connection.
+
+let cities = [
+  ["London", 51.51, -0.13],
+  ["Paris", 48.85, 2.35],
+  ["Oslo", 59.91, 10.75],
+  ["Madrid", 40.42, -3.70],
+  ["Rome", 41.90, 12.50]
+]
+
+let requests = cities.map((city) => {
+  let [name, latitude, longitude] = city
+  return {
+    url: "https://api.open-meteo.com/v1/forecast",
+    query: { latitude: latitude, longitude: longitude, current: "temperature_2m" }
+  }
+})
+
+let started = clock()
+let responses = Http.all(requests, { limit: 5 })
+print "${responses.count()} answers in ${((clock() - started) * 1000).round()} ms"
+
+for (let i in range(cities.count())) {
+  let response = responses[i]
+  let name = cities[i][0]
+  if (response.ok) {
+    print "${name.padEnd(8)} ${response.json()["current"]["temperature_2m"].fixed(1).padStart(5)} °C"
+  } else {
+    print "${name.padEnd(8)} failed with ${response.status}"
+  }
+}
