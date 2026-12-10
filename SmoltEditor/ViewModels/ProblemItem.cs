@@ -1,10 +1,15 @@
 using Smolt;
+using Smolt.Tooling;
 
 namespace SmoltEditor.ViewModels;
 
-/// <summary>A diagnostic as shown in the Problems list.</summary>
-public record ProblemItem(Diagnostic Diagnostic)
+/// <summary>A diagnostic as shown in the Problems list, with the fixes the editor can make for it.</summary>
+public record ProblemItem(Diagnostic Diagnostic, IReadOnlyList<CodeFix>? Fixes = null)
 {
+    public IReadOnlyList<CodeFix> AvailableFixes => Fixes ?? [];
+
+    public bool HasFixes => AvailableFixes.Count > 0;
+
     public string Message => Diagnostic.Message;
 
     public string Source => Diagnostic.Kind switch

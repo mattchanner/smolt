@@ -113,6 +113,9 @@ public partial class MainWindow
             case Key.OemQuestion or Key.Divide when !shift:
                 ToggleComment();
                 break;
+            case Key.OemPeriod when !shift:
+                ShowFixesAtCaret();
+                break;
             default:
                 return;
         }

@@ -422,6 +422,19 @@
     <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
   </Style>
 
+  <!-- The Fix button on a problem: a small accent-coloured link, so it reads as an action. -->
+  <Style Selector="Button.fix">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.fix:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+  </Style>
+
   <!-- Status bar: muted text on the chrome; a deep teal band, with light text, while a script runs. -->
   <Style Selector="Border.statusBar">
     <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
