@@ -87,6 +87,44 @@ public sealed class FileHighlightingTests : IDisposable
         Assert.Null(Js(text, "items)"));
     }
 
+    private static string? Ts(string text, string part, int occurrence = 0) =>
+        ColourAt(ThemedHighlighting.TypeScript.Definition, text, part, occurrence);
+
+    [AvaloniaFact]
+    public void Typescript_adds_its_own_words_to_javascript()
+    {
+        const string text = """
+            // orders
+            export interface Order { item: string; qty: number }
+            type Id = string | null
+            @Injectable()
+            export abstract class Basket implements Iterable<Order> {
+              private readonly orders: Order[] = []
+              total(): number { return this.orders.reduce((a, o) => a + o.qty, 0) as number }
+            }
+            """;
+
+        Assert.Equal("Comment", Ts(text, "orders"));
+        Assert.Equal("Keyword", Ts(text, "export"));
+        Assert.Equal("Declaration", Ts(text, "interface"));
+        Assert.Equal("Type", Ts(text, "Order {"));
+        Assert.Equal("Type", Ts(text, "string;"));
+        Assert.Equal("Type", Ts(text, "number }"));
+        Assert.Equal("Declaration", Ts(text, "type Id"));
+        Assert.Equal("Literal", Ts(text, "null"));
+        Assert.Equal("Declaration", Ts(text, "@Injectable"));
+        Assert.Equal("Declaration", Ts(text, "abstract"));
+        Assert.Equal("Declaration", Ts(text, "class"));
+        Assert.Equal("Declaration", Ts(text, "implements"));
+        Assert.Equal("Type", Ts(text, "Iterable"));
+        Assert.Equal("Declaration", Ts(text, "private"));
+        Assert.Equal("Declaration", Ts(text, "readonly"));
+        Assert.Equal("Function", Ts(text, "reduce"));
+        Assert.Equal("This", Ts(text, "this"));
+        Assert.Equal("Keyword", Ts(text, "as number"));
+        Assert.Null(Ts(text, "item"));
+    }
+
     [AvaloniaFact]
     public void Css_is_coloured()
     {
@@ -318,6 +356,8 @@ public sealed class FileHighlightingTests : IDisposable
     [InlineData("script.smolt", "Smolt")]
     [InlineData("app.js", "JavaScript")]
     [InlineData("site.css", "CSS")]
+    [InlineData("app.ts", "TypeScript")]
+    [InlineData("view.tsx", "TypeScript")]
     [InlineData("data.json", "JSON")]
     [InlineData("data.csv", "CSV")]
     [InlineData("logo.svg", "XML")]
