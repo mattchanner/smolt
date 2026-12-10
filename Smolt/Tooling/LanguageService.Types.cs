@@ -86,6 +86,7 @@ public sealed partial class LanguageService
         },
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
         GroupingExpr grouping => TypeOf(grouping.Expression),
+        OptionalChainExpr chain => TypeOf(chain.Expression),
         AssignmentExpr assignment => TypeOf(assignment.Value),
         CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
             ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
@@ -429,11 +430,18 @@ public sealed partial class LanguageService
                         continue;
                     }
 
+                    // "list?.[...]": the same, past the "?.".
+                    if (open > 1 && tokens[open - 1].Type == TokenType.QUESTION_DOT)
+                    {
+                        i = open - 2;
+                        continue;
+                    }
+
                     return open;
                 }
 
                 case TokenType.IDENTIFIER:
-                    if (i >= 2 && tokens[i - 1].Type == TokenType.DOT)
+                    if (i >= 2 && IsDot(tokens[i - 1].Type))
                     {
                         if (tokens[i - 2].Type == TokenType.SUPER)
                             return i - 2;

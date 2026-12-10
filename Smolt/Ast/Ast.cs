@@ -287,10 +287,13 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
 }
 
-public class GetExpr(Expr obj, Token name) : Expr
+public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 {
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
+
+    /// <summary>Written "?.": a nil object skips the rest of its <see cref="OptionalChainExpr"/>.</summary>
+    public bool Optional { get; } = optional;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitGet(this);
 }
@@ -305,13 +308,27 @@ public class SetExpr(Expr obj, Token name, Expr value) : Expr
 }
 
 /// <summary>list[index]. Bracket is the '[' token, used for error locations.</summary>
-public class IndexExpr(Expr obj, Token bracket, Expr index) : Expr
+public class IndexExpr(Expr obj, Token bracket, Expr index, bool optional = false) : Expr
 {
     public Expr Object { get; } = obj;
     public Token Bracket { get; } = bracket;
     public Expr Index { get; } = index;
 
+    /// <summary>Written "?.[": a nil object skips the rest of its <see cref="OptionalChainExpr"/>.</summary>
+    public bool Optional { get; } = optional;
+
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitIndex(this);
+}
+
+/// <summary>
+/// A chain of member reads, indexes and calls with a "?." in it, such as a?.b.c(): when the value
+/// left of a "?." is nil, the rest of the chain is skipped and the whole chain is nil.
+/// </summary>
+public class OptionalChainExpr(Expr expression) : Expr
+{
+    public Expr Expression { get; } = expression;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitOptionalChain(this);
 }
 
 /// <summary>list[index] = value.</summary>
