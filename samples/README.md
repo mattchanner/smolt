@@ -1,0 +1,17 @@
+# Samples
+
+Programs that do a real job, to show what Smolt looks like beyond a few lines. Open the folder in the editor (File > Open folder) and run any of them, or from the repository root:
+
+```bash
+dotnet run --project Smolt -- samples/maze.smolt
+```
+
+| Sample | What it does | What it shows |
+|---|---|---|
+| `expenses/report.smolt` | Reads a bank statement export, fills in missing categories from the payee, and prints spending by category and month, what went over budget, and the biggest payees. | Imports (`csv.smolt` parses quoted CSV fields, `format.smolt` lines up columns and formats money), `File.lines`, classes with a getter, maps of maps, `match` with guards, sorting with a comparison. |
+| `json/rota.smolt` | Plans an on-call rota from a team file: who covers each skill, single points of failure, and a primary and backup for each week that cover the most skills and share the load. Writes the plan out as JSON. | A JSON reader and writer in Smolt (`json.smolt`): a recursive-descent parser that reports the line and column of a mistake, and `match` on `type(value)` to write each kind of value. Sets for skill coverage, `File.write`, `try`/`catch`. |
+| `project-plan.smolt` | Schedules a project by the critical path method: orders the tasks by what they wait for, finds each task's earliest start and slack, and draws a text chart of the plan. Refuses a plan whose tasks wait for each other in a loop. | Topological sorting (Kahn's algorithm), forward and backward passes, getters for derived values, default parameters. |
+| `maze.smolt` | Makes a maze with a randomised depth-first walk and finds the shortest way through with a breadth-first search, then prints it. | `Random.seed` for a repeatable result, static methods, lists as map keys and set items, list unpacking. |
+| `calculator.smolt` | A calculator with variables and functions you define (`pay(p, r, n) = ...`): runs some examples, then reads lines you type. | A small language in Smolt: a tokenizer, a Pratt parser building a tree of classes, and an evaluator that uses `match` on those classes. The pipeline operator, lambdas in a map. |
+
+`json/rota.smolt` writes `json/rota.out.json` next to itself; it is not kept in the repository.

@@ -11,6 +11,7 @@ Smolt is a small scripting language with a tree-walking interpreter, written in 
 - `Smolt.Tests/` — xUnit (v2) tests that run Smolt source end to end through `SmoltRunner`.
 - `SmoltEditor.Tests/` — xUnit v3 + Avalonia.Headless tests for the view model and main window.
 - `benchmarks/` — `.smolt` scripts that print their own timings.
+- `samples/` — larger example programs (listed in `samples/README.md`). Run each after a language change: `report.smolt` and `rota.smolt` read their data files relative to the script, and `calculator.smolt` reads input until an empty line or the end of input.
 
 ## Commands
 
