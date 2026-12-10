@@ -110,7 +110,7 @@ public sealed partial class SmoltLang
     {
         diagnostics.Clear();
 
-        RunWithLargeStack(() =>
+        Exclusively(() =>
         {
             AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
             foreach (Diagnostic diagnostic in analysis.Diagnostics)
@@ -127,19 +127,8 @@ public sealed partial class SmoltLang
             }
             catch (RuntimeError error)
             {
-                if (error is ImportError import)
-                {
-                    foreach (Diagnostic diagnostic in import.Diagnostics)
-                        Report(diagnostic);
-                }
-
-                Token? token = error.Token;
-                Report(new Diagnostic(
-                    DiagnosticKind.Runtime,
-                    token?.Line ?? 0,
-                    token?.Column ?? 0,
-                    token?.Lexeme.Length ?? 0,
-                    error.Message) { File = token?.File });
+                foreach (Diagnostic diagnostic in DiagnosticsOf(error))
+                    Report(diagnostic);
             }
             finally
             {
@@ -241,6 +230,43 @@ public sealed partial class SmoltLang
     {
         diagnostics.Add(diagnostic);
         Errors.WriteLine(diagnostic.ToString());
+    }
+
+    /// <summary>What a runtime error reports: an import's own errors first, then the error.</summary>
+    private static IEnumerable<Diagnostic> DiagnosticsOf(RuntimeError error)
+    {
+        if (error is ImportError import)
+        {
+            foreach (Diagnostic diagnostic in import.Diagnostics)
+                yield return diagnostic;
+        }
+
+        Token? token = error.Token;
+        yield return new Diagnostic(
+            DiagnosticKind.Runtime,
+            token?.Line ?? 0,
+            token?.Column ?? 0,
+            token?.Lexeme.Length ?? 0,
+            error.Message) { File = token?.File };
+    }
+
+    // 1 while a run, call or evaluation is in progress: a SmoltLang does one thing at a time.
+    private int busy;
+
+    /// <summary>Runs on the script thread, refusing to start while something else runs.</summary>
+    private void Exclusively(Action action)
+    {
+        if (Interlocked.Exchange(ref busy, 1) == 1)
+            throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
+
+        try
+        {
+            RunWithLargeStack(action);
+        }
+        finally
+        {
+            Volatile.Write(ref busy, 0);
+        }
     }
 
     private static void RunWithLargeStack(Action action)

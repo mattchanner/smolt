@@ -51,6 +51,99 @@ public sealed partial class SmoltLang
         interpreter.AddNative(Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module));
     }
 
+    /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
+    /// <exception cref="ScriptException">The script has no such global.</exception>
+    public object? GetGlobal(string name) => Interop.ToObject(Global(name));
+
+    /// <summary>A global's value converted to a .NET type: a number type, string, bool, IList&lt;object?&gt;, IDictionary&lt;string, object?&gt;, an object the host gave, or object.</summary>
+    /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
+    public T GetGlobal<T>(string name) => (T)Interop.To(Global(name), typeof(T), $"'{name}'")!;
+
+    /// <summary>Whether the script has a global of that name, such as a function the host may call.</summary>
+    public bool HasGlobal(string name) => interpreter.Globals.TryGet(name, out _);
+
+    /// <summary>Calls a function the script defined, such as an event handler, with .NET values as its arguments.</summary>
+    /// <exception cref="ScriptException">The script has no such function, or it failed.</exception>
+    public object? Call(string function, params object?[] arguments) =>
+        Interop.ToObject(CallValue(Global(function), function, arguments));
+
+    /// <summary>Calls a function the script gave the host, as a module function or delegate receives it.</summary>
+    public object? Call(ScriptValue function, params object?[] arguments) =>
+        Interop.ToObject(CallValue(Interop.FromClr(function), "function", arguments));
+
+    /// <summary>Calls a function the script defined and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Call<T>(string function, params object?[] arguments) =>
+        (T)Interop.To(CallValue(Global(function), function, arguments), typeof(T), $"What {function} returned")!;
+
+    /// <summary>
+    /// Runs Smolt source in the script's globals, as left by the last run, and returns the value of
+    /// its last statement if that is an expression: Evaluate("order.total > 100").
+    /// </summary>
+    /// <exception cref="ScriptException">The source has a mistake or failed.</exception>
+    public object? Evaluate(string source) => Interop.ToObject(EvaluateValue(source));
+
+    /// <summary>Evaluates source and converts its value, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value")!;
+
+    private SmoltObject Global(string name) =>
+        interpreter.Globals.TryGet(name, out SmoltObject value)
+            ? value
+            : throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"The script has no global named '{name}'."));
+
+    private SmoltObject CallValue(SmoltObject function, string name, object?[] arguments)
+    {
+        if (function.AsCallable() == null)
+            throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"'{name}' is {function.TypeName}, not a function."));
+
+        SmoltObject result = SmoltObject.Nil;
+        HostRun(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation));
+        return result;
+    }
+
+    private SmoltObject EvaluateValue(string source)
+    {
+        SmoltObject result = SmoltObject.Nil;
+        HostRun(cancellation =>
+        {
+            AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+            if (analysis.HasErrors)
+                throw Failure(analysis.Diagnostics.ToArray());
+
+            result = interpreter.Evaluate(analysis.Statements, Output, cancellation);
+        });
+        return result;
+    }
+
+    /// <summary>Runs work for the host on the script thread, turning a script error into a ScriptException.</summary>
+    private void HostRun(Action<CancellationToken> work)
+    {
+        diagnostics.Clear();
+        Exclusively(() =>
+        {
+            try
+            {
+                interpreter.Input = input ?? Console.In;
+                interpreter.BaseDirectory = BaseDirectory;
+                work(CancellationToken.None);
+            }
+            catch (RuntimeError error)
+            {
+                throw Failure(DiagnosticsOf(error).ToArray());
+            }
+            finally
+            {
+                Output.Flush();
+            }
+        });
+    }
+
+    private ScriptException Failure(params Diagnostic[] found)
+    {
+        diagnostics.Clear();
+        diagnostics.AddRange(found);
+        return new ScriptException(found);
+    }
+
     private static void CheckName(string name)
     {
         bool valid = name.Length > 0 && (char.IsLetter(name[0]) || name[0] == '_')
@@ -58,4 +151,12 @@ public sealed partial class SmoltLang
         if (!valid || Scanner.Keywords.Contains(name))
             throw new ArgumentException($"'{name}' can't be used as a name in a script.", nameof(name));
     }
+}
+
+/// <summary>A script failed, or had a mistake, when the host called into it.</summary>
+public sealed class ScriptException(IReadOnlyList<Diagnostic> diagnostics)
+    : Exception(string.Join("\n", diagnostics.Select(d => d.ToString())))
+{
+    /// <summary>What went wrong, with lines where they are known.</summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics;
 }
