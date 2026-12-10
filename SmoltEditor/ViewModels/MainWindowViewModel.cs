@@ -631,7 +631,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
 
         language = new LanguageService(text, result, document.FilePath, importedFiles);
-        staticDiagnostics = [.. result.Diagnostics, .. language.GetImportDiagnostics()];
+        staticDiagnostics = [.. result.Diagnostics, .. language.GetImportDiagnostics(), .. language.GetNameDiagnostics()];
         languageDocument = document;
         languageVersion = version;
         UpdateCaretSymbol();
@@ -653,7 +653,10 @@ public partial class MainWindowViewModel : ObservableObject
             ? [.. staticDiagnostics, .. runtimeDiagnostics]
             : staticDiagnostics;
 
-        Problems.ReplaceAll(all.Select(d => new ProblemItem(d)));
+        // Fixes come from the analysis of the text the problems were found in.
+        LanguageService? current = language != null && languageDocument == SelectedDocument
+                                    && languageVersion == SelectedDocument?.Version ? language : null;
+        Problems.ReplaceAll(all.Select(d => new ProblemItem(d, current?.GetFixes(d))));
         // Errors in imported files are listed, but only this file's are underlined.
         EditorDiagnostics = all.Where(d => d.File == null).ToList();
         OnPropertyChanged(nameof(ProblemsHeader));
@@ -821,6 +824,50 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (problem is { Diagnostic.Line: > 0 })
             await NavigateAsync(problem.Diagnostic.File, problem.Diagnostic.Line, Math.Max(1, problem.Diagnostic.Column));
+    }
+
+    // ---- Quick fixes ----
+
+    /// <summary>The fixes for the problems at a position: those covering it, else those on its line.</summary>
+    public IReadOnlyList<CodeFix> FixesAt(int line, int column)
+    {
+        List<ProblemItem> onLine = Problems.Where(p => p.Diagnostic is { File: null } d && d.Line == line && p.HasFixes).ToList();
+        List<ProblemItem> covering = onLine
+            .Where(p => column >= p.Diagnostic.Column && column <= p.Diagnostic.Column + p.Diagnostic.Length)
+            .ToList();
+
+        return (covering.Count > 0 ? covering : onLine).SelectMany(p => p.AvailableFixes).ToList();
+    }
+
+    /// <summary>Makes a fix's edits to the script, as one step to undo.</summary>
+    [RelayCommand]
+    private void ApplyFix(CodeFix? fix)
+    {
+        if (fix == null || SelectedDocument is not { } document)
+            return;
+
+        AvaloniaEdit.Document.TextDocument text = document.Document;
+        text.BeginUpdate();
+        try
+        {
+            // From the end backwards, so earlier positions stay where they were.
+            foreach (TextEdit edit in fix.Edits.OrderByDescending(e => e.Line).ThenByDescending(e => e.Column))
+            {
+                if (edit.Line > text.LineCount)
+                    continue;
+
+                AvaloniaEdit.Document.DocumentLine line = text.GetLineByNumber(edit.Line);
+                int offset = line.Offset + Math.Min(edit.Column - 1, line.Length);
+                string newLine = AvaloniaEdit.Document.TextUtilities.GetNewLineFromDocument(text, edit.Line);
+                text.Replace(offset, Math.Min(edit.Length, line.EndOffset - offset), edit.NewText.Replace("\n", newLine));
+            }
+        }
+        finally
+        {
+            text.EndUpdate();
+        }
+
+        Status = fix.Title;
     }
 
     /// <summary>Goes to a position, opening the imported file it is in first if it has one.</summary>

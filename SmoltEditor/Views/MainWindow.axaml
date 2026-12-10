@@ -57,6 +57,7 @@
           <Separator />
           <MenuItem Header="Toggle co_mment" InputGesture="Ctrl+OemQuestion" x:Name="CommentMenuItem" />
           <MenuItem Header="Re_name symbol..." InputGesture="F2" Command="{Binding RenameCommand}" />
+          <MenuItem Header="_Quick fix..." InputGesture="Ctrl+OemPeriod" x:Name="QuickFixMenuItem" />
         </MenuItem>
         <MenuItem Header="_Go">
           <MenuItem Header="Go to _definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
@@ -339,6 +340,8 @@
                                VerticalAlignment="Center" Margin="0,0,10,0" />
                       <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+                        <Button Classes="fix" Content="Fix" IsVisible="{Binding HasFixes}"
+                                ToolTip.Tip="Show the fixes for this problem (Ctrl+.)" Click="OnFixButtonClick" />
                         <TextBlock Text="{Binding Source}" Foreground="{StaticResource FaintBrush}" />
                         <TextBlock Text="{Binding Location}" Foreground="{StaticResource MutedBrush}"
                                    MinWidth="90" />
