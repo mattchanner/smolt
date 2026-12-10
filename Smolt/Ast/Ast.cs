@@ -8,6 +8,12 @@ namespace Smolt.Ast;
 
 public abstract class Stmt
 {
+    /// <summary>Where the statement starts, for the debugger; 0 when the parser didn't set it.</summary>
+    public int Line { get; internal set; }
+
+    /// <summary>The imported file the statement is in; null for the script being run.</summary>
+    public string? File { get; internal set; }
+
     public abstract R Accept<R>(IStmtVisitor<R> visitor);
 }
 
@@ -20,6 +26,9 @@ public abstract class Expr
 public interface IScopeNode
 {
     int SlotCount { get; set; }
+
+    /// <summary>The name in each slot, so the debugger can show local variables.</summary>
+    string[] SlotNames { get; set; }
 
     /// <summary>The source text the scope covers, for tooling.</summary>
     SourceSpan Span { get; }
@@ -82,6 +91,7 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
@@ -112,6 +122,7 @@ public class ForStatement(Token keyword, Stmt? initializer, Expr? condition, Stm
     public Stmt? Increment { get; } = increment;
     public Stmt Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFor(this);
 }
@@ -129,6 +140,7 @@ public class BlockStmt(List<Stmt> statements) : Stmt, IScopeNode
     public SourceSpan Span { get; internal set; }
     public List<Stmt> Statements { get; } = statements;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitBlock(this);
 }
@@ -261,6 +273,7 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
 }
@@ -376,6 +389,7 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
     public Expr Collection { get; } = collection;
     public Stmt Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitForIn(this);
 }
@@ -448,6 +462,7 @@ public class MatchArm(Pattern pattern, Expr? guard, Stmt body) : IScopeNode
 
     public Stmt Body { get; } = body;
     public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
 }
 
 /// <summary>

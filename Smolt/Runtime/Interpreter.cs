@@ -37,6 +37,25 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private TextWriter output = TextWriter.Null;
     private CancellationToken cancellation;
 
+    // Debugging: the function calls in progress (only kept while a debugger is attached), and
+    // the statement running now, so one nested on the same line doesn't pause again.
+    private readonly List<Frame> frames = [];
+    private Stmt? executing;
+
+    private sealed class Frame(string name, string? file, int line, Environment? environment)
+    {
+        public string Name { get; } = name;
+        public string? File { get; set; } = file;
+        public int Line { get; set; } = line;
+        public Environment? Environment { get; set; } = environment;
+    }
+
+    /// <summary>Pauses the script at breakpoints and steps; null when not debugging.</summary>
+    public Debugger? Debugger { get; set; }
+
+    /// <summary>How many calls deep the script is, counting the script itself as one.</summary>
+    internal int FrameDepth => frames.Count;
+
     public Interpreter()
     {
         globals = rootGlobals;
@@ -94,6 +113,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         callDepth = 0;
         globals = rootGlobals;
         currentDirectory = BaseDirectory;
+        executing = null;
+        frames.Clear();
+        if (Debugger != null)
+            frames.Add(new Frame("script", null, 0, null));
 
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
@@ -111,7 +134,73 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    private Completion Execute(Stmt stmt) => stmt.Accept(this);
+    private Completion Execute(Stmt stmt)
+    {
+        // Blocks aren't stopping points: the statements in them are.
+        if (Debugger == null || stmt is BlockStmt || stmt.Line == 0)
+            return stmt.Accept(this);
+
+        Stmt? parent = executing;
+        executing = stmt;
+        Frame top = frames[^1];
+        top.Line = stmt.Line;
+        top.File = stmt.File;
+        top.Environment = environment;
+        try
+        {
+            Debugger.Before(this, stmt, parent);
+            return stmt.Accept(this);
+        }
+        finally
+        {
+            executing = parent;
+        }
+    }
+
+    /// <summary>What the debugger shows when the script pauses before a statement.</summary>
+    internal PauseInfo Snapshot(Stmt stmt, string reason)
+    {
+        List<StackFrameInfo> stack = [];
+        for (int i = frames.Count - 1; i >= 0; i--)
+        {
+            Frame frame = frames[i];
+            stack.Add(new StackFrameInfo(frame.Name, frame.File, frame.Line, VariableNode.Inspect(LocalsOf(frame.Environment))));
+        }
+
+        return new PauseInfo(stmt.File, stmt.Line, reason, stack, VariableNode.Inspect(GlobalVariables(globals)));
+    }
+
+    /// <summary>The named slots of an environment and those around it, innermost first, each name once.</summary>
+    private static List<(string Name, SmoltObject Value)> LocalsOf(Environment? environment)
+    {
+        List<(string, SmoltObject)> locals = [];
+        HashSet<string> seen = [];
+        for (Environment? env = environment; env != null; env = env.Enclosing)
+        {
+            for (int slot = 0; slot < env.Values.Length && slot < env.Names.Length; slot++)
+            {
+                string name = env.Names[slot];
+                if (!string.IsNullOrEmpty(name) && name != "base" && seen.Add(name))
+                    locals.Add((name, env.Values[slot] ?? SmoltObject.Nil));
+            }
+        }
+
+        return locals;
+    }
+
+    /// <summary>A file's global variables, leaving out functions, classes and untouched built-ins.</summary>
+    internal static List<(string Name, SmoltObject Value)> GlobalVariables(Globals globals)
+    {
+        List<(string, SmoltObject)> variables = [];
+        foreach (string name in globals.Names)
+        {
+            globals.TryGet(name, out SmoltObject value);
+            if (!Builtins.IsBuiltin(name, value) && !value.IsCallable)
+                variables.Add((name, value));
+        }
+
+        return variables;
+    }
 
     private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
 
@@ -161,7 +250,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (superclass != null)
         {
             // One-slot scope holding 'base', matching the Resolver.
-            methodClosure = new Environment(environment, 1);
+            methodClosure = new Environment(environment, 1, Environment.BaseNames);
             methodClosure.Values[0] = new SmoltObject(superclass);
         }
 
@@ -187,7 +276,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     public Completion VisitBlock(BlockStmt block) =>
-        ExecuteBlock(block.Statements, new Environment(environment, block.SlotCount));
+        ExecuteBlock(block.Statements, new Environment(environment, block.SlotCount, block.SlotNames));
 
     public Completion ExecuteBlock(List<Stmt> statements, Environment env)
     {
@@ -230,10 +319,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// Runs a function body in its environment and returns the function's result.
     /// <paramref name="functionGlobals"/> are the globals of the file the function came from.
     /// </summary>
-    public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, Globals? functionGlobals = null)
+    /// <param name="name">For the debugger's call stack: the function's name.</param>
+    /// <param name="line">For the debugger's call stack: where the function is declared.</param>
+    public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, Globals? functionGlobals = null,
+        string name = "function", int line = 0)
     {
         Globals previousGlobals = globals;
         globals = functionGlobals ?? globals;
+        bool tracked = Debugger != null;
+        if (tracked)
+            frames.Add(new Frame(name, body.FirstOrDefault()?.File, line, env));
+
         try
         {
             if (ExecuteBlock(body, env) != Completion.Return)
@@ -246,6 +342,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         finally
         {
             globals = previousGlobals;
+            if (tracked)
+                frames.RemoveAt(frames.Count - 1);
         }
     }
 
@@ -300,6 +398,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         environment = null;
         currentDirectory = Path.GetDirectoryName(path);
         importing.Add(path);
+        if (Debugger != null)
+            frames.Add(new Frame(Path.GetFileName(path), path, 0, null));
+
         try
         {
             foreach (Stmt stmt in analysis.Statements)
@@ -307,6 +408,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
         finally
         {
+            if (Debugger != null)
+                frames.RemoveAt(frames.Count - 1);
             importing.RemoveAt(importing.Count - 1);
             globals = previousGlobals;
             environment = previousEnvironment;
@@ -346,7 +449,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public Completion VisitFor(ForStatement forStatement)
     {
         Environment? previous = environment;
-        environment = new Environment(environment, forStatement.SlotCount);
+        environment = new Environment(environment, forStatement.SlotCount, forStatement.SlotNames);
         try
         {
             if (forStatement.Initializer != null)
@@ -397,7 +500,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 CheckCancelled();
 
                 // A fresh environment each pass, so closures keep that pass's values.
-                environment = new Environment(previous, forIn.SlotCount);
+                environment = new Environment(previous, forIn.SlotCount, forIn.SlotNames);
                 Unpack(forIn.Target, item);
 
                 Completion completion = Execute(forIn.Body);
@@ -438,7 +541,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 return Execute(tryStmt.CatchBody);
 
             Environment? previous = environment;
-            environment = new Environment(environment, 1);
+            environment = new Environment(environment, 1, [tryStmt.CatchName.Lexeme]);
             environment.Values[0] = value;
             try
             {
@@ -460,7 +563,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             foreach (MatchArm arm in match.Arms)
             {
-                environment = new Environment(previous, arm.SlotCount);
+                environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
                 if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
                     return Execute(arm.Body);
             }

@@ -4,7 +4,8 @@ namespace Smolt.Runtime;
 /// A local scope at runtime: a fixed array of slots, laid out by the Resolver.
 /// Globals live separately in <see cref="Globals"/>.
 /// </summary>
-public sealed class Environment(Environment? enclosing, int slotCount)
+/// <param name="names">The name in each slot, from the Resolver, so the debugger can show them.</param>
+public sealed class Environment(Environment? enclosing, int slotCount, string[]? names = null)
 {
     private static readonly SmoltObject?[] NoSlots = [];
 
@@ -12,6 +13,11 @@ public sealed class Environment(Environment? enclosing, int slotCount)
     public readonly SmoltObject?[] Values = slotCount == 0 ? NoSlots : new SmoltObject?[slotCount];
 
     public Environment? Enclosing { get; } = enclosing;
+
+    public string[] Names { get; } = names ?? [];
+
+    internal static readonly string[] SelfNames = ["self"];
+    internal static readonly string[] BaseNames = ["base"];
 
     public Environment Ancestor(int distance)
     {

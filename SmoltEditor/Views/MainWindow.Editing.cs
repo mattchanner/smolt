@@ -77,6 +77,12 @@ public partial class MainWindow
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (HandleDebugKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control))
             return;
 
@@ -121,6 +127,31 @@ public partial class MainWindow
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// The debugging keys, as in Visual Studio. Handled here rather than as key bindings so F10
+    /// steps instead of opening the menu.
+    /// </summary>
+    private bool HandleDebugKey(KeyEventArgs e)
+    {
+        bool shift = e.KeyModifiers == KeyModifiers.Shift;
+        if (e.KeyModifiers != KeyModifiers.None && !shift)
+            return false;
+
+        System.Windows.Input.ICommand? command = e.Key switch
+        {
+            Key.F9 when !shift => ViewModel.ToggleBreakpointCommand,
+            Key.F10 when !shift => ViewModel.StepOverCommand,
+            Key.F11 => shift ? ViewModel.StepOutCommand : ViewModel.StepIntoCommand,
+            _ => null
+        };
+        if (command == null)
+            return false;
+
+        if (command.CanExecute(null))
+            command.Execute(null);
+        return true;
     }
 
     private void OpenSearch(bool replace)

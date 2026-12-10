@@ -21,23 +21,26 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     /// </summary>
     public SmoltFunction Bind(SmoltObject self)
     {
-        Environment environment = new(closure, 1);
+        Environment environment = new(closure, 1, Environment.SelfNames);
         environment.Values[0] = self;
         return new SmoltFunction(function, environment, isInitializer, globals);
     }
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        Environment env = new(closure, function.SlotCount);
+        Environment env = new(closure, function.SlotCount, function.SlotNames);
         Array.Copy(arguments, env.Values, arguments.Length);
         if (arguments.Length < function.Parameters.Count)
             interpreter.ApplyDefaults(function.Defaults, arguments.Length, env);
 
-        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals);
+        SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals, Name, function.Name.Line);
 
         // An initializer always returns the instance, even after a bare 'return;'.
         return isInitializer ? closure!.Values[0]! : result;
     }
+
+    /// <summary>The name the debugger's call stack shows.</summary>
+    private string Name => function.IsGetter ? $"{function.Name.Lexeme} (getter)" : function.Name.Lexeme;
 
     public override string ToString() => $"<fn {function.Name.Lexeme}>";
 }

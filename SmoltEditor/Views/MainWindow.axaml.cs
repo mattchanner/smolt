@@ -33,6 +33,8 @@ public partial class MainWindow : Window, IDialogService
     private static readonly FilePickerFileType AnyScripts = new("Smolt and Lox scripts") { Patterns = ["*.smolt", "*.lox"] };
 
     private readonly DiagnosticRenderer diagnosticRenderer = new();
+    private readonly BreakpointMargin breakpointMargin = new();
+    private readonly PausedLineRenderer pausedLineRenderer = new();
     private bool closeConfirmed;
     private CompletionWindow? completionWindow;
     private OverloadInsightWindow? signatureWindow;
@@ -83,6 +85,13 @@ public partial class MainWindow : Window, IDialogService
         Editor.Options.HighlightCurrentLine = true;
         Editor.Options.EnableHyperlinks = false;
         Editor.TextArea.TextView.BackgroundRenderers.Add(diagnosticRenderer);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(pausedLineRenderer);
+
+        // Breakpoints sit left of the line numbers, as in most editors.
+        Editor.TextArea.LeftMargins.Insert(0, breakpointMargin);
+        breakpointMargin.HasBreakpoint = line => ViewModel.SelectedDocument?.HasBreakpoint(line) == true;
+        breakpointMargin.LineClicked += line => ViewModel.SelectedDocument?.ToggleBreakpoint(line);
+        ViewModel.BreakpointsChanged += breakpointMargin.InvalidateVisual;
 
         // Breathing room between the line numbers and the code, and a quiet current-line band.
         Editor.TextArea.TextView.Margin = new Thickness(14, 0, 0, 0);
@@ -296,7 +305,13 @@ public partial class MainWindow : Window, IDialogService
                 diagnosticRenderer.Diagnostics = ViewModel.EditorDiagnostics;
                 Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
                 break;
+            case nameof(MainWindowViewModel.DebugLine):
+                breakpointMargin.PausedLine = ViewModel.DebugLine;
+                pausedLineRenderer.Line = ViewModel.DebugLine;
+                Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
+                break;
             case nameof(MainWindowViewModel.SelectedDocument):
+                breakpointMargin.InvalidateVisual();
                 Editor.Focus();
                 BringSelectedTabIntoView();
                 break;
