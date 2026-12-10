@@ -193,6 +193,11 @@
   <Style Selector="ListBox.tabs ListBoxItem /template/ ContentPresenter">
     <Setter Property="CornerRadius" Value="0" />
   </Style>
+  <!-- A selected row's text, in the colour the theme's selection is made readable against. -->
+  <Style Selector="ListBoxItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource ListSelectionTextBrush}" />
+  </Style>
+
   <Style Selector="ListBox.tabs ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource GroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -392,6 +397,10 @@
     <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The faint detail would fade into a selected row's tint, so it takes the selection's own. -->
+  <Style Selector="TreeViewItem:selected > StackPanel > TextBlock.symbolDetail, TreeViewItem:selected > DockPanel > TextBlock.variableType">
+    <Setter Property="Foreground" Value="{DynamicResource ListSelectionDetailBrush}" />
   </Style>
   <Style Selector="TextBlock.variableName">
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
