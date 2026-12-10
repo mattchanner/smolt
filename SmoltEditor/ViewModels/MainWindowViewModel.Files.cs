@@ -53,7 +53,11 @@ public partial class MainWindowViewModel
         ? "Open a folder to see its files here."
         : "This folder is empty.";
 
-    partial void OnShowFilesChanged(bool value) => SaveSettings();
+    partial void OnShowFilesChanged(bool value)
+    {
+        OnSidePanelPartChanged(value);
+        SaveSettings();
+    }
 
     [RelayCommand]
     private void ToggleFiles() => ShowFiles = !ShowFiles;
