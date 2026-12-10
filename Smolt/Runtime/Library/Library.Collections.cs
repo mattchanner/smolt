@@ -29,8 +29,8 @@ public static partial class Library
             (_, l, a) => Bool(L(l).Items.Contains(a[0])), "contains(value)"),
         Method("indexOf", "Returns the index of the first item equal to the value, or -1.", ResultKind.Number,
             (_, l, a) => new SmoltObject(L(l).Items.IndexOf(a[0])), "indexOf(value)"),
-        Method("slice", "Returns a new list of the items from start up to, but not including, end (or to the end).", ResultKind.List,
-            (_, l, a) => ListOf(Slice(L(l).Items, a)), "slice(start)", "slice(start, end)"),
+        Method("slice", "Returns a new list of the items from start up to, but not including, end (or to the end), or of all of them. A negative position counts from the end, and positions past either end stop there: xs.slice(0, 3) is at most three items, xs.slice(-2) the last two.", ResultKind.List,
+            (_, l, a) => ListOf(Slice(L(l).Items, a)), "slice()", "slice(start)", "slice(start, end)"),
         Method("join", "Joins the items' printed forms into one string, with the separator between them.", ResultKind.String,
             (_, l, a) => new SmoltObject(string.Join(a.Length > 0 ? a[0].GetString() : "", L(l).Items)), "join()", "join(separator)"),
         Method("reverse", "Reverses the list in place and returns it.", ResultKind.Same,
@@ -119,11 +119,7 @@ public static partial class Library
 
     private static IEnumerable<SmoltObject> Slice(List<SmoltObject> items, SmoltObject[] arguments)
     {
-        int start = Native.Position(arguments[0], items.Count, "start");
-        int end = arguments.Length > 1 ? Native.Position(arguments[1], items.Count, "end") : items.Count;
-        if (end < start)
-            throw new RuntimeError($"The end {end} is before the start {start}.");
-
+        (int start, int end) = Native.Range(arguments, items.Count);
         return items.GetRange(start, end - start);
     }
 
