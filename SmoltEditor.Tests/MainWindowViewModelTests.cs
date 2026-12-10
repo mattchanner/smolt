@@ -172,7 +172,7 @@ public class MainWindowViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Analysis_reports_syntax_errors_and_builds_the_outline()
+    public async Task Analysis_reports_syntax_errors_and_lists_the_scripts_declarations()
     {
         MainWindowViewModel vm = CreateWithScript("fun greet(name) { print name; }\nlet = 2;");
 
@@ -181,44 +181,95 @@ public class MainWindowViewModelTests
         ProblemItem problem = Assert.Single(vm.Problems);
         Assert.Equal("Syntax", problem.Source);
         Assert.Equal("Ln 2, Col 5", problem.Location);
-        OutlineEntry function = Assert.Single(vm.Outline);
+        ModuleEntry function = Assert.Single(vm.ScriptEntries);
         Assert.Equal("greet", function.Name);
         Assert.Equal("(name)", function.Detail);
-        Assert.Equal(OutlineKind.Function, function.Kind);
+        Assert.Equal(ModuleItemKind.Function, function.Kind);
         Assert.Equal(1, function.Line);
     }
 
     private const string Shapes = "let count = 1;\nclass Shape {\n  area() {\n    return 0;\n  }\n}\nprint count;";
 
     [AvaloniaFact]
-    public async Task Outline_follows_the_caret()
+    public async Task The_modules_panel_follows_the_caret_in_the_script()
     {
         MainWindowViewModel vm = CreateWithScript(Shapes);
         await vm.AnalyzeAsync();
 
         vm.CaretLine = 4;
-        Assert.Equal("area", vm.CurrentOutlineEntry?.Name);
+        Assert.Equal("area", vm.CurrentModuleEntry?.Name);
 
         vm.CaretLine = 1;
-        Assert.Equal("count", vm.CurrentOutlineEntry?.Name);
+        Assert.Equal("count", vm.CurrentModuleEntry?.Name);
 
         vm.CaretLine = 7;
-        Assert.Null(vm.CurrentOutlineEntry);
+        Assert.Null(vm.CurrentModuleEntry);
     }
 
     [AvaloniaFact]
-    public async Task Outline_entries_nest_and_go_to_their_declarations()
+    public async Task Script_entries_nest_and_go_to_their_declarations()
     {
         MainWindowViewModel vm = CreateWithScript(Shapes);
         await vm.AnalyzeAsync();
         (int Line, int Column)? target = null;
         vm.NavigateRequested += (line, column) => target = (line, column);
 
-        OutlineEntry area = vm.Outline[1].Children.Single();
-        vm.GoToOutlineEntryCommand.Execute(area);
+        ModuleEntry area = vm.ScriptEntries[1].Children.Single();
+        await vm.GoToModuleEntryCommand.ExecuteAsync(area);
 
-        Assert.Equal(["count", "Shape"], vm.Outline.Select(e => e.Name));
+        Assert.Equal(["count", "Shape"], vm.ScriptEntries.Select(e => e.Name));
         Assert.Equal((3, 3), target);
+    }
+
+    [AvaloniaFact]
+    public async Task The_modules_panel_lists_the_built_ins_with_help_and_keeps_what_was_expanded()
+    {
+        MainWindowViewModel vm = CreateWithScript("let x = 1;");
+        await vm.AnalyzeAsync();
+
+        ModuleEntry http = vm.Modules.Single(m => m.Kind == ModuleItemKind.Section).Children.Single(m => m.Name == "Http");
+        Assert.False(http.IsExpanded);
+        ModuleEntry get = http.Children.Single(m => m.Name == "get");
+        Assert.True(get.HasHelp);
+        Assert.Equal("Http.get(url)\nHttp.get(url, options)", get.Usage);
+        Assert.True(get.HasReturns);
+
+        http.IsExpanded = true;
+        vm.SelectedDocument!.Document.Text = "let y = 2;";
+        await vm.AnalyzeAsync();
+
+        Assert.True(vm.Modules.Single(m => m.Kind == ModuleItemKind.Section).Children.Single(m => m.Name == "Http").IsExpanded);
+        Assert.Equal(["y"], vm.ScriptEntries.Select(e => e.Name));
+    }
+
+    [AvaloniaFact]
+    public async Task An_imported_scripts_declaration_opens_that_file()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"smolt-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string main = Path.Combine(folder, "main.smolt");
+        string library = Path.Combine(folder, "library.smolt");
+        await File.WriteAllTextAsync(main, "import \"library.smolt\" as library;\nprint library.twice(2);");
+        await File.WriteAllTextAsync(library, "let unused = 0;\nfun twice(n) { return n * 2; }");
+        MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
+        try
+        {
+            await vm.OpenFileAsync(main);
+            await vm.AnalyzeAsync();
+            (int Line, int Column)? target = null;
+            vm.NavigateRequested += (line, column) => target = (line, column);
+
+            ModuleEntry imported = vm.Modules.Single(m => m.Name == "library");
+            Assert.Equal(["unused", "twice"], imported.Children.Select(e => e.Name));
+            await vm.GoToModuleEntryCommand.ExecuteAsync(imported.Children[1]);
+
+            Assert.Equal(library, vm.SelectedDocument!.FilePath);
+            Assert.Equal((2, 5), target);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [AvaloniaFact]
@@ -514,7 +565,7 @@ public class MainWindowViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Outline_and_completion_keep_working_while_a_function_is_typed()
+    public async Task Modules_and_completion_keep_working_while_a_function_is_typed()
     {
         const string typed = "fun area(w, h) {\n  let a = w * h;\n  return a;\n}\nprint area(2, 3);";
         MainWindowViewModel vm = CreateWithScript("fun helper() {}\n");
@@ -525,7 +576,7 @@ public class MainWindowViewModelTests
             document.Insert(document.TextLength, c.ToString());
             await vm.AnalyzeAsync();
 
-            Assert.Contains(vm.Outline, e => e.Name == "helper");
+            Assert.Contains(vm.ScriptEntries, e => e.Name == "helper");
             Assert.True(vm.Problems.Count <= 2, $"{vm.Problems.Count} problems after typing:\n{document.Text}");
         }
 

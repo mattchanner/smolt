@@ -304,3 +304,5 @@ etc/bicep/keyvault/uat/keyvault.workers.secrets.csv
 
 # Written by samples/json/rota.smolt
 samples/json/rota.out.json
+# Kept by samples/todo/todo.smolt
+samples/todo/todo.json

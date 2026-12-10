@@ -195,6 +195,31 @@ public sealed class ThemeTests : IDisposable
         Assert.True(palette.Style("entity.name.function.smolt").Bold);
     }
 
+    [Fact]
+    public void A_selected_row_is_readable_in_every_built_in_theme()
+    {
+        ThemeCatalog catalog = new(null);
+        foreach (ThemeEntry entry in catalog.List())
+        {
+            ThemePalette palette = new(catalog.Load(entry.Id));
+            double ratio = ThemePalette.ContrastRatio(palette.ListSelectionText, palette.ListSelection);
+            Assert.True(ratio >= ThemePalette.MinimumContrast, $"{entry.Name}: {ratio:0.00} to 1");
+            Assert.True(ThemePalette.ContrastRatio(palette.ListSelectionText, palette.ListSelectionHover) >= ThemePalette.MinimumContrast,
+                $"{entry.Name}, hovered");
+            Assert.True(ThemePalette.ContrastRatio(palette.ListSelectionDetail, palette.ListSelection) >= 3, $"{entry.Name}, detail");
+            Assert.NotEqual(palette.Chrome, palette.ListSelection);
+        }
+    }
+
+    [Fact]
+    public void Smolt_darks_selected_row_is_a_dark_tint_of_the_accent()
+    {
+        ThemePalette palette = new(new ThemeCatalog(null).Load(ThemeCatalog.DefaultId));
+
+        Assert.Equal(palette.Text, palette.ListSelectionText);
+        Assert.True(ThemePalette.ContrastRatio(palette.Text, palette.ListSelection) >= 7, "comfortably past the minimum");
+    }
+
     [AvaloniaFact]
     public void The_highlighting_takes_its_colours_from_the_theme()
     {

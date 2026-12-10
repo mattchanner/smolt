@@ -843,7 +843,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public SmoltObject VisitUnary(UnaryExpr unary)
     {
-        if (unary.Right is IndexExpr item)
+        if (unary.Right is IndexExpr item && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
             return IncrementItem(unary, item);
 
         SmoltObject right = Evaluate(unary.Right);
