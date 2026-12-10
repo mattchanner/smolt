@@ -60,6 +60,9 @@ public sealed class Symbol
     /// <summary>For subclasses: the superclass name as written.</summary>
     public Token? Superclass { get; init; }
 
+    /// <summary>A variable's or parameter's type hint, or for a function or method, the hint for what it returns.</summary>
+    public TypeHint? Hint { get; init; }
+
     /// <summary>For classes: their methods.</summary>
     public List<Symbol> Members { get; } = [];
 
@@ -138,6 +141,23 @@ public sealed class SymbolTable
     public bool IsMapKey(Token token) => mapKeys.Contains(token);
 
     internal void AddMapKey(Token token) => mapKeys.Add(token);
+
+    private readonly HashSet<Token> builtinHints = new(ReferenceEqualityComparer.Instance);
+    private readonly List<TypeHint> typeHints = [];
+
+    /// <summary>True for a hint's name such as 'number', which names no variable.</summary>
+    public bool IsBuiltinHint(Token token) => builtinHints.Contains(token);
+
+    /// <summary>Every type hint that names a class, in source order.</summary>
+    public IReadOnlyList<TypeHint> ClassHints => typeHints;
+
+    internal void AddHint(TypeHint hint)
+    {
+        if (hint is { IsBuiltin: true, Type: VariableExpr name })
+            builtinHints.Add(name.Name);
+        else
+            typeHints.Add(hint);
+    }
 
     internal void AddMemberAccess(MemberAccess access)
     {

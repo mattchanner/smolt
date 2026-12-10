@@ -79,8 +79,35 @@ public class ExpressionStmt(Expr expr) : Stmt
 /// <summary>A parameter's default value, and how it was written (for signatures in the editor).</summary>
 public sealed record ParameterDefault(Expr Value, string Text);
 
+/// <summary>
+/// A type hint, as in "r: number" or "c: shapes.Circle": a built-in type's name or a class. The
+/// editor uses it; the runtime ignores it.
+/// </summary>
+/// <param name="Type">The name as an expression: a variable, or a module's member for "shapes.Circle".</param>
+public sealed record TypeHint(Expr Type, string Text)
+{
+    /// <summary>The hints that name a kind of value rather than a class.</summary>
+    public static readonly IReadOnlyList<string> BuiltinNames = ["number", "string", "boolean", "list", "set", "map", "function", "any"];
+
+    public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
+}
+
+/// <summary>What a function, method or lambda declares about its parameters.</summary>
+public interface IFunctionNode
+{
+    List<Token> Parameters { get; }
+    List<ParameterDefault?> Defaults { get; }
+    bool HasRest { get; }
+
+    /// <summary>Per parameter, its type hint or null. May be shorter than the parameters.</summary>
+    List<TypeHint?> ParameterHints { get; }
+
+    /// <summary>The hint after the parameters, for what it returns.</summary>
+    TypeHint? ReturnHint { get; }
+}
+
 public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Declaration, IScopeNode
+    : Declaration, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Name { get; } = name;
@@ -95,6 +122,10 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
 
     /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
     public bool HasRest { get; init; }
+
+    public List<TypeHint?> ParameterHints { get; init; } = [];
+
+    public TypeHint? ReturnHint { get; init; }
 
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
@@ -185,6 +216,9 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
     public Token Name { get; } = name;
     public Expr? Initializer { get; } = initializer;
 
+    /// <summary>"let names: list": the hint after the name.</summary>
+    public TypeHint? Hint { get; init; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitVar(this);
 }
 
@@ -274,7 +308,7 @@ public class VariableExpr(Token name) : VariableReference
 }
 
 public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Expr, IScopeNode
+    : Expr, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
@@ -289,6 +323,10 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
 
     /// <summary>The last parameter is written "...name" and collects the remaining arguments as a list.</summary>
     public bool HasRest { get; init; }
+
+    public List<TypeHint?> ParameterHints { get; init; } = [];
+
+    public TypeHint? ReturnHint { get; init; }
 
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }

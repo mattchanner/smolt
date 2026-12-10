@@ -135,13 +135,13 @@ public sealed partial class LanguageService
             }
 
             case TypeKind.Function:
-                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters), type.Symbol.Parameters,
-                    DocFor(type.Symbol.Declaration))];
+                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters) + Resolver.HintText(type.Symbol.Hint),
+                    type.Symbol.Parameters, DocFor(type.Symbol.Declaration))];
 
             case TypeKind.Lambda:
             {
-                List<string> parameters = Resolver.ParameterNames(type.Lambda!.Parameters, type.Lambda.Defaults, type.Lambda.HasRest);
-                return [new SignatureInfo(Call(name.Lexeme, parameters), parameters)];
+                List<string> parameters = Resolver.ParameterNames(type.Lambda!);
+                return [new SignatureInfo(Call(name.Lexeme, parameters) + Resolver.HintText(type.Lambda!.ReturnHint), parameters)];
             }
         }
 

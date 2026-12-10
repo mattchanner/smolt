@@ -122,7 +122,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitLambda(LambdaExpression lambda)
     {
-        lambda.SlotCount = ResolveFunctionBody(lambda.Parameters, lambda.Defaults, lambda.Body, FunctionType.Function, lambda.Span, null);
+        lambda.SlotCount = ResolveFunctionBody(lambda, lambda.Body, FunctionType.Function, lambda.Span, null);
         lambda.SlotNames = endedScopeNames;
         return null;
     }
@@ -258,11 +258,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         function.Slot = Declare(function.Name);
         Define(function.Name);
         Symbol? symbol = Record(function.Name, SymbolKind.Function,
-            $"fun {function.Name.Lexeme}{ParameterList(function.Parameters, function.Defaults, function.HasRest)}",
-            parameters: ParameterNames(function.Parameters, function.Defaults, function.HasRest));
+            $"fun {function.Name.Lexeme}{ParameterList(function)}",
+            parameters: ParameterNames(function), hint: function.ReturnHint);
 
-        function.SlotCount = ResolveFunctionBody(
-            function.Parameters, function.Defaults, function.Body, FunctionType.Function, function.Span, symbol);
+        function.SlotCount = ResolveFunctionBody(function, function.Body, FunctionType.Function, function.Span, symbol);
         function.SlotNames = endedScopeNames;
         return null;
     }
@@ -486,12 +485,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitVar(VarStmt var)
     {
         var.Slot = Declare(var.Name);
+        ResolveHint(var.Hint);
 
         if (var.Initializer != null)
             Resolve(var.Initializer);
 
         Define(var.Name);
-        Record(var.Name, SymbolKind.Variable, $"let {var.Name.Lexeme}", var.Initializer);
+        Record(var.Name, SymbolKind.Variable, $"let {var.Name.Lexeme}{HintText(var.Hint)}", var.Initializer, hint: var.Hint);
         return null;
     }
 
@@ -554,7 +554,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 : FunctionType.Method;
             bool enclosingStatic = inStaticMethod;
             inStaticMethod = method.IsStatic;
-            method.SlotCount = ResolveFunctionBody(method.Parameters, method.Defaults, method.Body, type, method.Span, methodSymbol);
+            method.SlotCount = ResolveFunctionBody(method, method.Body, type, method.Span, methodSymbol);
             method.SlotNames = endedScopeNames;
             inStaticMethod = enclosingStatic;
         }
@@ -582,9 +582,16 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     }
 
     /// <returns>The number of slots the function's environment needs.</returns>
-    private int ResolveFunctionBody(List<Token> parameters, List<ParameterDefault?> defaults, List<Stmt> body,
-        FunctionType functionType, SourceSpan span, Symbol? symbol)
+    private int ResolveFunctionBody(IFunctionNode function, List<Stmt> body, FunctionType functionType, SourceSpan span, Symbol? symbol)
     {
+        List<Token> parameters = function.Parameters;
+        List<ParameterDefault?> defaults = function.Defaults;
+
+        // Hints name types from outside the function, so a parameter can't hide one.
+        foreach (TypeHint? hint in function.ParameterHints)
+            ResolveHint(hint);
+        ResolveHint(function.ReturnHint);
+
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
         int enclosingLoopDepth = loopDepth;
@@ -603,7 +610,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             if (i < defaults.Count && defaults[i] is { } defaultValue)
                 Resolve(defaultValue.Value);
             Define(param);
-            Record(param, SymbolKind.Parameter, $"parameter {param.Lexeme}");
+            TypeHint? hint = function.ParameterHints.ElementAtOrDefault(i);
+            Record(param, SymbolKind.Parameter, $"parameter {param.Lexeme}{HintText(hint)}", hint: hint);
         }
 
         Resolve(body);
@@ -652,7 +660,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
     private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
-        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null)
+        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null, TypeHint? hint = null)
     {
         if (symbols == null) return null;
 
@@ -666,7 +674,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Initializer = initializer,
             Parameters = parameters ?? [],
             Superclass = superclass,
-            ImportPath = importPath
+            ImportPath = importPath,
+            Hint = hint
         };
 
         CurrentSymbolScope!.Symbols.Add(symbol);
@@ -686,8 +695,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Declaration = method.Name,
             Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
                 ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
-                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method.Parameters, method.Defaults, method.HasRest)}"),
-            Parameters = ParameterNames(method.Parameters, method.Defaults, method.HasRest),
+                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"),
+            Parameters = ParameterNames(method),
+            Hint = method.ReturnHint,
             Owner = classSymbol,
             IsStatic = method.IsStatic,
             IsGetter = method.IsGetter
@@ -718,15 +728,37 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         field.Assignments.Add(set.Value);
     }
 
-    private static string ParameterList(List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest) =>
-        "(" + string.Join(", ", ParameterNames(parameters, defaults, hasRest)) + ")";
+    /// <summary>"(a, b: number = 1): string": the parameters, and the hint for what the function returns.</summary>
+    internal static string ParameterList(IFunctionNode function) =>
+        "(" + string.Join(", ", ParameterNames(function)) + ")" + HintText(function.ReturnHint);
 
-    /// <summary>Each parameter as shown in signatures: its name, "= value" when it has a default, "...name" for the rest.</summary>
-    internal static List<string> ParameterNames(List<Token> parameters, List<ParameterDefault?> defaults, bool hasRest = false) =>
-        parameters.Select((p, i) =>
-            hasRest && i == parameters.Count - 1 ? "..." + p.Lexeme
-            : i < defaults.Count && defaults[i] is { } d ? $"{p.Lexeme} = {d.Text}"
-            : p.Lexeme).ToList();
+    /// <summary>
+    /// Each parameter as shown in signatures: its name, ": type" when it has a hint, "= value" when
+    /// it has a default, "...name" for the rest.
+    /// </summary>
+    internal static List<string> ParameterNames(IFunctionNode function)
+    {
+        List<Token> parameters = function.Parameters;
+        return parameters.Select((p, i) =>
+        {
+            string name = (function.HasRest && i == parameters.Count - 1 ? "..." : "") + p.Lexeme
+                          + HintText(function.ParameterHints.ElementAtOrDefault(i));
+            return function.Defaults.ElementAtOrDefault(i) is { } d ? $"{name} = {d.Text}" : name;
+        }).ToList();
+    }
+
+    internal static string HintText(TypeHint? hint) => hint == null ? "" : ": " + hint.Text;
+
+    /// <summary>A built-in type's name names no variable; a class is looked up as any name is.</summary>
+    private void ResolveHint(TypeHint? hint)
+    {
+        if (hint == null)
+            return;
+
+        if (!hint.IsBuiltin)
+            Resolve(hint.Type);
+        symbols?.AddHint(hint);
+    }
 
     /// <returns>The number of slots the scope used.</returns>
     private int EndScope()
