@@ -14,8 +14,9 @@ public sealed class BreakpointMargin : AbstractMargin
 {
     public const double MarginWidth = 18;
 
-    private static readonly IBrush BreakpointBrush = new SolidColorBrush(Color.Parse("#E5534B"));
-    private static readonly IBrush ArrowBrush = new SolidColorBrush(Color.Parse("#E8C35A"));
+    public IBrush BreakpointBrush { get; set; } = new SolidColorBrush(Color.Parse("#E5534B"));
+
+    public IBrush ArrowBrush { get; set; } = new SolidColorBrush(Color.Parse("#E8C35A"));
 
     private Func<int, bool> hasBreakpoint = _ => false;
     private int? pausedLine;
@@ -43,6 +44,11 @@ public sealed class BreakpointMargin : AbstractMargin
             pausedLine = value;
             InvalidateVisual();
         }
+    }
+
+    public BreakpointMargin()
+    {
+        Cursor = new Cursor(StandardCursorType.Hand);
     }
 
     protected override Size MeasureOverride(Size availableSize) => new(MarginWidth, 0);
@@ -118,7 +124,7 @@ public sealed class BreakpointMargin : AbstractMargin
 /// <summary>Shades the line a paused script is on.</summary>
 public sealed class PausedLineRenderer : IBackgroundRenderer
 {
-    private static readonly IBrush Shade = new SolidColorBrush(Color.Parse("#3A3420"));
+    public IBrush Shade { get; set; } = new SolidColorBrush(Color.Parse("#3A3420"));
 
     public int? Line { get; set; }
 

@@ -1,0 +1,127 @@
+{
+  "name": "Dracula",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#282A36",
+    "editor.foreground": "#F8F8F2",
+    "foreground": "#F8F8F2",
+    "sideBar.background": "#21222C",
+    "panel.background": "#21222C",
+    "statusBar.background": "#21222C",
+    "list.hoverBackground": "#343746",
+    "input.background": "#343746",
+    "panel.border": "#191A21",
+    "sideBar.border": "#191A21",
+    "descriptionForeground": "#BFBFBF",
+    "editorLineNumber.foreground": "#6272A4",
+    "focusBorder": "#BD93F9",
+    "textLink.foreground": "#8BE9FD",
+    "button.background": "#BD93F9",
+    "button.foreground": "#282A36",
+    "button.hoverBackground": "#CBA6FA",
+    "editorError.foreground": "#FF5555",
+    "errorForeground": "#FF5555",
+    "statusBar.debuggingBackground": "#FF79C6",
+    "statusBar.debuggingForeground": "#282A36",
+    "editorWidget.border": "#191A21",
+    "editor.lineHighlightBackground": "#44475A75",
+    "editor.selectionBackground": "#44475A",
+    "editor.findMatchHighlightBackground": "#FFFFFF40",
+    "editorBracketMatch.background": "#BD93F933",
+    "editorBracketMatch.border": "#BD93F980",
+    "debugIcon.breakpointForeground": "#FF5555",
+    "debugIcon.breakpointCurrentStackframeForeground": "#F1FA8C",
+    "editor.stackFrameHighlightBackground": "#F1FA8C33",
+    "editorCursor.foreground": "#F8F8F0"
+  },
+  "tokenColors": [
+    {
+      "scope": [
+        "comment"
+      ],
+      "settings": {
+        "foreground": "#6272A4"
+      }
+    },
+    {
+      "scope": [
+        "string"
+      ],
+      "settings": {
+        "foreground": "#F1FA8C"
+      }
+    },
+    {
+      "scope": [
+        "constant.numeric",
+        "constant.language"
+      ],
+      "settings": {
+        "foreground": "#BD93F9"
+      }
+    },
+    {
+      "scope": [
+        "keyword",
+        "storage"
+      ],
+      "settings": {
+        "foreground": "#FF79C6"
+      }
+    },
+    {
+      "scope": [
+        "storage.type"
+      ],
+      "settings": {
+        "foreground": "#8BE9FD",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.function",
+        "support.function"
+      ],
+      "settings": {
+        "foreground": "#50FA7B"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.type",
+        "entity.name.class",
+        "support.class"
+      ],
+      "settings": {
+        "foreground": "#8BE9FD"
+      }
+    },
+    {
+      "scope": [
+        "variable.language"
+      ],
+      "settings": {
+        "foreground": "#BD93F9",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "variable.parameter"
+      ],
+      "settings": {
+        "foreground": "#FFB86C",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "punctuation.definition.template-expression"
+      ],
+      "settings": {
+        "foreground": "#FF79C6"
+      }
+    }
+  ]
+}

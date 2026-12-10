@@ -14,6 +14,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 
+using Smolt;
 using Smolt.Tooling;
 
 using SmoltEditor.Editor;
@@ -45,15 +46,16 @@ public partial class MainWindow : Window, IDialogService
     {
     }
 
-    public MainWindow(ISettingsStore settings)
+    public MainWindow(ISettingsStore settings, Theming.ThemeCatalog? themes = null)
     {
         InitializeComponent();
 
-        ViewModel = new MainWindowViewModel(this, settings: settings);
+        ViewModel = new MainWindowViewModel(this, settings: settings, themes: themes);
         DataContext = ViewModel;
 
         ConfigureEditor();
         ConfigureEditing();
+        ApplyTheme();
         ConfigureCommands();
         RestoreLayout();
         ApplyPanelVisibility();
@@ -89,7 +91,6 @@ public partial class MainWindow : Window, IDialogService
 
     private void ConfigureEditor()
     {
-        Editor.SyntaxHighlighting = SmoltHighlighting.Definition;
         Editor.Options.ConvertTabsToSpaces = true;
         Editor.Options.IndentationSize = 2;
         Editor.Options.HighlightCurrentLine = true;
@@ -103,11 +104,10 @@ public partial class MainWindow : Window, IDialogService
         breakpointMargin.LineClicked += line => ViewModel.SelectedDocument?.ToggleBreakpoint(line);
         ViewModel.BreakpointsChanged += breakpointMargin.InvalidateVisual;
 
-        // Breathing room between the line numbers and the code, and a quiet current-line band.
+        // Breathing room between the line numbers and the code, and a current-line band with no
+        // border. The colours come from the theme (ApplyTheme).
         Editor.TextArea.TextView.Margin = new Thickness(14, 0, 0, 0);
-        Editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(Color.Parse("#18222E"));
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent);
-        Editor.TextArea.SelectionBrush = new SolidColorBrush(Color.Parse("#2E4A5C"));
         Editor.TextArea.SelectionCornerRadius = 2;
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
@@ -208,7 +208,7 @@ public partial class MainWindow : Window, IDialogService
             MinWidth = 280
         };
         foreach (CompletionItem item in result.Items)
-            window.CompletionList.CompletionData.Add(new SmoltCompletionData(item));
+            window.CompletionList.CompletionData.Add(new SmoltCompletionData(item, ViewModel.Palette));
         window.Closed += (_, _) =>
         {
             if (completionWindow == window)
@@ -273,15 +273,73 @@ public partial class MainWindow : Window, IDialogService
         textView.PointerHover += (_, e) =>
         {
             TextViewPosition? position = textView.GetPositionFloor(e.GetPosition(textView) + textView.ScrollOffset);
-            HoverInfo? info = position == null ? null : ViewModel.GetHover(position.Value.Line, position.Value.Column);
-            if (info == null)
+            Control? content = position == null ? null : HoverContentAt(position.Value.Line, position.Value.Column);
+            if (content == null)
                 return;
 
-            ToolTip.SetTip(textView, HoverContent(info));
+            ToolTip.SetTip(textView, content);
             ToolTip.SetIsOpen(textView, true);
             e.Handled = true;
         };
         textView.PointerHoverStopped += (_, _) => ToolTip.SetIsOpen(textView, false);
+    }
+
+    /// <summary>
+    /// What hovering a position shows: while paused, the value of a variable there; otherwise
+    /// what the name is and its documentation. Null when there is nothing to show.
+    /// </summary>
+    internal Control? HoverContentAt(int line, int column)
+    {
+        if (ViewModel.DebugValueAt(line, column) is { } value)
+            return ValueContent(value);
+
+        return ViewModel.GetHover(line, column) is { } info ? HoverContent(info) : null;
+    }
+
+    /// <summary>The most fields or items a value tooltip lists; the Variables panel shows the rest.</summary>
+    internal const int MaxHoverChildren = 12;
+
+    private Control ValueContent(VariableNode value)
+    {
+        FontFamily code = (FontFamily)this.FindResource("CodeFont")!;
+        IBrush muted = (IBrush)this.FindResource("MutedBrush")!;
+
+        StackPanel panel = new() { Spacing = 2, MaxWidth = 460 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{value.Name} = {value.Value}",
+            FontFamily = code,
+            TextWrapping = TextWrapping.Wrap
+        });
+        if (value.Type != value.Value)
+            panel.Children.Add(new TextBlock { Text = value.Type, Foreground = muted });
+
+        if (value.Children.Count > 0)
+        {
+            StackPanel children = new() { Spacing = 1, Margin = new Thickness(10, 4, 0, 0) };
+            foreach (VariableNode child in value.Children.Take(MaxHoverChildren))
+            {
+                children.Children.Add(new TextBlock
+                {
+                    Text = $"{child.Name} = {child.Value}",
+                    FontFamily = code,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+
+            if (value.Children.Count > MaxHoverChildren)
+            {
+                children.Children.Add(new TextBlock
+                {
+                    Text = $"and {value.Children.Count - MaxHoverChildren} more in Variables",
+                    Foreground = muted
+                });
+            }
+
+            panel.Children.Add(children);
+        }
+
+        return panel;
     }
 
     private Control HoverContent(HoverInfo info)
@@ -322,13 +380,17 @@ public partial class MainWindow : Window, IDialogService
                 break;
             case nameof(MainWindowViewModel.SelectedIsScript):
                 // Plain text files get no Smolt colouring.
-                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.Definition : null;
+                Editor.SyntaxHighlighting = ViewModel.SelectedIsScript ? SmoltHighlighting.For(ViewModel.Palette) : null;
                 breakpointMargin.IsVisible = ViewModel.SelectedIsScript;
                 break;
             case nameof(MainWindowViewModel.SelectedDocument):
                 breakpointMargin.InvalidateVisual();
                 Editor.Focus();
                 BringSelectedTabIntoView();
+                break;
+            case nameof(MainWindowViewModel.Palette):
+            case nameof(MainWindowViewModel.CodeFontFamily):
+                ApplyTheme();
                 break;
             case nameof(MainWindowViewModel.FoldingRanges):
                 UpdateFoldings();

@@ -12,6 +12,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\Smolt.xshd" />
     <EmbeddedResource Include="Assets\welcome.smolt" />
+    <EmbeddedResource Include="Assets\Themes\*.json" />
     <!-- The window's icon (title bar, taskbar, Alt+Tab). -->
     <AvaloniaResource Include="..\logo\smolt.ico" Link="Assets\smolt.ico" />
   </ItemGroup>

@@ -9,7 +9,7 @@ namespace SmoltEditor.Editor;
 /// <summary>Draws a wavy underline beneath each diagnostic's source range.</summary>
 public sealed class DiagnosticRenderer : IBackgroundRenderer
 {
-    private static readonly IPen ErrorPen = new Pen(new SolidColorBrush(Color.Parse("#F0716A")), 1.4);
+    public IPen ErrorPen { get; set; } = new Pen(new SolidColorBrush(Color.Parse("#F0716A")), 1.4);
 
     public IReadOnlyList<Diagnostic> Diagnostics { get; set; } = [];
 
@@ -52,7 +52,7 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
         }
     }
 
-    private static void DrawWave(DrawingContext context, Rect rect)
+    private void DrawWave(DrawingContext context, Rect rect)
     {
         const double amplitude = 2;
         const double step = 3;
