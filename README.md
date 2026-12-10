@@ -314,6 +314,7 @@ Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLib
 ```js
 let xs = [3, 1, 2]
 xs[0] = 10                        // read and write by index
+print xs[-1]                      // a negative index counts from the end: the last item
 xs.add(4)
 print xs.sort()                   // [1, 2, 4, 10]: sort and reverse change the list
 print xs.map((x) => x * 2)        // map, filter, slice... return new lists
@@ -338,7 +339,7 @@ Sets and maps keep the order things were added, so printing them is predictable.
 
 ### Strings
 
-Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string. All of them return new strings, because strings never change.
+Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
 
 Numbers have `fixed(digits)`, which gives a string with exactly that many decimals (`3.14159.fixed(2)` is `"3.14"`, `2.fixed(1)` is `"2.0"`), `round()` and `round(digits)`, `floor`, `ceiling`, `abs` and `isWhole`. Halves round away from zero.
 

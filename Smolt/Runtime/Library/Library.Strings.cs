@@ -31,7 +31,7 @@ public static partial class Library
             (_, s, a) => Bool(Text(s).EndsWith(a[0].GetString(), StringComparison.Ordinal)), "endsWith(text)"),
         Method("indexOf", "Returns the position where the text first appears, or -1.", ResultKind.Number,
             (_, s, a) => new SmoltObject(Text(s).IndexOf(a[0].GetString(), StringComparison.Ordinal)), "indexOf(text)"),
-        Method("substring", "Returns the characters from start up to, but not including, end (or to the end of the string).", ResultKind.String,
+        Method("substring", "Returns the characters from start up to, but not including, end (or to the end of the string). A negative position counts from the end, and positions past either end stop there: \"hello\".substring(-3) is \"llo\".", ResultKind.String,
             (_, s, a) => new SmoltObject(Substring(Text(s), a)), "substring(start)", "substring(start, end)"),
         Method("split", "Splits the string at each separator and returns the pieces as a list.", ResultKind.List,
             (_, s, a) => Strings(Split(Text(s), a[0].GetString())), "split(separator)"),
@@ -61,23 +61,20 @@ public static partial class Library
         return atStart ? padding + text : text + padding;
     }
 
-    /// <summary>The character at an index, as a one-character string: "abc"[1] is "b".</summary>
+    /// <summary>The character at an index, as a one-character string: "abc"[1] is "b", and "abc"[-1] is "c".</summary>
     public static SmoltObject CharAt(string text, SmoltObject index)
     {
         double value = index.GetNumber();
-        if (value < 0 || value >= text.Length || value != Math.Floor(value))
+        double from = value < 0 ? value + text.Length : value;
+        if (from < 0 || from >= text.Length || value != Math.Floor(value))
             throw new RuntimeError($"String index {index} is out of range (length {text.Length}).");
 
-        return new SmoltObject(text[(int)value].ToString());
+        return new SmoltObject(text[(int)from].ToString());
     }
 
     private static string Substring(string text, SmoltObject[] arguments)
     {
-        int start = Native.Position(arguments[0], text.Length, "start");
-        int end = arguments.Length > 1 ? Native.Position(arguments[1], text.Length, "end") : text.Length;
-        if (end < start)
-            throw new RuntimeError($"The end {end} is before the start {start}.");
-
+        (int start, int end) = Native.Range(arguments, text.Length);
         return text[start..end];
     }
 
