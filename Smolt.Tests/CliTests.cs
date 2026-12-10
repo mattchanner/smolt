@@ -40,4 +40,13 @@ public class CliTests
         Assert.StartsWith("Can't find the script 'no-such-script.smolt'.", errors);
         Assert.Contains("Usage:", errors);
     }
+
+    [Fact]
+    public void Test_names_the_script_whose_tests_it_runs()
+    {
+        (int code, _, string errors) = RunCli("test", "no-such-script.smolt");
+
+        Assert.Equal(Program.UsageError, code);
+        Assert.StartsWith("Can't find the script 'no-such-script.smolt'.", errors);
+    }
 }

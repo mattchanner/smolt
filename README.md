@@ -43,6 +43,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
 dotnet run --project Smolt -- script.smolt         # run a script
 dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
+dotnet run --project Smolt -- test script.smolt    # run the script's tests
 dotnet run --project Smolt                         # a REPL
 dotnet test Smolt.sln                              # the tests
 ```
@@ -52,6 +53,15 @@ Scripts use the `.smolt` extension. `.lox` files from before the rename still op
 The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes on the same line as the `}` before it. An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
 
 The command-line runner exits with `65` for a syntax or scope error and `70` for a runtime error, so scripts can be used from build tools.
+
+`smolt test script.smolt` runs the script's tests: each function whose name starts with `test` and that takes no arguments, in the order they are written. The script runs again before each test, so every test starts from fresh globals. A test passes when it ends without an error, so `assert` is the usual way to check something. A failed test shows its error and what it printed, and the exit code is `1` when any test failed.
+
+```js
+fun add(a, b) { return a + b }
+
+fun testAdds() { assert(add(1, 2) == 3) }
+fun testAddsNegatives() { assert(add(1, -1) == 0, "1 + -1 should be 0") }
+```
 
 ## The language
 
@@ -388,6 +398,7 @@ Numbers have `fixed(digits)`, which gives a string with exactly that many decima
 | `clock()` | Seconds since 1970, for timing code. |
 | `help(x)`, `help()` | Print what `x` is and what it has, with documentation: a module's functions and values, a class's methods (inherited ones marked), an instance's fields, a function's parameters. With nothing, list the built-ins. |
 | `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
+| `assert(condition)`, `assert(condition, message)` | Stop with "Assertion failed" and the message when the condition is false or `nil`. |
 
 The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
 

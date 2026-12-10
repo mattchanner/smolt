@@ -40,6 +40,13 @@ public static partial class Library
             .Select(name => new SmoltObject(name)).ToList()),
         "dir()", "dir(value)");
 
+    public static NativeMethod Assert { get; } = Method("assert",
+        "Stops with the error \"Assertion failed\" when the condition is false or nil, followed by the message if one is given. Does nothing otherwise.",
+        ResultKind.Nil, (_, _, a) => a[0].IsTruthy()
+            ? SmoltObject.Nil
+            : throw new RuntimeError(a.Length > 1 ? $"Assertion failed: {(a[1].IsStr ? a[1].GetString() : a[1].ToString())}" : "Assertion failed."),
+        "assert(condition)", "assert(condition, message)");
+
     private static SmoltObject WriteLines(Interpreter interpreter, IEnumerable<string> lines)
     {
         foreach (string line in lines)

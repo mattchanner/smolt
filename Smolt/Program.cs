@@ -11,6 +11,7 @@ public static class Program
         Usage:
           smolt                      start the REPL
           smolt script.smolt [args]  run a script; it reads the arguments as Env.args
+          smolt test script.smolt    run the script's test functions
           smolt --help               show this message
         """;
 
@@ -25,14 +26,17 @@ public static class Program
             return 0;
         }
 
-        if (!File.Exists(args[0]))
+        // "smolt test" alone runs a script named "test", if there is one.
+        bool testing = args[0] == "test" && args.Length > 1;
+        string script = testing ? args[1] : args[0];
+        if (!File.Exists(script))
         {
-            Console.Error.WriteLine($"Can't find the script '{args[0]}'.");
+            Console.Error.WriteLine($"Can't find the script '{script}'.");
             Console.Error.WriteLine(Usage);
             return UsageError;
         }
 
-        return RunFile(args[0], args[1..]);
+        return testing ? TestRunner.Run(script, Console.Out, Console.Error) : RunFile(script, args[1..]);
     }
 
     /// <param name="arguments">The arguments after the script's name, which the script reads as Env.args.</param>
