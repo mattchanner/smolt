@@ -18,7 +18,8 @@ public sealed record HighlightRole(string Name, string[] Scopes, bool Plain = fa
 
 /// <summary>
 /// Rules for highlighting one kind of file (an .xshd file in Assets), coloured by a theme.
-/// Smolt scripts, Markdown and HTML have rules; other files are shown as plain text.
+/// Smolt scripts, Markdown, HTML, JavaScript, CSS, JSON, CSV and XML have rules; other files
+/// are shown as plain text.
 /// </summary>
 public sealed class ThemedHighlighting
 {
@@ -62,13 +63,88 @@ public sealed class ThemedHighlighting
         new("Attribute", ["entity.other.attribute-name.html", "variable.parameter", "support.function"]),
         new("Value", ["string.quoted.double.html"]),
         new("Entity", ["constant.character.entity.html", "constant.language"]),
-        new("Doctype", ["meta.tag.metadata.doctype.html", "comment.block"]),
-        new("Keyword", ["keyword.control.js"]),
-        new("Number", ["constant.numeric.js"]),
-        new("Literal", ["constant.language.js"]),
-        new("Selector", ["entity.name.tag.css", "storage.type"]),
-        new("Property", ["support.type.property-name.css", "variable.parameter", "support.function"])
+        new("Doctype", ["meta.tag.metadata.doctype.html", "comment.block"])
     ]);
+
+    public static readonly ThemedHighlighting JavaScript = new("JavaScript.xshd",
+    [
+        new("Comment", ["comment.line.double-slash.js"]),
+        new("String", ["string.quoted.double.js"]),
+        new("Number", ["constant.numeric.decimal.js"]),
+        new("Keyword", ["keyword.control.flow.js"]),
+        new("Declaration", ["storage.type.js"]),
+        new("Literal", ["constant.language.js"]),
+        new("This", ["variable.language.this.js"]),
+        new("Function", ["entity.name.function.js"]),
+        new("Interpolation", ["punctuation.definition.template-expression.begin.js"]),
+        new("Code", ["source.js"], Plain: true)
+    ]);
+
+    public static readonly ThemedHighlighting Css = new("Css.xshd",
+    [
+        new("Comment", ["comment.block.css"]),
+        new("Selector", ["entity.name.tag.css", "storage.type"]),
+        new("Pseudo", ["entity.other.attribute-name.pseudo-class.css", "keyword.control"]),
+        new("AtRule", ["keyword.control.at-rule.css"]),
+        new("Property", ["support.type.property-name.css", "variable.parameter", "support.function"]),
+        new("String", ["string.quoted.double.css"]),
+        new("Number", ["constant.numeric.css"]),
+        new("Function", ["support.function.misc.css"]),
+        new("Important", ["keyword.other.important.css"], Bold: true)
+    ]);
+
+    public static readonly ThemedHighlighting Json = new("Json.xshd",
+    [
+        new("Property", ["support.type.property-name.json", "variable.parameter", "support.function"]),
+        new("String", ["string.quoted.double.json"]),
+        new("Number", ["constant.numeric.json"]),
+        new("Literal", ["constant.language.json"]),
+        new("Comment", ["comment.line.double-slash.json"])
+    ]);
+
+    // Six colours that most themes keep apart, one per column, starting with plain text.
+    public static readonly ThemedHighlighting Csv = new("Csv.xshd",
+    [
+        new("Column1", ["source.csv"], Plain: true),
+        new("Column2", ["keyword.control"]),
+        new("Column3", ["string.quoted"]),
+        new("Column4", ["constant.numeric"]),
+        new("Column5", ["storage.type"]),
+        new("Column6", ["support.function"]),
+        new("Separator", ["punctuation.separator.csv"], Plain: true)
+    ]);
+
+    public static readonly ThemedHighlighting Xml = new("Xml.xshd",
+    [
+        new("Comment", ["comment.block.xml"]),
+        new("Tag", ["entity.name.tag.xml", "storage.type"]),
+        new("Attribute", ["entity.other.attribute-name.xml", "variable.parameter", "support.function"]),
+        new("Value", ["string.quoted.double.xml"]),
+        new("Entity", ["constant.character.entity.xml", "constant.language"]),
+        new("Declaration", ["meta.tag.preprocessor.xml", "comment.block"]),
+        new("CData", ["string.unquoted.cdata.xml", "string.quoted"])
+    ]);
+
+    private static readonly Dictionary<string, ThemedHighlighting> ByExtension = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".smolt"] = Smolt, [".lox"] = Smolt,
+        [".md"] = Markdown, [".markdown"] = Markdown,
+        [".html"] = Html, [".htm"] = Html,
+        [".js"] = JavaScript, [".mjs"] = JavaScript, [".cjs"] = JavaScript,
+        [".css"] = Css,
+        [".json"] = Json, [".jsonc"] = Json,
+        [".csv"] = Csv,
+        [".xml"] = Xml, [".svg"] = Xml, [".xaml"] = Xml, [".axaml"] = Xml, [".xshd"] = Xml,
+        [".csproj"] = Xml, [".props"] = Xml, [".targets"] = Xml, [".slnx"] = Xml, [".config"] = Xml,
+        [".resx"] = Xml, [".xsd"] = Xml, [".xsl"] = Xml, [".xslt"] = Xml, [".plist"] = Xml, [".tmtheme"] = Xml
+    };
+
+    // Rules other rules use by name: HTML's <script> and <style> import "JavaScript/" and "CSS/".
+    private static readonly Dictionary<string, ThemedHighlighting> ByName = new()
+    {
+        ["JavaScript"] = JavaScript,
+        ["CSS"] = Css
+    };
 
     private readonly string resource;
     private readonly Dictionary<string, HighlightRole> roles;
@@ -82,19 +158,14 @@ public sealed class ThemedHighlighting
     }
 
     /// <summary>The rules for a saved file's extension; null for files shown as plain text.</summary>
-    public static ThemedHighlighting? ForExtension(string? extension) => extension?.ToLowerInvariant() switch
-    {
-        ".smolt" or ".lox" => Smolt,
-        ".md" or ".markdown" => Markdown,
-        ".html" or ".htm" => Html,
-        _ => null
-    };
+    public static ThemedHighlighting? ForExtension(string? extension) =>
+        extension != null && ByExtension.TryGetValue(extension, out ThemedHighlighting? rules) ? rules : null;
 
     /// <summary>What each of the rules' colours stands for, by colour name.</summary>
     public IReadOnlyDictionary<string, HighlightRole> Roles => roles;
 
     /// <summary>The rules with the colours they were written with (those of Smolt Dark).</summary>
-    public IHighlightingDefinition Definition => definition ??= Load(Rules());
+    public IHighlightingDefinition Definition => definition ??= Load(Rules(), null);
 
     /// <summary>The rules coloured by a theme.</summary>
     public IHighlightingDefinition For(ThemePalette palette)
@@ -103,7 +174,7 @@ public sealed class ThemedHighlighting
         {
             if (!byTheme.TryGetValue(palette.Theme, out IHighlightingDefinition? themed))
             {
-                themed = Load(Recolour(Rules(), palette));
+                themed = Load(Recolour(Rules(), palette), palette);
                 byTheme.Add(palette.Theme, themed);
             }
 
@@ -148,9 +219,18 @@ public sealed class ThemedHighlighting
         return rules;
     }
 
-    private static IHighlightingDefinition Load(XDocument rules)
+    private static IHighlightingDefinition Load(XDocument rules, ThemePalette? palette)
     {
         using XmlReader reader = rules.CreateReader();
-        return HighlightingLoader.Load(reader, HighlightingManager.Instance);
+        return HighlightingLoader.Load(reader, new Resolver(palette));
+    }
+
+    /// <summary>Finds the rules one file imports from another, coloured by the same theme.</summary>
+    private sealed class Resolver(ThemePalette? palette) : IHighlightingDefinitionReferenceResolver
+    {
+        public IHighlightingDefinition? GetDefinition(string name) =>
+            ByName.TryGetValue(name, out ThemedHighlighting? rules)
+                ? palette == null ? rules.Definition : rules.For(palette)
+                : HighlightingManager.Instance.GetDefinition(name);
     }
 }

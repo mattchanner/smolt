@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="CSV" extensions=".csv" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <!-- Comma-separated values, each column in its own colour (six colours, then round again),
+       so a wide file is easy to follow. Each column is a span that holds the rest of the line,
+       and the next comma starts the next column's span inside it. Commas inside "quoted
+       fields" don't start a column. Colours are those of Smolt Dark; ThemedHighlighting
+       recolours them for the chosen theme. -->
+  <Color name="Column1" foreground="#D9E1EB" />
+  <Color name="Column2" foreground="#8DB4FF" />
+  <Color name="Column3" foreground="#E3C281" />
+  <Color name="Column4" foreground="#F4A38C" />
+  <Color name="Column5" foreground="#B39DF5" />
+  <Color name="Column6" foreground="#7FD1C0" />
+  <Color name="Separator" foreground="#6F7F94" />
+
+  <RuleSet ignoreCase="false">
+    <!-- The first column: a whole quoted field, or its first character. -->
+    <Span color="Column1" ruleSet="Before2">
+      <Begin>^("([^"]|"")*"?|[^,"])</Begin>
+    </Span>
+    <!-- A line that starts with a comma has an empty first column. -->
+    <Import ruleSet="Before2" />
+  </RuleSet>
+
+  <!-- Inside column 6: a comma starts column 1. -->
+  <RuleSet name="Before1" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column1" ruleSet="Before2">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+
+  <!-- Inside column 1: a comma starts column 2. -->
+  <RuleSet name="Before2" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column2" ruleSet="Before3">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+
+  <!-- Inside column 2: a comma starts column 3. -->
+  <RuleSet name="Before3" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column3" ruleSet="Before4">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+
+  <!-- Inside column 3: a comma starts column 4. -->
+  <RuleSet name="Before4" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column4" ruleSet="Before5">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+
+  <!-- Inside column 4: a comma starts column 5. -->
+  <RuleSet name="Before5" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column5" ruleSet="Before6">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+
+  <!-- Inside column 5: a comma starts column 6. -->
+  <RuleSet name="Before6" ignoreCase="false">
+    <Span begin="&quot;" end="&quot;" />
+    <Span color="Column6" ruleSet="Before1">
+      <Begin color="Separator">,</Begin>
+    </Span>
+  </RuleSet>
+</SyntaxDefinition>
