@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Search;
 using SmoltEditor.Views;
@@ -54,6 +55,48 @@ public class EditorGestureTests
 
         window.SaveScreenshotForReview("find-replace.png");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_close_button_on_the_find_panel_closes_it()
+    {
+        var (window, _) = Open("let a = 1;");
+        window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
+        SearchPanel search = window.SearchPanel;
+        Assert.True(search.IsOpened);
+
+        Click(window, search.GetVisualDescendants().OfType<Button>()
+            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+
+        Assert.False(search.IsOpened);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_close_button_closes_the_find_panel_opened_from_the_toolbar()
+    {
+        // The panel's buttons are routed commands, found from the focused control: if the
+        // toolbar button kept focus, they had nowhere to go and the close button did nothing.
+        var (window, _) = Open("let a = 1;");
+        Click(window, window.FindControl<Button>("FindButton")!);
+        SearchPanel search = window.SearchPanel;
+        Assert.True(search.IsOpened);
+
+        Click(window, search.GetVisualDescendants().OfType<Button>()
+            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+
+        Assert.False(search.IsOpened);
+        window.Close();
+    }
+
+    /// <summary>Clicks a control as a person would, so focus moves as it would for real.</summary>
+    private static void Click(MainWindow window, Control control)
+    {
+        Avalonia.Point centre = Avalonia.VisualExtensions.TranslatePoint(control,
+            new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
