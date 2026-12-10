@@ -20,7 +20,7 @@ dotnet build Smolt.sln
 dotnet test Smolt.sln
 dotnet test Smolt.Tests --filter "FullyQualifiedName~Base_calls"     # a single test
 dotnet run --project Smolt -- path/to/script.smolt                     # run a file
-dotnet run --project Smolt                                           # REPL: input runs at each empty line
+dotnet run --project Smolt                                           # REPL: input runs at each empty line; a bare expression prints its value
 dotnet run --project SmoltEditor -- optional/file.smolt                # the editor
 dotnet run -c Release --project Smolt -- benchmarks/fib.smolt          # benchmark (always Release)
 ```
@@ -64,7 +64,7 @@ Extensions:
 
 `SmoltLang` (`Smolt/SmoltLang.cs`) is the entry point: `Scanner` → `Parser` → `Resolver` → `Interpreter`.
 
-- **`SmoltLang`** takes output and error `TextWriter`s and records every error as a `Diagnostic`, with kind Syntax, Semantic or Runtime, plus line, column and length. `Run` keeps globals between calls (REPL) and `Reset` clears them. `SmoltLang.Analyze(source)` scans, parses and resolves without running, which is what the editor uses for live errors and the outline. Every run and analysis happens on a dedicated thread with a 512 MB stack, so deep recursion hits `Interpreter.MaxCallDepth` ("Stack overflow." runtime error) instead of crashing the process.
+- **`SmoltLang`** takes output and error `TextWriter`s and records every error as a `Diagnostic`, with kind Syntax, Semantic or Runtime, plus line, column and length. `Run` keeps globals between calls (REPL) and `Reset` clears them. `ShowExpressionValues` (set by the REPL) makes an `ExpressionStmt` at the top level of the run print its value's `Repr()` unless it is nil; the interpreter marks the statement being run (`showing`), so statements in functions, blocks and imported files never print. `SmoltLang.Analyze(source)` scans, parses and resolves without running, which is what the editor uses for live errors and the outline. Every run and analysis happens on a dedicated thread with a 512 MB stack, so deep recursion hits `Interpreter.MaxCallDepth` ("Stack overflow." runtime error) instead of crashing the process.
 - **AST** (`Smolt/Ast/Ast.cs`) is hand-written classes using the visitor pattern. A new node needs its visitor method implemented in **both visitors**: `Interpreter` and `Resolver`.
 - **Resolver writes resolution data onto the AST.** Each scope node (`BlockStmt`, `ForStatement`, `FunctionStmt`, `LambdaExpression`, via `IScopeNode`) gets a `SlotCount`. Each local declaration gets a `Slot`, and each variable reference (`VariableReference` subclasses) gets a `Depth` and `Slot`. Depth −1 means global. **Every scope the resolver pushes must have exactly one matching `Environment` created at runtime**, including the one-slot `base` scope (`Interpreter.VisitClass`) and `self` scope (`SmoltFunction.Bind`), and the `for` loop's own scope. A mismatch shows up as wrong values or null reads, not as an error.
 - **Environments** (`Smolt/Runtime/Environment.cs`) are fixed arrays of slots. Globals are a separate name → `GlobalCell` map; a variable reference caches its cell on first use, and redefining a global reuses the cell.

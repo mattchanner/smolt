@@ -62,6 +62,16 @@ public sealed class SmoltLang
         set => interpreter.Debugger = value;
     }
 
+    /// <summary>
+    /// Whether a top-level expression statement prints its value, as the REPL does: "1 + 2"
+    /// shows 3, and a string shows in quotes. Nil isn't shown.
+    /// </summary>
+    public bool ShowExpressionValues
+    {
+        get => interpreter.ShowExpressionValues;
+        set => interpreter.ShowExpressionValues = value;
+    }
+
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
     public string? BaseDirectory { get; set; }
 

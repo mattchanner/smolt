@@ -34,11 +34,12 @@ public static class Program
 
     /// <summary>
     /// Reads input until an empty line, then runs it. Globals persist between
-    /// entries and errors don't end the session; end of input does.
+    /// entries and errors don't end the session; end of input does. An expression
+    /// on its own, such as "1 + 2" or "names.count()", prints its value.
     /// </summary>
     private static int RunPrompt()
     {
-        SmoltLang smolt = new();
+        SmoltLang smolt = new() { ShowExpressionValues = true };
         bool endOfInput = false;
 
         while (!endOfInput)
