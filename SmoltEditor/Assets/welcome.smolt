@@ -144,16 +144,19 @@ for (let letter in "abc") print letter
 let [low, high] = [10, 20]
 print "from ${low} to ${high}"
 
-// match runs the first arm whose pattern fits the value.
+// match picks the first arm whose pattern fits the value. Where a value
+// is expected, as after 'return' here, it gives that arm's value; as a
+// statement on its own, it runs the arm (see Classes below).
 fun describeValue(value) {
-  match (value) {
-    0 => return "zero"
-    "hi" => return "a greeting"
-    [first, _] => return "a pair starting with ${first}"
-    _ if type(value) == "number" => return "the number ${value}"
-    _ => return "something else"
+  return match (value) {
+    0 => "zero"
+    "hi" => "a greeting"
+    [first, _] => "a pair starting with ${first}"
+    _ if type(value) == "number" => "the number ${value}"
+    _ => "something else"
   }
 }
+print match (3 % 2) { 0 => "3 is even", _ => "3 is odd" }
 print describeValue(0)
 print describeValue("hi")
 print describeValue([7, 8])
