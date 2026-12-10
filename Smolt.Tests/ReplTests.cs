@@ -76,7 +76,7 @@ public class ReplTests
     public void The_banner_names_the_language_and_how_to_quit()
     {
         Assert.Contains("smolt", Repl.Banner);
-        Assert.Contains("o  '>", Repl.Banner);
+        Assert.Contains("(@)", Repl.Banner);
         Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", Repl.Banner);
     }
 }
