@@ -18,7 +18,7 @@ public sealed record HighlightRole(string Name, string[] Scopes, bool Plain = fa
 
 /// <summary>
 /// Rules for highlighting one kind of file (an .xshd file in Assets), coloured by a theme.
-/// Smolt scripts, Markdown, HTML, JavaScript, CSS, JSON, CSV and XML have rules; other files
+/// Smolt scripts, Markdown, HTML, JavaScript, TypeScript, CSS, JSON, CSV and XML have rules; other files
 /// are shown as plain text.
 /// </summary>
 public sealed class ThemedHighlighting
@@ -80,6 +80,14 @@ public sealed class ThemedHighlighting
         new("Code", ["source.js"], Plain: true)
     ]);
 
+    // TypeScript's own words on top of the JavaScript rules, which it imports.
+    public static readonly ThemedHighlighting TypeScript = new("TypeScript.xshd",
+    [
+        new("Keyword", ["keyword.control.ts"]),
+        new("Declaration", ["storage.type.ts"]),
+        new("Type", ["entity.name.type.ts", "support.class"])
+    ]);
+
     public static readonly ThemedHighlighting Css = new("Css.xshd",
     [
         new("Comment", ["comment.block.css"]),
@@ -131,6 +139,7 @@ public sealed class ThemedHighlighting
         [".md"] = Markdown, [".markdown"] = Markdown,
         [".html"] = Html, [".htm"] = Html,
         [".js"] = JavaScript, [".mjs"] = JavaScript, [".cjs"] = JavaScript,
+        [".ts"] = TypeScript, [".mts"] = TypeScript, [".cts"] = TypeScript, [".tsx"] = TypeScript,
         [".css"] = Css,
         [".json"] = Json, [".jsonc"] = Json,
         [".csv"] = Csv,
