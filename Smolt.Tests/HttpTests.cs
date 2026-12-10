@@ -1,0 +1,153 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+
+namespace Smolt.Tests;
+
+/// <summary>Http requests against a local server.</summary>
+public sealed class HttpTests : IDisposable
+{
+    private readonly WebServer server = WebServer.Start(app =>
+    {
+        // Answers with what it was sent.
+        app.Map("/echo", async (HttpContext context) =>
+        {
+            string body = await new StreamReader(context.Request.Body).ReadToEndAsync();
+            return Results.Json(new Dictionary<string, object?>
+            {
+                ["method"] = context.Request.Method,
+                ["query"] = context.Request.QueryString.Value,
+                ["type"] = context.Request.ContentType,
+                ["auth"] = context.Request.Headers.Authorization.ToString(),
+                ["custom"] = context.Request.Headers["X-Custom"].ToString(),
+                ["body"] = body
+            });
+        });
+        app.MapGet("/status/{code:int}", (int code) => Results.Text($"status {code}", statusCode: code));
+        app.MapGet("/slow", async (HttpContext context) => { await Task.Delay(5000, context.RequestAborted); return "late"; });
+        app.MapGet("/headers", (HttpContext context) =>
+        {
+            context.Response.Headers["X-Answer"] = "42";
+            return Results.Text("plain", "text/plain");
+        });
+    });
+
+    public void Dispose() => server.Dispose();
+
+    private string[] Output(string source)
+    {
+        RunResult result = SmoltRunner.RunOnce($"let url = \"{server.Url}\";\n" + source);
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        return result.Output;
+    }
+
+    private string Error(string source)
+    {
+        RunResult result = SmoltRunner.RunOnce($"let url = \"{server.Url}\";\n" + source);
+        Assert.True(result.HasRuntimeError, "expected a runtime error");
+        return result.Errors;
+    }
+
+    [Fact]
+    public void Get_returns_status_text_and_json()
+    {
+        Assert.Equal(["200", "true", "GET", "object"], Output("""
+            let response = Http.get(url + "/echo");
+            print response.status;
+            print response.ok;
+            print response.json()["method"];
+            print type(response);
+            """));
+    }
+
+    [Fact]
+    public void Each_method_is_sent()
+    {
+        Assert.Equal(["POST", "PUT", "PATCH", "DELETE", "OPTIONS"], Output("""
+            print Http.post(url + "/echo").json()["method"];
+            print Http.put(url + "/echo").json()["method"];
+            print Http.patch(url + "/echo").json()["method"];
+            print Http.delete(url + "/echo").json()["method"];
+            print Http.request("options", url + "/echo").json()["method"];
+            """));
+    }
+
+    [Fact]
+    public void A_failure_status_is_returned_not_thrown()
+    {
+        Assert.Equal(["404", "false", "status 404"], Output("""
+            let response = Http.get(url + "/status/404");
+            print response.status;
+            print response.ok;
+            print response.text;
+            """));
+    }
+
+    [Fact]
+    public void Json_bodies_are_sent_as_json()
+    {
+        Assert.Equal(["application/json; charset=utf-8", "{\"name\":\"Ada\",\"tags\":[1,2]}"], Output("""
+            let sent = Http.post(url + "/echo", Map([["json", Map([["name", "Ada"], ["tags", [1, 2]]])]])).json();
+            print sent["type"];
+            print sent["body"];
+            """));
+    }
+
+    [Fact]
+    public void Forms_and_plain_bodies_are_sent()
+    {
+        Assert.Equal(["application/x-www-form-urlencoded", "a=1&b=x+y", "text/csv", "1,2"], Output("""
+            let form = Http.post(url + "/echo", Map([["form", Map([["a", 1], ["b", "x y"]])]])).json();
+            print form["type"];
+            print form["body"];
+            let csv = Http.post(url + "/echo", Map([["body", "1,2"], ["headers", Map([["Content-Type", "text/csv"]])]])).json();
+            print csv["type"];
+            print csv["body"];
+            """));
+    }
+
+    [Fact]
+    public void Query_headers_and_token_are_sent()
+    {
+        Assert.Equal(["?page=2&q=a%20b&x=1", "Bearer abc", "yes"], Output("""
+            let options = Map();
+            options["query"] = Map([["x", 1]]);
+            options["headers"] = Map([["X-Custom", "yes"]]);
+            options["token"] = "abc";
+            let sent = Http.get(url + "/echo?page=2&q=a%20b", options).json();
+            print sent["query"];
+            print sent["auth"];
+            print sent["custom"];
+            """));
+    }
+
+    [Fact]
+    public void Response_headers_are_a_map_by_lower_case_name()
+    {
+        Assert.Equal(["42", "text/plain"], Output("""
+            let headers = Http.get(url + "/headers").headers;
+            print headers["x-answer"];
+            print headers["content-type"];
+            """));
+    }
+
+    [Fact]
+    public void A_request_that_takes_too_long_is_an_error()
+    {
+        Assert.Contains("/slow took longer than 0.2 seconds.", Error("""Http.get(url + "/slow", Map([["timeout", 0.2]]));"""));
+    }
+
+    [Fact]
+    public void Mistakes_in_a_request_are_errors()
+    {
+        Assert.Contains("Http has no option \"header\".", Error("""Http.get(url, Map([["header", 1]]));"""));
+        Assert.Contains("'nowhere' isn't a full http or https URL.", Error("""Http.get("nowhere");"""));
+        Assert.Contains("Give only one of the options json, body", Error("""Http.post(url, Map([["json", 1], ["body", "x"]]));"""));
+        Assert.Contains("Can't reach http://127.0.0.1:1/", Error("""Http.get("http://127.0.0.1:1/", Map([["timeout", 5]]));"""));
+    }
+
+    [Fact]
+    public void Network_errors_can_be_caught()
+    {
+        Assert.Equal(["caught"], Output("""try { Http.get("http://127.0.0.1:1/"); } catch (e) { print "caught"; }"""));
+    }
+}

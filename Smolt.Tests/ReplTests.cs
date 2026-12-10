@@ -71,4 +71,12 @@ public class ReplTests
         Assert.StartsWith("> ... ", transcript);
         Assert.Contains("Expect expression", transcript);
     }
+
+    [Fact]
+    public void The_banner_names_the_language_and_how_to_quit()
+    {
+        Assert.Contains("smolt", Repl.Banner);
+        Assert.Contains("(@)", Repl.Banner);
+        Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", Repl.Banner);
+    }
 }

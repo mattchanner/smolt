@@ -301,8 +301,9 @@ public class LanguageServiceTests
     {
         Assert.Equal("clock()", Hover("print cl|ock();")?.Title);
         Assert.Equal("Math", Hover("print Ma|th.PI;")?.Title);
-        Assert.Contains("Math.sqrt(d)", Hover("print Math.sq|rt(4);")?.Title);
-        Assert.StartsWith("Math.PI = 3.14159", Hover("print Math.P|I;")?.Title);
+        Assert.Equal("sqrt(x)", Hover("print Math.sq|rt(4);")?.Title);
+        Assert.Equal("Returns the square root.", Hover("print Math.sq|rt(4);")?.Documentation);
+        Assert.StartsWith("PI = 3.14159", Hover("print Math.P|I;")?.Title);
     }
 
     [Fact]

@@ -42,15 +42,16 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```bash
 dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
 dotnet run --project Smolt -- script.smolt         # run a script
+dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
 dotnet run --project Smolt                         # a REPL
 dotnet test Smolt.sln                              # the tests
 ```
 
 Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
 
-In the REPL, each entry runs as soon as it is complete, so `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes on the same line as the `}` before it. An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
+The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes on the same line as the `}` before it. An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
 
-The command-line runner exits with `65` for a syntax or scope error, `70` for a runtime error and `64` for bad usage, so scripts can be used from build tools.
+The command-line runner exits with `65` for a syntax or scope error and `70` for a runtime error, so scripts can be used from build tools.
 
 ## The language
 
@@ -83,7 +84,7 @@ A `return` takes a value only if it starts on the same line, so `return` on a li
 | nil | `nil` | The absence of a value. |
 | list | `[1, "two", nil]` | Ordered, indexed from 0. |
 | set | `Set([1, 2])` | Unique values. |
-| map | `Map([["a", 1]])` | Keys to values. |
+| map | `{ name: "Ada", "content-type": "json" }` | Keys to values. |
 | function | `fun f() {}`, `(x) => x * 2` | Functions are values. |
 | class, instance | `class Shape {}`, `Shape()` | |
 
@@ -270,7 +271,43 @@ print shapes.square(3)
 let c = shapes.Circle(2)
 ```
 
-The path is relative to the file doing the importing. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+A path with a folder in it, such as `"lib/shapes.smolt"`, is relative to the file doing the importing. A bare name is looked for in the importing script's folder, then a `modules` folder beside it, then your own modules folder (`%AppData%\Smolt\modules` on Windows, `~/.config/Smolt/modules` elsewhere), then each folder on the `SMOLT_PATH` environment variable, separated as `PATH` is. Leave off the extension and both are tried, `.smolt` first: `import "geometry" as geo` finds `geometry.smolt` or `geometry.dll`. Each file runs once, however many times it is imported, and keeps its own globals, so two files can use the same names without clashing. Imports go at the top level of a script, not inside functions or blocks. Files that import each other in a loop are an error. The editor follows imports for completion, hover and go to definition, and lists errors in imported files in Problems with the file's name.
+
+### Modules written in .NET
+
+A module can also be a .NET assembly. Reference `Smolt.Modules` (the contract, which has nothing else of Smolt's in it), mark a class with `[SmoltModule]`, and its public static methods become the module's functions and its public static properties and fields its values, named in camelCase. `[Doc]` gives the text the editor shows on hover and in completion.
+
+```csharp
+using Smolt.Modules;
+
+[SmoltModule("Geometry")]
+[Doc("Shapes and their sizes.")]
+public static class Geometry
+{
+    [Doc("Returns the area of a rectangle, or of a square when only one side is given.")]
+    public static double Area(double width, double? height = null) => width * (height ?? width);
+
+    [Doc("Makes a circle.")]
+    public static Circle Circle(double radius) => new(radius);
+}
+
+public sealed class Circle(double radius)
+{
+    public double Radius { get; } = radius;
+    public double Area() => Math.PI * Radius * Radius;
+}
+```
+
+```js
+import "Geometry.dll" as geo
+print geo.area(3, 4)              // 12
+let c = geo.circle(2)
+print c.radius                    // 2: an object's properties and methods are in camelCase too
+```
+
+Parameters and results are plain .NET values: the number types, `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
+
+Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
 
 ### Lists, sets and maps
 
@@ -287,12 +324,15 @@ print seen.add("a")               // false: it was already there
 print seen.union(Set(["c"]))      // also intersect, difference, symmetricDifference,
                                   // isSubsetOf, isSupersetOf, isDisjointFrom; a + b, a - b
 
-let ages = Map()
+let ages = { ada: 35, grace: 45 }  // a bare name as a key is that name as a string
 ages["ada"] = 36
 ages["ada"]++
 print ages["nobody"]              // nil: a missing key isn't an error
 print ages.get("nobody", 0)       // or give a default
+print { [1 + 1]: "two", "a b": 3 } // other keys: computed in square brackets, or quoted
 ```
+
+`{}` is an empty map. A `{` at the start of a statement begins a block, as in JavaScript, so a map can't start a statement; `Map()` and `Map(pairs)` make maps too.
 
 Sets and maps keep the order things were added, so printing them is predictable. They compare values by content, so `[1, 2]` can be a set item or map key. If you change a list after using it as a key, though, it can no longer be found, as with mutable keys in other languages.
 
@@ -309,11 +349,54 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `print value` | A statement, not a function: prints the value and a new line. |
 | `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
-| `Math` | Everything in .NET's `System.Math`, in camelCase: `Math.sqrt(2)`, `Math.round(x, 2)`, `Math.PI`. |
+| `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
-| `File` | `read`, `lines`, `write`, `append` and `exists`. Relative paths start from the script's folder. |
+| `File` | `read`, `lines`, `write`, `append`, `exists`, `copy(from, to)` and `move(from, to)`, which replace a file already there only when given `true` as a third argument, `delete`, `size` in bytes, and `modified` in seconds since 1970, as `clock()` gives. Relative paths start from the script's folder. |
+| `Dir` | `list(path)` gives the names in a folder; `files(path)`, `files(path, "*.json")` and `files(path, "*.json", true)` give full paths of files, the last including the folders below. `create` makes a folder and those above it, `delete(path)` an empty one (`delete(path, true)` everything in it), and `exists` checks. |
+| `Path` | `join(a, b)` (up to four parts), `name`, `extension`, `folder` and `full`. These work on the text and don't look at the disk, except that `full` starts from the script's folder. |
+| `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. |
+| `Json` | `parse(text)` makes maps, lists and `nil` from JSON, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
+
+### Calling web APIs
+
+`Http` has `get`, `post`, `put`, `patch` and `delete`, each taking a URL and, optionally, a map of options, and `request(method, url, options)` for any other method.
+
+```js
+let response = Http.get("https://api.example.com/tickets", {
+  query: { status: "open" },                  // added to the URL
+  headers: { Accept: "application/json" },
+  token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
+})
+if (response.ok) {
+  for (let ticket in response.json()) print ticket["title"]
+} else {
+  print "Failed with ${response.status}: ${response.text}"
+}
+```
+
+The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
+
+`OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
+
+```js
+let tokenUrl = "https://login.example.com/oauth2/token"
+
+// A service calling an API as itself.
+let service = OAuth.clientCredentials(tokenUrl, "my-client", Env.get("CLIENT_SECRET"))
+
+// A user, by username and password (the resource owner password grant).
+let user = OAuth.password(tokenUrl, "my-client", "ada@example.com", Env.get("ADA_PASSWORD"))
+
+// A user signing in through the browser (the authorization code grant, with PKCE).
+let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client",
+  { scopes: ["openid", "profile", "api"] })
+
+print Http.get("https://api.example.com/me", { token: signedIn }).json()
+```
+
+The last argument of each is an optional map of options: `secret` (the client secret, for `password` and `authorizationCode`), `scopes` (a list or a space-separated string), `params` (extra form fields, such as `audience` or `resource`) and `auth` (`"basic"` to send the client id and secret in a Basic header instead of the form). `authorizationCode` opens the browser at the sign-in page, prints the address in case it doesn't open, and waits for the browser to come back to `http://127.0.0.1` on a free port at `/callback`; set `redirectUri`, such as `"http://localhost:8400/callback"`, if the client only allows ones registered in advance, and `timeout` for how many seconds to wait (300 if not given). A token has `accessToken`, `expiresAt` (in seconds since 1970, or `nil`) and `refresh()`. A refused request is an error naming the server's reason, such as `invalid_client (Bad secret)`.
 
 ### Errors
 
@@ -367,9 +450,10 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 
 | Folder | |
 |---|---|
-| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
-| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. |
+| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, and a calculator. See `samples/README.md`. |

@@ -14,4 +14,4 @@ dotnet run --project Smolt -- samples/maze.smolt
 | `maze.smolt` | Makes a maze with a randomised depth-first walk and finds the shortest way through with a breadth-first search, then prints it. | `Random.seed` for a repeatable result, static methods, lists as map keys and set items, list unpacking. |
 | `calculator.smolt` | A calculator with variables and functions you define (`pay(p, r, n) = ...`): runs some examples, then reads lines you type. | A small language in Smolt: a tokenizer, a Pratt parser building a tree of classes, and an evaluator that uses `match` on those classes. The pipeline operator, lambdas in a map. |
 
-`json/rota.smolt` writes `json/rota.out.json` next to itself; it is not kept in the repository.
+`json/rota.smolt` writes `json/rota.out.json` next to itself; it is not kept in the repository. Smolt has `Json` built in, so scripts don't need `json.smolt`; it is here to show a parser written in Smolt.

@@ -136,11 +136,7 @@ public sealed partial class LanguageService
             }
         }
 
-        // Built-ins: Math functions, standard library methods and global functions such as clock.
-        if (callee is GetExpr get && TypeOf(get.Object).Kind == TypeKind.Math
-            && Builtins.Math.FindMember(get.Name.Lexeme) is { IsConstant: false } native)
-            return native.Signatures.Select(s => ParseSignature(s, "From .NET System.Math.")).ToList();
-
+        // Built-ins: module functions, standard library methods and global functions such as clock.
         if (callee != null && NativeCallee(callee, out _) is { } method)
             return method.Signatures.Select(s => ParseSignature(s, method.Documentation)).ToList();
 
