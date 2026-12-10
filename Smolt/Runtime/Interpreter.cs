@@ -85,6 +85,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
 
+    /// <summary>The arguments given after the script's name on the command line, for Env.args.</summary>
+    public IReadOnlyList<string> Arguments { get; set; } = [];
+
     /// <summary>Finds the files imports name.</summary>
     public ModuleLocator Locator { get; set; } = ModuleLocator.FromEnvironment();
 
