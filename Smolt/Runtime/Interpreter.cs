@@ -42,9 +42,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private readonly List<Frame> frames = [];
     private Stmt? executing;
 
-    private sealed class Frame(string name, string? file, int line, Environment? environment)
+    private sealed class Frame(string name, string? file, int line, Environment? environment, bool isFile = false)
     {
         public string Name { get; } = name;
+        public bool IsFile { get; } = isFile;
         public string? File { get; set; } = file;
         public int Line { get; set; } = line;
         public Environment? Environment { get; set; } = environment;
@@ -116,7 +117,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         executing = null;
         frames.Clear();
         if (Debugger != null)
-            frames.Add(new Frame("script", null, 0, null));
+            frames.Add(new Frame("script", null, 0, null, isFile: true));
 
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
@@ -164,7 +165,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         for (int i = frames.Count - 1; i >= 0; i--)
         {
             Frame frame = frames[i];
-            stack.Add(new StackFrameInfo(frame.Name, frame.File, frame.Line, VariableNode.Inspect(LocalsOf(frame.Environment))));
+            stack.Add(new StackFrameInfo(frame.Name, frame.File, frame.Line, VariableNode.Inspect(LocalsOf(frame.Environment)), frame.IsFile));
         }
 
         return new PauseInfo(stmt.File, stmt.Line, reason, stack, VariableNode.Inspect(GlobalVariables(globals)));
@@ -399,7 +400,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         currentDirectory = Path.GetDirectoryName(path);
         importing.Add(path);
         if (Debugger != null)
-            frames.Add(new Frame(Path.GetFileName(path), path, 0, null));
+            frames.Add(new Frame(Path.GetFileName(path), path, 0, null, isFile: true));
 
         try
         {
