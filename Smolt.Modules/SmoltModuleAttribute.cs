@@ -32,3 +32,10 @@ public sealed class DocAttribute(string text) : Attribute
 
 /// <summary>An error a module function reports to the script, which can catch it.</summary>
 public class ScriptError(string message, Exception? innerException = null) : Exception(message, innerException);
+
+/// <summary>
+/// Makes a static method whose only parameter is the <see cref="IScriptContext"/> read as a
+/// value, as a property is: <c>Env.args</c> rather than <c>Env.args()</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class ValueAttribute : Attribute;

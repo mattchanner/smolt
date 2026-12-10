@@ -42,6 +42,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```bash
 dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
 dotnet run --project Smolt -- script.smolt         # run a script
+dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
 dotnet run --project Smolt                         # a REPL
 dotnet test Smolt.sln                              # the tests
 ```
@@ -50,7 +51,7 @@ Scripts use the `.smolt` extension. `.lox` files from before the rename still op
 
 The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes on the same line as the `}` before it. An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`, `names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet.
 
-The command-line runner exits with `65` for a syntax or scope error, `70` for a runtime error and `64` for bad usage, so scripts can be used from build tools.
+The command-line runner exits with `65` for a syntax or scope error and `70` for a runtime error, so scripts can be used from build tools.
 
 ## The language
 
@@ -304,7 +305,7 @@ let c = geo.circle(2)
 print c.radius                    // 2: an object's properties and methods are in camelCase too
 ```
 
-Parameters and results are plain .NET values: the number types, `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the random numbers and the stop signal. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
+Parameters and results are plain .NET values: the number types, `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
 
 Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
 
@@ -348,6 +349,7 @@ Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `ends
 | `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
 | `File` | `read`, `lines`, `write`, `append` and `exists`. Relative paths start from the script's folder. |
+| `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. |
 | `Json` | `parse(text)` makes maps, lists and `nil` from JSON, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |

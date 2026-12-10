@@ -34,8 +34,9 @@ public static class NativeModules
     {
         BindingFlags flags = BindingFlags.Public | (instance ? BindingFlags.Instance : BindingFlags.Static);
 
+        List<MethodInfo> values = instance ? [] : type.GetMethods(flags).Where(IsValue).ToList();
         List<NativeMethod> methods = type.GetMethods(flags)
-            .Where(m => IsCallable(m) && (!instance || m.DeclaringType != typeof(object)))
+            .Where(m => IsCallable(m) && !values.Contains(m) && (!instance || m.DeclaringType != typeof(object)))
             .GroupBy(m => CamelCase(m.Name))
             .Select(group => Method(name, group.Key, group.ToList()))
             .ToList();
@@ -52,6 +53,16 @@ public static class NativeModules
             properties.Add(new NativeProperty(CamelCase(property.Name), CamelCase(property.Name), DocOf(property),
                 Interop.KindOf(property.PropertyType),
                 (_, self) => Guarded($"{name}.{CamelCase(property.Name)}", () => property.GetValue(Target(self, instance)))));
+        }
+
+        foreach (MethodInfo value in values)
+        {
+            string valueName = CamelCase(value.Name);
+            if (taken.Add(valueName))
+            {
+                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(value.ReturnType),
+                    (interpreter, _) => Guarded($"{name}.{valueName}", () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
+            }
         }
 
         if (!instance)
@@ -77,6 +88,18 @@ public static class NativeModules
     private static bool IsCallable(MethodInfo method) =>
         !method.IsSpecialName && !method.IsGenericMethodDefinition
         && method.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer);
+
+    /// <summary>A [Value] method, read as a value: it must take only the script context.</summary>
+    private static bool IsValue(MethodInfo method)
+    {
+        if (method.GetCustomAttribute<ValueAttribute>() == null)
+            return false;
+
+        return method.GetParameters() is [{ ParameterType: var only }] && only == typeof(IScriptContext)
+            ? true
+            : throw new InvalidOperationException(
+                $"{method.DeclaringType?.Name}.{method.Name} is marked [Value], so its only parameter must be an IScriptContext.");
+    }
 
     private static string DocOf(MemberInfo member) => member.GetCustomAttribute<DocAttribute>()?.Text ?? "";
 
