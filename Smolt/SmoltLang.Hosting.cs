@@ -125,16 +125,55 @@ public sealed partial class SmoltLang
     /// <summary>Evaluates source and converts its value, as <see cref="GetGlobal{T}"/> does.</summary>
     public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value")!;
 
+    /// <summary>As <see cref="Call(string, object?[])"/>, on the script's thread without blocking the caller.</summary>
+    public async Task<object?> CallAsync(string function, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, CancellationToken.None));
+
+    /// <summary>As <see cref="Call(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, cancellationToken));
+
+    /// <summary>As <see cref="Call{T}"/>, without blocking the caller.</summary>
+    public async Task<T> CallAsync<T>(string function, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned")!;
+
+    /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
+    public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
+        Interop.ToObject(await EvaluateValueAsync(source, cancellationToken));
+
+    /// <summary>As <see cref="Evaluate{T}"/>, without blocking the caller.</summary>
+    public async Task<T> EvaluateAsync<T>(string source, CancellationToken cancellationToken = default) =>
+        (T)Interop.To(await EvaluateValueAsync(source, cancellationToken), typeof(T), "The value")!;
+
+    private async Task<SmoltObject> CallValueAsync(SmoltObject function, string name, object?[] arguments, CancellationToken cancellationToken)
+    {
+        CheckCallable(function, name);
+        SmoltObject result = SmoltObject.Nil;
+        await HostRunAsync(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation), cancellationToken);
+        return result;
+    }
+
+    private async Task<SmoltObject> EvaluateValueAsync(string source, CancellationToken cancellationToken)
+    {
+        SmoltObject result = SmoltObject.Nil;
+        await HostRunAsync(cancellation => result = EvaluateOnScriptThread(source, cancellation), cancellationToken);
+        return result;
+    }
+
     private SmoltObject Global(string name) =>
         interpreter.Globals.TryGet(name, out SmoltObject value)
             ? value
             : throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"The script has no global named '{name}'."));
 
-    private SmoltObject CallValue(SmoltObject function, string name, object?[] arguments)
+    private void CheckCallable(SmoltObject function, string name)
     {
         if (function.AsCallable() == null)
             throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"'{name}' is {function.TypeName}, not a function."));
+    }
 
+    private SmoltObject CallValue(SmoltObject function, string name, object?[] arguments)
+    {
+        CheckCallable(function, name);
         SmoltObject result = SmoltObject.Nil;
         HostRun(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation));
         return result;
@@ -143,38 +182,48 @@ public sealed partial class SmoltLang
     private SmoltObject EvaluateValue(string source)
     {
         SmoltObject result = SmoltObject.Nil;
-        HostRun(cancellation =>
-        {
-            AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
-            if (analysis.HasErrors)
-                throw Failure(analysis.Diagnostics.ToArray());
-
-            result = interpreter.Evaluate(analysis.Statements, Output, cancellation);
-        });
+        HostRun(cancellation => result = EvaluateOnScriptThread(source, cancellation));
         return result;
+    }
+
+    private SmoltObject EvaluateOnScriptThread(string source, CancellationToken cancellation)
+    {
+        AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+        if (analysis.HasErrors)
+            throw Failure(analysis.Diagnostics.ToArray());
+
+        return interpreter.Evaluate(analysis.Statements, Output, cancellation);
     }
 
     /// <summary>Runs work for the host on the script thread, turning a script error into a ScriptException.</summary>
     private void HostRun(Action<CancellationToken> work)
     {
         diagnostics.Clear();
-        Exclusively(() =>
+        Exclusively(() => HostWork(work, CancellationToken.None));
+    }
+
+    private Task HostRunAsync(Action<CancellationToken> work, CancellationToken cancellationToken)
+    {
+        diagnostics.Clear();
+        return ExclusivelyAsync(() => HostWork(work, cancellationToken));
+    }
+
+    private void HostWork(Action<CancellationToken> work, CancellationToken cancellationToken)
+    {
+        try
         {
-            try
-            {
-                interpreter.Input = input ?? Console.In;
-                interpreter.BaseDirectory = BaseDirectory;
-                work(CancellationToken.None);
-            }
-            catch (RuntimeError error)
-            {
-                throw Failure(DiagnosticsOf(error).ToArray());
-            }
-            finally
-            {
-                Output.Flush();
-            }
-        });
+            interpreter.Input = input ?? Console.In;
+            interpreter.BaseDirectory = BaseDirectory;
+            work(cancellationToken);
+        }
+        catch (RuntimeError error)
+        {
+            throw Failure(DiagnosticsOf(error).ToArray());
+        }
+        finally
+        {
+            Output.Flush();
+        }
     }
 
     private ScriptException Failure(params Diagnostic[] found)
