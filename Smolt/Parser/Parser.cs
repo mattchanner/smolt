@@ -31,7 +31,11 @@ namespace Smolt.Parser;
 /// Compound assignment, "??", interpolated strings and pipes need nothing new after the
 /// parser except <see cref="CompoundAssignExpr"/> (so a target's parts are evaluated once):
 /// "??" is a <see cref="LogicalExpr"/> and an interpolated string is a chain of '+'.
-/// Error recovery is tuned for code being typed in the editor: a missing ';', ')' or ']'
+/// A statement ends at a ';' or at the end of its line, so ';' is only needed between two
+/// statements on one line. A line break inside brackets doesn't end anything, and outside
+/// them only '(', '[', '-', '++' and '--' (which could also start a statement) end the
+/// expression when they start a line: anything else there, such as '.', '+' or '|&gt;', carries it on.
+/// Error recovery is tuned for code being typed in the editor: a missing ')' or ']'
 /// at the end of a line is reported and then assumed, a missing operand becomes an
 /// <see cref="ErrorExpr"/>, half-written declarations are kept, and a '{' with no matching
 /// '}' is closed at the first line indented no further than the line it opened on.
@@ -48,6 +52,10 @@ public class Parser
     private readonly Dictionary<int, int> lineIndent = new();
 
     private int current;
+
+    // How many brackets deep the parser is in the current statement: a line break inside
+    // them never ends an expression. A block, such as a lambda's body, starts again at 0.
+    private int nesting;
 
     // The token of the last error reported, so that one mistake isn't reported twice.
     private Token? lastErrorToken;
@@ -285,7 +293,7 @@ public class Parser
                 if (Match(TokenType.EQUAL))
                 {
                     int from = current;
-                    Expr value = Expression();
+                    Expr value = Nested(Expression);
                     defaults.Add(new ParameterDefault(value, TextOf(from, current)));
                 }
                 else
@@ -447,7 +455,7 @@ public class Parser
     {
         Token keyword = Previous();
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'match'.");
-        Expr subject = Expression();
+        Expr subject = Nested(Expression);
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the value to match.", beforeBody: true);
         Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before the match arms.");
 
@@ -531,7 +539,9 @@ public class Parser
         Token keyword = Previous();
         Expr? value = null;
 
-        if (!Check(TokenType.SEMICOLON) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd())
+        // A value must start on the same line: "return" on its own line returns nil.
+        if (!Check(TokenType.SEMICOLON) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd()
+            && Peek().Line == keyword.Line)
         {
             value = Expression();
         }
@@ -563,13 +573,13 @@ public class Parser
 
         Expr? condition = null;
         if (!Check(TokenType.SEMICOLON))
-            condition = Expression();
+            condition = Nested(Expression);
 
         Consume(TokenType.SEMICOLON, "Expect ';' after loop condition.");
 
         Expr? increment = null;
         if (!Check(TokenType.RIGHT_PAREN))
-            increment = Expression();
+            increment = Nested(Expression);
 
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after for clauses.");
 
@@ -589,7 +599,7 @@ public class Parser
         Advance(); // let
         Pattern target = Pattern();
         Consume(TokenType.IN, "Expect 'in' after the loop variable.");
-        Expr collection = Expression();
+        Expr collection = Nested(Expression);
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the collection to loop over.", beforeBody: true);
         Stmt body = Statement();
 
@@ -599,7 +609,7 @@ public class Parser
     private Stmt IfStatement()
     {
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'if'.");
-        Expr condition = Expression();
+        Expr condition = Nested(Expression);
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after if condition.");
 
         Stmt thenBranch = Statement();
@@ -615,7 +625,7 @@ public class Parser
     private Stmt WhileStatement()
     {
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'while'.");
-        Expr condition = Expression();
+        Expr condition = Nested(Expression);
 
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after while condition.");
         Stmt body = Statement();
@@ -628,19 +638,45 @@ public class Parser
     {
         List<Stmt> statements = [];
 
-        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+        // A block inside brackets, such as a lambda passed to a call, has statements of its own.
+        int outer = nesting;
+        nesting = 0;
+        try
         {
-            int start = current;
-            Stmt? stmt = Declaration();
-            if (current == start)
-                Advance();
-            else if (stmt != null)
-                statements.Add(stmt);
+            while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+            {
+                int start = current;
+                Stmt? stmt = Declaration();
+                if (current == start)
+                    Advance();
+                else if (stmt != null)
+                    statements.Add(stmt);
+            }
+        }
+        finally
+        {
+            nesting = outer;
         }
 
         CloseBrace(open, "block");
         return statements;
     }
+
+    private T Nested<T>(Func<T> parse)
+    {
+        nesting++;
+        try
+        {
+            return parse();
+        }
+        finally
+        {
+            nesting--;
+        }
+    }
+
+    /// <summary>True when the next token starts a new line outside any brackets, so it could start a new statement.</summary>
+    private bool OnNewLine() => nesting == 0 && current > 0 && Peek().Line > Previous().Line;
 
     /// <summary>Consumes the '}' closing a block, or reports the '{' that was never closed.</summary>
     private void CloseBrace(Token open, string what)
@@ -811,7 +847,8 @@ public class Parser
     {
         Expr expr = operand();
 
-        while (Match(operators))
+        // "-" starting a line is a new statement's negation, not a subtraction.
+        while (!(Check(TokenType.MINUS) && OnNewLine()) && Match(operators))
         {
             Token op = Previous();
             Expr right = operand();
@@ -858,7 +895,7 @@ public class Parser
     {
         Expr expr = Call();
 
-        if (Match(TokenType.PLUS_PLUS, TokenType.MINUS_MINUS))
+        if (!OnNewLine() && Match(TokenType.PLUS_PLUS, TokenType.MINUS_MINUS))
         {
             Token op = Previous();
             CheckIncrementTarget(op, expr);
@@ -880,6 +917,13 @@ public class Parser
 
         while (true)
         {
+            // "(" or "[" starting a line starts a new statement rather than calling or indexing.
+            if (Check(TokenType.LEFT_PAREN) || Check(TokenType.LEFT_SQUARE))
+            {
+                if (OnNewLine())
+                    break;
+            }
+
             if (Match(TokenType.LEFT_PAREN))
             {
                 expr = FinishCall(expr);
@@ -898,7 +942,7 @@ public class Parser
             else if (Match(TokenType.LEFT_SQUARE))
             {
                 Token bracket = Previous();
-                Expr index = Expression();
+                Expr index = Nested(Expression);
                 ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after index.");
                 expr = new IndexExpr(expr, bracket, index);
             }
@@ -919,7 +963,7 @@ public class Parser
                 if (arguments.Count >= MaxParameters)
                     Error(Peek(), $"Can't have more than {MaxParameters} arguments.");
 
-                arguments.Add(Expression());
+                arguments.Add(Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -956,7 +1000,7 @@ public class Parser
 
         if (Match(TokenType.LEFT_PAREN))
         {
-            Expr expr = Expression();
+            Expr expr = Nested(Expression);
             ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after expression.");
             return new GroupingExpr(expr);
         }
@@ -989,7 +1033,7 @@ public class Parser
         {
             // The next piece of this string starts with the '}' that closes the "${".
             bool empty = Peek().Type is TokenType.INTERPOLATION or TokenType.STRING && Peek().Lexeme.StartsWith('}');
-            Expr value = empty ? EmptyInterpolation() : Expression();
+            Expr value = empty ? EmptyInterpolation() : Nested(Expression);
             result = new BinaryExpr(result, Plus(piece), value);
 
             if (Match(TokenType.INTERPOLATION))
@@ -1042,7 +1086,7 @@ public class Parser
         {
             do
             {
-                items.Add(Expression());
+                items.Add(Nested(Expression));
             } while (Match(TokenType.COMMA));
         }
 
@@ -1144,6 +1188,10 @@ public class Parser
             if (current > 0 && Previous().Type == TokenType.SEMICOLON)
                 return;
 
+            // A line break ends a statement too ('nesting' is back to the statement's own by now).
+            if (OnNewLine())
+                return;
+
             switch (Peek().Type)
             {
                 case TokenType.CLASS:
@@ -1190,9 +1238,8 @@ public class Parser
     }
 
     /// <summary>
-    /// Consumes a ';'. When it's missing at the end of a line (or before a '}' or the end of
-    /// the file), reports it after the line's last token and carries on as if it were there,
-    /// so the statement is kept. Otherwise the code is too confused to keep, so this throws.
+    /// Ends a statement: at a ';', or with nothing at the end of a line, before a '}' or at
+    /// the end of the file. Anything else on the same line is a mistake, so this throws.
     /// </summary>
     private void ConsumeSemicolon(string message)
     {
@@ -1200,19 +1247,8 @@ public class Parser
             return;
 
         Token next = Peek();
-        if (next.Type == TokenType.EOF)
-        {
-            Error(next, message);
+        if (next.Type is TokenType.EOF or TokenType.RIGHT_BRACE || current > 0 && next.Line > Previous().Line)
             return;
-        }
-
-        if (next.Type == TokenType.RIGHT_BRACE || next.Line > Previous().Line)
-        {
-            // Already reported here, e.g. "let a =" followed by a new statement.
-            if (!ReferenceEquals(lastErrorToken, next))
-                ErrorAfter(Previous(), message);
-            return;
-        }
 
         throw Error(next, message);
     }
@@ -1247,11 +1283,6 @@ public class Parser
             DiagnosticKind.Syntax, token.Line, token.Column, token.Lexeme.Length, message, where));
         return new ParseError(token, message);
     }
-
-    /// <summary>Reports something missing after a token, such as the ';' at the end of its line.</summary>
-    private void ErrorAfter(Token token, string message) =>
-        Report(token, new Diagnostic(
-            DiagnosticKind.Syntax, token.Line, token.Column, token.Lexeme.Length, message, $" after '{token.Lexeme}'"));
 
     private void Report(Token token, Diagnostic diagnostic)
     {
