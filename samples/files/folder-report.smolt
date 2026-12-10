@@ -43,11 +43,6 @@ fun ago(seconds) {
   return "${amount} ${unit}${amount == 1 ? "" : "s"} ago"
 }
 
-// Up to the first n items of a list.
-fun first(list, n) {
-  return list.slice(0, Math.min(n, list.count()))
-}
-
 // The path below the folder, which is shorter to read.
 fun relative(path) {
   return path.startsWith(folder) ? path.substring(folder.length() + 1) : path
@@ -82,7 +77,7 @@ if (!Dir.exists(folder)) {
 
   print ""
   print "By kind"
-  for (let [kind, [count, bytes]] in first(kinds, 10)) {
+  for (let [kind, [count, bytes]] in kinds.slice(0, 10)) {
     let bar = largestKind == 0 ? "" : "#".repeat(Math.round(bytes / largestKind * 24))
     print "  ${padRight(kind, 14)} ${padLeft(count, 5)} ${count == 1 ? "file " : "files"} ${padLeft(size(bytes), 11)}  ${bar}"
   }
@@ -91,14 +86,14 @@ if (!Dir.exists(folder)) {
   // ---- Largest ----
   print ""
   print "Largest files"
-  for (let e in first(entries.slice(0).sort((a, b) => b.bytes - a.bytes), 8))
+  for (let e in entries.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 8))
     print "  ${padLeft(size(e.bytes), 11)}  ${relative(e.path)}"
 
   // ---- Changed lately ----
   let now = clock()
   print ""
   print "Changed lately"
-  for (let e in first(entries.slice(0).sort((a, b) => b.modified - a.modified), 5))
+  for (let e in entries.slice().sort((a, b) => b.modified - a.modified).slice(0, 5))
     print "  ${padRight(ago(now - e.modified), 16)} ${relative(e.path)}"
 
   // ---- Copies ----

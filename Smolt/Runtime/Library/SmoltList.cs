@@ -39,13 +39,15 @@ public class SmoltList
 
     public void Add(SmoltObject item) => Items.Add(item);
 
+    /// <summary>A whole index into the items; a negative one counts from the end, so -1 is the last.</summary>
     internal int CheckedIndex(SmoltObject index)
     {
         double value = index.GetNumber();
-        if (value < 0 || value >= Items.Count || value != Math.Floor(value))
+        double from = value < 0 ? value + Items.Count : value;
+        if (from < 0 || from >= Items.Count || value != Math.Floor(value))
             throw new RuntimeError($"List index {index} is out of range (count {Items.Count}).");
 
-        return (int)value;
+        return (int)from;
     }
 
     public bool ContentEquals(SmoltList other) =>
