@@ -578,6 +578,18 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
 - **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `)` or `]` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
 
+## Formatting
+
+Smolt has one layout, which the formatter applies:
+
+- Four spaces for each level: inside `{ }`, `( )` and `[ ]` left open at the end of a line (brackets opened together, as in `run({`, count once), for a statement on the line after `if (...)`, `while (...)`, `for (...)` or `else` without braces, and for a line that carries on an expression, after an operator or starting with `.`, `?.` or `|>`.
+- One space around binary operators, `=`, `=>` and the ternary's `?` and `:`, after commas, after a map key's or type hint's `:`, and after keywords (`if (x)`); none inside `( )` and `[ ]`, before `(` in a call, or after `-`, `!` or `...` in front of a value. `{ a: 1 }` has spaces inside, `{}` none.
+- No spaces at the ends of lines, at most one blank line in a row and none just inside a bracket, and one line break at the end of the file.
+
+It keeps your line breaks, your comments and the spaces before a comment at the end of a line, strings exactly as written, and columns lined up after commas, as in a table of rows. A script with syntax errors is left as it is. It works from the tokens and checks that the result has the same ones, so formatting can't change what a script does.
+
+`Smolt.Tooling.Formatter.Format(source)` formats a script from .NET.
+
 ## The editor
 
 `SmoltEditor` is an Avalonia desktop app:
