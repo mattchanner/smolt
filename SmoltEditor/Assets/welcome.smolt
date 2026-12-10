@@ -8,6 +8,8 @@
 // Mistakes are underlined as you type and listed under Problems.
 // The Outline (left) lists classes, functions and variables. After a run,
 // Variables (right) shows what each global holds, even if the script failed.
+// Press F9 on a line (or click left of its number) to set a breakpoint: the
+// run pauses there, and F10, F11 and Shift+F11 step through the code.
 
 // ---------------------------------------------------------------
 // Values

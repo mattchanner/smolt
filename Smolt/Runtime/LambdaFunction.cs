@@ -10,12 +10,12 @@ internal class LambdaFunction(LambdaExpression expression, Environment? closure,
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        Environment env = new(closure, expression.SlotCount);
+        Environment env = new(closure, expression.SlotCount, expression.SlotNames);
         Array.Copy(arguments, env.Values, arguments.Length);
         if (arguments.Length < expression.Parameters.Count)
             interpreter.ApplyDefaults(expression.Defaults, arguments.Length, env);
 
-        return interpreter.ExecuteFunctionBody(expression.Body, env, globals);
+        return interpreter.ExecuteFunctionBody(expression.Body, env, globals, "<lambda>", expression.Keyword.Line);
     }
 
     public override string ToString() => "<lambda>";

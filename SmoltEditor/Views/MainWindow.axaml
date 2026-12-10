@@ -13,7 +13,7 @@
         WindowStartupLocation="CenterScreen">
 
   <Window.KeyBindings>
-    <KeyBinding Gesture="F5" Command="{Binding RunCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding RunOrContinueCommand}" />
     <KeyBinding Gesture="Shift+F5" Command="{Binding StopCommand}" />
     <KeyBinding Gesture="Ctrl+N" Command="{Binding NewDocumentCommand}" />
     <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenCommand}" />
@@ -69,6 +69,14 @@
         <MenuItem Header="_Run">
           <MenuItem Header="_Run script" InputGesture="F5" Command="{Binding RunCommand}" />
           <MenuItem Header="_Stop" InputGesture="Shift+F5" Command="{Binding StopCommand}" />
+          <Separator />
+          <MenuItem Header="_Continue" InputGesture="F5" Command="{Binding ContinueCommand}" />
+          <MenuItem Header="_Pause" Command="{Binding PauseCommand}" />
+          <MenuItem Header="Step _over" InputGesture="F10" Command="{Binding StepOverCommand}" />
+          <MenuItem Header="Step _into" InputGesture="F11" Command="{Binding StepIntoCommand}" />
+          <MenuItem Header="Step o_ut" InputGesture="Shift+F11" Command="{Binding StepOutCommand}" />
+          <Separator />
+          <MenuItem Header="Toggle _breakpoint" InputGesture="F9" Command="{Binding ToggleBreakpointCommand}" />
           <Separator />
           <MenuItem Header="_Clear output" Command="{Binding ClearOutputCommand}" />
         </MenuItem>
@@ -161,6 +169,26 @@
           <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18" /></Viewbox>
         </ToggleButton>
         <Rectangle Classes="toolSeparator" Margin="8,0" />
+        <!-- Debugging, while a script runs: pause or continue, then the steps, enabled while paused. -->
+        <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsRunning}" Margin="0,0,6,0">
+          <Button Classes="tool" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}"
+                  ToolTip.Tip="Pause the script at the line it is on">
+            <Viewbox Classes="icon"><Path Classes="glyph" Data="M9 5v14 M15 5v14" /></Viewbox>
+          </Button>
+          <Button Classes="tool" Command="{Binding ContinueCommand}" IsVisible="{Binding IsPaused}"
+                  ToolTip.Tip="Continue to the next breakpoint (F5)">
+            <Viewbox Classes="icon"><Path Classes="glyph" Data="M7 4l12 8l-12 8z" /></Viewbox>
+          </Button>
+          <Button Classes="tool" Command="{Binding StepOverCommand}" ToolTip.Tip="Step over: run this line, then pause (F10)">
+            <Viewbox Classes="icon"><Path Classes="glyph" Data="M4 13a8 8 0 0 1 15-4 M20 4v5h-5 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
+          </Button>
+          <Button Classes="tool" Command="{Binding StepIntoCommand}" ToolTip.Tip="Step into the function this line calls (F11)">
+            <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 3v10 M8 9l4 4l4-4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
+          </Button>
+          <Button Classes="tool" Command="{Binding StepOutCommand}" ToolTip.Tip="Step out: finish this function, then pause (Shift+F11)">
+            <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 13V3 M8 7l4-4l4 4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
+          </Button>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Button Classes="stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
                   ToolTip.Tip="Stop the running script (Shift+F5)">
@@ -372,6 +400,26 @@
               </ListBox>
               <TextBlock Text="Put the caret on a name and press Shift+F12 to list where it's used."
                          IsVisible="{Binding !References.Count}"
+                         Foreground="{StaticResource FaintBrush}" Margin="14,8" />
+            </Panel>
+          </TabItem>
+          <TabItem Header="Call stack">
+            <Panel>
+              <ListBox x:Name="CallStackList" Classes="problems" ItemsSource="{Binding CallStack}"
+                       SelectedItem="{Binding SelectedFrame}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CallStackItem">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontFamily="{StaticResource CodeFont}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Text="{Binding Location}" Foreground="{StaticResource MutedBrush}"
+                                 Margin="16,0,0,0" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="Click left of a line number or press F9 to set a breakpoint. When the script stops there, the calls it is in are listed here."
+                         IsVisible="{Binding !CallStack.Count}" TextWrapping="Wrap"
                          Foreground="{StaticResource FaintBrush}" Margin="14,8" />
             </Panel>
           </TabItem>

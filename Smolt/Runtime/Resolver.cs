@@ -29,6 +29,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     // In a static method 'self' is the class, so 'self.x = ...' doesn't declare a field.
     private bool inStaticMethod;
+
+    // The slot names of the scope EndScope last closed, for the node that scope belongs to.
+    private string[] endedScopeNames = [];
     private int loopDepth;
 
     // Tooling only: the function whose returns are being collected, and the class being resolved.
@@ -120,6 +123,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitLambda(LambdaExpression lambda)
     {
         lambda.SlotCount = ResolveFunctionBody(lambda.Parameters, lambda.Defaults, lambda.Body, FunctionType.Function, lambda.Span, null);
+        lambda.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -233,6 +237,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         function.SlotCount = ResolveFunctionBody(
             function.Parameters, function.Defaults, function.Body, FunctionType.Function, function.Span, symbol);
+        function.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -279,6 +284,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         ResolveLoopBody(forStatement.Body);
 
         forStatement.SlotCount = EndScope();
+        forStatement.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -292,6 +298,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         DefinePattern(forIn.Target);
         ResolveLoopBody(forIn.Body);
         forIn.SlotCount = EndScope();
+        forIn.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -355,6 +362,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 Resolve(arm.Guard);
             Resolve(arm.Body);
             arm.SlotCount = EndScope();
+            arm.SlotNames = endedScopeNames;
         }
 
         return null;
@@ -409,6 +417,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         BeginScope(ScopeKind.Block, block.Span);
         Resolve(block.Statements);
         block.SlotCount = EndScope();
+        block.SlotNames = endedScopeNames;
         return null;
     }
 
@@ -484,6 +493,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             bool enclosingStatic = inStaticMethod;
             inStaticMethod = method.IsStatic;
             method.SlotCount = ResolveFunctionBody(method.Parameters, method.Defaults, method.Body, type, method.Span, methodSymbol);
+            method.SlotNames = endedScopeNames;
             inStaticMethod = enclosingStatic;
         }
 
@@ -658,6 +668,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     {
         Scope scope = scopes[^1];
         scopes.RemoveAt(scopes.Count - 1);
+
+        endedScopeNames = new string[scope.SlotCount];
+        foreach ((string name, (int slot, _)) in scope.Names)
+            endedScopeNames[slot] = name;
+
         return scope.SlotCount;
     }
 
