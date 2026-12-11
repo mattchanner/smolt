@@ -210,7 +210,7 @@ public class FormatterTests
 
         return new(Directory.GetFiles(Path.Combine(root, "samples"), "*.smolt", SearchOption.AllDirectories)
             .Concat(Directory.GetFiles(Path.Combine(root, "benchmarks"), "*.smolt"))
-            .Append(Path.Combine(root, "SmoltEditor", "Assets", "welcome.smolt"))
+            .Append(Path.Combine(root, "dotnet", "src", "SmoltEditor", "Assets", "welcome.smolt"))
             .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("bin"))
             .Select(path => Path.GetRelativePath(root, path))
             .Order());

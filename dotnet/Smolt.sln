@@ -3,29 +3,29 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34601.278
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Smolt", "Smolt\Smolt.csproj", "{5469599A-4C85-44C0-BC38-B9D026DDED31}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Smolt", "src\Smolt\Smolt.csproj", "{5469599A-4C85-44C0-BC38-B9D026DDED31}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmoltEditor", "SmoltEditor\SmoltEditor.csproj", "{1174F909-017D-4FBD-BA2C-E2483B4D6CD5}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmoltEditor", "src\SmoltEditor\SmoltEditor.csproj", "{1174F909-017D-4FBD-BA2C-E2483B4D6CD5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Tests", "Smolt.Tests\Smolt.Tests.csproj", "{3116B714-2EA9-46AA-B55A-AAE13F3609F2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Tests", "tests\Smolt.Tests\Smolt.Tests.csproj", "{3116B714-2EA9-46AA-B55A-AAE13F3609F2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmoltEditor.Tests", "SmoltEditor.Tests\SmoltEditor.Tests.csproj", "{E15160B7-45F5-4F08-BB3E-DB7FC0CD868C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmoltEditor.Tests", "tests\SmoltEditor.Tests\SmoltEditor.Tests.csproj", "{E15160B7-45F5-4F08-BB3E-DB7FC0CD868C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Modules", "Smolt.Modules\Smolt.Modules.csproj", "{679DC123-45F0-4EFE-9C9B-1CE4AACFCA54}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Modules", "src\Smolt.Modules\Smolt.Modules.csproj", "{679DC123-45F0-4EFE-9C9B-1CE4AACFCA54}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Tests.Modules", "Smolt.Tests.Modules\Smolt.Tests.Modules.csproj", "{1F4DE986-6CBB-4780-A28F-A6D6F4BCE6A3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Tests.Modules", "tests\Smolt.Tests.Modules\Smolt.Tests.Modules.csproj", "{1F4DE986-6CBB-4780-A28F-A6D6F4BCE6A3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Cli", "Smolt.Cli\Smolt.Cli.csproj", "{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.Cli", "src\Smolt.Cli\Smolt.Cli.csproj", "{02B6266B-B9D5-4FED-A675-FFD88CF3EF83}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{5D20AA90-6969-D8BD-9DCD-8634F4692FDA}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "host", "host", "{9FF18EFB-9143-5D85-F76B-8623E0F10C92}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PricingHost", "samples\host\PricingHost.csproj", "{302C7FC0-3529-4213-9E98-9D0F43B18C67}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PricingHost", "..\samples\host\PricingHost.csproj", "{302C7FC0-3529-4213-9E98-9D0F43B18C67}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.LanguageServer", "Smolt.LanguageServer\Smolt.LanguageServer.csproj", "{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.LanguageServer", "src\Smolt.LanguageServer\Smolt.LanguageServer.csproj", "{DB3F1ECB-2C77-413D-B3EB-5ED89A94FF06}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.DebugAdapter", "Smolt.DebugAdapter\Smolt.DebugAdapter.csproj", "{37C5DD1A-0411-41AD-8ED5-BDDDC40B067E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smolt.DebugAdapter", "src\Smolt.DebugAdapter\Smolt.DebugAdapter.csproj", "{37C5DD1A-0411-41AD-8ED5-BDDDC40B067E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

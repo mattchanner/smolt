@@ -40,15 +40,15 @@ print "items: " + orders.map((o) => o.item).join(", ")
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run --project SmoltEditor                    # the editor, which opens a tour of the language
-dotnet run --project Smolt.Cli -- script.smolt      # run a script
-dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
-dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
-dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
-dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
-dotnet run --project Smolt.Cli -- dap               # the debug adapter, for other editors
-dotnet run --project Smolt.Cli                      # a REPL
-dotnet test Smolt.sln                               # the tests
+dotnet run --project dotnet/src/SmoltEditor                     # the editor, which opens a tour of the language
+dotnet run --project dotnet/src/Smolt.Cli -- script.smolt       # run a script
+dotnet run --project dotnet/src/Smolt.Cli -- script.smolt a b   # run it with arguments, which it reads as Env.args
+dotnet run --project dotnet/src/Smolt.Cli -- test script.smolt  # run the script's tests
+dotnet run --project dotnet/src/Smolt.Cli -- fmt samples        # format scripts, or every script in a folder
+dotnet run --project dotnet/src/Smolt.Cli -- lsp                # the language server, for other editors
+dotnet run --project dotnet/src/Smolt.Cli -- dap                # the debug adapter, for other editors
+dotnet run --project dotnet/src/Smolt.Cli                       # a REPL
+dotnet test dotnet/Smolt.sln                                    # the tests
 ```
 
 Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
@@ -352,7 +352,7 @@ print c.radius                    // 2: an object's properties and methods are i
 
 Parameters and results are plain .NET values: the number types, `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
 
-Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
+Smolt's own `Math`, `Random` and `File` are written this way (`dotnet/src/Smolt/StandardLibrary/`).
 
 ### Embedding in an application
 
@@ -638,14 +638,14 @@ The script reads an empty input, because standard input carries the protocol.
 
 | Folder | |
 |---|---|
-| `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
-| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server and the debug adapter. |
-| `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
-| `Smolt.DebugAdapter/` | The debug adapter that `smolt dap` runs. |
-| `Smolt.Modules/` | The contract for modules written in .NET. |
-| `SmoltEditor/` | The Avalonia editor. |
-| `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
-| `SmoltEditor.Tests/` | Headless UI tests of the editor. |
+| `dotnet/src/Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `dotnet/src/Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server and the debug adapter. |
+| `dotnet/src/Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
+| `dotnet/src/Smolt.DebugAdapter/` | The debug adapter that `smolt dap` runs. |
+| `dotnet/src/Smolt.Modules/` | The contract for modules written in .NET. |
+| `dotnet/src/SmoltEditor/` | The Avalonia editor. |
+| `dotnet/tests/Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `dotnet/tests/Smolt.Tests.Modules/` is a module assembly they import. |
+| `dotnet/tests/SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `editors/vscode/` | The VS Code extension: a grammar for colouring and a client for the language server. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |

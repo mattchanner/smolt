@@ -20,7 +20,7 @@ And debugging, from the Smolt debug adapter:
 ## Setting up
 
 The extension runs `smolt lsp`. Build the command line from the repository root with
-`dotnet build Smolt.Cli`, then set **Smolt: Server Path** (`smolt.server.path`) to the
+`dotnet build dotnet/src/Smolt.Cli`, then set **Smolt: Server Path** (`smolt.server.path`) to the
 `Smolt.Cli` executable it builds, or put that folder on your `PATH` as `smolt`. **Smolt:
 Restart language server** in the Command Palette starts it again after a rebuild.
 
