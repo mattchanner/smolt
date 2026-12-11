@@ -1,0 +1,42 @@
+// The shop's discount rules. The pricing host runs this file once, then calls
+// discount(order) for each order and takes off the percentage it returns, up
+// to 50. because("...") records why, for the order's receipt.
+//
+// order.total, order.code, order.lines (each with product, category, price
+// and quantity) and order.customer (name, yearsWithUs, member) come from the
+// host, as does Shop.codeIsLive(code).
+
+let loyaltyYears = 5
+let bulkItems = 20
+
+fun discount(order) {
+    let percent = 0
+
+    if (order.customer.member) {
+        percent += 5
+        because("member")
+    }
+
+    if (order.customer.yearsWithUs >= loyaltyYears) {
+        percent += 5
+        because("${order.customer.yearsWithUs} years with us")
+    }
+
+    let items = 0
+    for (let line in order.lines) items += line.quantity
+    if (items >= bulkItems) {
+        percent += 10
+        because("${items} items")
+    }
+
+    if (order.code != "") {
+        if (Shop.codeIsLive(order.code)) {
+            percent += 10
+            because("code ${order.code}")
+        } else {
+            because("code ${order.code} has ended")
+        }
+    }
+
+    return percent
+}

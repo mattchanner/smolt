@@ -67,16 +67,22 @@ public sealed partial class LanguageService
     private readonly string? filePath;
     private readonly ImportedFiles imports;
 
+    // The built-ins the script can use: the standard ones, or those of the host running it.
+    private readonly IReadOnlyList<Builtin> natives;
+
     // What this file's tokens carry as their File: null for the script being edited.
     private readonly string? ownFile;
 
     /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
     /// <param name="imports">Shared analyses of imported files; a new set, read from disk, when null.</param>
-    public LanguageService(string source, AnalysisResult analysis, string? filePath = null, ImportedFiles? imports = null)
+    /// <param name="natives">The built-ins the script can use; those of <paramref name="imports"/> when null.</param>
+    public LanguageService(string source, AnalysisResult analysis, string? filePath = null, ImportedFiles? imports = null,
+        IReadOnlyList<Builtin>? natives = null)
     {
         Analysis = analysis;
         this.filePath = filePath;
-        this.imports = imports ?? new ImportedFiles();
+        this.imports = imports ?? new ImportedFiles(natives: natives);
+        this.natives = natives ?? this.imports.Natives;
         ownFile = analysis.Tokens.FirstOrDefault()?.File;
         lines = source.Replace("\r\n", "\n").Split('\n');
         tokens = analysis.Tokens;
@@ -93,6 +99,11 @@ public sealed partial class LanguageService
         new(source, SmoltLang.Analyze(source), filePath, imports);
 
     public AnalysisResult Analysis { get; }
+
+    /// <summary>The built-ins the script can use: the standard ones, or those of the host running it.</summary>
+    public IReadOnlyList<Builtin> Natives => natives;
+
+    private Builtin? FindBuiltin(string name) => natives.FirstOrDefault(b => b.Name == name);
 
     // ---- Tokens ----
 
@@ -321,7 +332,7 @@ public sealed partial class LanguageService
                 items.Add(new CompletionItem(symbol.Name, KindOf(symbol), symbol.Signature, DocFor(symbol.Declaration)));
         }
 
-        foreach (Builtin builtin in Builtins.All)
+        foreach (Builtin builtin in natives)
         {
             if (seen.Add(builtin.Name))
                 items.Add(new CompletionItem(builtin.Name, CompletionKind.Builtin, builtin.Signature, builtin.Documentation));
@@ -473,7 +484,7 @@ public sealed partial class LanguageService
         if (symbols.IsMapKey(token))
             return new HoverInfo($"\"{token.Lexeme}\"", $"A map key: the string \"{token.Lexeme}\".");
 
-        Builtin? builtin = Builtins.Find(token.Lexeme);
+        Builtin? builtin = FindBuiltin(token.Lexeme);
         if (builtin != null)
             return new HoverInfo(builtin.Function is { } function ? string.Join("\n", function.Signatures) : builtin.Signature, builtin.Documentation);
 

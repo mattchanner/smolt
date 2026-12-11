@@ -1,0 +1,133 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Smolt",
+  "scopeName": "source.smolt",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#declaration" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#call" },
+    { "include": "#type" },
+    { "include": "#operator" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "//.*$",
+      "name": "comment.line.double-slash.smolt"
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.smolt" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.smolt" } },
+      "name": "string.quoted.double.smolt",
+      "patterns": [
+        {
+          "match": "\\\\[nrt\"\\\\$]",
+          "name": "constant.character.escape.smolt"
+        },
+        {
+          "begin": "\\$\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.smolt" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.smolt" } },
+          "name": "meta.interpolation.smolt",
+          "contentName": "source.smolt",
+          "patterns": [
+            { "include": "#interpolation-braces" },
+            { "include": "$self" }
+          ]
+        }
+      ]
+    },
+    "interpolation-braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        { "include": "#interpolation-braces" },
+        { "include": "$self" }
+      ]
+    },
+    "number": {
+      "match": "\\b\\d+(\\.\\d+)?\\b",
+      "name": "constant.numeric.smolt"
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "match": "\\b(fun)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.smolt" },
+            "2": { "name": "entity.name.function.smolt" }
+          }
+        },
+        {
+          "match": "\\b(class)\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s*(<)\\s*([A-Za-z_][A-Za-z0-9_.]*))?",
+          "captures": {
+            "1": { "name": "storage.type.class.smolt" },
+            "2": { "name": "entity.name.type.class.smolt" },
+            "3": { "name": "punctuation.separator.inheritance.smolt" },
+            "4": { "name": "entity.other.inherited-class.smolt" }
+          }
+        },
+        {
+          "match": "\\b(let)\\b",
+          "name": "storage.type.smolt"
+        },
+        {
+          "match": "\\b(fun|lambda|static)\\b",
+          "name": "storage.modifier.smolt"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "match": "\\b(if|else|for|while|match|break|continue|return|throw|try|catch|finally|import)\\b",
+          "name": "keyword.control.smolt"
+        },
+        {
+          "match": "\\b(and|or|in|print)\\b",
+          "name": "keyword.operator.word.smolt"
+        },
+        {
+          "match": "\\b(self|base)\\b",
+          "name": "variable.language.smolt"
+        }
+      ]
+    },
+    "constant": {
+      "match": "\\b(true|false|nil)\\b",
+      "name": "constant.language.smolt"
+    },
+    "call": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.call.smolt" }
+      }
+    },
+    "type": {
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
+      "name": "entity.name.type.smolt"
+    },
+    "operator": {
+      "patterns": [
+        { "match": "\\|>|=>|\\?\\.|\\?\\?|\\.\\.\\.", "name": "keyword.operator.smolt" },
+        { "match": "==|!=|<=|>=|<|>", "name": "keyword.operator.comparison.smolt" },
+        { "match": "\\+\\+|--|\\+=|-=|\\*=|/=|%=|=", "name": "keyword.operator.assignment.smolt" },
+        { "match": "[-+*/%^!?:]", "name": "keyword.operator.smolt" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "match": ",", "name": "punctuation.separator.comma.smolt" },
+        { "match": ";", "name": "punctuation.terminator.statement.smolt" },
+        { "match": "\\.", "name": "punctuation.accessor.smolt" }
+      ]
+    }
+  }
+}

@@ -19,4 +19,10 @@ public interface IScriptContext
 
     /// <summary>Set when the script is stopped; long-running functions should give up when it is.</summary>
     CancellationToken Cancellation { get; }
+
+    /// <summary>
+    /// Calls a function the script passed in (which a module receives as an object), with .NET
+    /// values converted as a module function's results are, and returns what it gives back.
+    /// </summary>
+    object? Invoke(object function, params object?[] arguments);
 }

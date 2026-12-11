@@ -40,12 +40,14 @@ print "items: " + orders.map((o) => o.item).join(", ")
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-dotnet run --project SmoltEditor                   # the editor, which opens a tour of the language
-dotnet run --project Smolt -- script.smolt         # run a script
-dotnet run --project Smolt -- script.smolt a b     # run it with arguments, which it reads as Env.args
-dotnet run --project Smolt -- test script.smolt    # run the script's tests
-dotnet run --project Smolt                         # a REPL
-dotnet test Smolt.sln                              # the tests
+dotnet run --project SmoltEditor                    # the editor, which opens a tour of the language
+dotnet run --project Smolt.Cli -- script.smolt      # run a script
+dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
+dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
+dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
+dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
+dotnet run --project Smolt.Cli                      # a REPL
+dotnet test Smolt.sln                               # the tests
 ```
 
 Scripts use the `.smolt` extension. `.lox` files from before the rename still open and run.
@@ -351,6 +353,69 @@ Parameters and results are plain .NET values: the number types, `string`, `bool`
 
 Smolt's own `Math`, `Random` and `File` are written this way (`Smolt/StandardLibrary/`).
 
+### Embedding in an application
+
+The `Smolt` project is a library, so a .NET application can run scripts as an extension language. `SmoltLang` is the one type to use: make one per script, give it what the script may use, and run it. [docs/embedding.md](docs/embedding.md) walks through all of it, and `samples/host/` is a console app that prices orders with discount rules written as a script (`dotnet run --project samples/host`).
+
+```csharp
+StringWriter output = new();
+SmoltLang smolt = new(output, Console.Error);
+
+smolt.SetGlobal("order", order);                                   // any object: order.total, order.discounted(10)
+smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the application's log.");
+smolt.AddModule(typeof(TaxModule));                                // a [SmoltModule] class, as Tax.add(100)
+smolt.AddModule(new CounterModule(start: 10));                     // an object as a module, with its own state
+
+smolt.Run(File.ReadAllText("rules.smolt"));
+if (smolt.HasError || smolt.HasRuntimeError)
+    foreach (Diagnostic problem in smolt.Diagnostics) Console.WriteLine(problem);
+```
+
+`SetGlobal` takes any .NET value. Numbers, strings and booleans become Smolt's own, lists and dictionaries are copied into a list or map, a delegate becomes a function whose parameters convert as a module function's do, and any other object is used through its public properties and methods in camelCase. `AddModule` takes a `[SmoltModule]` class, whose static members are the module's, or an object, whose instance members are, named by its `[SmoltModule]` attribute or the name given. What the host adds is a built-in of that `SmoltLang`: files the script imports see it too, `Reset` keeps it, and `help()` lists it.
+
+After a run, the host can read the script's globals and call what it defined:
+
+```csharp
+smolt.Run("""
+    let threshold = 100
+    fun discount(order) { return order.total > threshold ? order.total * 0.1 : 0 }
+    """);
+
+int threshold = smolt.GetGlobal<int>("threshold");
+double off = smolt.Call<double>("discount", order);
+bool large = smolt.Evaluate<bool>("order.total > threshold");
+```
+
+`GetGlobal`, `Call` and `Evaluate` return `object?` (a number is a `double`, a list an `IList<object?>` and a map an `IDictionary<string, object?>`, both the script's own), and their generic forms convert to a number type, `string`, `bool`, those interfaces, or an object the host passed in, throwing `InvalidCastException` when the value is something else. A script that fails throws `ScriptException`, whose `Diagnostics` say what and where. A function the script hands the host arrives as a `ScriptValue`: the host calls it later with `smolt.Call(function, args)`, and a module function or delegate calls it while the script runs with `IScriptContext.Invoke(function, args)`. A `SmoltLang` does one thing at a time, so a call made while it is running is an `InvalidOperationException`; use one per script.
+
+A script can use every built-in unless the host says otherwise. For scripts written by your users, keep to the ones that touch nothing outside the script, and decide what they may import:
+
+```csharp
+smolt.UseBuiltins(Builtins.Safe);              // the functions, Math, Random, Path, Json and Date
+smolt.Imports = ImportPolicy.Scripts;          // other scripts, but no .NET assemblies; or ImportPolicy.None
+smolt.Locator = new ModuleLocator(null, []);   // look for them only beside the script
+```
+
+`UseBuiltins` keeps the standard built-ins named and leaves what the host added; `Builtins.Safe` leaves out `File`, `Dir`, `Env`, `Http`, `OAuth` and `input`. A script that uses one left out stops with "'File' isn't available to this script." `ImportPolicy.All`, the default, also lets a script import a .NET assembly, which runs code with the host's rights.
+
+Limits stop a script that runs away. Each applies to every run, call and evaluation, and is off unless set:
+
+```csharp
+smolt.Timeout = TimeSpan.FromSeconds(2);    // "The script took longer than 2 seconds."
+smolt.MaxSteps = 1_000_000;                  // loop passes and function calls, the same on any machine
+smolt.MaxOutput = 100_000;                   // characters written by print and modules
+```
+
+A script can't catch these errors, and its `finally` blocks don't run once one is hit. The timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting gives up. Memory isn't limited: run scripts you don't trust in a separate process.
+
+A script runs on a thread of its own, so a host on ASP.NET or a UI thread can wait for it without blocking: `await smolt.RunAsync(source)`, `await smolt.CallAsync<double>("discount", order)` and `await smolt.EvaluateAsync<bool>("order.total > 100")` work as their synchronous forms do. A delegate or module function that returns `Task` or `Task<T>` is awaited on the script's thread, so the script sees its result, and the timeout stops the wait even if the task ignores the token:
+
+```csharp
+smolt.SetGlobal("lookup", async (string sku) => await catalogue.FindAsync(sku));
+```
+
+A host that lets its users write scripts can offer them the editor's help too, since the tooling is in the library. `smolt.LanguageServiceFor(source)` gives completion, hover, signature help, the Modules panel and Problems that know the host's globals and modules, and leave out the built-ins it withheld, so `discount` isn't reported as undeclared and `File` is.
+
 ### Lists, sets and maps
 
 ```js
@@ -515,6 +580,20 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
 - **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `)` or `]` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
 
+## Formatting
+
+Smolt has one layout, which the formatter applies:
+
+- Four spaces for each level: inside `{ }`, `( )` and `[ ]` left open at the end of a line (brackets opened together, as in `run({`, count once), for a statement on the line after `if (...)`, `while (...)`, `for (...)` or `else` without braces, and for a line that carries on an expression, after an operator or starting with `.`, `?.` or `|>`.
+- One space around binary operators, `=`, `=>` and the ternary's `?` and `:`, after commas, after a map key's or type hint's `:`, and after keywords (`if (x)`); none inside `( )` and `[ ]`, before `(` in a call, or after `-`, `!` or `...` in front of a value. `{ a: 1 }` has spaces inside, `{}` none.
+- No spaces at the ends of lines, at most one blank line in a row and none just inside a bracket, and one line break at the end of the file.
+
+It keeps your line breaks, your comments and the spaces before a comment at the end of a line, strings exactly as written, and columns lined up after commas, as in a table of rows. A script with syntax errors is left as it is. It works from the tokens and checks that the result has the same ones, so formatting can't change what a script does.
+
+In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and Format on save in Preferences formats each script as it is saved. `smolt fmt` formats scripts in place: name files, folders (every `.smolt` file below them, leaving out `bin`, `obj`, `node_modules` and hidden folders), or both. `smolt fmt --check` changes nothing and lists the scripts that aren't formatted, exiting with `1` if there are any, for a build step. A script with syntax errors is reported and left alone, and the exit code is then `65`.
+
+`Smolt.Tooling.Formatter.Format(source)` formats a script from .NET, and `TryFormat` gives `null` instead when it can't.
+
 ## The editor
 
 `SmoltEditor` is an Avalonia desktop app:
@@ -522,26 +601,44 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Window:** the menus (File, Edit, Go, Run, View) on the top row, then a toolbar with the file, edit and find buttons followed by Run, Stop and the debugging buttons, and the panel toggles on the right. The status bar shows the problem count and turns teal while a script runs.
 - **Editing:** syntax highlighting, error underlines as you type, completion after `.` and as you type a name, signature help, hover information, go to definition (F12), find references (Shift+F12), rename (F2), find and replace, auto-closing brackets and quotes, bracket matching, folding, and zoom.
 - **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). A missing `)`, `]` or `}`, or a `;` between two statements on one line, can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
+- **Formatting:** Edit > Format document (Shift+Alt+F) lays the script out as `smolt fmt` does, as one step that Ctrl+Z takes back, with the caret by the same token. Turn on Format on save in Preferences to format each script as you save it; a script with syntax errors is saved as it is.
 - **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
 - **Debugging:** click left of a line number or press F9 to set a breakpoint. The script pauses there, and the Call stack tab lists the calls it is in; pick one to see its variables and line. While paused, pointing at a variable shows its value, and its fields if it has any, in place of the usual tooltip; this works for `p.name` too, and only for code the chosen call is running in. F5 continues, F10 steps over, F11 steps into a call and Shift+F11 steps out. Pause stops a script that is running where it is. Breakpoints in an open file that the script imports work too, and the file opens when the script pauses in it.
 - **Files**, left of the script above Modules: File > Open folder shows a folder's files and subfolders, reading each folder as you open it, and keeps the list up to date as files change on disk. Click a file to open it; the open script is marked, and the target button finds it. Make, rename and delete files and folders from the header buttons or the right-click menu (Ctrl+N, Ctrl+Shift+N, F2 and Delete while the list has the focus; deleted files go to the Recycle Bin on Windows). The arrow above the list, or Alt+Up, moves to the folder above, and "Show only this folder" moves into one. Files other than `.smolt` scripts, such as the text a script reads with `File`, open as text: no checks or Run. Markdown, HTML (with the JavaScript and CSS inside it), JavaScript, TypeScript, CSS, C#, JSON, YAML, CSV (each column in its own colour) and XML (including SVG, XAML and project files) are coloured in the theme's colours; other files are plain. Ctrl+Shift+E shows or hides the panel, and the folder is reopened next time. Ctrl+B, or the left toggle in the toolbar, hides or shows the whole left side, Files and Modules together.
 - **Modules**, left of the script: what the script declares (its classes, functions and variables, following the cursor), each module it imports with what that declares, and the built-in modules and functions. Pick one to see how to call it, what it does and what it returns; for one declared in a script, click it to go there, opening an imported file if need be.
 - **REPL**, a tab below the script (View > REPL): Smolt a line or a few at a time, as in the command-line REPL. What you define stays until Reset, an expression on its own shows its value, and `help(x)` describes anything. Enter runs a whole entry and starts a new line in one left open; Shift+Enter always starts a new line, and Up and Down bring back earlier entries. Relative paths start from the open script's folder. It has its own interpreter, so running a script doesn't touch it.
 - **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.
-- **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
+- **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size, and Format on save. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
 - **Workspace:** tabs (the middle button closes one, as in a browser), recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
+
+## Other editors
+
+`smolt lsp` is a language server: it speaks the Language Server Protocol over standard input and output, so any editor that supports LSP can check Smolt scripts as you type. Point the editor's LSP client at `smolt lsp` for `.smolt` files. It offers what the Smolt editor does:
+
+- Problems as you type: syntax and scope errors, names that aren't declared, imports that can't be found.
+- Completion (after `.` too), hover with documentation, and signature help.
+- Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
+- The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
+
+Imported files that are open with unsaved changes are read as they are in the editor.
+
+`editors/vscode/` is an extension for VS Code: colouring, brackets and comments for `.smolt` files, and a client that starts `smolt lsp`. Build it with `npm install` then `npm run package`, install the `.vsix` it makes with "Extensions: Install from VSIX...", and set `smolt.server.path` to the `Smolt.Cli` executable. Its README has the details.
 
 ## Project layout
 
 | Folder | |
 |---|---|
-| `Smolt/` | The language: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the CLI and REPL, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server. |
+| `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
+| `editors/vscode/` | The VS Code extension: a grammar for colouring and a client for the language server. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
-| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature. See `samples/README.md`. |
+| `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
+| `docs/` | `embedding.md`, the guide to embedding Smolt in an application, and `plans/`, the plans features were built from. |
 
 `CLAUDE.md` describes the architecture in more depth.
 
