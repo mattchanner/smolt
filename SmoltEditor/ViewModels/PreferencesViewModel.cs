@@ -8,7 +8,7 @@ using SmoltEditor.Theming;
 namespace SmoltEditor.ViewModels;
 
 /// <summary>
-/// The Preferences dialog: colour theme and code font. Each change shows in the window at once;
+/// The Preferences dialog: colour theme, code font and formatting on save. Each change shows in the window at once;
 /// <see cref="Revert"/> puts back what was there when the dialog opened.
 /// </summary>
 public partial class PreferencesViewModel : ObservableObject
@@ -17,6 +17,7 @@ public partial class PreferencesViewModel : ObservableObject
     private readonly string originalTheme;
     private readonly string? originalFont;
     private readonly double originalSize;
+    private readonly bool originalFormatOnSave;
 
     public PreferencesViewModel(MainWindowViewModel owner)
     {
@@ -24,6 +25,8 @@ public partial class PreferencesViewModel : ObservableObject
         originalTheme = owner.ThemeId;
         originalFont = owner.CodeFontFamily;
         originalSize = owner.BaseFontSize;
+        originalFormatOnSave = owner.FormatOnSave;
+        formatOnSave = originalFormatOnSave;
 
         LoadThemes();
         selectedTheme = Themes.FirstOrDefault(t => t.Id == owner.ThemeId) ?? Themes.FirstOrDefault();
@@ -56,6 +59,12 @@ public partial class PreferencesViewModel : ObservableObject
 
     [ObservableProperty]
     private double fontSize;
+
+    /// <summary>Whether scripts are formatted each time they are saved.</summary>
+    [ObservableProperty]
+    private bool formatOnSave;
+
+    partial void OnFormatOnSaveChanged(bool value) => owner.FormatOnSave = value;
 
     /// <summary>What happened to the last import or removal, shown under the list.</summary>
     [ObservableProperty]
@@ -131,6 +140,7 @@ public partial class PreferencesViewModel : ObservableObject
         owner.ThemeId = originalTheme;
         owner.CodeFontFamily = originalFont;
         owner.BaseFontSize = originalSize;
+        owner.FormatOnSave = originalFormatOnSave;
     }
 
     private void LoadThemes()

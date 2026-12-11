@@ -23,6 +23,13 @@ public sealed record Builtin(string Name, string Signature, string Documentation
         {
             Module = module
         };
+
+    /// <summary>A module made from an object: its instance members, called on it.</summary>
+    public static Builtin ForInstance(NativeType module, object instance) =>
+        new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))
+        {
+            Module = module
+        };
 }
 
 /// <summary>The globals every program starts with. Used by the interpreter and by tooling.</summary>
@@ -55,6 +62,14 @@ public static class Builtins
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
+
+    /// <summary>
+    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json
+    /// and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
+    /// the network, and input, which reads the console.
+    /// </summary>
+    public static IReadOnlyList<string> Safe { get; } =
+        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Date"];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>

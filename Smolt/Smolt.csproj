@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- The language as a library: run scripts from any .NET application. The smolt command is Smolt.Cli. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <ApplicationIcon>..\logo\smolt.ico</ApplicationIcon>
+    <OutputType>Library</OutputType>
+    <PackageId>Smolt</PackageId>
+    <Description>Smolt, a small scripting language for .NET: run scripts in your application, give them your objects and call the functions they define.</Description>
+    <PackageTags>scripting;language;interpreter;embedding</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

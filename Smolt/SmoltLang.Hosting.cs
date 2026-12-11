@@ -1,0 +1,267 @@
+using System.Reflection;
+using Smolt.Modules;
+using Smolt.Parser;
+using Smolt.Runtime;
+using Smolt.Tooling;
+
+namespace Smolt;
+
+/// <summary>What a host application gives its scripts: values, functions and modules of its own.</summary>
+public sealed partial class SmoltLang
+{
+    /// <summary>
+    /// Defines a global every file of the script sees, from any .NET value: a number, string, bool,
+    /// list or map (copied), a delegate (a function whose parameters convert as a module function's
+    /// do), or any other object, whose public properties and methods the script uses in camelCase.
+    /// Host globals are built-ins: they stay through <see cref="Reset"/>, and help() lists them.
+    /// </summary>
+    /// <param name="documentation">What help() and the editor say about it.</param>
+    public void SetGlobal(string name, object? value, string? documentation = null)
+    {
+        CheckName(name);
+        interpreter.AddNative(value is Delegate function
+            ? Builtin.For(NativeModules.FunctionOf(name, function, documentation))
+            : new Builtin(name, name, documentation ?? "", Interop.FromClr(value)));
+    }
+
+    /// <summary>
+    /// Adds a module written as a class marked [SmoltModule]: its public static methods are the
+    /// module's functions and its public static properties and fields its values.
+    /// </summary>
+    public void AddModule(Type moduleType)
+    {
+        if (!NativeModules.IsModule(moduleType))
+            throw new ArgumentException($"{moduleType.FullName} has no [SmoltModule] attribute.", nameof(moduleType));
+
+        CheckName(NativeModules.ModuleName(moduleType));
+        interpreter.AddNative(Builtin.For(NativeModules.TypeOfModule(moduleType)));
+    }
+
+    /// <summary>
+    /// Adds a module made from an object: its public instance methods are the module's functions
+    /// and its public properties its values, so each script can be given its own state.
+    /// </summary>
+    /// <param name="name">The name scripts use; the class's [SmoltModule] name when null.</param>
+    public void AddModule(object module, string? name = null)
+    {
+        Type type = module.GetType();
+        name ??= type.GetCustomAttribute<SmoltModuleAttribute>()?.Name
+                 ?? throw new ArgumentException($"Give a name for the module, or mark {type.Name} with [SmoltModule].", nameof(name));
+
+        CheckName(name);
+        interpreter.AddNative(Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module));
+    }
+
+    /// <summary>
+    /// Keeps only the named standard built-ins, such as <see cref="Runtime.Builtins.Safe"/>; what the host
+    /// added stays. A script that uses one left out is told it isn't available.
+    /// </summary>
+    public void UseBuiltins(IEnumerable<string> names) => interpreter.UseBuiltins(names);
+
+    /// <summary>The built-ins this host's scripts can use: the standard ones it kept and those it added.</summary>
+    public IReadOnlyList<Builtin> Builtins => [.. interpreter.Natives];
+
+    /// <summary>
+    /// Editor tooling for a script this host will run: completion, hover, signature help and
+    /// Problems know the host's own globals and modules, and not the built-ins it left out.
+    /// </summary>
+    /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
+    /// <param name="imports">Shared analyses of imported files; when null, a new set that sees the host's built-ins.</param>
+    public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
+    {
+        IReadOnlyList<Builtin> natives = Builtins;
+        return new LanguageService(source, Analyze(source), filePath, imports ?? new ImportedFiles(natives: natives), natives);
+    }
+
+    /// <summary>What scripts may import: scripts and assemblies (the default), scripts only, or nothing.</summary>
+    public ImportPolicy Imports
+    {
+        get => interpreter.Imports;
+        set => interpreter.Imports = value;
+    }
+
+    /// <summary>
+    /// The longest a run, call or evaluation may take before it stops with "The script took longer
+    /// than 2 seconds."; no limit when null. Module functions are asked to stop too.
+    /// </summary>
+    public TimeSpan? Timeout
+    {
+        get => interpreter.Timeout;
+        set => interpreter.Timeout = value;
+    }
+
+    /// <summary>
+    /// The most loop passes and function calls a run, call or evaluation may make, which stops a
+    /// runaway loop however fast the machine is; no limit when null.
+    /// </summary>
+    public long? MaxSteps
+    {
+        get => interpreter.MaxSteps;
+        set => interpreter.MaxSteps = value;
+    }
+
+    /// <summary>The most characters print and modules may write in a run, call or evaluation; no limit when null.</summary>
+    public long? MaxOutput
+    {
+        get => interpreter.MaxOutput;
+        set => interpreter.MaxOutput = value;
+    }
+
+    /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
+    /// <exception cref="ScriptException">The script has no such global.</exception>
+    public object? GetGlobal(string name) => Interop.ToObject(Global(name));
+
+    /// <summary>A global's value converted to a .NET type: a number type, string, bool, IList&lt;object?&gt;, IDictionary&lt;string, object?&gt;, an object the host gave, or object.</summary>
+    /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
+    public T GetGlobal<T>(string name) => (T)Interop.To(Global(name), typeof(T), $"'{name}'")!;
+
+    /// <summary>Whether the script has a global of that name, such as a function the host may call.</summary>
+    public bool HasGlobal(string name) => interpreter.Globals.TryGet(name, out _);
+
+    /// <summary>Calls a function the script defined, such as an event handler, with .NET values as its arguments.</summary>
+    /// <exception cref="ScriptException">The script has no such function, or it failed.</exception>
+    public object? Call(string function, params object?[] arguments) =>
+        Interop.ToObject(CallValue(Global(function), function, arguments));
+
+    /// <summary>Calls a function the script gave the host, as a module function or delegate receives it.</summary>
+    public object? Call(ScriptValue function, params object?[] arguments) =>
+        Interop.ToObject(CallValue(Interop.FromClr(function), "function", arguments));
+
+    /// <summary>Calls a function the script defined and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Call<T>(string function, params object?[] arguments) =>
+        (T)Interop.To(CallValue(Global(function), function, arguments), typeof(T), $"What {function} returned")!;
+
+    /// <summary>
+    /// Runs Smolt source in the script's globals, as left by the last run, and returns the value of
+    /// its last statement if that is an expression: Evaluate("order.total > 100").
+    /// </summary>
+    /// <exception cref="ScriptException">The source has a mistake or failed.</exception>
+    public object? Evaluate(string source) => Interop.ToObject(EvaluateValue(source));
+
+    /// <summary>Evaluates source and converts its value, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value")!;
+
+    /// <summary>As <see cref="Call(string, object?[])"/>, on the script's thread without blocking the caller.</summary>
+    public async Task<object?> CallAsync(string function, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, CancellationToken.None));
+
+    /// <summary>As <see cref="Call(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, cancellationToken));
+
+    /// <summary>As <see cref="Call{T}"/>, without blocking the caller.</summary>
+    public async Task<T> CallAsync<T>(string function, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned")!;
+
+    /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
+    public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
+        Interop.ToObject(await EvaluateValueAsync(source, cancellationToken));
+
+    /// <summary>As <see cref="Evaluate{T}"/>, without blocking the caller.</summary>
+    public async Task<T> EvaluateAsync<T>(string source, CancellationToken cancellationToken = default) =>
+        (T)Interop.To(await EvaluateValueAsync(source, cancellationToken), typeof(T), "The value")!;
+
+    private async Task<SmoltObject> CallValueAsync(SmoltObject function, string name, object?[] arguments, CancellationToken cancellationToken)
+    {
+        CheckCallable(function, name);
+        SmoltObject result = SmoltObject.Nil;
+        await HostRunAsync(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation), cancellationToken);
+        return result;
+    }
+
+    private async Task<SmoltObject> EvaluateValueAsync(string source, CancellationToken cancellationToken)
+    {
+        SmoltObject result = SmoltObject.Nil;
+        await HostRunAsync(cancellation => result = EvaluateOnScriptThread(source, cancellation), cancellationToken);
+        return result;
+    }
+
+    private SmoltObject Global(string name) =>
+        interpreter.Globals.TryGet(name, out SmoltObject value)
+            ? value
+            : throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"The script has no global named '{name}'."));
+
+    private void CheckCallable(SmoltObject function, string name)
+    {
+        if (function.AsCallable() == null)
+            throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"'{name}' is {function.TypeName}, not a function."));
+    }
+
+    private SmoltObject CallValue(SmoltObject function, string name, object?[] arguments)
+    {
+        CheckCallable(function, name);
+        SmoltObject result = SmoltObject.Nil;
+        HostRun(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation));
+        return result;
+    }
+
+    private SmoltObject EvaluateValue(string source)
+    {
+        SmoltObject result = SmoltObject.Nil;
+        HostRun(cancellation => result = EvaluateOnScriptThread(source, cancellation));
+        return result;
+    }
+
+    private SmoltObject EvaluateOnScriptThread(string source, CancellationToken cancellation)
+    {
+        AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+        if (analysis.HasErrors)
+            throw Failure(analysis.Diagnostics.ToArray());
+
+        return interpreter.Evaluate(analysis.Statements, Output, cancellation);
+    }
+
+    /// <summary>Runs work for the host on the script thread, turning a script error into a ScriptException.</summary>
+    private void HostRun(Action<CancellationToken> work)
+    {
+        diagnostics.Clear();
+        Exclusively(() => HostWork(work, CancellationToken.None));
+    }
+
+    private Task HostRunAsync(Action<CancellationToken> work, CancellationToken cancellationToken)
+    {
+        diagnostics.Clear();
+        return ExclusivelyAsync(() => HostWork(work, cancellationToken));
+    }
+
+    private void HostWork(Action<CancellationToken> work, CancellationToken cancellationToken)
+    {
+        try
+        {
+            interpreter.Input = input ?? Console.In;
+            interpreter.BaseDirectory = BaseDirectory;
+            work(cancellationToken);
+        }
+        catch (RuntimeError error)
+        {
+            throw Failure(DiagnosticsOf(error).ToArray());
+        }
+        finally
+        {
+            Output.Flush();
+        }
+    }
+
+    private ScriptException Failure(params Diagnostic[] found)
+    {
+        diagnostics.Clear();
+        diagnostics.AddRange(found);
+        return new ScriptException(found);
+    }
+
+    private static void CheckName(string name)
+    {
+        bool valid = name.Length > 0 && (char.IsLetter(name[0]) || name[0] == '_')
+                     && name.All(c => char.IsLetterOrDigit(c) || c == '_');
+        if (!valid || Scanner.Keywords.Contains(name))
+            throw new ArgumentException($"'{name}' can't be used as a name in a script.", nameof(name));
+    }
+}
+
+/// <summary>A script failed, or had a mistake, when the host called into it.</summary>
+public sealed class ScriptException(IReadOnlyList<Diagnostic> diagnostics)
+    : Exception(string.Join("\n", diagnostics.Select(d => d.ToString())))
+{
+    /// <summary>What went wrong, with lines where they are known.</summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics;
+}

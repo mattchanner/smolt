@@ -50,6 +50,8 @@
                      Increment="1" FormatString="0" HorizontalAlignment="Left" Width="120" />
       <TextBlock Classes="prefNote" TextWrapping="Wrap" Margin="0,4,0,0"
                  Text="Zooming (Ctrl+plus, Ctrl+minus) starts from this size, and Ctrl+0 comes back to it." />
+      <TextBlock Classes="prefHeading" Text="Editing" Margin="0,10,0,0" />
+      <CheckBox x:Name="FormatOnSaveBox" Content="Format on save" IsChecked="{Binding FormatOnSave}" />
       <TextBlock Classes="prefNote" TextWrapping="Wrap" Margin="0,10,0,0"
                  Text="Changes show at once. Cancel puts back what you had." />
     </StackPanel>
