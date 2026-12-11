@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Smolt\Smolt.csproj" />
     <ProjectReference Include="..\Smolt.LanguageServer\Smolt.LanguageServer.csproj" />
+    <ProjectReference Include="..\Smolt.DebugAdapter\Smolt.DebugAdapter.csproj" />
   </ItemGroup>
 
 </Project>
