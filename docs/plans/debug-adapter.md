@@ -1,6 +1,6 @@
 # A debug adapter for VS Code
 
-Status: in progress on `feature/debug-adapter`, one commit per step.
+Status: built on `feature/debug-adapter`, one commit per step.
 
 The interpreter already has a debugger (`Smolt/Runtime/Debugger.cs`): breakpoints by file and
 line, pausing, stepping into, over and out, and a snapshot of the call stack, locals and
@@ -68,8 +68,8 @@ The extension in `editors/vscode/` contributes a `smolt` debugger:
 
 - breakpoints in `.smolt` files, a launch configuration (`program`, `args`), and F5 with no
   `launch.json` debugging the open script;
-- it starts the adapter with `smolt.debugger.path` and `smolt.debugger.args`, by default
-  `smolt dap`, as it starts the language server.
+- it starts the adapter with `smolt.debugger.path` and `smolt.debugger.args`; left unset, they
+  are the language server's command with `lsp` changed to `dap`, so one setting covers both.
 
 The README says how to run the adapter through `dotnet` with the CLI's DLL, for machines whose
 policy blocks running the CLI's own executable from VS Code.
