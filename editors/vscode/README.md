@@ -7,12 +7,35 @@ Colouring for Smolt scripts (`.smolt`), and, from the Smolt language server:
 - Go to definition, find references and rename.
 - The outline, folding and Format Document.
 
+And debugging, from the Smolt debug adapter:
+
+- Breakpoints in `.smolt` files, which move to the next line with code when set on a blank
+  line or a comment.
+- F5 debugs the open script with no `launch.json`. A launch configuration of type `smolt`
+  takes `program` and `args`, which the script reads as `Env.args`.
+- Continue, step over, into and out, pause, the call stack, Variables, and hover and watch for
+  a variable and its fields, such as `order.customer.name`. The script's output goes to the
+  Debug Console.
+
 ## Setting up
 
 The extension runs `smolt lsp`. Build the command line from the repository root with
 `dotnet build Smolt.Cli`, then set **Smolt: Server Path** (`smolt.server.path`) to the
 `Smolt.Cli` executable it builds, or put that folder on your `PATH` as `smolt`. **Smolt:
 Restart language server** in the Command Palette starts it again after a rebuild.
+
+Debugging runs `smolt dap` with the same command. **Smolt: Debugger Path** and **Smolt:
+Debugger Args** (`smolt.debugger.path`, `smolt.debugger.args`) set it apart; left unset they
+use the server's, with `lsp` changed to `dap`.
+
+If VS Code can't start `Smolt.Cli.exe` (`spawn EPERM`), as on machines whose policy blocks
+executables it doesn't know, run the command line's DLL through `dotnet` instead, which needs
+no debugger settings of its own:
+
+```json
+"smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
+"smolt.server.args": ["C:\\path\\to\\Smolt.Cli.dll", "lsp"]
+```
 
 ## Building the extension
 
