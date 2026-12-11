@@ -13,7 +13,7 @@ Reference the `Smolt` project, or the `Smolt` package that `dotnet pack` makes o
 `Smolt.Modules`, which holds the attributes and interfaces for modules written in .NET.
 
 ```xml
-<ProjectReference Include="..\smolt\Smolt\Smolt.csproj" />
+<ProjectReference Include="..\smolt\dotnet\src\Smolt\Smolt.csproj" />
 ```
 
 ## Running a script

@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Smolt/Smolt.csproj" />
+    <Project Path="src/Smolt.Cli/Smolt.Cli.csproj" />
+    <Project Path="src/Smolt.DebugAdapter/Smolt.DebugAdapter.csproj" />
+    <Project Path="src/Smolt.LanguageServer/Smolt.LanguageServer.csproj" />
+    <Project Path="src/Smolt.Modules/Smolt.Modules.csproj" />
+    <Project Path="src/SmoltEditor/SmoltEditor.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Smolt.Tests/Smolt.Tests.csproj" />
+    <Project Path="tests/Smolt.Tests.Modules/Smolt.Tests.Modules.csproj" />
+    <Project Path="tests/SmoltEditor.Tests/SmoltEditor.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="../samples/host/PricingHost.csproj" />
+  </Folder>
+</Solution>

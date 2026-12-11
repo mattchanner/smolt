@@ -1,8 +1,8 @@
 {
   "name": "smolt",
   "displayName": "Smolt",
-  "description": "Smolt scripts: colouring, and completion, problems, navigation, rename and formatting from the Smolt language server.",
-  "version": "0.1.0",
+  "description": "Smolt scripts: colouring, completion, problems, navigation, rename and formatting from the Smolt language server, and debugging.",
+  "version": "0.2.0",
   "publisher": "smolt",
   "license": "Apache-2.0",
   "repository": {
@@ -14,7 +14,8 @@
   },
   "categories": [
     "Programming Languages",
-    "Formatters"
+    "Formatters",
+    "Debuggers"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -56,6 +57,22 @@
             "lsp"
           ],
           "markdownDescription": "The arguments that start the language server."
+        },
+        "smolt.debugger.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The command that runs the debug adapter. Empty uses `#smolt.server.path#`."
+        },
+        "smolt.debugger.args": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null,
+          "markdownDescription": "The arguments that start the debug adapter. Unset uses `#smolt.server.args#` with `lsp` changed to `dap`, so a server run through `dotnet` needs no more settings."
         }
       }
     },
@@ -63,6 +80,62 @@
       {
         "command": "smolt.restartServer",
         "title": "Smolt: Restart language server"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "smolt"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "smolt",
+        "label": "Smolt",
+        "languages": [
+          "smolt"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "default": "${file}",
+                "description": "The script to run."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "The arguments the script reads as Env.args."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "smolt",
+            "request": "launch",
+            "name": "Debug Smolt script",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Smolt: Debug a script",
+            "description": "Debug a Smolt script.",
+            "body": {
+              "type": "smolt",
+              "request": "launch",
+              "name": "Debug Smolt script",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
       }
     ]
   },
@@ -80,5 +153,9 @@
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.0",
     "typescript": "^5.6.0"
-  }
+  },
+  "activationEvents": [
+    "onDebugResolve:smolt",
+    "onDebugInitialConfigurations"
+  ]
 }
