@@ -1,0 +1,94 @@
+# VS Code
+
+[Documentation](../README.md) > Tools
+
+The Smolt extension makes VS Code a full Smolt editor. It runs the same tooling as the `smolt`
+command, through the language server (`smolt lsp`) and the debug adapter (`smolt dap`), so
+what VS Code reports is exactly what the script will do.
+
+## What it does
+
+**Editing**
+
+- Colouring, comment toggling, bracket matching and auto-closing for `.smolt` files.
+- Problems as you type: syntax and scope errors, names that aren't declared anywhere, and
+  imports that can't be found.
+- Quick fixes (Ctrl+.): change a mistyped name to a close one in scope, or add a missing `)`,
+  `]` or `}`.
+- Completion as you type a name and after `.`, using the types the tooling infers and any type
+  hints, with documentation from the `//` comments above a declaration.
+- Hover for what a name is, and signature help as you type a call's arguments.
+- Go to definition (F12), into imported files too; find references (Shift+F12); rename (F2),
+  which says why when a name can't be renamed.
+- The outline and breadcrumbs, folding, and Format Document (Shift+Alt+F), which lays the
+  script out as [`smolt fmt`](formatting.md) does.
+
+Imported files that are open with unsaved changes are checked as they are in the editor.
+
+**Debugging**
+
+- Click left of a line number to set a breakpoint, in the script or a file it imports. A
+  breakpoint on a line with no code, such as a blank line or a comment, moves to the next line
+  that has some.
+- F5 debugs the open script, with no `launch.json` needed. Ctrl+F5 runs it without stopping.
+- Continue, step over (F10), step into (F11), step out (Shift+F11) and pause.
+- The call stack, each call's local variables, the globals, and what lists, sets, maps and
+  instances hold.
+- Hover over a variable while paused to see its value, and watch a variable and its fields and
+  list items, such as `order.customer.name` or `rows[0]`.
+- The script's output, and its errors, in the Debug Console.
+
+A script being debugged reads an empty input, because standard input carries the debugger's
+messages.
+
+## Installing
+
+Build the `smolt` command and the extension as [Installation](../installation.md) describes.
+The extension looks for `smolt` on your `PATH`; if it isn't there, set **Smolt: Server Path**.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `smolt.server.path` | `smolt` | The command that runs the language server: a name on the `PATH`, or the full path to `Smolt.Cli.exe`. |
+| `smolt.server.args` | `["lsp"]` | Its arguments. |
+| `smolt.debugger.path` | (empty) | The command that runs the debug adapter. Empty uses `smolt.server.path`. |
+| `smolt.debugger.args` | (unset) | Its arguments. Unset uses `smolt.server.args` with `lsp` changed to `dap`. |
+
+**Smolt: Restart language server** in the Command Palette starts the server again, after you
+rebuild the `smolt` command, for example.
+
+## Launch configurations
+
+To debug with arguments, or a script other than the open one, add a `launch.json`. The
+**Smolt: Debug a script** snippet starts one:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "smolt",
+      "request": "launch",
+      "name": "Debug the report",
+      "program": "${workspaceFolder}/report.smolt",
+      "args": ["march.csv"]
+    }
+  ]
+}
+```
+
+`program` is the script to run, and `args` are the arguments it reads as `Env.args`.
+
+## When VS Code can't start the server
+
+On some machines, a security policy stops VS Code starting programs it doesn't know, and the
+Smolt output panel shows `spawn EPERM`. Run the command line's DLL through `dotnet` instead,
+which is signed, by pointing the settings at the `Smolt.Cli.dll` in the folder you published to:
+
+```json
+"smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
+"smolt.server.args": ["C:\\Tools\\Smolt\\Smolt.Cli.dll", "lsp"]
+```
+
+Debugging needs no settings of its own: it uses the same command with `dap`.
