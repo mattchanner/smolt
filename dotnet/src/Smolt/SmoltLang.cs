@@ -21,6 +21,24 @@ public record AnalysisResult(
     /// <summary>The source's '//' comments, used as documentation for the declarations below them.</summary>
     public IReadOnlyList<Comment> Comments { get; init; } = [];
 
+    /// <summary>The lines a statement other than a block starts on, in order: where the debugger can pause.</summary>
+    public IReadOnlyCollection<int> StatementLines { get; init; } = [];
+
+    /// <summary>
+    /// The line a breakpoint on <paramref name="line"/> stops on: that line when a statement
+    /// starts there, otherwise the next line that has one; null when none starts on or after it.
+    /// </summary>
+    public int? BreakpointLine(int line)
+    {
+        foreach (int statementLine in StatementLines)
+        {
+            if (statementLine >= line)
+                return statementLine;
+        }
+
+        return null;
+    }
+
     public bool HasErrors => Diagnostics.Count > 0;
 }
 
@@ -217,7 +235,8 @@ public sealed partial class SmoltLang
 
         Scanner scanner = new(source, collector, file);
         List<Token> tokens = scanner.ScanTokens();
-        List<Stmt> statements = new Parser.Parser(tokens, collector).Parse();
+        Parser.Parser parser = new(tokens, collector);
+        List<Stmt> statements = parser.Parse();
         DocComments.Attach(statements, scanner.Comments);
 
         bool syntaxErrors = collector.Diagnostics.Count > 0;
@@ -233,7 +252,8 @@ public sealed partial class SmoltLang
 
         return new AnalysisResult(tokens, statements, collector.Diagnostics, symbols)
         {
-            Comments = scanner.Comments
+            Comments = scanner.Comments,
+            StatementLines = parser.StatementLines
         };
     }
 

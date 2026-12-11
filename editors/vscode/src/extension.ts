@@ -10,6 +10,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             await stop();
             await start(context);
         }),
+        vscode.debug.registerDebugAdapterDescriptorFactory("smolt", { createDebugAdapterDescriptor: debugAdapter }),
+        vscode.debug.registerDebugConfigurationProvider("smolt", { resolveDebugConfiguration }),
         vscode.workspace.onDidChangeConfiguration(async (event) => {
             if (event.affectsConfiguration("smolt.server")) {
                 await stop();
@@ -55,4 +57,37 @@ async function stop(): Promise<void> {
     if (running) {
         await running.stop();
     }
+}
+
+/** Starts `smolt dap`: the debugger settings, or the server's with `lsp` changed to `dap`. */
+function debugAdapter(): vscode.DebugAdapterDescriptor {
+    const server = vscode.workspace.getConfiguration("smolt.server");
+    const settings = vscode.workspace.getConfiguration("smolt.debugger");
+    const command = settings.get<string>("path") || server.get<string>("path", "smolt");
+    const args = settings.get<string[] | null>("args")
+        ?? server.get<string[]>("args", ["lsp"]).map((arg) => (arg === "lsp" ? "dap" : arg));
+    return new vscode.DebugAdapterExecutable(command, args);
+}
+
+/** F5 with no launch.json debugs the open script. */
+function resolveDebugConfiguration(
+    _folder: vscode.WorkspaceFolder | undefined,
+    config: vscode.DebugConfiguration
+): vscode.DebugConfiguration | undefined {
+    if (!config.type && !config.request && !config.name) {
+        const editor = vscode.window.activeTextEditor;
+        if (editor?.document.languageId === "smolt") {
+            config.type = "smolt";
+            config.name = "Debug Smolt script";
+            config.request = "launch";
+            config.program = "${file}";
+        }
+    }
+
+    if (!config.program) {
+        void vscode.window.showInformationMessage("Open a Smolt script to debug it, or give the launch configuration a program.");
+        return undefined;
+    }
+
+    return config;
 }

@@ -281,6 +281,7 @@ tests/integration/robot/docs/
 results/
 docs/Strategies/.$Strategies.drawio.dtmp
 tools/
+!docs/tools/
 tests/unit/Applications/ChangeDataCapture/Domain/SkillGuard.Database.ChangeDataCapture.Domain.Tests/coverage.opencover.xml
 tests/unit/Applications/CoreUI/SkillGuard.Workforce.CoreUI.Api.Tests/coverage.opencover.xml
 tests/unit/Applications/PerformanceSchema/Adapters/SkillGuard.Workforce.PerformanceSchema.Adapters.SqlServer.Stores.Tests/coverage.opencover.xml
