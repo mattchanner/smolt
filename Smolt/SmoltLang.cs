@@ -31,7 +31,7 @@ public record AnalysisResult(
 /// Global state persists between <see cref="Run"/> calls (REPL style) until <see cref="Reset"/>.
 /// Not thread-safe: run one program at a time per instance.
 /// </summary>
-public sealed class SmoltLang
+public sealed partial class SmoltLang
 {
     // Deep Smolt recursion needs a deep native stack; work runs on a dedicated thread.
     private const int StackSize = 512 * 1024 * 1024;
@@ -109,43 +109,43 @@ public sealed class SmoltLang
     public void Run(string source, CancellationToken cancellationToken = default)
     {
         diagnostics.Clear();
+        Exclusively(() => RunOnScriptThread(source, cancellationToken));
+    }
 
-        RunWithLargeStack(() =>
+    /// <summary>
+    /// Runs a script on its own thread and completes when it finishes, so the caller isn't
+    /// blocked; errors are in <see cref="Diagnostics"/> as for <see cref="Run"/>.
+    /// </summary>
+    public Task RunAsync(string source, CancellationToken cancellationToken = default)
+    {
+        diagnostics.Clear();
+        return ExclusivelyAsync(() => RunOnScriptThread(source, cancellationToken));
+    }
+
+    private void RunOnScriptThread(string source, CancellationToken cancellationToken)
+    {
+        AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
+        foreach (Diagnostic diagnostic in analysis.Diagnostics)
+            Report(diagnostic);
+
+        if (analysis.HasErrors)
+            return;
+
+        try
         {
-            AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
-            foreach (Diagnostic diagnostic in analysis.Diagnostics)
+            interpreter.Input = input ?? Console.In;
+            interpreter.BaseDirectory = BaseDirectory;
+            interpreter.Interpret(analysis.Statements, Output, cancellationToken);
+        }
+        catch (RuntimeError error)
+        {
+            foreach (Diagnostic diagnostic in DiagnosticsOf(error))
                 Report(diagnostic);
-
-            if (analysis.HasErrors)
-                return;
-
-            try
-            {
-                interpreter.Input = input ?? Console.In;
-                interpreter.BaseDirectory = BaseDirectory;
-                interpreter.Interpret(analysis.Statements, Output, cancellationToken);
-            }
-            catch (RuntimeError error)
-            {
-                if (error is ImportError import)
-                {
-                    foreach (Diagnostic diagnostic in import.Diagnostics)
-                        Report(diagnostic);
-                }
-
-                Token? token = error.Token;
-                Report(new Diagnostic(
-                    DiagnosticKind.Runtime,
-                    token?.Line ?? 0,
-                    token?.Column ?? 0,
-                    token?.Lexeme.Length ?? 0,
-                    error.Message) { File = token?.File });
-            }
-            finally
-            {
-                Output.Flush();
-            }
-        });
+        }
+        finally
+        {
+            Output.Flush();
+        }
     }
 
     /// <summary>
@@ -154,7 +154,7 @@ public sealed class SmoltLang
     /// </summary>
     public IReadOnlyList<VariableNode> InspectGlobals()
     {
-        return VariableNode.Inspect(Interpreter.GlobalVariables(interpreter.Globals));
+        return VariableNode.Inspect(interpreter.GlobalVariables(interpreter.Globals));
     }
 
     /// <summary>
@@ -243,16 +243,105 @@ public sealed class SmoltLang
         Errors.WriteLine(diagnostic.ToString());
     }
 
-    private static void RunWithLargeStack(Action action)
+    /// <summary>What a runtime error reports: an import's own errors first, then the error.</summary>
+    private static IEnumerable<Diagnostic> DiagnosticsOf(RuntimeError error)
+    {
+        if (error is ImportError import)
+        {
+            foreach (Diagnostic diagnostic in import.Diagnostics)
+                yield return diagnostic;
+        }
+
+        Token? token = error.Token;
+        yield return new Diagnostic(
+            DiagnosticKind.Runtime,
+            token?.Line ?? 0,
+            token?.Column ?? 0,
+            token?.Lexeme.Length ?? 0,
+            error.Message) { File = token?.File };
+    }
+
+    // 1 while a run, call or evaluation is in progress: a SmoltLang does one thing at a time.
+    private int busy;
+
+    /// <summary>Runs on the script thread, refusing to start while something else runs.</summary>
+    private void Exclusively(Action action)
+    {
+        if (Interlocked.Exchange(ref busy, 1) == 1)
+            throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
+
+        try
+        {
+            RunWithLargeStack(action);
+        }
+        finally
+        {
+            Volatile.Write(ref busy, 0);
+        }
+    }
+
+    /// <summary>As <see cref="Exclusively"/>, but completes a task instead of blocking the caller.</summary>
+    private Task ExclusivelyAsync(Action action)
+    {
+        if (Interlocked.Exchange(ref busy, 1) == 1)
+            throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
+
+        TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            StartScriptThread(() =>
+            {
+                Exception? failure = null;
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+
+                // Free before completing, so what awaits this can start the next thing straight away.
+                Volatile.Write(ref busy, 0);
+                if (failure == null)
+                    done.SetResult();
+                else
+                    done.SetException(failure);
+            });
+        }
+        catch
+        {
+            Volatile.Write(ref busy, 0);
+            throw;
+        }
+
+        return done.Task;
+    }
+
+    private static Thread StartScriptThread(Action action)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
         CultureInfo uiCulture = CultureInfo.CurrentUICulture;
-        ExceptionDispatchInfo? failure = null;
-
         Thread thread = new(() =>
         {
             CultureInfo.CurrentCulture = culture;
             CultureInfo.CurrentUICulture = uiCulture;
+            action();
+        }, StackSize)
+        {
+            Name = "Smolt",
+            IsBackground = true
+        };
+
+        thread.Start();
+        return thread;
+    }
+
+    private static void RunWithLargeStack(Action action)
+    {
+        ExceptionDispatchInfo? failure = null;
+        Thread thread = StartScriptThread(() =>
+        {
             try
             {
                 action();
@@ -261,13 +350,8 @@ public sealed class SmoltLang
             {
                 failure = ExceptionDispatchInfo.Capture(e);
             }
-        }, StackSize)
-        {
-            Name = "Smolt",
-            IsBackground = true
-        };
+        });
 
-        thread.Start();
         thread.Join();
         failure?.Throw();
     }

@@ -32,6 +32,29 @@ internal static class Interop
         return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
     }
 
+    /// <summary>A Smolt value as a .NET value of a type the host asked for.</summary>
+    /// <param name="what">How a message names the value: "'total'".</param>
+    /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
+    public static object? To(SmoltObject value, Type type, string what)
+    {
+        if (value.IsNil)
+        {
+            return !type.IsValueType || Nullable.GetUnderlyingType(type) != null
+                ? null
+                : throw new InvalidCastException($"{what} is nil, not {Describe(type)}.");
+        }
+
+        try
+        {
+            return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what)
+                   ?? throw new InvalidCastException($"{what} is {(value.IsCallable ? "a function" : "a " + value.TypeName)}, not {Describe(type)}.");
+        }
+        catch (RuntimeError e)
+        {
+            throw new InvalidCastException(e.Message);
+        }
+    }
+
     /// <summary>Null when the value isn't of the type.</summary>
     private static object? Convert(SmoltObject value, Type target, string what)
     {

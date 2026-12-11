@@ -53,6 +53,8 @@ public sealed class Globals
 
     internal GlobalCell? Find(string name) => cells.GetValueOrDefault(name);
 
+    public void Remove(string name) => cells.Remove(name);
+
     public bool TryGet(string name, out SmoltObject value)
     {
         if (cells.TryGetValue(name, out GlobalCell? cell))

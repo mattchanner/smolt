@@ -35,7 +35,7 @@ public sealed partial class LanguageService
         {
             Token token = tokens[i];
             if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
-                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || Builtins.Find(token.Lexeme) != null)
+                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null)
                 continue;
 
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
@@ -89,7 +89,7 @@ public sealed partial class LanguageService
         if (Undeclared.Match(message) is { Success: true } undeclared)
         {
             IEnumerable<string> candidates = VisibleSymbols(diagnostic.Line, diagnostic.Column).Select(s => s.Name)
-                .Concat(Builtins.All.Select(b => b.Name));
+                .Concat(natives.Select(b => b.Name));
             return Renames(diagnostic, undeclared.Groups["name"].Value, candidates);
         }
 

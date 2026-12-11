@@ -1,0 +1,252 @@
+# Embedding Smolt in an application
+
+Smolt can be the extension language of a .NET application: the application (the host) hands
+scripts its own objects and functions, calls the functions the scripts define, decides what the
+scripts may touch, and stops one that runs too long. Everything here is on one type, `SmoltLang`.
+
+`samples/host/` is a small console app that does all of this: a shop whose discount rules are a
+script. Run it from the repository root with `dotnet run --project samples/host`.
+
+## Adding Smolt to a project
+
+Reference the `Smolt` project, or the `Smolt` package that `dotnet pack` makes of it. It brings
+`Smolt.Modules`, which holds the attributes and interfaces for modules written in .NET.
+
+```xml
+<ProjectReference Include="..\smolt\Smolt\Smolt.csproj" />
+```
+
+## Running a script
+
+Make a `SmoltLang`, giving it where `print` writes and where errors go, and run the source:
+
+```csharp
+SmoltLang smolt = new(Console.Out, Console.Error);
+smolt.Run(File.ReadAllText("rules.smolt"));
+
+if (smolt.HasError || smolt.HasRuntimeError)
+{
+    foreach (Diagnostic problem in smolt.Diagnostics)
+        Console.WriteLine($"{problem.Line}:{problem.Column} {problem.Message}");
+}
+```
+
+`HasError` means the script didn't parse or resolve, so nothing ran; `HasRuntimeError` means it
+started and then failed. Each `Diagnostic` has the line, column, length and message, and `File`
+when the problem is in a file the script imported.
+
+A `SmoltLang` keeps its globals between runs, as the REPL does, so a second `Run` sees what the
+first defined. `Reset()` clears them and keeps what the host added.
+
+A `SmoltLang` runs one script at a time: starting a second while the first is still running
+throws `InvalidOperationException`. Make one per script that runs at the same time, such as one
+per request in a web application. They share nothing.
+
+## Giving scripts the host's values
+
+`SetGlobal` gives a script a value by name:
+
+```csharp
+smolt.SetGlobal("order", order);
+smolt.SetGlobal("taxRate", 0.2);
+smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the application's log.");
+```
+
+| The host gives | The script sees |
+|---|---|
+| a number of any .NET type | a number |
+| `string`, `char` | a string |
+| `bool` | `true` or `false` |
+| `null` | `nil` |
+| a list or array | a list, copied |
+| a dictionary with string keys | a map, copied |
+| a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
+| any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)` |
+
+A module groups functions and values under one name. Mark a static class with `[SmoltModule]`
+and its public static members are the module's; mark an ordinary class and pass an instance, and
+its instance members are, so each script can have its own state:
+
+```csharp
+[SmoltModule("Tax")]
+public static class TaxModule
+{
+    [Doc("Adds tax to an amount.")]
+    public static double Add(double amount) => amount * 1.2;
+}
+
+[SmoltModule("Shop")]
+public sealed class ShopModule(IReadOnlySet<string> codes)
+{
+    [Doc("Whether a promotion code is live today.")]
+    public bool CodeIsLive(string code) => codes.Contains(code);
+}
+
+smolt.AddModule(typeof(TaxModule));            // Tax.add(100)
+smolt.AddModule(new ShopModule(liveCodes));    // Shop.codeIsLive("SPRING10")
+smolt.AddModule(new ShopModule(liveCodes), "Store");  // the same, named Store
+```
+
+What the host adds is a built-in of that `SmoltLang`: files the script imports see it too,
+`Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
+`ArgumentException`.
+
+## Calling into scripts
+
+After a run, the host can read the script's globals, call its functions and evaluate
+expressions:
+
+```csharp
+smolt.Run("""
+    let threshold = 100
+    fun discount(order) { return order.total > threshold ? 10 : 0 }
+    """);
+
+int threshold = smolt.GetGlobal<int>("threshold");
+double percent = smolt.Call<double>("discount", order);
+bool large = smolt.Evaluate<bool>("order.total > threshold");
+```
+
+The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `object?`: a
+number is a `double`, a string a `string`, a list an `IList<object?>` and a map an
+`IDictionary<string, object?>` (both the script's own, so changes show in the script), an object
+the host passed in comes back as itself, and anything else is a `ScriptValue`. The generic forms
+convert to a number type, `string`, `bool`, those interfaces or the host's own type, and throw
+`InvalidCastException` saying what the value was: "'name' is a string, not a number."
+
+A script that fails during a call throws `ScriptException`, whose `Diagnostics` say what and
+where, as `Run` would have reported them. So does asking for a global the script doesn't have
+("The script has no global named 'discount'.") or calling one that isn't a function;
+`HasGlobal("discount")` asks first.
+
+### Functions as values
+
+A script can hand the host a function, as a callback or a rule to keep:
+
+```csharp
+ScriptValue onLate = smolt.GetGlobal<ScriptValue>("onLate");
+smolt.Call(onLate, order);
+```
+
+A module function or delegate that is called while the script runs can call back into it with
+`IScriptContext.Invoke`; take an `IScriptContext` parameter to get it:
+
+```csharp
+smolt.SetGlobal("each", (IScriptContext context, IList<object?> items, ScriptValue action) =>
+{
+    foreach (object? item in items)
+        context.Invoke(action, item);
+});
+```
+
+## Choosing what scripts may use
+
+A script can use every built-in and import any file unless the host says otherwise. For scripts
+written by the application's users, keep to the built-ins that touch nothing outside the script,
+and decide what they may import:
+
+```csharp
+smolt.UseBuiltins(Builtins.Safe);
+smolt.Imports = ImportPolicy.Scripts;
+smolt.Locator = new ModuleLocator(null, []);
+```
+
+`Builtins.Safe` is `clock`, `str`, `num`, `type`, `Set`, `Map`, `range`, `help`, `dir`,
+`assert`, `Math`, `Random`, `Path`, `Json` and `Date`, so it leaves out `File`, `Dir`, `Env`,
+`Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
+what the host added. A script that uses one left out stops with "'File' isn't available to this
+script."
+
+| `Imports` | The script may import |
+|---|---|
+| `ImportPolicy.All` (the default) | other scripts, and .NET assemblies, which run code with the host's rights |
+| `ImportPolicy.Scripts` | other scripts only |
+| `ImportPolicy.None` | nothing |
+
+`Locator` decides where imports are looked for. By default that is the script's folder, a
+`modules` folder beside it, the user's modules folder and the folders on `SMOLT_PATH`;
+`new ModuleLocator(null, [])` keeps to the first two.
+
+## Limits
+
+Limits stop a script that runs away. Each applies to every run, call and evaluation, and is off
+until set:
+
+```csharp
+smolt.Timeout = TimeSpan.FromSeconds(2);   // "The script took longer than 2 seconds."
+smolt.MaxSteps = 1_000_000;                // "The script took more than 1,000,000 steps."
+smolt.MaxOutput = 100_000;                 // "The script wrote more than 100,000 characters."
+```
+
+A step is a pass of a loop or a call of a function, so `MaxSteps` stops the same script at the
+same place on any machine, where a timeout depends on how fast the machine is. `MaxOutput`
+counts what `print` and modules write.
+
+A script can't catch these errors, and its `finally` blocks don't run once one is hit. The
+timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting on it
+gives up. `Run` and the async forms also take a `CancellationToken` of the host's own.
+
+Memory isn't limited, and a script can still use as much as it likes within its steps. Run
+scripts you don't trust at all in a separate process.
+
+## Async
+
+A script runs on a thread of its own, with room for deep recursion, so a host on ASP.NET or a UI
+thread can wait for it without blocking:
+
+```csharp
+await smolt.RunAsync(source);
+double percent = await smolt.CallAsync<double>("discount", order);
+bool large = await smolt.EvaluateAsync<bool>("order.total > 100");
+```
+
+They behave as their synchronous forms do, throwing the same exceptions.
+
+A delegate or module function that returns `Task` or `Task<T>` is awaited on the script's
+thread, so the script sees its result and needs no `await` of its own. The timeout and
+cancellation stop the wait even if the task ignores its token:
+
+```csharp
+smolt.SetGlobal("price", async (string sku) => await catalogue.PriceAsync(sku));
+```
+
+```smolt
+let total = price("KETTLE-01") * 2
+```
+
+## Editor help for the host's scripts
+
+The editor tooling is in the library, so a host that lets its users write scripts can check them
+and offer completion as the Smolt editor does. `LanguageServiceFor` makes the tooling for a
+script this `SmoltLang` will run, knowing the host's globals and modules and leaving out the
+built-ins it withheld:
+
+```csharp
+LanguageService tooling = smolt.LanguageServiceFor(source, path);
+
+IEnumerable<Diagnostic> problems = tooling.Analysis.Diagnostics.Concat(tooling.GetNameDiagnostics());
+CompletionResult completions = tooling.GetCompletions(line, column);
+HoverInfo? hover = tooling.GetHover(line, column);
+SignatureHelp? help = tooling.GetSignatureHelp(line, column);
+```
+
+`Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
+`GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
+line runs. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
+Lines and columns count from 1.
+
+## The sample host
+
+`samples/host/Program.cs` prices four orders with the rules in `samples/host/discounts.smolt`:
+
+- It gives the rules a `Shop` module made from an object holding the live promotion codes, and a
+  `because` function that records why a discount was given.
+- It keeps the rules to `Builtins.Safe`, lets them import nothing, and stops them after a second
+  or 100,000 steps.
+- Before running, it reports the problems the editor would show, with the file, line and column.
+- It runs the rules once, then calls `discount(order)` for each order, clamps the result and
+  prints a table. A call that fails is reported for that order and the rest carry on.
+
+Pass another rules file to try it: `dotnet run --project samples/host -- my-rules.smolt`. A file
+that uses `File`, or a name it never declares, is refused before it runs; one with
+`while (true) {}` in `discount` fails each order with "The script took more than 100,000 steps."

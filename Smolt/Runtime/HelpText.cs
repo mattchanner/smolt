@@ -13,10 +13,12 @@ public static class HelpText
     private const int LongestValue = 60;
 
     /// <summary>What help() with no value prints: how to use it, and the built-ins there are.</summary>
-    public static IReadOnlyList<string> Overview()
+    /// <param name="natives">The built-ins there are; the standard ones when null.</param>
+    public static IReadOnlyList<string> Overview(IReadOnlyList<Builtin>? natives = null)
     {
-        string modules = string.Join(", ", Builtins.All.Where(b => b.Module != null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
-        string functions = string.Join(", ", Builtins.All.Where(b => b.Module == null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
+        natives ??= Builtins.All;
+        string modules = string.Join(", ", natives.Where(b => b.Module != null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
+        string functions = string.Join(", ", natives.Where(b => b.Module == null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
         return
         [
             "help(value) describes a module, class, function, instance or other value: what it is,",
@@ -31,8 +33,10 @@ public static class HelpText
     }
 
     /// <summary>What help(value) prints.</summary>
-    public static IReadOnlyList<string> Describe(SmoltObject value)
+    /// <param name="natives">The built-ins there are, to name a built-in function; the standard ones when null.</param>
+    public static IReadOnlyList<string> Describe(SmoltObject value, IReadOnlyList<Builtin>? natives = null)
     {
+        natives ??= Builtins.All;
         List<string> lines = [];
         switch (value.SmoltType)
         {
@@ -46,7 +50,7 @@ public static class HelpText
                 DescribeInstance(value.GetSmoltInstance(), lines);
                 break;
             case SmoltType.Callable:
-                DescribeCallable(value.GetCallable(), lines);
+                DescribeCallable(value.GetCallable(), natives, lines);
                 break;
             case SmoltType.Native:
                 NativeObject native = value.AsNative()!;
@@ -232,15 +236,15 @@ public static class HelpText
 
     // ---- Functions ----
 
-    private static void DescribeCallable(ISmoltCallable callable, List<string> lines)
+    private static void DescribeCallable(ISmoltCallable callable, IReadOnlyList<Builtin> natives, List<string> lines)
     {
         if (callable is NativeMethod.Bound bound)
         {
-            Method(bound.Method, Owner(bound.Method), "", lines);
+            Method(bound.Method, Owner(bound.Method, natives), "", lines);
             return;
         }
 
-        if (Builtins.All.FirstOrDefault(b => ReferenceEquals(b.Value.AsCallable(), callable)) is { } builtin)
+        if (natives.FirstOrDefault(b => ReferenceEquals(b.Value.AsCallable(), callable)) is { } builtin)
         {
             lines.Add(builtin.Signature);
             Documentation(builtin.Documentation, Indent, lines);
@@ -252,9 +256,9 @@ public static class HelpText
     }
 
     /// <summary>"Math." for a function of a built-in module, "string." for a string method, otherwise nothing.</summary>
-    private static string Owner(NativeMethod method)
+    private static string Owner(NativeMethod method, IReadOnlyList<Builtin> natives)
     {
-        if (Builtins.All.FirstOrDefault(b => b.Module?.Methods.Contains(method) == true) is { } module)
+        if (natives.FirstOrDefault(b => b.Module?.Methods.Contains(method) == true) is { } module)
             return module.Name + ".";
 
         foreach (NativeType type in (NativeType[])[Library.String, Library.Number, Library.List, Library.Set, Library.Map])

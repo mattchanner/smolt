@@ -69,13 +69,16 @@ public sealed partial class LanguageService
         foreach (ImportStmt import in Analysis.Statements.OfType<ImportStmt>())
             items.Add(ImportItem(import));
 
-        items.Add(BuiltinModules);
+        items.Add(ReferenceEquals(natives, Builtins.All) ? BuiltinModules : BuiltinSection(natives));
         return items;
     }
 
-    /// <summary>The built-in modules and functions, under one heading.</summary>
-    public static ModuleItem BuiltinModules => builtinSection ??=
-        new ModuleItem("builtin", "Built-in", ModuleItemKind.Section, "", BuiltinItems())
+    /// <summary>The standard built-in modules and functions, under one heading.</summary>
+    public static ModuleItem BuiltinModules => builtinSection ??= BuiltinSection(Builtins.All);
+
+    /// <summary>Some built-in modules and functions, such as those a host offers, under one heading.</summary>
+    public static ModuleItem BuiltinSection(IReadOnlyList<Builtin> natives) =>
+        new("builtin", "Built-in", ModuleItemKind.Section, "", BuiltinItems(natives))
         {
             Documentation = "The modules and functions every script can use without importing them.",
             StartsExpanded = true
@@ -157,9 +160,9 @@ public sealed partial class LanguageService
         };
     }
 
-    private static IReadOnlyList<ModuleItem> BuiltinItems()
+    private static IReadOnlyList<ModuleItem> BuiltinItems(IReadOnlyList<Builtin> natives)
     {
-        IEnumerable<ModuleItem> modules = Builtins.All
+        IEnumerable<ModuleItem> modules = natives
             .Where(b => b.Module != null)
             .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .Select(b => new ModuleItem($"builtin/{b.Name}", b.Name, ModuleItemKind.Module, "",
@@ -168,7 +171,7 @@ public sealed partial class LanguageService
                 Documentation = b.Documentation
             });
 
-        IEnumerable<ModuleItem> functions = Builtins.All
+        IEnumerable<ModuleItem> functions = natives
             .Where(b => b.Module == null)
             .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .Select(b => new ModuleItem($"builtin/{b.Name}", b.Name, ModuleItemKind.Function,

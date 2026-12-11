@@ -4,6 +4,9 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>Smolt.Modules</RootNamespace>
+    <PackageId>Smolt.Modules</PackageId>
+    <Description>The contract for Smolt modules written in .NET: reference this alone to write a module scripts can import.</Description>
+    <PackageTags>scripting;smolt;modules</PackageTags>
   </PropertyGroup>
 
 </Project>

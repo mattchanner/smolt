@@ -14,6 +14,7 @@ public static class NativeModules
 {
     private static readonly ConcurrentDictionary<Type, NativeType> Modules = new();
     private static readonly ConcurrentDictionary<Type, NativeType> Objects = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeType> InstanceModules = new();
 
     public static bool IsModule(Type type) => type.GetCustomAttribute<SmoltModuleAttribute>() != null;
 
@@ -27,6 +28,19 @@ public static class NativeModules
 
     /// <summary>The properties and methods of an object a module returned.</summary>
     public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true));
+
+    /// <summary>A module made from an object a host gave: its public instance members, under the module's name.</summary>
+    public static NativeType TypeOfModuleInstance(Type type, string name) =>
+        InstanceModules.GetOrAdd((type, name), key => Build(key.Item1, key.Item2, instance: true));
+
+    /// <summary>A function made from a delegate: its parameters are converted as a module function's are.</summary>
+    public static NativeMethod FunctionOf(string name, Delegate function, string? documentation = null)
+    {
+        NativeMethod method = Method("", name, [function.Method], function.Target);
+        return documentation == null
+            ? method
+            : new NativeMethod(name, documentation, method.Returns, method.Invoke, method.Signatures.ToArray()) { ReturnsObject = method.ReturnsObject };
+    }
 
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
@@ -51,8 +65,8 @@ public static class NativeModules
                 continue;
 
             properties.Add(new NativeProperty(CamelCase(property.Name), CamelCase(property.Name), DocOf(property),
-                Interop.KindOf(property.PropertyType),
-                (_, self) => Guarded($"{name}.{CamelCase(property.Name)}", () => property.GetValue(Target(self, instance)))));
+                Interop.KindOf(Awaited(property.PropertyType)),
+                (interpreter, self) => Guarded($"{name}.{CamelCase(property.Name)}", interpreter, () => property.GetValue(Target(self, instance)))));
         }
 
         foreach (MethodInfo value in values)
@@ -60,8 +74,8 @@ public static class NativeModules
             string valueName = CamelCase(value.Name);
             if (taken.Add(valueName))
             {
-                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(value.ReturnType),
-                    (interpreter, _) => Guarded($"{name}.{valueName}", () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
+                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(Awaited(value.ReturnType)),
+                    (interpreter, _) => Guarded($"{name}.{valueName}", interpreter, () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
             }
         }
 
@@ -110,9 +124,10 @@ public static class NativeModules
     private static object? Target(SmoltObject self, bool instance) => instance ? self.AsNative()!.Value : null;
 
     /// <summary>One function, from the overloads that share its name.</summary>
-    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads)
+    /// <param name="target">For a delegate: the object its method is called on.</param>
+    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads, object? target = null)
     {
-        List<Overload> candidates = overloads.Select(m => new Overload(m)).ToList();
+        List<Overload> candidates = overloads.Select(m => new Overload(m, target)).ToList();
 
         string[] signatures = candidates
             .SelectMany(o => Enumerable.Range(o.Required, o.Parameters.Length - o.Required + 1)
@@ -122,11 +137,11 @@ public static class NativeModules
             .Select(s => s.text)
             .ToArray();
 
-        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(o.Method.ReturnType)).Distinct().ToArray();
+        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(Awaited(o.Method.ReturnType))).Distinct().ToArray();
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
-        string qualified = $"{owner}.{name}";
+        string qualified = owner == "" ? name : $"{owner}.{name}";
 
-        Type[] results = candidates.Select(o => o.Method.ReturnType).Distinct().ToArray();
+        Type[] results = candidates.Select(o => Awaited(o.Method.ReturnType)).Distinct().ToArray();
         bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
 
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
@@ -162,8 +177,8 @@ public static class NativeModules
                 continue;
             }
 
-            object? target = overload.Method.IsStatic ? null : self.AsNative()!.Value;
-            return Guarded(function, () =>
+            object? target = overload.Method.IsStatic ? null : overload.Target ?? self.AsNative()!.Value;
+            return Guarded(function, interpreter, () =>
                 overload.Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture));
         }
 
@@ -171,12 +186,14 @@ public static class NativeModules
     }
 
     /// <summary>Runs module code, turning what it throws into errors the script can catch.</summary>
-    private static SmoltObject Guarded(string function, Func<object?> run)
+    private static SmoltObject Guarded(string function, Interpreter interpreter, Func<object?> run)
     {
         object? result;
         try
         {
             result = run();
+            if (result is Task task)
+                result = Await(task, interpreter.Cancellation);
         }
         catch (Exception e) when (e is not RuntimeError)
         {
@@ -192,13 +209,43 @@ public static class NativeModules
         return Interop.FromClr(result);
     }
 
+    /// <summary>
+    /// What a function gives once awaited: T for Task&lt;T&gt;, void for Task, and the type itself
+    /// for anything else.
+    /// </summary>
+    private static Type Awaited(Type type) =>
+        type == typeof(Task) ? typeof(void)
+        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0]
+        : type;
+
+    /// <summary>
+    /// Waits on the script's thread for a task a module function returned, giving up when the
+    /// script is stopped even if the task doesn't, and returns its result.
+    /// </summary>
+    private static object? Await(Task task, CancellationToken cancellation)
+    {
+        try
+        {
+            task.Wait(cancellation);
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count == 1)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException!);
+        }
+
+        // A Task<T> has a result; a plain Task's runtime type may still be generic, over VoidTaskResult.
+        PropertyInfo? result = task.GetType().IsGenericType ? task.GetType().GetProperty(nameof(Task<object>.Result)) : null;
+        return result != null && result.PropertyType.Name != "VoidTaskResult" ? result.GetValue(task) : null;
+    }
+
     private sealed class Overload
     {
         private readonly bool takesContext;
 
-        public Overload(MethodInfo method)
+        public Overload(MethodInfo method, object? target)
         {
             Method = method;
+            Target = target;
             ParameterInfo[] all = method.GetParameters();
             takesContext = all.Length > 0 && all[0].ParameterType == typeof(IScriptContext);
             Parameters = takesContext ? all[1..] : all;
@@ -206,6 +253,9 @@ public static class NativeModules
         }
 
         public MethodInfo Method { get; }
+
+        /// <summary>For a delegate: the object its method belongs to.</summary>
+        public object? Target { get; }
 
         /// <summary>The parameters the script passes, leaving out the context.</summary>
         public ParameterInfo[] Parameters { get; }

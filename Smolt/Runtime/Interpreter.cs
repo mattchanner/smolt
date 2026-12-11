@@ -58,11 +58,65 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>How many calls deep the script is, counting the script itself as one.</summary>
     internal int FrameDepth => frames.Count;
 
+    // The globals every file starts with: the standard built-ins and whatever the host added.
+    private readonly List<Builtin> natives = [.. Builtins.All];
+
     public Interpreter()
     {
         globals = rootGlobals;
         DefineNatives(rootGlobals);
     }
+
+    /// <summary>The built-ins this interpreter defines in every file: the standard ones and the host's.</summary>
+    public IReadOnlyList<Builtin> Natives => natives;
+
+    /// <summary>Adds a built-in, or replaces the one with its name, and defines it in the script's globals.</summary>
+    public void AddNative(Builtin builtin)
+    {
+        int index = natives.FindIndex(b => b.Name == builtin.Name);
+        if (index >= 0)
+            natives[index] = builtin;
+        else
+            natives.Add(builtin);
+
+        rootGlobals.Define(builtin.Name, builtin.Value);
+    }
+
+    // Standard built-ins the host took away, so using one can say so.
+    private readonly HashSet<string> withheld = [];
+
+    /// <summary>
+    /// Keeps only the named standard built-ins; the host's own are kept whatever their names.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name isn't a standard built-in.</exception>
+    public void UseBuiltins(IEnumerable<string> names)
+    {
+        HashSet<string> keep = names.ToHashSet();
+        if (keep.FirstOrDefault(name => Builtins.Find(name) == null) is { } unknown)
+            throw new ArgumentException($"There is no built-in named '{unknown}'.", nameof(names));
+
+        foreach (Builtin builtin in natives.Where(b => !keep.Contains(b.Name) && ReferenceEquals(Builtins.Find(b.Name), b)).ToList())
+        {
+            // A script that has put its own value under the name keeps it.
+            if (rootGlobals.TryGet(builtin.Name, out SmoltObject value) && ReferenceEquals(value, builtin.Value))
+                rootGlobals.Remove(builtin.Name);
+            natives.Remove(builtin);
+            withheld.Add(builtin.Name);
+        }
+
+        foreach (Builtin builtin in Builtins.All.Where(b => keep.Contains(b.Name) && !natives.Contains(b)))
+        {
+            withheld.Remove(builtin.Name);
+            AddNative(builtin);
+        }
+    }
+
+    /// <summary>What scripts may import. All: scripts and .NET assemblies.</summary>
+    public ImportPolicy Imports { get; set; } = ImportPolicy.All;
+
+    /// <summary>True when a global still holds the built-in it started with.</summary>
+    public bool IsNative(string name, SmoltObject value) =>
+        natives.Any(b => b.Name == name && ReferenceEquals(b.Value, value));
 
     /// <summary>The script's globals (not those of the files it imports).</summary>
     public Globals Globals => rootGlobals;
@@ -124,25 +178,16 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         DefineNatives(rootGlobals);
     }
 
-    private static void DefineNatives(Globals target)
+    private void DefineNatives(Globals target)
     {
-        foreach (Builtin builtin in Builtins.All)
+        foreach (Builtin builtin in natives)
             target.Define(builtin.Name, builtin.Value);
     }
 
     /// <summary>Runs resolved statements. Throws <see cref="RuntimeError"/> on failure.</summary>
     public void Interpret(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
     {
-        this.output = output;
-        cancellation = cancellationToken;
-        environment = null;
-        callDepth = 0;
-        globals = rootGlobals;
-        currentDirectory = BaseDirectory;
-        executing = null;
-        frames.Clear();
-        if (Debugger != null)
-            frames.Add(new Frame("script", null, 0, null, isFile: true));
+        Begin(output, cancellationToken);
 
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
@@ -156,12 +201,101 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 Execute(stmt);
             }
         }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
         finally
         {
-            showing = null;
-            environment = null;
-            returnValue = SmoltObject.Nil;
+            End();
         }
+    }
+
+    /// <summary>
+    /// Runs resolved statements in the script's globals, as after a run, and returns the value of
+    /// the last one if it is an expression; nil otherwise. Files already imported stay imported.
+    /// </summary>
+    public SmoltObject Evaluate(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        Begin(output, cancellationToken);
+        try
+        {
+            SmoltObject value = SmoltObject.Nil;
+            foreach (Stmt stmt in statements)
+            {
+                value = SmoltObject.Nil;
+                if (stmt is ExpressionStmt expression)
+                    value = Evaluate(expression.Expr);
+                else
+                    Execute(stmt);
+            }
+
+            return value;
+        }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    /// <summary>Calls a function from outside a run, such as one the script defined, with its globals as the run left them.</summary>
+    public SmoltObject Call(SmoltObject function, SmoltObject[] arguments, TextWriter output, CancellationToken cancellationToken = default)
+    {
+        ISmoltCallable callable = function.AsCallable()
+            ?? throw new RuntimeError($"Only functions and classes can be called, not {function.TypeName}.");
+
+        Begin(output, cancellationToken);
+        try
+        {
+            return Invoke(callable, HostCall, arguments.ToList());
+        }
+        catch (RuntimeError error)
+        {
+            throw Explained(error);
+        }
+        finally
+        {
+            End();
+        }
+    }
+
+    /// <summary>Where a call made by the host or a module stands in the script: nowhere.</summary>
+    private static readonly Token HostCall = new(TokenType.RIGHT_PAREN, ")", null, 0);
+
+    private void Begin(TextWriter output, CancellationToken cancellationToken)
+    {
+        this.output = output;
+        StartLimits(cancellationToken);
+        environment = null;
+        callDepth = 0;
+        globals = rootGlobals;
+        currentDirectory = BaseDirectory;
+        executing = null;
+        frames.Clear();
+        if (Debugger != null)
+            frames.Add(new Frame("script", null, 0, null, isFile: true));
+    }
+
+    private void End()
+    {
+        showing = null;
+        environment = null;
+        returnValue = SmoltObject.Nil;
+        timer?.Dispose();
+        timer = null;
+    }
+
+    /// <summary>For module functions: calls a function the script passed them, while the script runs.</summary>
+    public object? Invoke(object function, params object?[] arguments)
+    {
+        SmoltObject callee = Interop.FromClr(function);
+        ISmoltCallable callable = callee.AsCallable()
+            ?? throw new RuntimeError($"Only functions and classes can be called, not {callee.TypeName}.");
+        return Interop.ToObject(Invoke(callable, HostCall, arguments.Select(Interop.FromClr).ToList()));
     }
 
     private Completion Execute(Stmt stmt)
@@ -219,13 +353,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>A file's global variables, leaving out functions, classes and untouched built-ins.</summary>
-    internal static List<(string Name, SmoltObject Value)> GlobalVariables(Globals globals)
+    internal List<(string Name, SmoltObject Value)> GlobalVariables(Globals globals)
     {
         List<(string, SmoltObject)> variables = [];
         foreach (string name in globals.Names)
         {
             globals.TryGet(name, out SmoltObject value);
-            if (!Builtins.IsBuiltin(name, value) && !value.IsCallable)
+            if (!IsNative(name, value) && !value.IsCallable)
                 variables.Add((name, value));
         }
 
@@ -234,10 +368,112 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
 
+    /// <summary>Counts a step against <see cref="MaxSteps"/>, and stops if the script was stopped or ran out of time.</summary>
     private void CheckCancelled()
     {
+        if (MaxSteps is { } most && ++steps > most)
+            Stop($"The script took more than {most:N0} steps.");
+
         if (cancellation.IsCancellationRequested)
-            throw new RuntimeError("Execution cancelled.");
+            Stop(StopMessage);
+    }
+
+    // ---- Limits ----
+
+    /// <summary>The longest a run, call or evaluation may take; no limit when null.</summary>
+    public TimeSpan? Timeout { get; set; }
+
+    /// <summary>The most loop passes and function calls a run, call or evaluation may make; no limit when null.</summary>
+    public long? MaxSteps { get; set; }
+
+    /// <summary>The most characters a run, call or evaluation may write; no limit when null.</summary>
+    public long? MaxOutput { get; set; }
+
+    private long steps;
+    private CancellationToken given;
+    private CancellationTokenSource? timer;
+
+    // Set when a limit stops the script, so no catch or finally in it carries on.
+    private string? stopped;
+
+    /// <summary>True once the script is being stopped, so its try/catch and finally blocks don't run.</summary>
+    private bool Stopping => stopped != null || cancellation.IsCancellationRequested;
+
+    private string StopMessage =>
+        stopped ?? (timer?.IsCancellationRequested == true && !given.IsCancellationRequested
+            ? $"The script took longer than {Describe(Timeout!.Value)}."
+            : "Execution cancelled.");
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal void Stop(string reason)
+    {
+        stopped ??= reason;
+        throw new RuntimeError(stopped);
+    }
+
+    private static string Describe(TimeSpan time) =>
+        time.TotalSeconds >= 1
+            ? $"{time.TotalSeconds:0.###} second{(time.TotalSeconds == 1 ? "" : "s")}"
+            : $"{time.TotalMilliseconds:0} ms";
+
+    private void StartLimits(CancellationToken cancellationToken)
+    {
+        steps = 0;
+        stopped = null;
+        given = cancellationToken;
+        timer?.Dispose();
+        timer = null;
+        cancellation = cancellationToken;
+        if (Timeout is { } limit)
+        {
+            timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timer.CancelAfter(limit);
+            cancellation = timer.Token;
+        }
+
+        if (MaxOutput is { } most)
+            output = new LimitedWriter(output, most, this);
+    }
+
+    /// <summary>A module that gave up because the script ran out of time says "Execution cancelled."; say why.</summary>
+    private RuntimeError Explained(RuntimeError error) =>
+        error.Message == "Execution cancelled." && StopMessage != error.Message
+            ? error.Token is { } token ? new RuntimeError(token, StopMessage) : new RuntimeError(StopMessage)
+            : error;
+
+    /// <summary>Passes writes on until there have been too many characters, then stops the script.</summary>
+    private sealed class LimitedWriter(TextWriter inner, long most, Interpreter interpreter) : TextWriter
+    {
+        private long written;
+
+        public override System.Text.Encoding Encoding => inner.Encoding;
+
+        public override void Write(char value)
+        {
+            Count(1);
+            inner.Write(value);
+        }
+
+        public override void Write(string? value)
+        {
+            Count(value?.Length ?? 0);
+            inner.Write(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            Count(count);
+            inner.Write(buffer, index, count);
+        }
+
+        public override void Flush() => inner.Flush();
+
+        private void Count(int characters)
+        {
+            written += characters;
+            if (written > most)
+                interpreter.Stop($"The script wrote more than {most:N0} characters.");
+        }
     }
 
     // ---- Statements ----
@@ -252,7 +488,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitPrint(PrintStmt print)
     {
-        output.WriteLine(Evaluate(print.Expression).ToString());
+        string text = Evaluate(print.Expression).ToString();
+        try
+        {
+            output.WriteLine(text);
+        }
+        catch (RuntimeError error) when (error.Token == null)
+        {
+            // Writing too much: the error belongs to this line.
+            throw error.WithToken(new Token(TokenType.PRINT, "print", null, print.Line) { File = print.File });
+        }
+
         return Completion.Normal;
     }
 
@@ -386,9 +632,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public Completion VisitImport(ImportStmt import)
     {
         string written = import.Path.Literal!.GetString();
+        if (Imports == ImportPolicy.None)
+            throw new RuntimeError(import.Path, "This script can't import other files.");
+
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
         string path = Locator.Find(written, directory)
             ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
+
+        if (Imports == ImportPolicy.Scripts && ModuleLocator.IsAssembly(path))
+            throw new RuntimeError(import.Path, $"This script can't import .NET assemblies such as '{Path.GetFileName(path)}'.");
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -465,7 +717,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             currentDirectory = previousDirectory;
         }
 
-        return new SmoltModule(import.Alias.Lexeme, path, moduleGlobals);
+        return new SmoltModule(import.Alias.Lexeme, path, moduleGlobals, IsNative);
     }
 
     public Completion VisitIfStmt(IfStmt ifStatement)
@@ -595,7 +847,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             completion = TryCatch(tryStmt);
         }
-        catch (RuntimeError) when (!cancellation.IsCancellationRequested)
+        catch (RuntimeError) when (!Stopping)
         {
             // The error goes on after the finally block, unless that returns, breaks or continues.
             Completion instead = Execute(tryStmt.FinallyBody);
@@ -622,7 +874,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             return Execute(tryStmt.Body);
         }
-        catch (RuntimeError error) when (tryStmt.CatchBody != null && !cancellation.IsCancellationRequested)
+        catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
         {
             // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
             SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
@@ -802,7 +1054,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private GlobalCell GlobalCell(VariableReference reference, Token name) =>
         reference.GlobalCell ??= globals.Find(name.Lexeme)
-            ?? throw new RuntimeError(name, $"Undefined variable '{name.Lexeme}'.");
+            ?? throw new RuntimeError(name, withheld.Contains(name.Lexeme)
+                ? $"'{name.Lexeme}' isn't available to this script."
+                : $"Undefined variable '{name.Lexeme}'.");
 
     public SmoltObject VisitBinary(BinaryExpr binary) =>
         Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
