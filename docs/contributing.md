@@ -7,8 +7,8 @@
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From the repository root:
 
 ```bash
-dotnet build dotnet/Smolt.sln
-dotnet test dotnet/Smolt.sln
+dotnet build dotnet/Smolt.slnx
+dotnet test dotnet/Smolt.slnx
 dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   # benchmarks, always in Release
 ```
 

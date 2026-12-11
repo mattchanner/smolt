@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Smolt is a small scripting language with a tree-walking interpreter, written in C# (.NET 10). It began as Lox from *Crafting Interpreters* (jlox) and keeps that structure, but has grown its own syntax and library. Scripts use `.smolt`; the editor and CLI still open `.lox` files. Projects in `Smolt.sln` (shared settings in `Directory.Build.props`):
+Smolt is a small scripting language with a tree-walking interpreter, written in C# (.NET 10). It began as Lox from *Crafting Interpreters* (jlox) and keeps that structure, but has grown its own syntax and library. Scripts use `.smolt`; the editor and CLI still open `.lox` files. Projects in `dotnet/Smolt.slnx` (shared settings in `dotnet/Directory.Build.props`):
 
-The .NET code is under `dotnet/`: `dotnet/Smolt.sln` and `Directory.Build.props`, the libraries and programs in `dotnet/src/`, the tests in `dotnet/tests/`. Paths such as `Smolt/Runtime/...` below are relative to `dotnet/src/`. Everything else (docs, samples, benchmarks, the VS Code extension, the logo) is at the top level.
+The .NET code is under `dotnet/`: `dotnet/Smolt.slnx` and `Directory.Build.props`, the libraries and programs in `dotnet/src/`, the tests in `dotnet/tests/`. Paths such as `Smolt/Runtime/...` below are relative to `dotnet/src/`. Everything else (docs, samples, benchmarks, the VS Code extension, the logo) is at the top level.
 
 - `dotnet/src/Smolt/` — the language as a class library (packable): scanner, parser, resolver, interpreter, standard library, tooling, `Repl` and `TestRunner`.
 - `dotnet/src/Smolt.Cli/` — the command line (`Program.cs`, built as `Smolt.Cli.exe`), the only executable besides the editor: scripts, `test`, `fmt` (`FormatCommand.cs`), `lsp` and `dap`.
@@ -24,8 +24,8 @@ The .NET code is under `dotnet/`: `dotnet/Smolt.sln` and `Directory.Build.props`
 ## Commands
 
 ```bash
-dotnet build dotnet/Smolt.sln
-dotnet test dotnet/Smolt.sln
+dotnet build dotnet/Smolt.slnx
+dotnet test dotnet/Smolt.slnx
 dotnet test dotnet/tests/Smolt.Tests --filter "FullyQualifiedName~Base_calls"  # a single test
 dotnet run --project dotnet/src/Smolt.Cli -- path/to/script.smolt              # run a file
 dotnet run --project dotnet/src/Smolt.Cli -- fmt --check samples               # list scripts the formatter would change
