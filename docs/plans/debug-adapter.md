@@ -20,9 +20,10 @@ breakpoint on a line where no statement starts, such as a blank line, a comment 
 a statement that spans lines, never stops and nothing says so.
 
 The parser records the line each statement starts on (it already stamps `Stmt.Line` for the
-debugger). `SmoltLang.BreakpointLine(source, line)` gives the line a breakpoint on `line` stops
-on: that line when a statement other than a block starts there, otherwise the next line that
-has one, or null when no statement starts on or after it.
+debugger), and `AnalysisResult.StatementLines` lists them. `AnalysisResult.BreakpointLine(line)`
+gives the line a breakpoint on `line` stops on: that line when a statement other than a block
+starts there, otherwise the next line that has one, or null when no statement starts on or
+after it.
 
 ## 2. The adapter: launching and output
 
