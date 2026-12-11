@@ -44,6 +44,8 @@ dotnet run --project SmoltEditor                    # the editor, which opens a 
 dotnet run --project Smolt.Cli -- script.smolt      # run a script
 dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, which it reads as Env.args
 dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
+dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
+dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
 dotnet run --project Smolt.Cli                      # a REPL
 dotnet test Smolt.sln                               # the tests
 ```
@@ -578,6 +580,20 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Fast enough for real scripts.** The resolver works out where each local variable lives before the script runs, so a lookup is an array index rather than a search by name. Globals are found once and cached.
 - **Built for an editor.** The parser is designed for code that is half typed. It reports a missing `)` or `]` and carries on as if it were there; it guesses where an unclosed `{` should end from the indentation; and it keeps half-written functions and classes. That lets completion, the outline and error underlines keep working while you type. Type inference is a best guess that follows initializers, constructor calls, `self` and return values, so the editor can offer `shape.` members without the language having type annotations.
 
+## Formatting
+
+Smolt has one layout, which the formatter applies:
+
+- Four spaces for each level: inside `{ }`, `( )` and `[ ]` left open at the end of a line (brackets opened together, as in `run({`, count once), for a statement on the line after `if (...)`, `while (...)`, `for (...)` or `else` without braces, and for a line that carries on an expression, after an operator or starting with `.`, `?.` or `|>`.
+- One space around binary operators, `=`, `=>` and the ternary's `?` and `:`, after commas, after a map key's or type hint's `:`, and after keywords (`if (x)`); none inside `( )` and `[ ]`, before `(` in a call, or after `-`, `!` or `...` in front of a value. `{ a: 1 }` has spaces inside, `{}` none.
+- No spaces at the ends of lines, at most one blank line in a row and none just inside a bracket, and one line break at the end of the file.
+
+It keeps your line breaks, your comments and the spaces before a comment at the end of a line, strings exactly as written, and columns lined up after commas, as in a table of rows. A script with syntax errors is left as it is. It works from the tokens and checks that the result has the same ones, so formatting can't change what a script does.
+
+In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and Format on save in Preferences formats each script as it is saved. `smolt fmt` formats scripts in place: name files, folders (every `.smolt` file below them, leaving out `bin`, `obj`, `node_modules` and hidden folders), or both. `smolt fmt --check` changes nothing and lists the scripts that aren't formatted, exiting with `1` if there are any, for a build step. A script with syntax errors is reported and left alone, and the exit code is then `65`.
+
+`Smolt.Tooling.Formatter.Format(source)` formats a script from .NET, and `TryFormat` gives `null` instead when it can't.
+
 ## The editor
 
 `SmoltEditor` is an Avalonia desktop app:
@@ -585,25 +601,41 @@ Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt r
 - **Window:** the menus (File, Edit, Go, Run, View) on the top row, then a toolbar with the file, edit and find buttons followed by Run, Stop and the debugging buttons, and the panel toggles on the right. The status bar shows the problem count and turns teal while a script runs.
 - **Editing:** syntax highlighting, error underlines as you type, completion after `.` and as you type a name, signature help, hover information, go to definition (F12), find references (Shift+F12), rename (F2), find and replace, auto-closing brackets and quotes, bracket matching, folding, and zoom.
 - **Quick fixes:** names that aren't declared anywhere are underlined as you type, with suggestions for close names in scope ("Change to 'count'"). A missing `)`, `]` or `}`, or a `;` between two statements on one line, can be added the same way. Use the Fix button in Problems, or Ctrl+. at the caret.
+- **Formatting:** Edit > Format document (Shift+Alt+F) lays the script out as `smolt fmt` does, as one step that Ctrl+Z takes back, with the caret by the same token. Turn on Format on save in Preferences to format each script as you save it; a script with syntax errors is saved as it is.
 - **Running:** F5 to run and Shift+F5 to stop. Output appears below, errors link to their line, and `input()` opens an input box under the output.
 - **Debugging:** click left of a line number or press F9 to set a breakpoint. The script pauses there, and the Call stack tab lists the calls it is in; pick one to see its variables and line. While paused, pointing at a variable shows its value, and its fields if it has any, in place of the usual tooltip; this works for `p.name` too, and only for code the chosen call is running in. F5 continues, F10 steps over, F11 steps into a call and Shift+F11 steps out. Pause stops a script that is running where it is. Breakpoints in an open file that the script imports work too, and the file opens when the script pauses in it.
 - **Files**, left of the script above Modules: File > Open folder shows a folder's files and subfolders, reading each folder as you open it, and keeps the list up to date as files change on disk. Click a file to open it; the open script is marked, and the target button finds it. Make, rename and delete files and folders from the header buttons or the right-click menu (Ctrl+N, Ctrl+Shift+N, F2 and Delete while the list has the focus; deleted files go to the Recycle Bin on Windows). The arrow above the list, or Alt+Up, moves to the folder above, and "Show only this folder" moves into one. Files other than `.smolt` scripts, such as the text a script reads with `File`, open as text: no checks or Run. Markdown, HTML (with the JavaScript and CSS inside it), JavaScript, TypeScript, CSS, C#, JSON, YAML, CSV (each column in its own colour) and XML (including SVG, XAML and project files) are coloured in the theme's colours; other files are plain. Ctrl+Shift+E shows or hides the panel, and the folder is reopened next time. Ctrl+B, or the left toggle in the toolbar, hides or shows the whole left side, Files and Modules together.
 - **Modules**, left of the script: what the script declares (its classes, functions and variables, following the cursor), each module it imports with what that declares, and the built-in modules and functions. Pick one to see how to call it, what it does and what it returns; for one declared in a script, click it to go there, opening an imported file if need be.
 - **REPL**, a tab below the script (View > REPL): Smolt a line or a few at a time, as in the command-line REPL. What you define stays until Reset, an expression on its own shows its value, and `help(x)` describes anything. Enter runs a whole entry and starts a new line in one left open; Shift+Enter always starts a new line, and Up and Down bring back earlier entries. Relative paths start from the open script's folder. It has its own interpreter, so running a script doesn't touch it.
 - **Variables**, right of the script: the global values after a run, including after a runtime error, to help work out what went wrong.
-- **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
+- **Preferences** (File > Preferences, Ctrl+,): the colour theme, the code font and its size, and Format on save. Changes show as you make them, and Cancel puts back what you had. Nine themes come built in: Smolt Dark (the default), Smolt Light, Dark+, Light+, Monokai, One Dark, Dracula, Solarized Dark and Solarized Light. A theme colours the whole window, not only the script, and a light theme makes the window light. Import theme adds a VS Code theme (`.json`, the file inside a VS Code theme extension's `themes` folder) or a TextMate theme (`.tmTheme`, as used by TextMate and Sublime Text). Imported themes are kept in `SmoltEditor\Themes` in your application data folder. Zooming starts from the chosen size, and Ctrl+0 comes back to it.
 - **Workspace:** tabs (the middle button closes one, as in a browser), recent scripts, drag and drop, the previous session restored at start-up, and a prompt when an open file changes on disk.
+
+## Other editors
+
+`smolt lsp` is a language server: it speaks the Language Server Protocol over standard input and output, so any editor that supports LSP can check Smolt scripts as you type. Point the editor's LSP client at `smolt lsp` for `.smolt` files. It offers what the Smolt editor does:
+
+- Problems as you type: syntax and scope errors, names that aren't declared, imports that can't be found.
+- Completion (after `.` too), hover with documentation, and signature help.
+- Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
+- The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
+
+Imported files that are open with unsaved changes are read as they are in the editor.
+
+`editors/vscode/` is an extension for VS Code: colouring, brackets and comments for `.smolt` files, and a client that starts `smolt lsp`. Build it with `npm install` then `npm run package`, install the `.vsix` it makes with "Extensions: Install from VSIX...", and set `smolt.server.path` to the `Smolt.Cli` executable. Its README has the details.
 
 ## Project layout
 
 | Folder | |
 |---|---|
 | `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
-| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server. |
+| `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
 | `SmoltEditor.Tests/` | Headless UI tests of the editor. |
+| `editors/vscode/` | The VS Code extension: a grammar for colouring and a client for the language server. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | `embedding.md`, the guide to embedding Smolt in an application, and `plans/`, the plans features were built from. |

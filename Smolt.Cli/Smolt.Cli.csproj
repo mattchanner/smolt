@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Smolt\Smolt.csproj" />
+    <ProjectReference Include="..\Smolt.LanguageServer\Smolt.LanguageServer.csproj" />
   </ItemGroup>
 
 </Project>

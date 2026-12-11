@@ -47,6 +47,9 @@ public sealed record EditorSettings
 
     /// <summary>Whether the bottom panel (Output, Problems, References) is shown.</summary>
     public bool ShowOutput { get; init; } = true;
+
+    /// <summary>Whether scripts are formatted each time they are saved.</summary>
+    public bool FormatOnSave { get; init; }
 }
 
 /// <summary>The window's size and position, and the sizes of its panels.</summary>
