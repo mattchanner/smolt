@@ -220,6 +220,59 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         Assert.Equal("The script isn't paused.", response["message"]!.GetValue<string>());
     }
 
+    private static async Task<JsonObject> Evaluate(Client client, string expression, int frameId = 1) =>
+        await client.Request("evaluate", new JsonObject { ["expression"] = expression, ["frameId"] = frameId, ["context"] = "hover" });
+
+    [Fact]
+    public async Task Evaluate_shows_a_local_a_global_and_a_list_item()
+    {
+        string program = File("script.smolt", Script);
+        Client client = await Debug(program, 4);
+        client.WaitFor("stopped");
+
+        Assert.Equal("2", (await Evaluate(client, "doubled"))["body"]!["result"]!.GetValue<string>());
+        Assert.Equal("0", (await Evaluate(client, "total"))["body"]!["result"]!.GetValue<string>());
+        Assert.Equal("2", (await Evaluate(client, "items[1]"))["body"]!["result"]!.GetValue<string>());
+        Assert.Equal("[1, 2]", (await Evaluate(client, "items", frameId: 2))["body"]!["result"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Evaluate_follows_fields_and_lets_the_client_expand_what_it_finds()
+    {
+        string program = File("orders.smolt", """
+            class Customer {
+              init(name) { self.name = name; }
+            }
+            class Order {
+              init(customer) { self.customer = customer; self.lines = ["tea"]; }
+            }
+            let order = Order(Customer("Ada"));
+            print order.customer.name;
+            """);
+        Client client = await Debug(program, 8);
+        client.WaitFor("stopped");
+
+        JsonObject name = await Evaluate(client, "order.customer.name");
+        JsonObject customer = await Evaluate(client, "order . customer");
+
+        Assert.Equal("\"Ada\"", name["body"]!["result"]!.GetValue<string>());
+        Assert.Equal(0, name["body"]!["variablesReference"]!.GetValue<int>());
+        Assert.Equal(["name = \"Ada\""], await Variables(client, customer["body"]!["variablesReference"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public async Task Evaluate_says_why_it_cant_show_something()
+    {
+        string program = File("script.smolt", Script);
+        Client client = await Debug(program, 4);
+        client.WaitFor("stopped");
+
+        Assert.Equal("'missing' isn't in scope here.", (await Evaluate(client, "missing"))["message"]!.GetValue<string>());
+        Assert.Equal("'items[5]' has no item [5].", (await Evaluate(client, "items[5]"))["message"]!.GetValue<string>());
+        Assert.Equal("Only variables, their fields and list items can be shown.",
+            (await Evaluate(client, "total + 1"))["message"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task Disconnecting_while_paused_ends_the_run()
     {

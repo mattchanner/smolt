@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Smolt.Runtime;
 
 namespace Smolt.DebugAdapter;
@@ -26,7 +27,8 @@ public sealed partial class SmoltDebugAdapter
     private static partial JsonObject Capabilities() => new()
     {
         ["supportsConfigurationDoneRequest"] = true,
-        ["supportsTerminateRequest"] = true
+        ["supportsTerminateRequest"] = true,
+        ["supportsEvaluateForHovers"] = true
     };
 
     private partial (JsonNode? Body, Func<Task>? After)? Answer(string command, JsonNode? arguments) => command switch
@@ -40,6 +42,7 @@ public sealed partial class SmoltDebugAdapter
         "stackTrace" => (StackTrace(), null),
         "scopes" => (Scopes(arguments), null),
         "variables" => (Variables(arguments), null),
+        "evaluate" => (Evaluate(arguments), null),
         _ => null
     };
 
@@ -234,6 +237,53 @@ public sealed partial class SmoltDebugAdapter
         ["type"] = variable.Type,
         ["variablesReference"] = variable.Children.Count > 0 ? Reference(variable.Children) : 0
     };
+
+    // ---- Hover and watch ----
+
+    // A name, then fields and list indexes: total, order.customer.name, rows[0].id.
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_]\w*)(?<path>(\s*\.\s*[A-Za-z_]\w*|\s*\[\s*\d+\s*\])*)\s*$")]
+    private static partial Regex VariablePath();
+
+    [GeneratedRegex(@"[A-Za-z_]\w*|\[\s*\d+\s*\]")]
+    private static partial Regex PathStep();
+
+    /// <summary>
+    /// A variable's value, and the fields and items it holds, for a hover or a watch: looked for
+    /// in the frame's locals, innermost first, then in the globals.
+    /// </summary>
+    private JsonObject Evaluate(JsonNode? arguments)
+    {
+        string expression = arguments?["expression"]?.GetValue<string>() ?? "";
+        Match match = VariablePath().Match(expression);
+        if (!match.Success)
+            throw new DebugAdapterException("Only variables, their fields and list items can be shown.");
+
+        lock (gate)
+        {
+            PauseInfo pause = Paused();
+            int frameId = arguments?["frameId"]?.GetValue<int>() ?? 1;
+            IReadOnlyList<VariableNode> locals = frameId >= 1 && frameId <= pause.Frames.Count ? pause.Frames[frameId - 1].Locals : [];
+
+            string name = match.Groups["name"].Value;
+            VariableNode variable = locals.FirstOrDefault(v => v.Name == name)
+                ?? pause.Globals.FirstOrDefault(v => v.Name == name)
+                ?? throw new DebugAdapterException($"'{name}' isn't in scope here.");
+
+            foreach (Match step in PathStep().Matches(match.Groups["path"].Value))
+            {
+                string child = step.Value.StartsWith('[') ? "[" + step.Value.Trim('[', ']', ' ') + "]" : step.Value;
+                variable = variable.Children.FirstOrDefault(c => c.Name == child)
+                    ?? throw new DebugAdapterException($"'{expression.Trim()}' has no {(child.StartsWith('[') ? "item " + child : "field '" + child + "'")}.");
+            }
+
+            return new JsonObject
+            {
+                ["result"] = variable.Value,
+                ["type"] = variable.Type,
+                ["variablesReference"] = variable.Children.Count > 0 ? Reference(variable.Children) : 0
+            };
+        }
+    }
 
     private StackFrameInfo Frame(int id)
     {
