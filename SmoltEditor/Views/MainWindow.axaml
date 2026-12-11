@@ -23,6 +23,7 @@
     <KeyBinding Gesture="F12" Command="{Binding GoToDefinitionCommand}" />
     <KeyBinding Gesture="Shift+F12" Command="{Binding FindReferencesCommand}" />
     <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
+    <KeyBinding Gesture="Shift+Alt+F" Command="{Binding FormatDocumentCommand}" />
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding ShowPreferencesCommand}" />
   </Window.KeyBindings>
 
@@ -61,6 +62,7 @@
           <MenuItem Header="Toggle co_mment" InputGesture="Ctrl+OemQuestion" x:Name="CommentMenuItem" />
           <MenuItem Header="Re_name symbol..." InputGesture="F2" Command="{Binding RenameCommand}" />
           <MenuItem Header="_Quick fix..." InputGesture="Ctrl+OemPeriod" x:Name="QuickFixMenuItem" />
+          <MenuItem Header="_Format document" InputGesture="Shift+Alt+F" Command="{Binding FormatDocumentCommand}" />
         </MenuItem>
         <MenuItem Header="_Go">
           <MenuItem Header="Go to _definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
