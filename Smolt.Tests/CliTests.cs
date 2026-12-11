@@ -41,6 +41,103 @@ public class CliTests
         Assert.Contains("Usage:", errors);
     }
 
+    private static string TempFolder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "smolt-fmt-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    [Fact]
+    public void Fmt_formats_the_scripts_in_a_folder_and_below_in_place()
+    {
+        string folder = TempFolder();
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "a.smolt"), "let x=1");
+            File.WriteAllText(Path.Combine(folder, "tidy.smolt"), "let y = 2\n");
+            Directory.CreateDirectory(Path.Combine(folder, "lib"));
+            File.WriteAllText(Path.Combine(folder, "lib", "b.smolt"), "fun f(){\nreturn 1}");
+            Directory.CreateDirectory(Path.Combine(folder, "bin"));
+            File.WriteAllText(Path.Combine(folder, "bin", "c.smolt"), "let z=3");
+
+            (int code, string output, _) = RunCli("fmt", folder);
+
+            Assert.Equal(0, code);
+            Assert.Equal("let x = 1\n", File.ReadAllText(Path.Combine(folder, "a.smolt")));
+            Assert.Equal("fun f() {\n    return 1 }\n", File.ReadAllText(Path.Combine(folder, "lib", "b.smolt")));
+            Assert.Equal("let z=3", File.ReadAllText(Path.Combine(folder, "bin", "c.smolt")));
+            Assert.Contains("a.smolt: formatted", output);
+            Assert.DoesNotContain("tidy.smolt", output);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Fmt_check_lists_scripts_not_formatted_and_changes_nothing()
+    {
+        string folder = TempFolder();
+        try
+        {
+            string messy = Path.Combine(folder, "messy.smolt");
+            File.WriteAllText(messy, "let x=1");
+            File.WriteAllText(Path.Combine(folder, "tidy.smolt"), "let y = 2\n");
+
+            (int code, string output, _) = RunCli("fmt", "--check", folder);
+
+            Assert.Equal(FormatCommand.NotFormatted, code);
+            Assert.Equal($"{messy}: not formatted", output.Trim());
+            Assert.Equal("let x=1", File.ReadAllText(messy));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Fmt_leaves_a_script_with_syntax_errors_and_says_so()
+    {
+        string folder = TempFolder();
+        try
+        {
+            string broken = Path.Combine(folder, "broken.smolt");
+            File.WriteAllText(broken, "fun f( {");
+
+            (int code, _, string errors) = RunCli("fmt", broken);
+
+            Assert.Equal(FormatCommand.SyntaxErrors, code);
+            Assert.Contains("broken.smolt: has syntax errors", errors);
+            Assert.Equal("fun f( {", File.ReadAllText(broken));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Fmt_keeps_a_byte_order_mark()
+    {
+        string folder = TempFolder();
+        try
+        {
+            string script = Path.Combine(folder, "bom.smolt");
+            File.WriteAllText(script, "let x=1", new System.Text.UTF8Encoding(true));
+
+            RunCli("fmt", script);
+
+            Assert.Equal([0xEF, 0xBB, 0xBF, .. "let x = 1\n"u8.ToArray()], File.ReadAllBytes(script));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public void Test_names_the_script_whose_tests_it_runs()
     {

@@ -70,6 +70,7 @@ public partial class MainWindowViewModel : ObservableObject
         showFiles = saved.ShowFiles;
         showVariables = saved.ShowVariables;
         showOutput = saved.ShowOutput;
+        formatOnSave = saved.FormatOnSave;
         foreach (string path in saved.RecentFiles.Take(MaxRecentFiles))
             RecentFiles.Add(new RecentFile(path));
 
@@ -195,7 +196,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle), nameof(SelectedIsScript))]
-    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SaveCommand), nameof(SaveAsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(SaveCommand), nameof(SaveAsCommand), nameof(FormatDocumentCommand))]
     private DocumentViewModel? selectedDocument;
 
     /// <summary>
@@ -409,6 +410,10 @@ public partial class MainWindowViewModel : ObservableObject
             if (path == null) return false;
         }
 
+        // A script with syntax errors is saved as it is.
+        if (FormatOnSave && document.IsScript)
+            Format(document);
+
         try
         {
             await File.WriteAllTextAsync(path, document.Text);
@@ -569,7 +574,8 @@ public partial class MainWindowViewModel : ObservableObject
             ShowFiles = ShowFiles,
             FilesFolder = FolderPath,
             ShowVariables = ShowVariables,
-            ShowOutput = ShowOutput
+            ShowOutput = ShowOutput,
+            FormatOnSave = FormatOnSave
         };
         settings.Save(savedSettings);
     }
