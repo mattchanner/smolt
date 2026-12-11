@@ -46,6 +46,7 @@ dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, whi
 dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
 dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
 dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
+dotnet run --project Smolt.Cli -- dap               # the debug adapter, for other editors
 dotnet run --project Smolt.Cli                      # a REPL
 dotnet test Smolt.sln                               # the tests
 ```
@@ -622,15 +623,25 @@ In the editor, Edit > Format document (Shift+Alt+F) formats the open script, and
 
 Imported files that are open with unsaved changes are read as they are in the editor.
 
-`editors/vscode/` is an extension for VS Code: colouring, brackets and comments for `.smolt` files, and a client that starts `smolt lsp`. Build it with `npm install` then `npm run package`, install the `.vsix` it makes with "Extensions: Install from VSIX...", and set `smolt.server.path` to the `Smolt.Cli` executable. Its README has the details.
+`smolt dap` is a debug adapter: it speaks the Debug Adapter Protocol over standard input and output, so an editor that supports DAP can debug Smolt scripts with the same debugger as the Smolt editor. It runs one script (`program`, with `args` it reads as `Env.args`), sends its output to the editor, and gives the same exit code as `smolt script.smolt`. It offers:
+
+- Breakpoints, in the script and in files it imports. A breakpoint where no statement starts, such as on a blank line or a comment, moves to the next line that has one.
+- Continue, step over, step into, step out and pause.
+- The call stack, each call's locals, the globals, and what lists, sets, maps and instances hold.
+- Hover and watch for a variable and its fields and list items, such as `order.customer.name` or `rows[0]`. Other expressions aren't evaluated.
+
+The script reads an empty input, because standard input carries the protocol.
+
+`editors/vscode/` is an extension for VS Code: colouring, brackets and comments for `.smolt` files, a client that starts `smolt lsp`, and debugging with `smolt dap`. Build it with `npm install` then `npm run package`, install the `.vsix` it makes with "Extensions: Install from VSIX...", and set `smolt.server.path` to the `Smolt.Cli` executable. Its README has the details.
 
 ## Project layout
 
 | Folder | |
 |---|---|
 | `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
-| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server and the debug adapter. |
 | `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
+| `Smolt.DebugAdapter/` | The debug adapter that `smolt dap` runs. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
