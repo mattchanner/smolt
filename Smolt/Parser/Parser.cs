@@ -52,6 +52,8 @@ public class Parser
     private readonly HashSet<Token> unclosedBraces = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<int, int> lineIndent = new();
 
+    private readonly SortedSet<int> statementLines = [];
+
     private int current;
 
     // How many brackets deep the parser is in the current statement: a line break inside
@@ -71,6 +73,12 @@ public class Parser
 
         FindUnclosedBraces();
     }
+
+    /// <summary>
+    /// The lines a statement other than a block starts on, which are the lines the debugger can
+    /// pause on. Filled in by <see cref="Parse"/>.
+    /// </summary>
+    public IReadOnlyCollection<int> StatementLines => statementLines;
 
     public List<Stmt> Parse()
     {
@@ -149,7 +157,7 @@ public class Parser
             stmt.File = start.File;
         }
 
-        return stmt;
+        return Stamped(stmt);
     }
 
     private Stmt? DeclarationAt()
@@ -420,6 +428,13 @@ public class Parser
             stmt.File = start.File;
         }
 
+        return Stamped(stmt);
+    }
+
+    private T Stamped<T>(T stmt) where T : Stmt?
+    {
+        if (stmt is { Line: > 0 } and not BlockStmt)
+            statementLines.Add(stmt.Line);
         return stmt;
     }
 
@@ -1382,7 +1397,7 @@ public class Parser
         {
             Token valueStart = Peek();
             Expr value = Expression();
-            body = [new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }];
+            body = [Stamped(new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File })];
         }
 
         return new LambdaExpression(start, parameters, body, defaults) { Span = SpanFrom(start), HasRest = hasRest, ParameterHints = hints };
