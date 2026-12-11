@@ -156,6 +156,30 @@ public class LanguageServerTests
         }
     }
 
+    [Fact]
+    public async Task An_import_resolves_when_the_uri_escapes_the_drive_colon_as_vs_code_does()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "lib.smolt"), "fun helper() {}\n");
+            string main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            // VS Code sends file:///c%3A/Users/... for C:\Users\...
+            string escaped = System.Text.RegularExpressions.Regex.Replace(main, "^file:///([A-Za-z]):",
+                match => "file:///" + match.Groups[1].Value.ToLowerInvariant() + "%3A");
+            Client client = await new Client().Initialized();
+
+            await client.Open("import \"lib\" as lib\nlib.helper()\n", escaped);
+
+            Assert.Empty(client.LastDiagnostics(escaped));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     // ---- Over streams ----
 
     private static byte[] Framed(params JsonObject[] messages)
