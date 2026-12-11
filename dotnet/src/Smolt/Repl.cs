@@ -17,14 +17,19 @@ public static class Repl
     /// <summary>Shown when the REPL starts: a smolt, the language's name, and how to leave.</summary>
     public static string Banner => $"""
 
-                             _               o
-                    __.--~~~/ \~~~--.__    O
-           |\    .-'    ,   ,   ,      '-.  o
-           | \  /    (((   ,   ,    (@)    \
-           |  >(     (((  ,   ,   ,        _>    smolt
-           | /  \    (((   ,   ,    \___/  /     a small scripting language
-           |/    '-.    ,   ,   ,       .-'
-                    ''--.________.--''           {QuitKeys} to quit
+                             _                 o
+                   __.--~~~~/ \~~~~--.__     O
+        \`.     .-'   .   '   .   ' )   '-.   o
+         \  `. /   0     0     0    )  (@)  \
+          >   (  .   '   .   '   .  )       _> 
+         /  .' \   0     0     0    )  \__/ /     
+        /.'     '-.   '   .   '   . )    .-'
+                   ''--..___/\___..--''           
+        
+        - smolt -
+        a small scripting language
+
+        {QuitKeys} to quit
 
         """;
 

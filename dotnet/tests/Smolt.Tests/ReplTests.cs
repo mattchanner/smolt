@@ -79,4 +79,10 @@ public class ReplTests
         Assert.Contains("(@)", Repl.Banner);
         Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", Repl.Banner);
     }
+
+    [Fact]
+    public void The_banner_ends_on_a_new_line_so_the_prompt_starts_on_its_own()
+    {
+        Assert.EndsWith("to quit\n", Repl.Banner.ReplaceLineEndings("\n"));
+    }
 }
