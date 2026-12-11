@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Smolt.LanguageServer;
+using Smolt.Runtime;
 
 namespace Smolt.DebugAdapter;
 
@@ -30,6 +31,7 @@ public sealed partial class SmoltDebugAdapter
     public SmoltDebugAdapter(Func<JsonObject, Task> send)
     {
         this.send = send;
+        debugger = new Debugger(OnPause);
     }
 
     /// <summary>True once the client has disconnected.</summary>
@@ -110,7 +112,7 @@ public sealed partial class SmoltDebugAdapter
                 Disconnected = true;
                 return (null, null);
             default:
-                return (Answer(command, arguments) ?? throw new DebugAdapterException($"The Smolt debugger doesn't do '{command}'."), null);
+                return Answer(command, arguments) ?? throw new DebugAdapterException($"The Smolt debugger doesn't do '{command}'.");
         }
     }
 
@@ -118,8 +120,8 @@ public sealed partial class SmoltDebugAdapter
 
     private static partial JsonObject Capabilities();
 
-    /// <summary>The debugging requests; null for a command the adapter doesn't have.</summary>
-    private partial JsonNode? Answer(string command, JsonNode? arguments);
+    /// <summary>The debugging requests, with anything to do after the response; null for a command the adapter doesn't have.</summary>
+    private partial (JsonNode? Body, Func<Task>? After)? Answer(string command, JsonNode? arguments);
 
     // ---- Running ----
 
