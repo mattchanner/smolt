@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Smolt.LanguageServer;
 
@@ -18,7 +19,7 @@ public sealed class LspException(int code, string message) : Exception(message)
 /// Positions and ranges between LSP and Smolt. LSP counts lines and UTF-16 characters from 0;
 /// Smolt counts lines and characters (also UTF-16 code units) from 1, so each is one apart.
 /// </summary>
-internal static class Lsp
+internal static partial class Lsp
 {
     public static JsonObject Position(int line, int column) => new()
     {
@@ -51,8 +52,14 @@ internal static class Lsp
         node?[name]?.GetValue<string>() ?? throw new LspException(LspException.InvalidParams, $"Expected '{name}'.");
 
     /// <summary>The file a document's URI names; null for one that isn't a file, such as an unsaved one.</summary>
+    /// <remarks>VS Code escapes a drive's colon, as in file:///c%3A/Users, which Uri leaves in the path, so it is unescaped first.</remarks>
     public static string? PathOf(string uri) =>
-        Uri.TryCreate(uri, UriKind.Absolute, out Uri? parsed) && parsed.IsFile ? Path.GetFullPath(parsed.LocalPath) : null;
+        Uri.TryCreate(EscapedDrive().Replace(uri, "file:///$1:"), UriKind.Absolute, out Uri? parsed) && parsed.IsFile
+            ? Path.GetFullPath(parsed.LocalPath)
+            : null;
+
+    [GeneratedRegex("^file:///([A-Za-z])%3[Aa]")]
+    private static partial Regex EscapedDrive();
 
     public static string UriOf(string path) => new Uri(Path.GetFullPath(path)).AbsoluteUri;
 }
