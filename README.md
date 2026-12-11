@@ -46,6 +46,7 @@ dotnet run --project Smolt.Cli -- script.smolt a b  # run it with arguments, whi
 dotnet run --project Smolt.Cli -- test script.smolt # run the script's tests
 dotnet run --project Smolt.Cli -- fmt samples       # format scripts, or every script in a folder
 dotnet run --project Smolt.Cli -- lsp               # the language server, for other editors
+dotnet run --project Smolt.Cli -- dap               # the debug adapter, for other editors
 dotnet run --project Smolt.Cli                      # a REPL
 dotnet test Smolt.sln                               # the tests
 ```
@@ -629,8 +630,9 @@ Imported files that are open with unsaved changes are read as they are in the ed
 | Folder | |
 |---|---|
 | `Smolt/` | The language as a library: scanner, parser, resolver, interpreter, standard library (`Runtime/Library/` and the modules in `StandardLibrary/`), the REPL and test runner, and the editor tooling (`Tooling/`): symbols, type inference, completion, hover, navigation and the outline. |
-| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server. |
+| `Smolt.Cli/` | The `smolt` command, which runs scripts, their tests and the REPL, formats scripts, and runs the language server and the debug adapter. |
 | `Smolt.LanguageServer/` | The language server that `smolt lsp` runs. |
+| `Smolt.DebugAdapter/` | The debug adapter that `smolt dap` runs. |
 | `Smolt.Modules/` | The contract for modules written in .NET. |
 | `SmoltEditor/` | The Avalonia editor. |
 | `Smolt.Tests/` | Tests that run Smolt source end to end, plus tests of the tooling. `Smolt.Tests.Modules/` is a module assembly they import. |
