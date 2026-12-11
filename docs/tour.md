@@ -87,7 +87,7 @@ print size                                             // a few
 ```
 
 `match` also takes apart lists and maps and tells classes apart:
-`[a, b] => ...`, `{ role: "admin", name } => ...`, `Circle c => ...`.
+`[a, b] => ...`, `[first, ...rest] => ...`, `{ role: "admin", name } => ...`, `Circle c => ...`.
 [Control flow](reference/control-flow.md)
 
 ## Functions
