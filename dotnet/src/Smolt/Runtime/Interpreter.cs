@@ -985,7 +985,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 DefineVariable(binding.Slot, binding.Name, value);
                 return true;
             case ListPattern list:
-                if (value.AsList() is not { } items || items.Items.Count != list.Items.Count)
+                if (value.AsList() is not { } items
+                    || (list.Rest == null ? items.Items.Count != list.Items.Count : items.Items.Count < list.Items.Count))
                     return false;
                 for (int i = 0; i < list.Items.Count; i++)
                 {
@@ -993,7 +994,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                         return false;
                 }
 
-                return true;
+                return list.Rest == null || Matches(list.Rest, new SmoltObject(new SmoltList(items.Items.Skip(list.Items.Count))));
             case MapPattern map:
                 Func<string, SmoltObject>? read = value.AsMap() is { } entries
                     ? key => entries.Get(new SmoltObject(key))
@@ -1009,7 +1010,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                         return false;
                 }
 
-                return true;
+                return map.Rest == null || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
             case ClassPattern @class:
                 SmoltClass type = Evaluate(@class.Type).AsClass()
                     ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
@@ -1018,6 +1019,24 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
+    }
+
+    /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
+    private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
+    {
+        HashSet<string> named = pattern.Entries.Select(e => e.KeyText).ToHashSet();
+        IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> entries = value.AsMap() is { } map
+            ? map.Entries
+            : value.AsSmoltInstance()!.Fields.Select(f => KeyValuePair.Create(new SmoltObject(f.Key), f.Value));
+
+        SmoltMap rest = new();
+        foreach (KeyValuePair<SmoltObject, SmoltObject> entry in entries)
+        {
+            if (entry.Key.AsString() is not { } key || !named.Contains(key))
+                rest.Set(entry.Key, entry.Value);
+        }
+
+        return rest;
     }
 
     /// <summary>Binds a pattern in a for-in loop or "let [a, b] = ...", where it must match.</summary>
@@ -1033,7 +1052,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         if (pattern is ListPattern list)
         {
-            string expected = list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items";
+            string expected = (list.Rest == null ? "" : "at least ") + (list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items");
             throw new RuntimeError(list.Token, value.AsList() is { } items
                 ? $"Expected a list of {expected} to unpack but got {items.Items.Count}."
                 : $"Expected a list of {expected} to unpack but got {value.TypeName}.");
