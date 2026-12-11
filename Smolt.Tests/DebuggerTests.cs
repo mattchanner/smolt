@@ -143,6 +143,55 @@ public class DebuggerTests
     }
 
     [Fact]
+    public void A_breakpoint_stops_on_its_own_line_when_a_statement_starts_there()
+    {
+        AnalysisResult analysis = SmoltLang.Analyze(Script);
+
+        Assert.Equal(1, analysis.BreakpointLine(1));
+        Assert.Equal(3, analysis.BreakpointLine(3));
+        Assert.Equal(8, analysis.BreakpointLine(8));
+    }
+
+    [Fact]
+    public void A_breakpoint_where_no_statement_starts_moves_to_the_next_line_that_has_one()
+    {
+        AnalysisResult analysis = SmoltLang.Analyze("""
+            let a = 1;
+
+            // a comment
+            let b = [
+              1,
+              2
+            ];
+            if (a) {
+              print b;
+            }
+            """);
+
+        Assert.Equal(4, analysis.BreakpointLine(2));
+        Assert.Equal(4, analysis.BreakpointLine(3));
+        Assert.Equal(8, analysis.BreakpointLine(5));
+        Assert.Null(analysis.BreakpointLine(10));
+        Assert.Null(analysis.BreakpointLine(40));
+    }
+
+    [Fact]
+    public void The_lines_a_breakpoint_stops_on_are_the_lines_stepping_visits()
+    {
+        var (pauses, _) = Debug(Script, [1], Enumerable.Repeat(DebugAction.StepInto, 100).ToArray());
+
+        Assert.Equal(Lines(pauses).Distinct().Order(), SmoltLang.Analyze(Script).StatementLines);
+    }
+
+    [Fact]
+    public void A_lambda_with_an_arrow_body_stops_on_its_body_line()
+    {
+        AnalysisResult analysis = SmoltLang.Analyze("let twice = (x) =>\n  x * 2;\n");
+
+        Assert.Equal([1, 2], analysis.StatementLines);
+    }
+
+    [Fact]
     public void Without_a_debugger_nothing_pauses()
     {
         RunResult result = SmoltRunner.RunOnce(Script);
