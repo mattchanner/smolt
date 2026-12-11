@@ -1,0 +1,41 @@
+# Syntax
+
+[Documentation](../README.md) > Language reference
+
+## Statements and semicolons
+
+A statement ends at the end of its line, so `;` is optional. It is only needed to put two statements on one line:
+
+```
+let price = 12
+let tax = price * 0.2; print tax
+```
+
+A statement carries on to the next line when:
+
+- the line is inside `( )` or `[ ]`, as in a call whose arguments are spread over several lines;
+- the line ends with an operator, `,` or `=`;
+- the next line starts with an operator that can't start a statement, such as `.`, `|>`, `+`, `*`, `??`, `?`, `:`, `and` or `or`.
+
+A line that starts with `(`, `[`, `-`, `++` or `--` starts a new statement, because each of those can also start one. So `total` followed by a line `(a + b) |> show` is two statements, not a call, and `let a = b` followed by `-c` is not a subtraction. Write the operator at the end of the first line to carry on: `let a = b -` then `c`.
+
+A `return` takes a value only if it starts on the same line, so `return` on a line of its own returns `nil`.
+
+## Comments
+
+`//` starts a comment that runs to the end of the line. There are no block comments.
+
+The `//` lines directly above a function, class, method or `let` holding a lambda are its
+documentation: `help(name)` prints them, and VS Code and the Smolt editor show them on hover and
+in completion. See [help and dir](standard-library.md#built-ins).
+
+```js
+// Adds two numbers, the second 1 if not given.
+fun add(a, b = 1) { return a + b }
+```
+
+## Files
+
+Scripts are UTF-8 text files ending in `.smolt`. `.lox` files, from before the language was
+renamed, open and run too.
+
