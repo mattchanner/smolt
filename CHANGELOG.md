@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- The Smolt editor shows warnings in the warning colour: their underlines, their dots in
+  Problems, and the problem count when every problem is a warning.
 - A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
   replacement string or a function of the match), `split` and `escape`, with flags such as `"i"`,
   and `s.matches(pattern)` on strings. A match that takes longer than a second is stopped with an
