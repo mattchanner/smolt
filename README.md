@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="logo/smolt-logo-dark.svg">
-    <img src="logo/smolt-logo-light.svg" alt="Smolt" height="96">
-  </picture>
+  <img src="logo/smolt-mascot-no-tile.svg" alt="Smolt, a young salmon blowing bubbles" height="160">
 </p>
 
 <p align="center">

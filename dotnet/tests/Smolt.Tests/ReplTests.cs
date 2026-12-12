@@ -76,13 +76,28 @@ public class ReplTests
     public void The_banner_names_the_language_and_how_to_quit()
     {
         Assert.Contains("smolt", Repl.Banner);
-        Assert.Contains("(@)", Repl.Banner);
+        Assert.Contains("(o)  (o)", Repl.Banner);
         Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", Repl.Banner);
     }
 
     [Fact]
     public void The_banner_ends_on_a_new_line_so_the_prompt_starts_on_its_own()
     {
-        Assert.EndsWith("to quit\n", Repl.Banner.ReplaceLineEndings("\n"));
+        Assert.EndsWith("\n", Repl.Banner.ReplaceLineEndings("\n"));
+        Assert.EndsWith("\e[0m\n\n", Repl.ColorBanner(trueColor: true));
+    }
+
+    [Theory]
+    [InlineData(true, "\e[38;2;27;107;98m")]
+    [InlineData(false, "\e[38;5;")]
+    public void The_colour_banner_draws_the_mascot_and_says_the_same(bool trueColor, string escape)
+    {
+        string banner = Repl.ColorBanner(trueColor);
+
+        Assert.Contains(escape, banner);
+        Assert.Contains("\u2580", banner);
+        Assert.Contains("smolt", banner);
+        Assert.Contains("a small scripting language", banner);
+        Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", banner);
     }
 }

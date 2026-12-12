@@ -83,7 +83,13 @@ the next version.
 ## The logo
 
 A smolt is a young salmon at the stage where it leaves the river for the sea; lox is smoked
-salmon. The logo is a smolt mid-change: turning silver towards the head, with the stripes it had
-as a young fish (parr marks) fading away. The artwork is in `logo/`: `smolt-mark.svg` is the
-master, and `python logo/build-icons.py` (Edge and Pillow) renders it into `smolt.ico` (the icon
-of the editor window and of both executables) and `smolt-256.png`.
+salmon. The mascot is a cheerful young salmon blowing bubbles. The artwork is in `logo/`:
+
+- `smolt-mascot.svg` is the mascot on its tile, and `smolt-mascot-no-tile.svg` the same without
+  the tile, for pages (the README's header).
+- `smolt-mark.svg` is the icon: the mascot simplified to its head, top fin and tail, so it still
+  reads at 16 pixels.
+- `smolt-logo-dark.svg` and `smolt-logo-light.svg` put the mascot beside the name.
+- `python logo/build-icons.py` (Edge and Pillow) renders `smolt.ico` (the icon of the editor
+  window and of both executables) and `smolt-256.png`. Sizes from 128 up are the full mascot,
+  smaller ones the mark.

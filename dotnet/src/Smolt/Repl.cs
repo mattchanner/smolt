@@ -9,29 +9,10 @@ namespace Smolt;
 /// expected. Globals persist between entries, an expression on its own prints its value,
 /// and errors don't end the session; the end of input does.
 /// </summary>
-public static class Repl
+public static partial class Repl
 {
     public const string Prompt = "> ";
     public const string MorePrompt = "... ";
-
-    /// <summary>Shown when the REPL starts: a smolt, the language's name, and how to leave.</summary>
-    public static string Banner => $"""
-
-                             _                 o
-                   __.--~~~~/ \~~~~--.__     O
-        \`.     .-'   .   '   .   ' )   '-.   o
-         \  `. /   0     0     0    )  (@)  \
-          >   (  .   '   .   '   .  )       _> 
-         /  .' \   0     0     0    )  \__/ /     
-        /.'     '-.   '   .   '   . )    .-'
-                   ''--..___/\___..--''           
-        
-        - smolt -
-        a small scripting language
-
-        {QuitKeys} to quit
-
-        """;
 
     private static string QuitKeys => OperatingSystem.IsWindows() ? "Ctrl+Z then Enter" : "Ctrl+D";
 
