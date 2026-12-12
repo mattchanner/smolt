@@ -29,10 +29,24 @@ public sealed class Environment(Environment? enclosing, int slotCount, string[]?
     }
 }
 
-/// <summary>Holds a global's value; AST nodes cache the cell after the first lookup.</summary>
+/// <summary>Holds a global's value; a <see cref="GlobalBinding"/> caches the cell after the first lookup.</summary>
 internal sealed class GlobalCell(SmoltObject value)
 {
     public SmoltObject Value = value;
+}
+
+/// <summary>
+/// How one compiled file's code reaches its globals in one interpreter: the file's
+/// <see cref="Globals"/>, and a cell for each global name the file uses, numbered by the
+/// Resolver (a global reference's Slot) and filled in on first use. The syntax tree holds only
+/// the numbers, so a compiled script can be shared; the cells belong to the run.
+/// </summary>
+internal sealed class GlobalBinding(Globals globals, int count)
+{
+    private static readonly GlobalCell?[] NoCells = [];
+
+    public readonly Globals Globals = globals;
+    public readonly GlobalCell?[] Cells = count == 0 ? NoCells : new GlobalCell?[count];
 }
 
 /// <summary>Global variables, looked up by name.</summary>
@@ -42,7 +56,7 @@ public sealed class Globals
 
     public void Clear() => cells.Clear();
 
-    /// <summary>Defines or redefines a global. Redefinition keeps the same cell, so cached lookups stay valid.</summary>
+    /// <summary>Defines or redefines a global. Redefinition keeps the same cell, so cells already bound stay valid.</summary>
     public void Define(string name, SmoltObject value)
     {
         if (cells.TryGetValue(name, out GlobalCell? cell))

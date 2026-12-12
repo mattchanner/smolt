@@ -39,6 +39,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     private Symbol? currentClassSymbol;
     private ClassStmt? currentClassStmt;
 
+    // The global names this file uses, numbered in order of first use: a global reference's Slot.
+    private readonly Dictionary<string, int> globalNumbers = new();
+
+    /// <summary>How many global names the statements resolved so far use: the cells a run needs.</summary>
+    public int GlobalCount => globalNumbers.Count;
+
     public void Resolve(List<Stmt> statements)
     {
         foreach (Stmt statement in statements)
@@ -646,8 +652,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             }
         }
 
-        // Not found locally: global.
-        expr.Resolve(-1, -1);
+        // Not found locally: global, numbered by name within this file.
+        if (!globalNumbers.TryGetValue(name.Lexeme, out int number))
+        {
+            number = globalNumbers.Count;
+            globalNumbers.Add(name.Lexeme, number);
+        }
+
+        expr.Resolve(-1, number);
         symbols?.AddGlobalReference(name);
     }
 

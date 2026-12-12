@@ -8,7 +8,9 @@ namespace Smolt.Runtime;
 /// Tree-walking interpreter. Statements return a <see cref="Completion"/> instead of
 /// throwing for break / continue / return; local variables are read from the array
 /// slots the <see cref="Resolver"/> assigned; globals are looked up by name once and
-/// then cached on the AST node.
+/// then cached in the running file's <see cref="GlobalBinding"/>, under the number the
+/// Resolver gave the name. Nothing is written to the syntax tree, so a compiled
+/// <see cref="SmoltScript"/> can be run by several interpreters at once.
 /// </summary>
 public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interpreter.Completion>, IScriptContext
 {
@@ -27,6 +29,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     // file's functions read its globals, wherever they are called from.
     private readonly Globals rootGlobals = new();
     private Globals globals;
+
+    // The running file's globals with the cells its code has looked up, and those cells, which
+    // global references index by the number the Resolver gave them (their Slot).
+    private GlobalBinding binding;
+    private GlobalCell?[] cells;
 
     // Imported files by full path, each run once per run of the script, and those being run now.
     private readonly Dictionary<string, SmoltModule> modules = new(StringComparer.OrdinalIgnoreCase);
@@ -67,8 +74,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Interpreter()
     {
+        binding = new GlobalBinding(rootGlobals, 0);
         globals = rootGlobals;
+        cells = binding.Cells;
         DefineNatives(rootGlobals);
+    }
+
+    /// <summary>Makes a file's globals and cells the ones code reads, and returns those it replaces.</summary>
+    private GlobalBinding Use(GlobalBinding next)
+    {
+        GlobalBinding previous = binding;
+        binding = next;
+        globals = next.Globals;
+        cells = next.Cells;
+        return previous;
     }
 
     /// <summary>The built-ins this interpreter defines in every file: the standard ones and the host's.</summary>
@@ -176,7 +195,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public void Reset()
     {
         rootGlobals.Clear();
-        globals = rootGlobals;
+        Use(new GlobalBinding(rootGlobals, 0));
         environment = null;
         modules.Clear();
         DefineNatives(rootGlobals);
@@ -188,10 +207,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             target.Define(builtin.Name, builtin.Value);
     }
 
-    /// <summary>Runs resolved statements. Throws <see cref="RuntimeError"/> on failure.</summary>
-    public void Interpret(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
+    /// <summary>Runs a compiled script without errors. Throws <see cref="RuntimeError"/> on failure.</summary>
+    public void Interpret(SmoltScript script, TextWriter output, CancellationToken cancellationToken = default)
     {
         Begin(output, cancellationToken);
+        Use(new GlobalBinding(rootGlobals, script.GlobalCount));
 
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
@@ -199,7 +219,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         try
         {
-            foreach (Stmt stmt in statements)
+            foreach (Stmt stmt in script.Statements)
             {
                 showing = ShowExpressionValues ? stmt as ExpressionStmt : null;
                 Execute(stmt);
@@ -216,16 +236,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>
-    /// Runs resolved statements in the script's globals, as after a run, and returns the value of
-    /// the last one if it is an expression; nil otherwise. Files already imported stay imported.
+    /// Runs a compiled script in the script's globals, as after a run, and returns the value of
+    /// its last statement if that is an expression; nil otherwise. Files already imported stay imported.
     /// </summary>
-    public SmoltObject Evaluate(List<Stmt> statements, TextWriter output, CancellationToken cancellationToken = default)
+    public SmoltObject Evaluate(SmoltScript script, TextWriter output, CancellationToken cancellationToken = default)
     {
         Begin(output, cancellationToken);
+        Use(new GlobalBinding(rootGlobals, script.GlobalCount));
         try
         {
             SmoltObject value = SmoltObject.Nil;
-            foreach (Stmt stmt in statements)
+            foreach (Stmt stmt in script.Statements)
             {
                 value = SmoltObject.Nil;
                 if (stmt is ExpressionStmt expression)
@@ -276,7 +297,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         StartLimits(cancellationToken);
         environment = null;
         callDepth = 0;
-        globals = rootGlobals;
+        Use(new GlobalBinding(rootGlobals, 0));
         currentDirectory = BaseDirectory;
         executing = null;
         frames.Clear();
@@ -532,7 +553,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitFunction(FunctionStmt function)
     {
-        DefineVariable(function.Slot, function.Name, new SmoltObject(new SmoltFunction(function, environment, false, globals)));
+        DefineVariable(function.Slot, function.Name, new SmoltObject(new SmoltFunction(function, environment, false, binding)));
         return Completion.Normal;
     }
 
@@ -558,7 +579,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         foreach (FunctionStmt method in @class.Methods)
         {
             (method.IsStatic ? statics : methods)[method.Name.Lexeme] =
-                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init", globals);
+                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init", binding);
         }
 
         SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics) { Documentation = @class.Documentation };
@@ -598,10 +619,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    /// <summary>Fills in the parameters a call left out with their default values.</summary>
-    public void ApplyDefaults(List<ParameterDefault?> defaults, int given, Environment env)
+    /// <summary>
+    /// Fills in the parameters a call left out with their default values, which are code of the
+    /// file the function came from and so read that file's globals.
+    /// </summary>
+    internal void ApplyDefaults(List<ParameterDefault?> defaults, int given, Environment env, GlobalBinding? functionGlobals)
     {
         Environment? previous = environment;
+        GlobalBinding previousGlobals = Use(functionGlobals ?? binding);
         environment = env;
         try
         {
@@ -615,6 +640,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         finally
         {
             environment = previous;
+            Use(previousGlobals);
         }
     }
 
@@ -624,11 +650,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// </summary>
     /// <param name="name">For the debugger's call stack: the function's name.</param>
     /// <param name="line">For the debugger's call stack: where the function is declared.</param>
-    public SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, Globals? functionGlobals = null,
+    internal SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, GlobalBinding? functionGlobals = null,
         string name = "function", int line = 0)
     {
-        Globals previousGlobals = globals;
-        globals = functionGlobals ?? globals;
+        GlobalBinding previousGlobals = Use(functionGlobals ?? binding);
         bool tracked = Debugger != null;
         if (tracked)
             frames.Add(new Frame(name, body.FirstOrDefault()?.File, line, env));
@@ -644,7 +669,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
         finally
         {
-            globals = previousGlobals;
+            Use(previousGlobals);
             if (tracked)
                 frames.RemoveAt(frames.Count - 1);
         }
@@ -706,17 +731,16 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}");
         }
 
-        AnalysisResult analysis = SmoltLang.AnalyzeForRun(source, path);
-        if (analysis.HasErrors)
-            throw new ImportError(import.Path, path, analysis.Diagnostics);
+        SmoltScript script = SmoltScript.ForImport(path, source);
+        if (script.HasErrors)
+            throw new ImportError(import.Path, path, script.Diagnostics);
 
         Globals moduleGlobals = new();
         DefineNatives(moduleGlobals);
 
-        Globals previousGlobals = globals;
         Environment? previousEnvironment = environment;
         string? previousDirectory = currentDirectory;
-        globals = moduleGlobals;
+        GlobalBinding previousGlobals = Use(new GlobalBinding(moduleGlobals, script.GlobalCount));
         environment = null;
         currentDirectory = Path.GetDirectoryName(path);
         importing.Add(path);
@@ -725,7 +749,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         try
         {
-            foreach (Stmt stmt in analysis.Statements)
+            foreach (Stmt stmt in script.Statements)
                 Execute(stmt);
         }
         finally
@@ -733,7 +757,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             if (Debugger != null)
                 frames.RemoveAt(frames.Count - 1);
             importing.RemoveAt(importing.Count - 1);
-            globals = previousGlobals;
+            Use(previousGlobals);
             environment = previousEnvironment;
             currentDirectory = previousDirectory;
         }
@@ -1093,7 +1117,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (reference.Depth >= 0)
             return environment!.Ancestor(reference.Depth).Values[reference.Slot] ?? SmoltObject.Nil;
 
-        return GlobalCell(reference, name).Value;
+        return Cell(reference, name).Value;
     }
 
     private void Write(VariableReference reference, Token name, SmoltObject value)
@@ -1101,14 +1125,32 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (reference.Depth >= 0)
             environment!.Ancestor(reference.Depth).Values[reference.Slot] = value;
         else
-            GlobalCell(reference, name).Value = value;
+            Cell(reference, name).Value = value;
     }
 
-    private GlobalCell GlobalCell(VariableReference reference, Token name) =>
-        reference.GlobalCell ??= globals.Find(name.Lexeme)
+    /// <summary>A global's cell: the one this file's code bound under the reference's number, or found by name.</summary>
+    private GlobalCell Cell(VariableReference reference, Token name)
+    {
+        int number = reference.Slot;
+        GlobalCell?[] bound = cells;
+        if ((uint)number < (uint)bound.Length && bound[number] is { } cell)
+            return cell;
+
+        return Bind(reference, name);
+    }
+
+    private GlobalCell Bind(VariableReference reference, Token name)
+    {
+        GlobalCell cell = globals.Find(name.Lexeme)
             ?? throw new RuntimeError(name, withheld.Contains(name.Lexeme)
                 ? $"'{name.Lexeme}' isn't available to this script."
                 : $"Undefined variable '{name.Lexeme}'.");
+
+        // A reference the Resolver didn't number is looked up by name each time.
+        if ((uint)reference.Slot < (uint)cells.Length)
+            cells[reference.Slot] = cell;
+        return cell;
+    }
 
     public SmoltObject VisitBinary(BinaryExpr binary) =>
         Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
@@ -1442,7 +1484,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    public SmoltObject VisitLambda(LambdaExpression lambda) => new(new LambdaFunction(lambda, environment, globals));
+    public SmoltObject VisitLambda(LambdaExpression lambda) => new(new LambdaFunction(lambda, environment, binding));
 
     public SmoltObject VisitGet(GetExpr getExpr)
     {

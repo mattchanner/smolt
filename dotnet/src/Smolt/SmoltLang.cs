@@ -40,14 +40,18 @@ public record AnalysisResult(
     }
 
     public bool HasErrors => Diagnostics.Count > 0;
+
+    /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
+    internal int GlobalCount { get; init; }
 }
 
 /// <summary>
 /// Entry point for running Smolt: scans, parses, resolves and interprets source text,
 /// writing program output and error messages to the supplied writers and recording
 /// every error in <see cref="Diagnostics"/>.
-/// Global state persists between <see cref="Run"/> calls (REPL style) until <see cref="Reset"/>.
-/// Not thread-safe: run one program at a time per instance.
+/// Global state persists between <see cref="Run(string, CancellationToken)"/> calls (REPL style) until <see cref="Reset"/>.
+/// One run, call or evaluation at a time per instance: use one SmoltLang per script running at
+/// the same time. A <see cref="SmoltScript"/> from <see cref="Compile"/> can be run by any of them.
 /// </summary>
 public sealed partial class SmoltLang
 {
@@ -110,7 +114,7 @@ public sealed partial class SmoltLang
     private TextWriter Output => output ?? Console.Out;
     private TextWriter Errors => errors ?? Console.Error;
 
-    /// <summary>Errors from the most recent <see cref="Run"/>.</summary>
+    /// <summary>Errors from the most recent <see cref="Run(string, CancellationToken)"/>.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics => diagnostics;
 
     public bool HasError => diagnostics.Any(d => d.Kind != DiagnosticKind.Runtime);
@@ -127,33 +131,50 @@ public sealed partial class SmoltLang
     public void Run(string source, CancellationToken cancellationToken = default)
     {
         diagnostics.Clear();
-        Exclusively(() => RunOnScriptThread(source, cancellationToken));
+        Exclusively(() => RunOnScriptThread(CompileOnCurrentThread(source), cancellationToken));
+    }
+
+    /// <summary>
+    /// Runs a compiled script in this SmoltLang's globals, as <see cref="Run(string, CancellationToken)"/>
+    /// runs source: a script with errors reports them and runs nothing. The script isn't changed,
+    /// so other SmoltLangs may run it at the same time.
+    /// </summary>
+    public void Run(SmoltScript script, CancellationToken cancellationToken = default)
+    {
+        diagnostics.Clear();
+        Exclusively(() => RunOnScriptThread(script, cancellationToken));
     }
 
     /// <summary>
     /// Runs a script on its own thread and completes when it finishes, so the caller isn't
-    /// blocked; errors are in <see cref="Diagnostics"/> as for <see cref="Run"/>.
+    /// blocked; errors are in <see cref="Diagnostics"/> as for <see cref="Run(string, CancellationToken)"/>.
     /// </summary>
     public Task RunAsync(string source, CancellationToken cancellationToken = default)
     {
         diagnostics.Clear();
-        return ExclusivelyAsync(() => RunOnScriptThread(source, cancellationToken));
+        return ExclusivelyAsync(() => RunOnScriptThread(CompileOnCurrentThread(source), cancellationToken));
     }
 
-    private void RunOnScriptThread(string source, CancellationToken cancellationToken)
+    /// <summary>As <see cref="Run(SmoltScript, CancellationToken)"/>, without blocking the caller.</summary>
+    public Task RunAsync(SmoltScript script, CancellationToken cancellationToken = default)
     {
-        AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
-        foreach (Diagnostic diagnostic in analysis.Diagnostics)
+        diagnostics.Clear();
+        return ExclusivelyAsync(() => RunOnScriptThread(script, cancellationToken));
+    }
+
+    private void RunOnScriptThread(SmoltScript script, CancellationToken cancellationToken)
+    {
+        foreach (Diagnostic diagnostic in script.Diagnostics)
             Report(diagnostic);
 
-        if (analysis.HasErrors)
+        if (script.HasErrors)
             return;
 
         try
         {
             interpreter.Input = input ?? Console.In;
             interpreter.BaseDirectory = BaseDirectory;
-            interpreter.Interpret(analysis.Statements, Output, cancellationToken);
+            interpreter.Interpret(script, Output, cancellationToken);
         }
         catch (RuntimeError error)
         {
@@ -210,6 +231,22 @@ public sealed partial class SmoltLang
         return complete;
     }
 
+    /// <summary>
+    /// Scans, parses and resolves source once, for running any number of times with
+    /// <see cref="Run(SmoltScript, CancellationToken)"/>, in any SmoltLang and on any thread.
+    /// Mistakes don't throw: they are the script's <see cref="SmoltScript.Diagnostics"/>, as
+    /// <see cref="Check"/> gives them, and running it reports them instead of running.
+    /// </summary>
+    public static SmoltScript Compile(string source)
+    {
+        SmoltScript? script = null;
+        RunWithLargeStack(() => script = CompileOnCurrentThread(source));
+        return script!;
+    }
+
+    private static SmoltScript CompileOnCurrentThread(string source) =>
+        new(source, AnalyzeOnCurrentThread(source, collectSymbols: false));
+
     /// <summary>Reports syntax and scope errors without running anything.</summary>
     public IReadOnlyList<Diagnostic> Check(string source) => Analyze(source).Diagnostics;
 
@@ -241,19 +278,23 @@ public sealed partial class SmoltLang
 
         bool syntaxErrors = collector.Diagnostics.Count > 0;
         SymbolTable? symbols = collectSymbols ? new SymbolTable() : null;
+        int globalCount = 0;
 
         if (!syntaxErrors || collectSymbols)
         {
             // Scope errors in a partial tree are mostly noise, so only report them for clean parses.
             IReporter reporter = syntaxErrors ? new DiagnosticCollector() : collector;
-            new Resolver(reporter, symbols).Resolve(statements);
+            Resolver resolver = new(reporter, symbols);
+            resolver.Resolve(statements);
             symbols?.LinkGlobals();
+            globalCount = resolver.GlobalCount;
         }
 
         return new AnalysisResult(tokens, statements, collector.Diagnostics, symbols)
         {
             Comments = scanner.Comments,
-            StatementLines = parser.StatementLines
+            StatementLines = parser.StatementLines,
+            GlobalCount = globalCount
         };
     }
 
