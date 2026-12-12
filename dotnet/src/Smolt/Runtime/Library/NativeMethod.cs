@@ -158,7 +158,7 @@ internal static class Native
     public static int Whole(SmoltObject value, string what)
     {
         double number = value.GetNumber();
-        if (number != Math.Floor(number) || number < int.MinValue || number > int.MaxValue)
+        if (!value.IsWhole || number < int.MinValue || number > int.MaxValue)
             throw new RuntimeError($"The {what} must be a whole number, not {value}.");
 
         return (int)number;
