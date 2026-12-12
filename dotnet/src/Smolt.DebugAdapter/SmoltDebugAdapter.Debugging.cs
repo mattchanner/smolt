@@ -28,12 +28,26 @@ public sealed partial class SmoltDebugAdapter
     {
         ["supportsConfigurationDoneRequest"] = true,
         ["supportsTerminateRequest"] = true,
-        ["supportsEvaluateForHovers"] = true
+        ["supportsEvaluateForHovers"] = true,
+        ["supportsExceptionInfoRequest"] = true,
+        ["exceptionBreakpointFilters"] = new JsonArray(
+            new JsonObject
+            {
+                ["filter"] = "uncaught", ["label"] = "Uncaught Errors", ["default"] = true,
+                ["description"] = "Stop where an error no try/catch will catch happens, before the script ends."
+            },
+            new JsonObject
+            {
+                ["filter"] = "all", ["label"] = "All Errors", ["default"] = false,
+                ["description"] = "Stop where any error happens, caught or not."
+            })
     };
 
     private partial (JsonNode? Body, Func<Task>? After)? Answer(string command, JsonNode? arguments) => command switch
     {
         "setBreakpoints" => (SetBreakpoints(arguments), null),
+        "setExceptionBreakpoints" => (SetExceptionBreakpoints(arguments), null),
+        "exceptionInfo" => (ExceptionInfo(), null),
         "continue" => (new JsonObject { ["allThreadsContinued"] = true }, Resume(DebugAction.Continue)),
         "next" => (null, Resume(DebugAction.StepOver)),
         "stepIn" => (null, Resume(DebugAction.StepInto)),
@@ -110,6 +124,38 @@ public sealed partial class SmoltDebugAdapter
         return new JsonObject { ["breakpoints"] = answers };
     }
 
+    // ---- Errors ----
+
+    // The filters VS Code sends: "all" takes in "uncaught"; none leaves errors to end the run.
+    private JsonObject SetExceptionBreakpoints(JsonNode? arguments)
+    {
+        List<string> filters = arguments?["filters"] is JsonArray given ? given.Select(f => f?.GetValue<string>() ?? "").ToList() : [];
+        debugger.PauseOnErrors = filters.Contains("all") ? PauseOnErrors.All
+            : filters.Contains("uncaught") ? PauseOnErrors.Uncaught
+            : PauseOnErrors.Never;
+        return new JsonObject
+        {
+            ["breakpoints"] = new JsonArray([.. filters.Select(_ => (JsonNode)new JsonObject { ["verified"] = true })])
+        };
+    }
+
+    private JsonObject ExceptionInfo()
+    {
+        lock (gate)
+        {
+            PauseInfo pause = Paused();
+            if (pause.Error == null)
+                throw new DebugAdapterException("The script didn't stop at an error.");
+
+            return new JsonObject
+            {
+                ["exceptionId"] = "Error",
+                ["description"] = pause.Error,
+                ["breakMode"] = debugger.PauseOnErrors == PauseOnErrors.All ? "always" : "unhandled"
+            };
+        }
+    }
+
     // ---- Pausing and stepping ----
 
     // Runs on the script's thread: tells the client, then waits for what to do next.
@@ -129,10 +175,16 @@ public sealed partial class SmoltDebugAdapter
         {
             "Breakpoint" => "breakpoint",
             "Step" => "step",
+            "Error" => "exception",
             _ => "pause"
         };
-        EventAsync("stopped", new JsonObject { ["reason"] = reason, ["threadId"] = ThreadId, ["allThreadsStopped"] = true })
-            .GetAwaiter().GetResult();
+        JsonObject stopped = new() { ["reason"] = reason, ["threadId"] = ThreadId, ["allThreadsStopped"] = true };
+        if (pause.Error != null)
+        {
+            stopped["description"] = "Paused on error";
+            stopped["text"] = pause.Error;
+        }
+        EventAsync("stopped", stopped).GetAwaiter().GetResult();
 
         DebugAction action = next.Task.GetAwaiter().GetResult();
         lock (gate)

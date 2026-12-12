@@ -18,12 +18,19 @@ what VS Code reports is exactly what the script will do.
 - Completion as you type a name and after `.`, using the types the tooling infers and any type
   hints, with documentation from the `//` comments above a declaration.
 - Hover for what a name is, and signature help as you type a call's arguments.
+- Inlay hints: the type a `let` was worked out to hold, such as `let total: number = sum(xs)`,
+  when the value doesn't make it plain, and the parameter name before an argument that is a
+  number, string, `true`, `false` or `nil`, as in `move(fast: true)`. Calls that take only one
+  argument, and one-letter parameter names, get none. The **Editor > Inlay Hints: Enabled**
+  setting turns them off.
 - Go to definition (F12), into imported files too; find references (Shift+F12); rename (F2),
   which says why when a name can't be renamed.
 - The outline and breadcrumbs, folding, and Format Document (Shift+Alt+F), which lays the
   script out as [`smolt fmt`](formatting.md) does.
 
-Imported files that are open with unsaved changes are checked as they are in the editor.
+Imported files that are open with unsaved changes are checked as they are in the editor. When
+an imported file changes, whether you edit it or something else changes it on disk, the
+problems of the scripts that import it update straight away.
 
 **Debugging**
 
@@ -32,6 +39,10 @@ Imported files that are open with unsaved changes are checked as they are in the
   that has some.
 - F5 debugs the open script, with no `launch.json` needed. Ctrl+F5 runs it without stopping.
 - Continue, step over (F10), step into (F11), step out (Shift+F11) and pause.
+- Stopping at errors: with **Uncaught Errors** ticked under Breakpoints, as it is to start with,
+  an error that would end the script stops it where the error happened instead, with that
+  call's variables still there to look at. **All Errors** stops at errors a `try`/`catch` will
+  catch too. Continue lets the error go on.
 - The call stack, each call's local variables, the globals, and what lists, sets, maps and
   instances hold.
 - Hover over a variable while paused to see its value, and watch a variable and its fields and
@@ -40,6 +51,18 @@ Imported files that are open with unsaved changes are checked as they are in the
 
 A script being debugged reads an empty input, because standard input carries the debugger's
 messages.
+
+**Testing**
+
+- The Test Explorer lists the tests in every script in the workspace: the functions whose name
+  starts with `test` and that take no arguments, which [`smolt test`](command-line.md#tests)
+  runs. It keeps up as you type, and with files that change on disk.
+- Run a test, a script's tests or all of them from the Test Explorer, or with the buttons beside
+  each test in the editor. A failure shows its message at the line that failed, and the
+  Test Results panel shows what each test printed.
+- Debug a test the same way: it stops at your breakpoints, as debugging a script does.
+
+Unsaved scripts are saved before their tests run, because tests run from the file on disk.
 
 ## Installing
 

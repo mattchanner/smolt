@@ -40,8 +40,67 @@ public class LanguageServerFeatureTests
 
         foreach (string provider in new[] { "completionProvider", "hoverProvider", "signatureHelpProvider", "definitionProvider",
                      "referencesProvider", "renameProvider", "documentSymbolProvider", "foldingRangeProvider",
-                     "documentFormattingProvider", "codeActionProvider" })
+                     "documentFormattingProvider", "codeActionProvider", "inlayHintProvider" })
             Assert.NotNull(capabilities[provider]);
+    }
+
+    [Fact]
+    public async Task Inlay_hints_give_types_and_parameter_names_in_the_range_asked_for()
+    {
+        Client client = await Opened("fun move(left, top) { return left * top; }\nlet total = move(1, 2);\nmove(3, 4);");
+
+        JsonNode? result = await client.Request("textDocument/inlayHint", new JsonObject
+        {
+            ["textDocument"] = new JsonObject { ["uri"] = Uri },
+            ["range"] = new JsonObject
+            {
+                ["start"] = new JsonObject { ["line"] = 1, ["character"] = 0 },
+                ["end"] = new JsonObject { ["line"] = 1, ["character"] = 23 }
+            }
+        });
+
+        JsonArray hints = result!.AsArray();
+        Assert.Equal(3, hints.Count);
+        Assert.Equal(": number", hints[0]!["label"]!.GetValue<string>());
+        Assert.Equal(1, hints[0]!["kind"]!.GetValue<int>());
+        Assert.Equal((1, 9), (hints[0]!["position"]!["line"]!.GetValue<int>(), hints[0]!["position"]!["character"]!.GetValue<int>()));
+        Assert.Equal("left:", hints[1]!["label"]!.GetValue<string>());
+        Assert.Equal(2, hints[1]!["kind"]!.GetValue<int>());
+        Assert.True(hints[1]!["paddingRight"]!.GetValue<bool>());
+        Assert.Equal(17, hints[1]!["position"]!["character"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Tests_lists_an_open_documents_test_functions_with_their_ranges()
+    {
+        Client client = await Opened("fun helper() {}\nfun testAdds() {\n    assert(true)\n}\nfun testTakes(x) {}");
+
+        JsonNode? result = await client.Request("smolt/tests", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } });
+
+        JsonNode test = Assert.Single(result!.AsArray())!;
+        Assert.Equal("testAdds", test["name"]!.GetValue<string>());
+        Assert.Equal((1, 4), Start(test["range"]));
+        Assert.Equal(3, test["range"]!["end"]!["line"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Tests_reads_a_file_that_isnt_open_from_disk()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N") + ".smolt");
+        File.WriteAllText(path, "fun testOne() {}\nfun testTwo() {}\n");
+        try
+        {
+            Client client = await new Client().Initialized();
+
+            JsonNode? result = await client.Request("smolt/tests",
+                new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = new System.Uri(path).AbsoluteUri } });
+
+            Assert.Equal(["testOne", "testTwo"], result!.AsArray().Select(t => t!["name"]!.GetValue<string>()));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

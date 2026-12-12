@@ -35,6 +35,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private Environment? environment;
     private SmoltObject returnValue = SmoltObject.Nil;
     private int callDepth;
+
+    // How many try blocks with a catch the script is inside, counting calls: an error with none is uncaught.
+    private int catching;
+
     private TextWriter output = TextWriter.Null;
     private CancellationToken cancellation;
 
@@ -276,6 +280,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         currentDirectory = BaseDirectory;
         executing = null;
         frames.Clear();
+        catching = 0;
         if (Debugger != null)
             frames.Add(new Frame("script", null, 0, null, isFile: true));
     }
@@ -315,10 +320,23 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             Debugger.Before(this, stmt, parent);
             return stmt.Accept(this);
         }
+        catch (RuntimeError error) when (PauseOnError(stmt, error))
+        {
+            throw; // never reached: the filter only looks
+        }
         finally
         {
             executing = parent;
         }
+    }
+
+    // Runs in the first pass of the throw, before any finally block or unwinding, so the
+    // debugger sees the frames and variables as they were where the error happened.
+    private bool PauseOnError(Stmt stmt, RuntimeError error)
+    {
+        if (!Stopping)
+            Debugger?.OnError(this, stmt, error, catching > 0);
+        return false;
     }
 
     /// <summary>What the debugger shows when the script pauses before a statement.</summary>
@@ -410,6 +428,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         stopped ??= reason;
         throw new RuntimeError(stopped);
     }
+
+    /// <summary>Stops the run without throwing, for an exception filter: the error under way ends it, uncaught.</summary>
+    internal void MarkStopped(string reason) => stopped ??= reason;
 
     private static string Describe(TimeSpan time) =>
         time.TotalSeconds >= 1
@@ -872,7 +893,19 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         try
         {
-            return Execute(tryStmt.Body);
+            // Counted so the debugger can tell an error a catch will take from one that ends the run.
+            if (tryStmt.CatchBody == null)
+                return Execute(tryStmt.Body);
+
+            catching++;
+            try
+            {
+                return Execute(tryStmt.Body);
+            }
+            finally
+            {
+                catching--;
+            }
         }
         catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
         {
