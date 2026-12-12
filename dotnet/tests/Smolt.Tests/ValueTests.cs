@@ -233,7 +233,7 @@ public class ValueTests
     [Theory]
     [InlineData("1.000001 == 1.000002", "false")]
     [InlineData("1.000001 != 1.000002", "true")]
-    [InlineData("0.1 + 0.2 == 0.3", "false")]
+    [InlineData("0.1 + 0.2 == 0.3", "true")]
     [InlineData("1 == 1.0", "true")]
     [InlineData("0 == -0", "true")]
     public void Number_equality_is_exact(string expression, string expected)

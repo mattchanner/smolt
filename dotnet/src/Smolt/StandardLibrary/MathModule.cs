@@ -4,6 +4,8 @@ namespace Smolt.StandardLibrary;
 
 [SmoltModule("Math")]
 [Doc("Maths functions and constants, such as Math.sqrt(2) and Math.PI.")]
+// abs, ceiling, floor, round, truncate, sign, min, max and clamp have decimal overloads, which an
+// exact number picks, so they keep it exact. The rest give doubles.
 public static class MathModule
 {
     [Doc("The ratio of a circle's circumference to its diameter, 3.14159…")]
@@ -18,23 +20,37 @@ public static class MathModule
     [Doc("Returns the number without its sign: Math.abs(-3) is 3.")]
     public static double Abs(double x) => Math.Abs(x);
 
+    public static decimal Abs(decimal x) => Math.Abs(x);
+
     [Doc("Returns the smallest whole number that is not less than x: Math.ceiling(2.1) is 3.")]
     public static double Ceiling(double x) => Math.Ceiling(x);
+
+    public static decimal Ceiling(decimal x) => Math.Ceiling(x);
 
     [Doc("Returns the largest whole number that is not more than x: Math.floor(2.9) is 2.")]
     public static double Floor(double x) => Math.Floor(x);
 
+    public static decimal Floor(decimal x) => Math.Floor(x);
+
     [Doc("Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2.")]
     public static double Round(double x) => Math.Round(x);
+
+    public static decimal Round(decimal x) => Math.Round(x);
 
     [Doc("Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2.")]
     public static double Round(double x, int digits) => Math.Round(x, digits);
 
+    public static decimal Round(decimal x, int digits) => Math.Round(x, digits);
+
     [Doc("Drops the fractional part: Math.truncate(-2.7) is -2.")]
     public static double Truncate(double x) => Math.Truncate(x);
 
+    public static decimal Truncate(decimal x) => Math.Truncate(x);
+
     [Doc("Returns -1, 0 or 1 for a negative number, zero or a positive number.")]
     public static int Sign(double x) => Math.Sign(x);
+
+    public static int Sign(decimal x) => Math.Sign(x);
 
     [Doc("Returns the square root.")]
     public static double Sqrt(double x) => Math.Sqrt(x);
@@ -93,10 +109,17 @@ public static class MathModule
     [Doc("Returns the smaller of two numbers.")]
     public static double Min(double a, double b) => Math.Min(a, b);
 
+    public static decimal Min(decimal a, decimal b) => Math.Min(a, b);
+
     [Doc("Returns the larger of two numbers.")]
     public static double Max(double a, double b) => Math.Max(a, b);
 
+    public static decimal Max(decimal a, decimal b) => Math.Max(a, b);
+
     [Doc("Returns the value, raised to min or lowered to max if it is outside them.")]
     public static double Clamp(double value, double min, double max) =>
+        max < min ? throw new ScriptError($"The max {max} is less than the min {min}.") : Math.Clamp(value, min, max);
+
+    public static decimal Clamp(decimal value, decimal min, decimal max) =>
         max < min ? throw new ScriptError($"The max {max} is less than the min {min}.") : Math.Clamp(value, min, max);
 }
