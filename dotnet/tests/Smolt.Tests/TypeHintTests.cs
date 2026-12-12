@@ -2,7 +2,7 @@ using Smolt.Tooling;
 
 namespace Smolt.Tests;
 
-/// <summary>"fun area(r: number): number" and "let names: list": hints the editor uses and the runtime ignores.</summary>
+/// <summary>"fun area(r: number): number" and "let names: list": hints the editor uses; see CheckedHintTests for checking.</summary>
 public class TypeHintTests
 {
     private const string Shapes = """
@@ -39,7 +39,7 @@ public class TypeHintTests
         LanguageService.Create(source).GetNameDiagnostics().Select(d => d.Message).ToArray();
 
     [Fact]
-    public void Hints_are_ignored_when_the_script_runs()
+    public void Hinted_scripts_run_as_without_hints_when_values_fit()
     {
         RunResult result = SmoltRunner.RunOnce(Shapes + """
             fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
@@ -52,11 +52,11 @@ public class TypeHintTests
             print twice(names.count())
             print label("a")
             print join("-", 1, 2)
-            print same("not a number")
+            print same(nil)
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
-        Assert.Equal(["6", "2", "A", "1-2", "not a number"], result.Output);
+        Assert.Equal(["6", "2", "A", "1-2", "nil"], result.Output);
     }
 
     [Fact]

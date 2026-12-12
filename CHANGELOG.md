@@ -12,6 +12,12 @@ together under one version. The heading of each release is what its GitHub Relea
 - Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
   thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
   Idle threads end after ten seconds and never keep a process alive.
+- Type hints are checked. A function checks its hinted parameters as it starts, and one given a
+  value of another type stops with an error naming it: "discount(order: Order) was given a
+  string." `nil` fits every hint, a subclass fits its superclass's, and parameters without hints
+  are never checked; a host can turn the check off with `SmoltLang.CheckHints = false`. The editor
+  warns as you type where a call's argument, a `return` or a hinted `let` certainly doesn't fit,
+  and a hint can name the type of an object the host gives scripts, such as `Order`.
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
 - A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a

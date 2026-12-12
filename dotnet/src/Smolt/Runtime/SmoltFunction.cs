@@ -47,6 +47,8 @@ public class SmoltFunction : ISmoltCallable
     {
         Environment env = new(closure, function.SlotCount, function.SlotNames);
         Parameters.Bind(interpreter, arguments, function.Parameters.Count, function.Defaults, function.HasRest, env, globals);
+        if (function.HintedParameters.Length > 0 && interpreter.CheckHints)
+            HintChecks.Check(interpreter, function, function.Name.Lexeme, env, closure, globals);
 
         SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals, Name, function.Name.Line);
 

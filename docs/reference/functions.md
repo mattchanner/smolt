@@ -38,10 +38,17 @@ let settings = { ...defaults, ...options }
 
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
-Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `any` or a class, such as `Circle` or `shapes.Circle`. Hints are for the editor, which completes, describes and checks with them; the script runs the same with or without them, and a value of another type isn't an error.
+Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `any` or a class, such as `Circle` or `shapes.Circle`. A host's object type can be named too, such as `Order` for the orders a host gives its scripts. The built-in names are those `type()` gives, except that `function` takes anything that can be called, a class included, and `any` takes everything.
 
 ```js
 fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
 let names: list = []
 let twice = (x: number) => x * 2
 ```
+
+Hints are checked:
+
+- **In the editor**, as you type. A call whose argument doesn't fit the parameter's hint, a `return` that doesn't fit the function's hint, and a hinted `let` given a value of another type are warnings: `area("big")` shows "area(c: Circle) is given a string." The editor only warns where it is sure of the value's type: a literal, a constructor call, a hinted parameter or function, a variable that is never given another value. Anything it can't tell, such as what an unhinted parameter holds, isn't warned about.
+- **When the script runs**, as a function starts: each hinted parameter's value is checked, and one that doesn't fit stops the script there with an error naming the parameter, `area(c: Circle) was given a string.`, which `try` can catch. Parameters without hints, and scripts without them, run as before. Return hints and `let` hints aren't checked when the script runs.
+
+A subclass fits its superclass's hint, and `nil` fits every hint, since a hint can't say "or nil": `fun find(name: string)` can be given `nil`. A `...rest` parameter's hint isn't checked, as it is always a list. A hint that names nothing, or something that isn't a type, is listed under Problems and isn't checked when the script runs. A host can turn the run-time check off with `CheckHints` (see [Embedding](../embedding.md#type-hints)).

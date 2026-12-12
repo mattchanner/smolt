@@ -123,6 +123,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         foreach (Expr argument in call.Arguments)
             Resolve(argument);
 
+        symbols?.AddCall(call);
         return null;
     }
 
@@ -256,6 +257,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
             Resolve(returnStatement.Value);
             currentFunctionSymbol?.Returns.Add(returnStatement.Value);
+            if (currentFunctionSymbol?.Hint != null)
+                symbols?.AddHintedReturn(currentFunctionSymbol, returnStatement);
         }
 
         return null;
@@ -267,7 +270,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         Define(function.Name);
         Symbol? symbol = Record(function.Name, SymbolKind.Function,
             $"fun {function.Name.Lexeme}{ParameterList(function)}",
-            parameters: ParameterNames(function), hint: function.ReturnHint);
+            parameters: ParameterNames(function), hint: function.ReturnHint, function: function);
 
         function.SlotCount = ResolveFunctionBody(function, function.Body, FunctionType.Function, function.Span, symbol);
         function.SlotNames = endedScopeNames;
@@ -607,6 +610,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         foreach (TypeHint? hint in function.ParameterHints)
             ResolveHint(hint);
         ResolveHint(function.ReturnHint);
+        function.HintedParameters = HintedParameters(function);
 
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
@@ -682,7 +686,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
     private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
-        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null, TypeHint? hint = null)
+        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null, TypeHint? hint = null,
+        IFunctionNode? function = null)
     {
         if (symbols == null) return null;
 
@@ -697,7 +702,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Parameters = parameters ?? [],
             Superclass = superclass,
             ImportPath = importPath,
-            Hint = hint
+            Hint = hint,
+            Function = function
         };
 
         CurrentSymbolScope!.Symbols.Add(symbol);
@@ -720,6 +726,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"),
             Parameters = ParameterNames(method),
             Hint = method.ReturnHint,
+            Function = method,
             Owner = classSymbol,
             IsStatic = method.IsStatic,
             IsGetter = method.IsGetter
@@ -767,6 +774,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                           + HintText(function.ParameterHints.ElementAtOrDefault(i));
             return function.Defaults.ElementAtOrDefault(i) is { } d ? $"{name} = {d.Text}" : name;
         }).ToList();
+    }
+
+    /// <summary>The parameters whose hints are checked on entry: not 'any', and not a "..." parameter, which is a list.</summary>
+    private static int[] HintedParameters(IFunctionNode function)
+    {
+        List<TypeHint?> hints = function.ParameterHints;
+        int count = function.HasRest ? Math.Min(hints.Count, function.Parameters.Count - 1) : hints.Count;
+        List<int> hinted = [];
+        for (int i = 0; i < count; i++)
+        {
+            if (hints[i] is { } hint && hint.Text != "any")
+                hinted.Add(i);
+        }
+
+        return hinted.Count == 0 ? [] : [.. hinted];
     }
 
     internal static string HintText(TypeHint? hint) => hint == null ? "" : ": " + hint.Text;
