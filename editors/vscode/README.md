@@ -50,5 +50,5 @@ instead, with no settings needed. For a build of your own, set the same up by ha
 npm install
 npm run compile
 npm test          # the tests of finding the smolt command
-npm run package   # makes smolt-0.2.0.vsix; install it with "Extensions: Install from VSIX..."
+npm run package   # makes smolt-<version>.vsix; install it with "Extensions: Install from VSIX..."
 ```
