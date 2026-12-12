@@ -1,0 +1,225 @@
+# Embedding first
+
+Status: proposed, not started.
+
+Smolt has been growing in two directions at once: a language a .NET application embeds, and a
+language people run on its own, as they would Python. This plan picks the first and lists what
+it still lacks.
+
+Decision: Smolt is the scripting language you embed in a .NET application, and running scripts
+on their own stays good but secondary. Most of what is already built only matters to a host:
+the capabilities a script may use (`UseBuiltins`, `ImportPolicy`), limits a script can't catch,
+one interpreter per `SmoltLang` sharing nothing, and editor tooling that learns the host's own
+objects. A standalone language would need what Smolt can't realistically get (a package
+ecosystem, a large standard library, speed), and Python and PowerShell are already on the same
+machines. A first-class .NET language, compiled to IL with static types and generics, would be
+a new back end competing with C# and F#, and at odds with sandboxing.
+
+Interop is the gap that matters most, in one direction: the host decides what a script sees,
+and that has to feel native. Scripts reaching for all of .NET comes last, and only when a host
+allows it.
+
+Each step lists what it adds, the decision where there is a choice, and where the work lands.
+Every step adds tests to `Smolt.Tests`, documents itself in `docs/` (the reference page, or
+`embedding.md` for the hosting API), adds a file to `samples/features/` for a language change,
+updates CLAUDE.md, and keeps the editor's tooling in step with the runtime. Steps 1 and 2 are
+the most important; the rest can come in any order.
+
+## What is there today
+
+Checked against the code when this plan was written:
+
+- Every number is a `double` (`SmoltObject` holds one). A .NET `decimal` passed in is
+  converted to a double, so `0.1 + 0.2 == 0.3` is false and money loses exactness.
+- `m.name` on a map is an error ("Map does not contain a method named 'name'"); only
+  `m["name"]` reads a key. JSON is maps, so this shows in nearly every script that calls an API.
+- Lists and maps a script passes to .NET are live views (`ScriptList`, `ScriptMap`), but any
+  `IEnumerable` .NET returns becomes a new Smolt list, so a script can't change a host's
+  collection in place.
+- A .NET enum becomes a string, with no way to name its values or tell it from text.
+- A script can use objects the host gives it and the static members of `[SmoltModule]`
+  classes, but can't create a .NET object unless the host writes a function that does.
+- A module function that returns a `Task` is waited on with the script's thread blocked.
+  Scripts have no `await`, and no way to handle a .NET event.
+- Type hints (`order: Order`) are recorded for tooling but never checked, and a hint can't name
+  a host type.
+- Every `Run` scans, parses and resolves the source again. A parsed script can't be kept: its
+  global lookups cache a `GlobalCell` on the syntax tree, tied to one interpreter's globals.
+- A `SmoltLang` runs one thing at a time; a second call while it runs throws
+  `InvalidOperationException` ("use one per script that runs at the same time"). So a web host
+  makes a `SmoltLang`, and parses the script, for each request at the same time.
+- The standard library has no regular expressions.
+
+## 1. Exact decimal numbers
+
+Status: done. Whole numbers below 2^53 stay on a double fast path, and `object` results give
+exact numbers as `decimal`; see CLAUDE.md and `docs/reference/values.md#numbers`.
+
+Numbers written in a script, and `decimal`s from the host, are exact: `0.1 + 0.2 == 0.3`, and
+`19.99 * 3` is `59.97`. A number becomes a double only when something inexact touches it:
+`Math.sqrt`, `Math.PI`, a `double` from .NET, or a result too large or too small for a decimal.
+`type()` still says `number`, and both print the same way.
+
+Decision: one number type that is exact unless told otherwise, rather than a second number type
+(`1.5m`, as C# has) or a per-host switch. Scripts for prices and rules then get it right with no
+extra syntax, and a host can't configure scripts into behaving differently from the docs.
+Considered and rejected: all-decimal (no `Math` functions, no infinities), and a `Decimal`
+module (every script would have to remember it).
+
+- `SmoltObject` gets a decimal form beside the double. `Interpreter.Apply` does decimal
+  arithmetic when both sides are decimal, and double arithmetic otherwise; overflow moves to
+  double instead of throwing. `/` is decimal division (28 significant digits), `^` with a whole
+  exponent stays decimal.
+- `==` compares a decimal and a double by value. Sets and maps hash both forms of a value
+  alike.
+- `Interop`: `decimal` in and out without loss; `double` and `float` stay doubles; `int` and
+  `long` become decimals.
+- `n.fixed(2)`, `n.round(2)` and the rest work on both forms.
+- Measure `benchmarks/` before and after. Decimal arithmetic is slower than double; if loops
+  suffer, keep whole numbers that fit in a `long` as doubles, which are exact for them anyway.
+
+## 2. Reading map keys with `.`
+
+Done. Setting a key named like a Map method with `.` (`m.count = 1`) is a runtime error, since
+`.` could never read it back; `++` and `--` work on instance fields as well as map keys.
+
+`user.name` reads the key `"name"` of a map, and `user.name = "Ada"` sets it, so JSON reads as
+it does in JavaScript. A key that isn't there reads as `nil`, as `user["name"]` does.
+
+Decision: a map's methods win over its keys, so `m.keys` is still the method. The editor warns
+when a map literal or `Json.parse` result is given a key named like a method, and the reference
+says to use `m["keys"]` for such a key. Considered and rejected: a separate record type (two
+kinds of map to learn), and keys winning (would break `m.get(...)` for any map with a `get`
+key).
+
+- `Interpreter.VisitGet`/`VisitSet` and `?.`. Compound assignment and `++` on `m.count` too.
+- Tooling: completion after `m.` offers the keys type inference knows from a map literal, then
+  the methods; hover shows a key's inferred type. `MemberAccess` on a map is no longer an
+  unknown member.
+- The examples in `README.md`, `site/examples/5-web.smolt` and `docs/` that use `["key"]` for
+  JSON move to `.`.
+
+## 3. Host types scripts can create
+
+`smolt.AddType<Discount>()` lets a script write `Discount(10, "SUMMER")`, picking the
+constructor by the arguments as module functions pick overloads. The type's public static
+members are reached through it (`Discount.none`), its instances are objects as today, and `is`
+checks a value's type: `if (d is Discount)`. A `match` pattern can name a host type:
+`Discount d => ...`.
+
+Decision: types are added one by one by the host, by name, like modules; nothing is reachable
+by namespace. `AddType<T>(name)` renames.
+
+- `NativeModules` builds a constructor from `T`'s public constructors. `SmoltLang.AddType`
+  defines it as a built-in, so imported files see it too, and the editor knows it through
+  `LanguageServiceFor`.
+- `match` and `is` learn `NativeType` as well as `SmoltClass`.
+
+## 4. Enums as values
+
+A .NET enum becomes a value of its own: `order.status == Status.Shipped`, printed `Shipped`,
+with `Status.values()` listing them. Adding an enum type (`smolt.AddType<Status>()`) makes its
+names reachable; an enum value from the host is usable whether or not the type was added.
+Flags enums support `has`: `access.has(Access.Write)`.
+
+Decision: an enum value is its own kind of value, not a string or number, so comparing it with
+the wrong enum's value is false rather than a coincidence. `str(status)` gives the name, and
+passing a string to a .NET enum parameter still converts by name, so existing scripts keep
+working.
+
+## 5. Collections that stay the host's
+
+A `List<T>`, `IList<T>` or `Dictionary<string, T>` the host gives a script, or a .NET method
+returns, is used in place: `order.lines.add(line)` changes the host's list. Arrays and other
+`IEnumerable`s are still copied, since they can't change size or can't be changed at all.
+
+Decision: wrap rather than copy whenever the .NET collection can be written, because a script
+changing a copy that is thrown away is the surprising case. Values crossing in are converted as
+they are added (a number added to a `List<int>` must be whole, or the error says so).
+
+- `SmoltList` and `SmoltMap` gain .NET-backed forms behind the same methods, so `forEach`, `for`,
+  indexing and printing need no changes.
+
+## 6. Events and callbacks
+
+A script handles a .NET event with `on`: `order.on("shipped", (e) => log("shipped ${e.id}"))`,
+and `off` removes it. A .NET parameter of a delegate type (`Func<Order, bool>`, `Action<string>`)
+accepts a Smolt function directly: `orders.where((o) => o.total > 100)`.
+
+Decision: a handler runs on the script's interpreter, so it is subject to the script's limits
+and can't run while the script itself is running; the host raises the event when the script is
+idle, or the call waits. This keeps one thread in an interpreter at a time.
+
+- `Interop` turns a Smolt function into a delegate of the parameter's type (`ScriptValue`
+  already carries the function and its interpreter). `NativeObject` exposes events.
+
+## 7. Type hints checked against host types
+
+A hint can name a host type (`fun discount(order: Order)`), and the editor checks calls against
+hints where types are known: passing a string where `Order` is expected is a problem shown as
+you type. At run time, a hinted parameter of a host type is checked on entry, with an error that
+names the parameter.
+
+Decision: checking is the editor's job first, and at run time only for host types and only at
+function entry, so scripts without hints behave exactly as now and the check costs one type
+test per hinted parameter.
+
+- `GetNameDiagnostics` gains argument checks from `TypeOfSymbol`. The resolver accepts host type
+  names in hints when the `LanguageService` has them.
+
+## 8. Parse once, run many
+
+`SmoltScript script = SmoltLang.Compile(source)` scans, parses and resolves once, reporting
+errors as `Check` does; `smolt.Run(script)` and `smolt.Call(...)` after it run it in any
+`SmoltLang`, on any thread. A web host keeps one `SmoltScript` per rule and a pool of
+`SmoltLang`s.
+
+Decision: a `SmoltScript` is immutable and shared; anything a run changes belongs to the
+`SmoltLang`. That means moving the `GlobalCell` cache off the syntax tree: the resolver numbers
+the script's globals, and each interpreter keeps its cells in an array indexed by that number.
+Imported files are compiled once per text in the same way.
+
+- `embedding.md` gets a section on threads: one run per `SmoltLang` at a time, `SmoltScript`s
+  shared freely, and a pooling example for ASP.NET.
+- `benchmarks/` gains a host benchmark: the same rule run 100,000 times, compiled once versus
+  parsed each time.
+
+## 9. Regular expressions
+
+Done. The functions are `find` and `findAll` rather than `match` and `matchAll`, since `match` is
+a keyword.
+
+`Regex` in the standard library: `Regex.test(pattern, text)`, `match` (the match and its groups,
+or `nil`), `matchAll`, `replace(pattern, text, replacement)` and `split`, plus `s.matches(pattern)`
+on strings. A timeout of one second per match, so a pattern can't hang a script past its limits.
+
+Decision: a module of functions taking the pattern, not a regex literal (`/a+/`), so the
+scanner doesn't have to tell division from a pattern and the formatter needs nothing new.
+Patterns are .NET's, documented as such, and cached per pattern.
+
+## 10. Reaching .NET from a script, when the host allows it
+
+`import dotnet "System.Text.Json" as json;` makes a namespace's public types available, as
+`AddType` does for one type. It needs `ImportPolicy.DotNet`, a new level that allows what `All`
+does and namespaces too. `All` stays the default, so no host has it unless it opts in; the CLI
+opts in, so command-line scripts can use .NET.
+
+Decision: last, and off by default, because it undoes sandboxing for any host that turns it on.
+Generic types are reached only with their type arguments fixed by the host (`AddType<List<int>>`);
+scripts don't write generics.
+
+## Not planned
+
+- Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These
+  belong to a first-class .NET language, which Smolt isn't aiming to be.
+- A package manager. Scripts share code with `import` and folders, and modules ship as .NET
+  assemblies, which NuGet already distributes.
+- `async` and `await` in scripts. A script waits on a `Task` without blocking its host
+  (`RunAsync`), and `Http.all` covers sending requests at the same time. Revisit if events
+  (step 6) show a need.
+
+## The website
+
+The home page's pitch changes to match: "The scripting language for your .NET application",
+with the embedding section moved above the language examples, and the examples showing a
+script working with host objects.
