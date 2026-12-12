@@ -9,6 +9,8 @@ namespace Smolt.Runtime;
 /// Lists and maps go in as live views of the script's own (<see cref="ScriptList"/>,
 /// <see cref="ScriptMap"/>), and come back out as the same value; other values the module
 /// can't use, such as a function or an instance, go in as a <see cref="ScriptValue"/> handle.
+/// A writable .NET list or string-keyed dictionary comes in used in place (<see cref="HostCollections"/>),
+/// and goes back to a parameter of its own type as itself.
 /// </summary>
 internal static class Interop
 {
@@ -80,15 +82,42 @@ internal static class Interop
             return target == typeof(bool) ? flag : null;
 
         if (value.AsList() is { } list)
+        {
+            if (list.Host != null && target.IsInstanceOfType(list.Host))
+                return list.Host;
             return target.IsAssignableFrom(typeof(ScriptList)) ? new ScriptList(value, list) : null;
+        }
 
         if (value.AsMap() is { } map)
+        {
+            if (map.Host != null && target.IsInstanceOfType(map.Host))
+                return map.Host;
             return target.IsAssignableFrom(typeof(ScriptMap)) ? new ScriptMap(value, map) : null;
+        }
 
         if (value.AsNative() is { } native)
             return target.IsInstanceOfType(native.Value) ? native.Value : null;
 
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
+    }
+
+    /// <summary>
+    /// A value going into a host's collection of items of a type: converted as an argument is, or
+    /// a RuntimeError saying what the collection takes.
+    /// </summary>
+    /// <param name="what">"item" for a list, "value" for a dictionary.</param>
+    public static object? Item(SmoltObject value, Type type, string what)
+    {
+        Type target = Nullable.GetUnderlyingType(type) ?? type;
+        if (value.IsNil)
+        {
+            return !type.IsValueType || target != type
+                ? null
+                : throw new RuntimeError($"The {what} must be {Describe(type)}, not nil.");
+        }
+
+        return Convert(value, target, what)
+               ?? throw new RuntimeError($"The {what} must be {Describe(type)}, not {value.TypeName}.");
     }
 
     /// <summary>A value as a module sees it when it asks for object.</summary>
@@ -126,6 +155,7 @@ internal static class Interop
         short or byte or sbyte or ushort or uint or ulong =>
             new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
         Enum e => new SmoltObject(e),
+        _ when HostCollections.Wrap(value) is { } wrapped => wrapped,
         IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
         IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
         IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),

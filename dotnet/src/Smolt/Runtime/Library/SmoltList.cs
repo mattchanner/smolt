@@ -1,5 +1,9 @@
 namespace Smolt.Runtime;
 
+/// <summary>
+/// A Smolt list: its own items, or a .NET list the host gave (a List&lt;T&gt; or other writable
+/// IList&lt;T&gt;), used in place, so changes reach the host's list.
+/// </summary>
 public class SmoltList
 {
     public SmoltList(IEnumerable<SmoltObject> items)
@@ -9,19 +13,32 @@ public class SmoltList
 
     public SmoltList(SmoltList first, SmoltList second)
     {
-        Items = new List<SmoltObject>(first.Items.Count + second.Items.Count);
-        Items.AddRange(first.Items);
-        Items.AddRange(second.Items);
+        List<SmoltObject> items = new(first.Items.Count + second.Items.Count);
+        items.AddRange(first.Items);
+        items.AddRange(second.Items);
+        Items = items;
     }
 
     public SmoltList(SmoltList first, params SmoltObject[] rest)
     {
-        Items = new List<SmoltObject>(first.Items.Count + rest.Length);
-        Items.AddRange(first.Items);
-        Items.AddRange(rest);
+        List<SmoltObject> items = new(first.Items.Count + rest.Length);
+        items.AddRange(first.Items);
+        items.AddRange(rest);
+        Items = items;
     }
 
-    public List<SmoltObject> Items { get; }
+    /// <summary>A .NET list used in place, through a view that converts its items.</summary>
+    internal SmoltList(IList<SmoltObject> view, object host)
+    {
+        Items = view;
+        Host = host;
+    }
+
+    /// <summary>The items: the list's own, or a converting view of the host's.</summary>
+    public IList<SmoltObject> Items { get; }
+
+    /// <summary>For a host's list: the .NET list itself; null for a script's own list.</summary>
+    public object? Host { get; }
 
     public SmoltObject Count() => new(Items.Count);
 

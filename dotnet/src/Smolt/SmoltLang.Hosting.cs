@@ -11,7 +11,8 @@ public sealed partial class SmoltLang
 {
     /// <summary>
     /// Defines a global every file of the script sees, from any .NET value: a number, string, bool,
-    /// list or map (copied), a delegate (a function whose parameters convert as a module function's
+    /// enum value, list or dictionary (a writable IList&lt;T&gt; or IDictionary&lt;string, T&gt; is used in
+    /// place, so the script's changes reach it; others are copied), a delegate (a function whose parameters convert as a module function's
     /// do), or any other object, whose public properties and methods the script uses in camelCase.
     /// Host globals are built-ins: they stay through <see cref="Reset"/>, and help() lists them.
     /// </summary>

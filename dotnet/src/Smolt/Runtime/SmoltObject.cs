@@ -231,6 +231,8 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
             SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
             SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
             SmoltType.Enum => left.reference!.Equals(right.reference),
+            // The same .NET object, though each read of it from .NET wraps it anew.
+            SmoltType.Native => Equals(((NativeObject)left.reference!).Value, ((NativeObject)right.reference!).Value),
             _ => ReferenceEquals(left.reference, right.reference)
         };
     }
@@ -254,6 +256,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.List => GetList().Items.Aggregate((int)SmoltType, HashCode.Combine),
         SmoltType.Set => GetSet().Items.Aggregate((int)SmoltType, (hash, item) => hash ^ item.GetHashCode()),
         SmoltType.Map => GetMap().Entries.Aggregate((int)SmoltType, (hash, e) => hash ^ HashCode.Combine(e.Key, e.Value)),
+        SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
         _ => HashCode.Combine(SmoltType, reference)
     };
 

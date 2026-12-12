@@ -139,6 +139,11 @@ working.
 
 ## 5. Collections that stay the host's
 
+Done. `SmoltList.Items` became an `IList<SmoltObject>`, with a converting view over the host's
+list, rather than a second list class; `SmoltMap` holds either its own entries or the host's
+dictionary. Read-only lists and dictionaries are copied like arrays. `Json.parse` now builds
+Smolt values directly, so its maps and lists stay the script's own. Benchmarks unchanged.
+
 A `List<T>`, `IList<T>` or `Dictionary<string, T>` the host gives a script, or a .NET method
 returns, is used in place: `order.lines.add(line)` changes the host's list. Arrays and other
 `IEnumerable`s are still copied, since they can't change size or can't be changed at all.
