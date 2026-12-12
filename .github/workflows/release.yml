@@ -1,0 +1,155 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds, tests and packs everything at that commit, then publishes
+# the packages to nuget.org, the extension to the VS Code Marketplace and Open VSX, and a GitHub
+# Release with the files and the tag's section of CHANGELOG.md. The tag must match the version in
+# dotnet/Directory.Build.props and editors/vscode/package.json.
+#
+# Running the workflow by hand builds and packs without publishing, to try it.
+#
+# nuget.org, the VS Code Marketplace and Open VSX use trusted publishing: each trusts runs of
+# this file in this repository (nuget.org's policy also names the "release" environment), and the
+# run's GitHub identity token is exchanged for a short-lived key, so no key is stored here.
+#
+# Secret: NUGET_USER (the nuget.org account name, not its email); without it the packages are
+# skipped with a warning. Open VSX publishes only to a namespace that is owned and lists this
+# workflow as a trusted publisher, so its step comes last: until then it fails, and once the
+# namespace is set up, running the job again publishes there and skips what is already out. Publishing runs in the
+# "release" environment, which can be set to wait for approval.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build and pack
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      - name: Version
+        id: version
+        run: echo "version=$(.github/scripts/version.sh '${{ github.ref_type == 'tag' && github.ref_name || '' }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        run: |
+          mkdir -p release
+          awk -v heading="## ${{ steps.version.outputs.version }}" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release/notes.md
+          if ! grep -q '[^[:space:]]' release/notes.md; then
+            echo "::error::CHANGELOG.md has no section headed '## ${{ steps.version.outputs.version }}'."
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build dotnet/Smolt.slnx -c Release
+
+      - name: Test
+        run: dotnet test dotnet/Smolt.slnx -c Release --no-build
+
+      - name: Pack
+        run: |
+          for project in Smolt Smolt.Modules Smolt.Cli; do
+            dotnet pack "dotnet/src/$project" -c Release --no-build -o release/packages
+          done
+
+      - name: Package the extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm test
+          npm run package -- -o "../../release/smolt-${{ steps.version.outputs.version }}.vsix"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ needs.build.outputs.version }}
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write   # for trusted publishing
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      NUGET_USER: ${{ secrets.NUGET_USER }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Each step skips what is already published, so a failed run can be run again.
+      - name: nuget.org sign-in
+        id: nuget
+        if: env.NUGET_USER != ''
+        uses: NuGet/login@v1
+        with:
+          user: ${{ env.NUGET_USER }}
+
+      - name: nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_USER" ]; then echo "::warning::No NUGET_USER secret: the packages weren't published."; exit 0; fi
+          # The .snupkg symbol packages beside them are pushed too.
+          dotnet nuget push "release/packages/*.nupkg" --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      # The publisher (package.json's "publisher") must list this repository and workflow as a
+      # trusted publisher on marketplace.visualstudio.com/manage.
+      - name: VS Code Marketplace
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath "release/smolt-$VERSION.vsix" --skip-duplicate
+
+      - name: GitHub Release
+        run: |
+          files=(release/packages/* "release/smolt-$VERSION.vsix")
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
+              --title "Smolt $VERSION" --notes-file release/notes.md --verify-tag
+          fi
+
+      # The smolt namespace must be owned and list this repository and workflow as a trusted
+      # publisher on open-vsx.org.
+      - name: Open VSX
+        run: npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate

@@ -6,6 +6,7 @@ Colouring for Smolt scripts (`.smolt`), and, from the Smolt language server:
 - Completion, hover and signature help.
 - Go to definition, find references and rename.
 - The outline, folding and Format Document.
+- Inlay hints for inferred types and parameter names.
 
 And debugging, from the Smolt debug adapter:
 
@@ -15,20 +16,22 @@ And debugging, from the Smolt debug adapter:
   takes `program` and `args`, which the script reads as `Env.args`.
 - Continue, step over, into and out, pause, the call stack, Variables, and hover and watch for
   a variable and its fields, such as `order.customer.name`. The script's output goes to the
-  Debug Console.
+  Debug Console. A runtime error pauses where it happens.
+
+And the Test Explorer: a script's `fun test...()` functions, run or debugged one at a time or
+all together, with a failure's message at the line that failed.
 
 ## Setting up
 
-The extension runs `smolt lsp`, so it needs the `smolt` command. Install it as a .NET tool from
-the repository root:
+The extension runs `smolt lsp`, so it needs the `smolt` command. Install it as a .NET tool
+(you need the [.NET 10 SDK](https://dotnet.microsoft.com/download)):
 
 ```bash
-dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
-dotnet tool install -g Smolt.Cli --add-source packages
+dotnet tool install -g Smolt.Cli
 ```
 
-Or build the command line with `dotnet build dotnet/src/Smolt.Cli` and set **Smolt: Server
-Path** (`smolt.server.path`) to the `Smolt.Cli` executable it builds. **Smolt: Restart language
+To use a build of your own, set **Smolt: Server Path** (`smolt.server.path`) to the `Smolt.Cli`
+executable it makes. **Smolt: Restart language
 server** in the Command Palette starts it again after a rebuild.
 
 Debugging runs `smolt dap` with the same command. **Smolt: Debugger Path** and **Smolt:
@@ -44,11 +47,16 @@ instead, with no settings needed. For a build of your own, set the same up by ha
 "smolt.server.args": ["C:\\path\\to\\Smolt.Cli.dll", "lsp"]
 ```
 
+See the [documentation](https://github.com/mattchanner/smolt/blob/main/docs/README.md) for the
+language.
+
 ## Building the extension
+
+From `editors/vscode` in the [repository](https://github.com/mattchanner/smolt):
 
 ```bash
 npm install
 npm run compile
 npm test          # the tests of finding the smolt command
-npm run package   # makes smolt-0.2.0.vsix; install it with "Extensions: Install from VSIX..."
+npm run package   # makes smolt-<version>.vsix; install it with "Extensions: Install from VSIX..."
 ```

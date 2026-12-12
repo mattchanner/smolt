@@ -1,0 +1,48 @@
+# Changelog
+
+Smolt's version numbers follow [semantic versioning](https://semver.org/). While the version starts
+with 0, the language and the hosting API may still change between minor versions; each change
+that breaks scripts or hosts is listed here.
+
+The `Smolt`, `Smolt.Modules` and `Smolt.Cli` packages and the VS Code extension are released
+together under one version. The heading of each release is what its GitHub Release shows.
+
+## Unreleased
+
+## 0.1.0
+
+The first release.
+
+### The language
+
+- Classes with getters, static methods and `base`; functions with default values, rest
+  parameters and type hints; arrow lambdas and pipelines (`|>`).
+- Lists, maps and sets, with spread, destructuring, `in`, negative indexes and string
+  interpolation.
+- `match` on literals, lists and classes, as a statement or an expression; `try`, `catch`,
+  `finally` and `throw`; optional chaining and `??`.
+- Imports of other scripts and of modules written in .NET.
+- A standard library: `Math`, `Random`, `File`, `Dir`, `Path`, `Json`, `Env`, `Date`, `Http` and
+  `OAuth`, `help()` and `dir()`, and `assert`.
+
+### The smolt command (`Smolt.Cli`, a .NET tool)
+
+- Runs scripts and the REPL, runs a script's `test` functions (`smolt test`, with `--json`), and
+  formats scripts (`smolt fmt`).
+- `smolt lsp`, a language server: problems with quick fixes, completion, hover, signature help,
+  go to definition, references, rename, outline, folding, formatting and inlay hints.
+- `smolt dap`, a debug adapter: breakpoints, stepping, the call stack, variables, watches, and
+  pausing where a runtime error happens.
+
+### Embedding (`Smolt` and `Smolt.Modules`)
+
+- `SmoltLang` runs scripts in an application, gives them the host's values, functions and
+  modules, and calls the functions they define, also asynchronously.
+- Hosts choose a script's built-ins and imports, and limit its time, steps and output.
+- `Smolt.Modules` is the contract for modules written in .NET, on its own.
+
+### VS Code
+
+- Colouring and everything `smolt lsp` offers, debugging with `smolt dap`, and a script's tests
+  in the Test Explorer.
+- Starts the installed `Smolt.Cli` tool through `dotnet` where policy blocks `smolt.exe`.

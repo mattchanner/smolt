@@ -1,5 +1,8 @@
+# Only the bundle (dist/extension.js), the manifest, grammar, configuration, images and README
+# are shipped: esbuild puts the code and its dependencies in the bundle.
 src/**
+out/**
+node_modules/**
 tsconfig.json
 **/*.map
 .gitignore
-out/test/**

@@ -9,11 +9,11 @@ script. Run it from the repository root with `dotnet run --project samples/host`
 
 ## Adding Smolt to a project
 
-Reference the `Smolt` project, or the `Smolt` package that `dotnet pack` makes of it. It brings
-`Smolt.Modules`, which holds the attributes and interfaces for modules written in .NET.
+Add the `Smolt` package. It brings `Smolt.Modules`, which holds the attributes and interfaces
+for modules written in .NET.
 
-```xml
-<ProjectReference Include="..\smolt\dotnet\src\Smolt\Smolt.csproj" />
+```bash
+dotnet add package Smolt
 ```
 
 ## Running a script
