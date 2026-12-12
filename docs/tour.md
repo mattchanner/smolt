@@ -196,9 +196,10 @@ let response = Http.get("https://api.example.com/tickets", { query: { status: "o
 if (response.ok) print response.json().count()
 
 print Date.today().addDays(7).format("dd MMM yyyy")
+print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")      // home: ada
 ```
 
-Also `Math`, `Random`, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
+Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
 for access tokens. [The standard library](reference/standard-library.md)
 
 ## Where next
