@@ -1,0 +1,32 @@
+# Smolt
+
+Smolt is a small scripting language for .NET. This package runs Smolt scripts inside your
+application: give scripts your own objects and functions, call the functions they define, choose
+what they may touch, and stop one that runs too long.
+
+```csharp
+using Smolt;
+using Smolt.Runtime;
+
+SmoltLang smolt = new(Console.Out, Console.Error);
+smolt.SetGlobal("taxRate", 0.2);
+smolt.Run("""
+    fun withTax(amount) { return amount * (1 + taxRate) }
+    """);
+
+double total = smolt.Call<double>("withTax", 100);   // 120
+```
+
+Scripts can use files, the network and environment variables unless you say otherwise. For
+scripts you don't trust, keep them to the safe built-ins and set limits:
+
+```csharp
+smolt.UseBuiltins(Builtins.Safe);
+smolt.Imports = ImportPolicy.None;
+smolt.Timeout = TimeSpan.FromSeconds(1);
+```
+
+See [Embedding Smolt in an application](https://github.com/mattchanner/smolt/blob/main/docs/embedding.md)
+for the whole hosting API, and the [language reference](https://github.com/mattchanner/smolt/blob/main/docs/README.md)
+for the language itself. The `smolt` command (scripts, tests, the REPL, the formatter and the
+editor tooling) is the `Smolt.Cli` .NET tool.

@@ -20,10 +20,10 @@ public class RuntimeError : Exception
 }
 
 /// <summary>An imported file that has syntax or scope errors, so it can't run.</summary>
-/// <param name="Diagnostics">The file's errors, with <see cref="Diagnostic.File"/> set.</param>
 public sealed class ImportError(Token path, string file, IReadOnlyList<Diagnostic> diagnostics)
     : RuntimeError(path, $"'{System.IO.Path.GetFileName(file)}' has errors, so it can't be imported.")
 {
+    /// <summary>The file's errors, with <see cref="Diagnostic.File"/> set.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics.Select(d => d with { File = file }).ToList();
 }
 

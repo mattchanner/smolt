@@ -75,9 +75,9 @@ public sealed class FileOperationsTests : IDisposable
         await vm.NewFileCommand.ExecuteAsync(null);
         Assert.Equal("main.smolt is already there", vm.Status);
 
-        dialogs.PromptAnswer = "a|b";
+        dialogs.PromptAnswer = "a/b";   // '/' is refused on every system; '|' only on Windows
         await vm.NewFolderCommand.ExecuteAsync(null);
-        Assert.Equal("'a|b' can't be used as a name", vm.Status);
+        Assert.Equal("'a/b' can't be used as a name", vm.Status);
         Assert.Single(vm.Files);
         vm.CloseFolderCommand.Execute(null);
     }
