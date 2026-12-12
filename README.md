@@ -124,16 +124,16 @@ Memory isn't limited, so run code you don't trust at all in a separate process.
 
 ## Getting started
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Install the `smolt` command
+and the VS Code extension:
 
 ```bash
-git clone https://github.com/mattchanner/smolt
-cd smolt
-dotnet run --project dotnet/src/Smolt.Cli -- samples/maze.smolt
+dotnet tool install -g Smolt.Cli
+code --install-extension smolt.smolt
 ```
 
-Then [install the smolt command and the VS Code extension](docs/installation.md), and follow
-[Getting started](docs/getting-started.md).
+Then follow [Getting started](docs/getting-started.md). [Installation](docs/installation.md)
+covers the library and building from the source.
 
 ## Documentation
 
