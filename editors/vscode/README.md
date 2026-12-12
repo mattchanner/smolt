@@ -19,18 +19,25 @@ And debugging, from the Smolt debug adapter:
 
 ## Setting up
 
-The extension runs `smolt lsp`. Build the command line from the repository root with
-`dotnet build dotnet/src/Smolt.Cli`, then set **Smolt: Server Path** (`smolt.server.path`) to the
-`Smolt.Cli` executable it builds, or put that folder on your `PATH` as `smolt`. **Smolt:
-Restart language server** in the Command Palette starts it again after a rebuild.
+The extension runs `smolt lsp`, so it needs the `smolt` command. Install it as a .NET tool from
+the repository root:
+
+```bash
+dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
+dotnet tool install -g Smolt.Cli --add-source packages
+```
+
+Or build the command line with `dotnet build dotnet/src/Smolt.Cli` and set **Smolt: Server
+Path** (`smolt.server.path`) to the `Smolt.Cli` executable it builds. **Smolt: Restart language
+server** in the Command Palette starts it again after a rebuild.
 
 Debugging runs `smolt dap` with the same command. **Smolt: Debugger Path** and **Smolt:
 Debugger Args** (`smolt.debugger.path`, `smolt.debugger.args`) set it apart; left unset they
 use the server's, with `lsp` changed to `dap`.
 
-If VS Code can't start `Smolt.Cli.exe` (`spawn EPERM`), as on machines whose policy blocks
-executables it doesn't know, run the command line's DLL through `dotnet` instead, which needs
-no debugger settings of its own:
+If VS Code can't start `smolt` (`spawn EPERM`), as on machines whose policy blocks executables
+it doesn't know, the extension runs the installed tool's `Smolt.Cli.dll` through `dotnet`
+instead, with no settings needed. For a build of your own, set the same up by hand:
 
 ```json
 "smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
@@ -42,5 +49,6 @@ no debugger settings of its own:
 ```bash
 npm install
 npm run compile
-npm run package   # makes smolt-0.1.0.vsix; install it with "Extensions: Install from VSIX..."
+npm test          # the tests of finding the smolt command
+npm run package   # makes smolt-0.2.0.vsix; install it with "Extensions: Install from VSIX..."
 ```
