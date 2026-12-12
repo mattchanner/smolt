@@ -49,8 +49,12 @@ together, under the one version in `dotnet/Directory.Build.props`, which
 The Release workflow (`.github/workflows/release.yml`) builds and tests the tagged commit, packs
 everything, and publishes it: the packages and their symbols to nuget.org, the extension to the
 VS Code Marketplace and Open VSX, and a GitHub Release with the files and the changelog's
-section. It reads its keys from the repository's secrets `NUGET_API_KEY`, `VSCE_PAT` and
-`OVSX_PAT`, skipping (with a warning) whatever has none. Its publishing job runs in the
+section. nuget.org trusts it through
+[Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): a policy
+on the owner's nuget.org account names this repository, `release.yml` and the `release`
+environment, so no nuget.org key is stored. The workflow reads the account name from the secret
+`NUGET_USER`, and the Marketplace and Open VSX keys from `VSCE_PAT` and `OVSX_PAT`, skipping
+(with a warning) whatever has none. Its publishing job runs in the
 `release` environment, so a required reviewer there makes it wait for approval. Running the
 workflow by hand from the Actions tab builds and packs without publishing, to try it.
 

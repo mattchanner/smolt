@@ -7,9 +7,13 @@ name: Release
 #
 # Running the workflow by hand builds and packs without publishing, to try it.
 #
-# Secrets: NUGET_API_KEY (nuget.org), VSCE_PAT (Marketplace), OVSX_PAT (Open VSX). A missing one
-# skips its step with a warning. Publishing runs in the "release" environment, which can be set
-# to wait for approval.
+# nuget.org uses Trusted Publishing: a policy there names this repository, this file and the
+# "release" environment, and NuGet/login swaps the run's GitHub identity token for a key that
+# lasts an hour. No nuget.org key is stored here.
+#
+# Secrets: NUGET_USER (the nuget.org account name, not its email), VSCE_PAT (Marketplace) and
+# OVSX_PAT (Open VSX). A missing one skips its step with a warning. Publishing runs in the
+# "release" environment, which can be set to wait for approval.
 
 on:
   push:
@@ -92,9 +96,10 @@ jobs:
     environment: release
     permissions:
       contents: write
+      id-token: write   # for nuget.org Trusted Publishing
     env:
       VERSION: ${{ needs.build.outputs.version }}
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      NUGET_USER: ${{ secrets.NUGET_USER }}
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
       GH_TOKEN: ${{ github.token }}
@@ -113,9 +118,18 @@ jobs:
           node-version: 22
 
       # Each step skips what is already published, so a failed run can be run again.
+      - name: nuget.org sign-in
+        id: nuget
+        if: env.NUGET_USER != ''
+        uses: NuGet/login@v1
+        with:
+          user: ${{ env.NUGET_USER }}
+
       - name: nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then echo "::warning::No NUGET_API_KEY secret: the packages weren't published."; exit 0; fi
+          if [ -z "$NUGET_USER" ]; then echo "::warning::No NUGET_USER secret: the packages weren't published."; exit 0; fi
           # The .snupkg symbol packages beside them are pushed too.
           dotnet nuget push "release/packages/*.nupkg" --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
