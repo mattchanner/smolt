@@ -267,3 +267,4 @@ __pycache__/
 samples/json/rota.out.json
 # Kept by samples/todo/todo.smolt
 samples/todo/todo.json
+site/_site/

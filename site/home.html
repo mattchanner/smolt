@@ -1,0 +1,99 @@
+<section class="hero">
+  <div class="hero-inner">
+    <div class="mascot" aria-hidden="true">
+      <img src="assets/smolt-mascot-no-tile.svg" alt="" width="300" height="300">
+      <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
+    </div>
+    <div class="pitch">
+      <h1>A small scripting language for .NET</h1>
+      <p>Write scripts in VS Code with checks, completion and a debugger. Run them from the command line. Or put Smolt inside your own application, so your users can write rules and automations, and keep each script inside limits you set.</p>
+      <p class="actions">
+        <a class="button primary" href="docs/installation.html">Install Smolt</a>
+        <a class="button" href="docs/tour.html">Take the tour</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="home-body" id="content">
+  <main class="home-main">
+    <section class="intro">
+      <h2>Familiar from the first line</h2>
+      <p>Smolt reads like the C-like languages you already know, without the semicolons. It has classes, lambdas, <code>match</code> with patterns, destructuring, <code>?.</code> and <code>??</code>, and a pipeline operator. Pick an example:</p>
+    </section>
+
+    {{examples}}
+
+    <section class="features">
+      <div class="feature">
+        <h2>Mistakes found before they run</h2>
+        <p>Scope is checked before a script starts, so a mistyped name is reported straight away, not halfway through a run. Errors name the line, and the parser lists every syntax error at once.</p>
+      </div>
+      <div class="feature">
+        <h2>What scripts need, built in</h2>
+        <p>Files and folders, JSON, dates, HTTP with OAuth sign-in, environment variables, a test runner and a formatter, with nothing to install. <a href="docs/reference/standard-library.html">The standard library</a></p>
+      </div>
+      <div class="feature">
+        <h2>At home in VS Code</h2>
+        <p>Checks as you type, completion that knows what a value holds, rename across files, Format Document, the Test Explorer, and a real debugger with breakpoints and stepping. <a href="docs/tools/vscode.html">Smolt in VS Code</a></p>
+      </div>
+    </section>
+
+    <section class="embed">
+      <h2>Inside your application</h2>
+      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase, and lists and maps cross over both ways.</p>
+<!--code:csharp-->
+SmoltLang smolt = new(output, Console.Error);
+smolt.SetGlobal("order", order);         // order.total, order.discounted(10)
+smolt.SetGlobal("log", (string text) => logger.Info(text));
+smolt.AddModule(typeof(TaxModule));      // a [SmoltModule] class: Tax.add(100)
+
+smolt.Run(File.ReadAllText("discounts.smolt"));
+double off = smolt.Call<double>("discount", order);
+<!--/code-->
+      <p>When the scripts come from your users, decide what they may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.</p>
+<!--code:csharp-->
+smolt.UseBuiltins(Builtins.Safe);            // no File, Dir, Env, Http, OAuth or input
+smolt.Imports = ImportPolicy.Scripts;        // other scripts, but no .NET assemblies
+smolt.Timeout = TimeSpan.FromSeconds(2);     // stop a script that runs too long
+smolt.MaxSteps = 1_000_000;                  // or takes too many steps, on any machine
+<!--/code-->
+      <p><a href="docs/embedding.html">Embedding Smolt in an application</a></p>
+    </section>
+  </main>
+
+  <aside class="home-aside" aria-label="Get Smolt">
+    <section class="install">
+      <h2>Install</h2>
+      <p>With the <a href="https://dotnet.microsoft.com/download">.NET 10 SDK</a>:</p>
+<!--code:bash-->
+dotnet tool install -g Smolt.Cli
+<!--/code-->
+      <p>Then the extension for VS Code:</p>
+<!--code:bash-->
+code --install-extension smolt.smolt
+<!--/code-->
+      <p>Or the library, for your own application:</p>
+<!--code:bash-->
+dotnet add package Smolt
+<!--/code-->
+      <p class="release">Latest release: <a href="{{repo}}/releases/tag/v{{version}}">{{version}}</a></p>
+    </section>
+
+    <section class="learn">
+      <h2>Learn</h2>
+      <ul>
+        <li><a href="docs/getting-started.html">Getting started</a></li>
+        <li><a href="docs/tour.html">A tour of the language</a></li>
+        <li><a href="docs/index.html#language-reference">The language reference</a></li>
+        <li><a href="docs/tools/command-line.html">The command line</a></li>
+        <li><a href="{{repo}}/tree/main/samples">Sample programs</a></li>
+      </ul>
+    </section>
+
+    <section class="origin">
+      <h2>Where it came from</h2>
+      <p>Smolt began as Lox, from Robert Nystrom's <a href="https://craftinginterpreters.com/"><em>Crafting Interpreters</em></a>, and grew its own syntax, library and tools. A smolt is a young salmon leaving the river for the sea; lox is smoked salmon.</p>
+    </section>
+  </aside>
+</div>
