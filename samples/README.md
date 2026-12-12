@@ -29,6 +29,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/dates.smolt` | The `Date` module: making, formatting, shifting and comparing dates, and counting working days. |
 | `features/indexes-and-slices.smolt` | Negative indexes from the end, and slices that stop at the ends of a list or string. |
 | `features/optional-chaining.smolt` | `a?.b`, `a?.b()` and `a?.[i]`, with `??` for a fallback. |
+| `features/map-dot-keys.smolt` | `map.name` reading and setting a map's keys, as with JSON, and methods winning over keys. |
 | `features/in-operator.smolt` | `x in xs` for lists, sets, map keys and text in a string. |
 | `features/destructuring.smolt` | `let [a, b]` and `let { name, email: e }` from maps and instances, nested, and in `for` loops. |
 | `features/rest-and-spread.smolt` | `...rest` parameters, and spreading into calls, lists and maps. |
