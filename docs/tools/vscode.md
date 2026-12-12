@@ -66,8 +66,11 @@ Unsaved scripts are saved before their tests run, because tests run from the fil
 
 ## Installing
 
-Build the `smolt` command and the extension as [Installation](../installation.md) describes.
-The extension looks for `smolt` on your `PATH`; if it isn't there, set **Smolt: Server Path**.
+Install the `smolt` command and the extension as [Installation](../installation.md) describes.
+The extension runs `smolt` from your `PATH`. If that can't be started, it runs the newest
+`Smolt.Cli` .NET tool installed (`dotnet tool install -g Smolt.Cli`) through `dotnet` instead,
+and if there is none it says how to install it. To use another build, set **Smolt: Server
+Path**.
 
 ## Settings
 
@@ -105,9 +108,11 @@ To debug with arguments, or a script other than the open one, add a `launch.json
 
 ## When VS Code can't start the server
 
-On some machines, a security policy stops VS Code starting programs it doesn't know, and the
-Smolt output panel shows `spawn EPERM`. Run the command line's DLL through `dotnet` instead,
-which is signed, by pointing the settings at the `Smolt.Cli.dll` in the folder you published to:
+On some machines, a security policy stops VS Code starting programs it doesn't know
+(`spawn EPERM`). With the settings left at their defaults, the extension gets round this by
+itself: it runs the installed `Smolt.Cli` tool's DLL through `dotnet`, which is signed, and
+keeps finding the newest after `dotnet tool update`. For a build of your own, point the
+settings at its `Smolt.Cli.dll` in the same way:
 
 ```json
 "smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",

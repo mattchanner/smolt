@@ -35,9 +35,9 @@ Debugging runs `smolt dap` with the same command. **Smolt: Debugger Path** and *
 Debugger Args** (`smolt.debugger.path`, `smolt.debugger.args`) set it apart; left unset they
 use the server's, with `lsp` changed to `dap`.
 
-If VS Code can't start `Smolt.Cli.exe` (`spawn EPERM`), as on machines whose policy blocks
-executables it doesn't know, run the command line's DLL through `dotnet` instead, which needs
-no debugger settings of its own:
+If VS Code can't start `smolt` (`spawn EPERM`), as on machines whose policy blocks executables
+it doesn't know, the extension runs the installed tool's `Smolt.Cli.dll` through `dotnet`
+instead, with no settings needed. For a build of your own, set the same up by hand:
 
 ```json
 "smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
@@ -49,5 +49,6 @@ no debugger settings of its own:
 ```bash
 npm install
 npm run compile
+npm test          # the tests of finding the smolt command
 npm run package   # makes smolt-0.2.0.vsix; install it with "Extensions: Install from VSIX..."
 ```

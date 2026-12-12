@@ -1,8 +1,11 @@
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
+import { Command, resolveSmolt } from "./command";
 import { registerTesting } from "./testing";
 
 let client: LanguageClient | undefined;
+/** How smolt is started, found from the settings each time the server starts. */
+let smolt: Command | undefined;
 let watcher: vscode.FileSystemWatcher | undefined;
 
 /** Starts the Smolt language server, `smolt lsp` unless the settings name another command. */
@@ -31,10 +34,15 @@ export async function deactivate(): Promise<void> {
 }
 
 async function start(context: vscode.ExtensionContext): Promise<void> {
-    const settings = vscode.workspace.getConfiguration("smolt.server");
-    const command = settings.get<string>("path", "smolt");
-    const args = settings.get<string[]>("args", ["lsp"]);
+    const resolved = await resolveSmolt(configuredCommand());
+    if (resolved === "not-installed" || resolved === "blocked") {
+        smolt = undefined;
+        void reportMissing(resolved);
+        return;
+    }
 
+    smolt = resolved;
+    const { command, args } = resolved;
     const serverOptions: ServerOptions = { command, args };
     watcher = vscode.workspace.createFileSystemWatcher("**/*.{smolt,lox}");
     const clientOptions: LanguageClientOptions = {
@@ -67,13 +75,35 @@ async function stop(): Promise<void> {
     }
 }
 
-/** The server's command with `lsp` changed to another subcommand, such as `test`. */
-function smoltCommand(subcommand: string): { command: string; args: string[] } {
+/** The server's command as the settings give it. */
+function configuredCommand(): Command {
     const server = vscode.workspace.getConfiguration("smolt.server");
-    return {
-        command: server.get<string>("path", "smolt"),
-        args: server.get<string[]>("args", ["lsp"]).map((arg) => (arg === "lsp" ? subcommand : arg))
-    };
+    return { command: server.get<string>("path", "smolt"), args: server.get<string[]>("args", ["lsp"]) };
+}
+
+/** The server's command with `lsp` changed to another subcommand, such as `test`. */
+function smoltCommand(subcommand: string): Command {
+    const { command, args } = smolt ?? configuredCommand();
+    return { command, args: args.map((arg) => (arg === "lsp" ? subcommand : arg)) };
+}
+
+const installCommand = "dotnet tool install -g Smolt.Cli";
+
+/** Says smolt couldn't be started and how to install it. */
+async function reportMissing(why: "not-installed" | "blocked"): Promise<void> {
+    const message = why === "blocked"
+        ? "VS Code isn't allowed to start the smolt command here (spawn EPERM), and no Smolt.Cli tool was found to run through dotnet instead. " +
+          `Install it with "${installCommand}", or see "When VS Code can't start the server" in the Smolt docs.`
+        : `The smolt command isn't installed. Install it with "${installCommand}" and restart the language server, ` +
+          "or set smolt.server.path to the smolt command.";
+    const copy = "Copy install command";
+    const settings = "Open settings";
+    const choice = await vscode.window.showErrorMessage(message, copy, settings);
+    if (choice === copy) {
+        await vscode.env.clipboard.writeText(installCommand);
+    } else if (choice === settings) {
+        await vscode.commands.executeCommand("workbench.action.openSettings", "smolt.server");
+    }
 }
 
 /** Starts `smolt dap`: the debugger settings, or the server's with `lsp` changed to `dap`. */
