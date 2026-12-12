@@ -204,11 +204,11 @@ public sealed partial class SmoltLang
 
     private SmoltObject EvaluateOnScriptThread(string source, CancellationToken cancellation)
     {
-        AnalysisResult analysis = AnalyzeOnCurrentThread(source, collectSymbols: false);
-        if (analysis.HasErrors)
-            throw Failure(analysis.Diagnostics.ToArray());
+        SmoltScript script = CompileOnCurrentThread(source);
+        if (script.HasErrors)
+            throw Failure(script.Diagnostics.ToArray());
 
-        return interpreter.Evaluate(analysis.Statements, Output, cancellation);
+        return interpreter.Evaluate(script, Output, cancellation);
     }
 
     /// <summary>Runs work for the host on the script thread, turning a script error into a ScriptException.</summary>

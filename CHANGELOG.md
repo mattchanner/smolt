@@ -9,6 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Hosting: `SmoltLang.Compile(source)` parses and resolves a script once, and `Run(script)` or
+  `RunAsync(script)` runs the `SmoltScript` in any `SmoltLang`, on any thread, as often as
+  needed; one compiled script can be run by many `SmoltLang`s at the same time. Imported files
+  are compiled once per text. `docs/embedding.md` has a section on threads and pooling.
+- A default parameter value now reads the globals of the file its function is in, even when the
+  function is called from another file.
+
 ## 0.1.2
 
 - A website, [smolt-lang.org](https://smolt-lang.org/), with the documentation and a home page
