@@ -94,6 +94,22 @@ What the host adds is a built-in of that `SmoltLang`: files the script imports s
 `Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
 `ArgumentException`.
 
+### Type hints
+
+A script's hints can name the type of an object the host gives it, by its .NET class name:
+`fun discount(order: Order)` for the `order` above. The editor tooling then completes `order.`
+inside the function and warns where a call passes something else. A function checks its hinted
+parameters as it starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
+"discount(order: Order) was given a string." Hosts that run scripts written before hints were
+checked can turn that off:
+
+```csharp
+smolt.CheckHints = false;   // hints are for the editor only
+```
+
+A hint naming a host type is checked by the editor only, until hosts can add types that scripts
+construct.
+
 ## Calling into scripts
 
 After a run, the host can read the script's globals, call its functions and evaluate
@@ -345,7 +361,7 @@ SignatureHelp? help = tooling.GetSignatureHelp(line, column);
 
 `Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
 `GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
-line runs. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
+line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
 Lines and columns count from 1.
 
 ## The sample host

@@ -122,8 +122,9 @@ fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
 print "12.5" |> num |> clamp(0, 10)                    // 10
 ```
 
-Type hints, such as `fun area(c: Circle): number`, help the editor check and complete; the
-script runs the same without them. [Functions and lambdas](reference/functions.md) and
+Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
+function checks its hinted parameters as it starts: `area("big")` stops with "area(c: Circle)
+was given a string." [Functions and lambdas](reference/functions.md) and
 [Operators](reference/operators.md)
 
 ## Classes
