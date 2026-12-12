@@ -491,8 +491,10 @@ Lines and columns count from 1.
 
 `samples/host/Program.cs` prices four orders with the rules in `samples/host/discounts.smolt`:
 
-- It gives the rules a `Shop` module made from an object holding the live promotion codes, and a
-  `because` function that records why a discount was given.
+- It gives the rules a `Shop` module made from an object holding the live promotion codes, the
+  `Order` type (so the rules' hint `order: Order` is checked) and the `Tier` enum, which the rules
+  compare with `Tier.Gold`. The rules record why they gave a discount by adding to the order's
+  own `Reasons` list (`order.reasons.add(...)`), which the host then prints.
 - It keeps the rules to `Builtins.Safe`, lets them import nothing, and stops them after a second
   or 100,000 steps.
 - Before running, it reports the problems the editor would show, with the file, line and column.
