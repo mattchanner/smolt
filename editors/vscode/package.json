@@ -2,13 +2,17 @@
   "name": "smolt",
   "displayName": "Smolt",
   "description": "Smolt scripts: colouring, completion, problems, navigation, rename and formatting from the Smolt language server, debugging, and tests in the Test Explorer.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "preview": true,
   "publisher": "smolt",
   "license": "Apache-2.0",
   "icon": "images/smolt.png",
+  "homepage": "https://smolt-lang.org/",
+  "bugs": {
+    "url": "https://github.com/mattchanner/smolt/issues"
+  },
   "galleryBanner": {
-    "color": "#121A24",
+    "color": "#1A2633",
     "theme": "dark"
   },
   "repository": {

@@ -1,6 +1,6 @@
 # Smolt.Modules
 
-The contract for [Smolt](https://github.com/mattchanner/smolt) modules written in .NET. Reference
+The contract for [Smolt](https://smolt-lang.org/) modules written in .NET. Reference
 this package alone to write a module that Smolt scripts can import; it has no other dependencies.
 
 ```csharp
@@ -22,5 +22,5 @@ print tax.add(100);
 ```
 
 Methods are named in camelCase in scripts, and `[Doc]` is what `help()`, hover and completion
-show. See [Modules written in .NET](https://github.com/mattchanner/smolt/blob/main/docs/embedding.md)
+show. See [Modules written in .NET](https://smolt-lang.org/docs/embedding.html)
 for what converts to what.
