@@ -9,7 +9,7 @@ details.
 ## Values
 
 ```js
-print 42              // numbers are 64-bit floating point
+print 42              // numbers are exact: 0.1 + 0.2 is 0.3
 print "text"          // strings, which never change
 print true and nil    // booleans and nil
 print [1, "two", 3]   // lists
