@@ -41,7 +41,7 @@ fun save(list) {
 
 fun find(list, number) {
     let n = num(number)
-    let item = n == nil ? nil : list["items"].find((i) => i["id"] == n)
+    let item = n == nil ? nil : list.items.find((i) => i.id == n)
     if (item == nil) throw "There is no item ${number}. 'todo' lists them with their numbers."
     return item
 }
@@ -67,43 +67,43 @@ fun add(list, words) {
     }
     if (text.isEmpty()) throw "Say what to do: todo add \"Renew the car tax\"."
 
-    let item = { id: list["next"], text: text.join(" "), due: due, tags: tags, done: false }
-    list["items"].add(item)
-    list["next"] = list["next"] + 1
+    let item = { id: list.next, text: text.join(" "), due: due, tags: tags, done: false }
+    list.items.add(item)
+    list.next = list.next + 1
     save(list)
-    print "Added ${item["id"]}: ${item["text"]}"
+    print "Added ${item.id}: ${item.text}"
 }
 
 fun mark(list, number, done) {
     let item = find(list, number)
-    item["done"] = done
+    item.done = done
     save(list)
-    print "${done ? "Done" : "Not done"}: ${item["text"]}"
+    print "${done ? "Done" : "Not done"}: ${item.text}"
 }
 
 fun remove(list, number) {
     let item = find(list, number)
-    list["items"] = list["items"].filter((i) => i["id"] != item["id"])
+    list.items = list.items.filter((i) => i.id != item.id)
     save(list)
-    print "Removed ${item["id"]}: ${item["text"]}"
+    print "Removed ${item.id}: ${item.text}"
 }
 
 fun tidy(list) {
-    let finished = list["items"].filter((i) => i["done"]).count()
-    list["items"] = list["items"].filter((i) => !i["done"])
+    let finished = list.items.filter((i) => i.done).count()
+    list.items = list.items.filter((i) => !i.done)
     save(list)
     print "Cleared ${finished} finished item${finished == 1 ? "" : "s"}."
 }
 
 // Open items first, by due date (undated last), then finished ones.
 fun show(list, showDone, tag = nil) {
-    let items = list["items"]
-        .filter((i) => (showDone or !i["done"]) and (tag == nil or i["tags"].contains(tag.lower())))
+    let items = list.items
+        .filter((i) => (showDone or !i.done) and (tag == nil or i.tags.contains(tag.lower())))
         .sort((a, b) => {
-            if (a["done"] != b["done"]) return a["done"] ? 1 : -1
-            let x = a["due"] ?? "9999"
-            let y = b["due"] ?? "9999"
-            return x < y ? -1 : x > y ? 1 : a["id"] - b["id"]
+            if (a.done != b.done) return a.done ? 1 : -1
+            let x = a.due ?? "9999"
+            let y = b.due ?? "9999"
+            return x < y ? -1 : x > y ? 1 : a.id - b.id
         })
 
     if (items.isEmpty()) {
@@ -112,15 +112,15 @@ fun show(list, showDone, tag = nil) {
     }
 
     for (let item in items) {
-        let box = item["done"] ? "[x]" : "[ ]"
-        let due = item["due"] == nil ? "" : "due ${item["due"]}"
-        let tags = item["tags"].map((t) => "#" + t).join(" ")
-        print "${padLeft(item["id"], 3)} ${box} ${padRight(item["text"], 34)} ${padRight(due, 14)} ${tags}"
+        let box = item.done ? "[x]" : "[ ]"
+        let due = item.due == nil ? "" : "due ${item.due}"
+        let tags = item.tags.map((t) => "#" + t).join(" ")
+        print "${padLeft(item.id, 3)} ${box} ${padRight(item.text, 34)} ${padRight(due, 14)} ${tags}"
     }
 
-    let open = list["items"].filter((i) => !i["done"]).count()
+    let open = list.items.filter((i) => !i.done).count()
     print ""
-    print "${open} to do, ${list["items"].count() - open} done."
+    print "${open} to do, ${list.items.count() - open} done."
 }
 
 fun help() {
