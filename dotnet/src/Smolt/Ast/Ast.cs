@@ -427,7 +427,8 @@ public class SpreadExpr(Token dots, Expr value) : Expr
 /// <summary>One "key: value" of a map literal.</summary>
 /// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
 /// <param name="Key">The key; for "...map", the <see cref="SpreadExpr"/> itself, as is the value.</param>
-public sealed record MapEntry(Expr Key, Expr Value, Token? Name)
+/// <param name="KeyToken">The name, string or number the key was written as; null for a computed key or a spread.</param>
+public sealed record MapEntry(Expr Key, Expr Value, Token? Name, Token? KeyToken = null)
 {
     public bool IsSpread => Key is SpreadExpr;
 }

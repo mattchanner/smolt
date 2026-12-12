@@ -265,7 +265,7 @@ public sealed partial class SmoltLanguageServer
             diagnostics.Add(new JsonObject
             {
                 ["range"] = Lsp.Range(problem.Line, problem.Column, Math.Max(problem.Length, 1)),
-                ["severity"] = 1,
+                ["severity"] = problem.IsWarning ? 2 : 1,
                 ["source"] = "smolt",
                 ["message"] = problem.Message
             });

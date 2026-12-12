@@ -290,15 +290,12 @@ public sealed partial class LanguageService
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Map or TypeKind.Module:
-            {
-                NativeType type = NativeTypeOf(receiver)!;
-                return type.Methods
-                    .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
-                    .Concat(type.Properties.Select(p => new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)))
-                    .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
+            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Module:
+                return NativeCompletions(NativeTypeOf(receiver)!);
+
+            // The keys a map literal gave it, then its methods.
+            case TypeKind.Map:
+                return [.. MapKeyCompletions(receiver.MapLiteral), .. NativeCompletions(Library.Map)];
 
             case TypeKind.Import:
                 return ModuleMembers(receiver.Symbol!)
@@ -319,6 +316,50 @@ public sealed partial class LanguageService
             default:
                 return [];
         }
+    }
+
+    private static List<CompletionItem> NativeCompletions(NativeType type) =>
+        type.Methods
+            .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
+            .Concat(type.Properties.Select(p => new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)))
+            .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    /// <summary>
+    /// The keys of a map literal that '.' can read: those written as a name or a string that
+    /// is a name, other than the names of Map methods, which '.' reads instead.
+    /// </summary>
+    private IEnumerable<CompletionItem> MapKeyCompletions(MapExpr? map)
+    {
+        if (map == null)
+            return [];
+
+        return map.Entries
+            .Where(e => !e.IsSpread && e.Key is LiteralExpr { Value: { IsStr: true } key } && IsName(key.GetString())
+                        && Library.Map.Find(key.GetString()) == null)
+            .Select(e => ((LiteralExpr)e.Key).Value.GetString())
+            .Distinct()
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(key => (Key: key, Hover: MapKeyHover(map, key)))
+            .Select(k => new CompletionItem(k.Key, CompletionKind.Field, k.Hover.Title, k.Hover.Documentation))
+            .ToList();
+    }
+
+    /// <summary>True for text '.' can be followed by: a name that isn't a keyword.</summary>
+    private static bool IsName(string text) =>
+        text.Length > 0 && (char.IsAsciiLetter(text[0]) || text[0] == '_')
+        && text.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
+        && !Scanner.Keywords.Contains(text);
+
+    /// <summary>What hover says about 'map.key' when it reads a key.</summary>
+    private HoverInfo MapKeyHover(MapExpr? map, string key)
+    {
+        if (LiteralEntry(map, key) is not { } entry)
+            return new HoverInfo($"key {key}", $"The map's key \"{key}\", or nil if it has none.");
+
+        string title = TypeOf(entry.Value).Description is { } type ? $"key {key}: {type}" : $"key {key}";
+        string where = entry.KeyToken is { } token ? $" on line {token.Line}" : "";
+        return new HoverInfo(title, $"The map's key \"{key}\", from the map literal{where}.");
     }
 
     private IReadOnlyList<CompletionItem> ScopeCompletions(int line, int column)
@@ -504,6 +545,9 @@ public sealed partial class LanguageService
         if (MemberOf(receiver, member.Lexeme) is { } symbol)
             return new HoverInfo(symbol.Signature, Describe(symbol));
 
+        if (IsMapKeyAccess(receiver, member.Lexeme))
+            return MapKeyHover(receiver.MapLiteral, member.Lexeme);
+
         return new HoverInfo($"property {member.Lexeme}", "A field or method; which one is only known when the script runs.");
     }
 
@@ -553,8 +597,19 @@ public sealed partial class LanguageService
     /// <summary>Where the name at a position is declared; null for built-ins and non-names.</summary>
     public SourceLocation? GetDefinition(int line, int column)
     {
-        Token? declaration = SymbolAtPosition(line, column)?.Declaration;
+        Token? declaration = SymbolAtPosition(line, column)?.Declaration ?? MapKeyAtPosition(line, column);
         return declaration == null ? null : LocationOf(declaration);
+    }
+
+    /// <summary>For 'map.key' at a position, where the map literal the map came from writes the key.</summary>
+    private Token? MapKeyAtPosition(int line, int column)
+    {
+        Token? token = TokenAt(line, column);
+        if (token?.Type != TokenType.IDENTIFIER || IndexOf(token) is var index && !IsMemberName(index))
+            return null;
+
+        InferredType receiver = MemberReceiverType(token, index);
+        return IsMapKeyAccess(receiver, token.Lexeme) ? LiteralEntry(receiver.MapLiteral, token.Lexeme)?.KeyToken : null;
     }
 
     /// <summary>The symbol named by the identifier at a position: a variable, function, class or member.</summary>

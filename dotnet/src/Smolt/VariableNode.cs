@@ -15,6 +15,14 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
     public const int MaxValueLength = 120;
     public const int MaxChildren = 100;
 
+    /// <summary>
+    /// The child that 'value.name' reads: a field of an instance, or the key "name" of a map,
+    /// whose children are named as keys are printed (quoted).
+    /// </summary>
+    public VariableNode? Field(string name) =>
+        Children.FirstOrDefault(c => c.Name == name)
+        ?? (Type.StartsWith("map ", StringComparison.Ordinal) ? Children.FirstOrDefault(c => c.Name == $"\"{name}\"") : null);
+
     /// <summary>Snapshots named values, following their contents.</summary>
     public static IReadOnlyList<VariableNode> Inspect(IEnumerable<(string Name, SmoltObject Value)> values) =>
         values.Select(v => Of(v.Name, v.Value, [])).ToList();
