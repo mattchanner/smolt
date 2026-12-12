@@ -1,0 +1,14 @@
+{
+  "name": "smolt-site",
+  "private": true,
+  "description": "Builds Smolt's website, the docs as HTML with a home page, into site/_site.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node build.mjs --serve"
+  },
+  "devDependencies": {
+    "markdown-it": "^15.0.3",
+    "shiki": "^4.6.1"
+  }
+}

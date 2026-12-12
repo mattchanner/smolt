@@ -1,0 +1,11 @@
+fun words(text) { return text.lower().split(" ") }
+fun longerThan(list, n) { return list.filter((w) => w.length() > n) }
+
+print "The Quick Brown Fox" |> words |> longerThan(3)   // ["quick", "brown"]
+
+let counts = Map()
+for (let w in "the cat and the hat and the bat".split(" ")) {
+    counts[w] = counts.get(w, 0) + 1
+}
+let common = counts.keys().filter((w) => counts[w] > 1)
+print common.map((w) => "${w} x${counts[w]}").join(", ")   // the x3, and x2
