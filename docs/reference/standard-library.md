@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | `print value` | A statement, not a function: prints the value and a new line. |
-| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
+| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
 | `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. `abs`, `floor`, `ceiling`, `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact; the rest give doubles (see [Numbers](values.md#numbers)). |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
@@ -23,6 +23,18 @@
 | `help(x)`, `help()` | Print what `x` is and what it has, with documentation: a module's functions and values, a class's methods (inherited ones marked), an instance's fields, a function's parameters. With nothing, list the built-ins. |
 | `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
 | `assert(condition)`, `assert(condition, message)` | Stop with "Assertion failed" and the message when the condition is false or `nil`. |
+
+## What a host gives
+
+An application that embeds Smolt can add its own globals, modules and types (see
+[Embedding](../embedding.md)). Some things come with them:
+
+| | |
+|---|---|
+| A type the host added, as `Discount` | `Discount(...)` makes one, `Discount.name` reads a static member, `d is Discount` tests a value. |
+| An enum the host added, as `Status` | `Status.Shipped` and the other values, `Status.values()`, and `Status.parse(name)` (`nil` for a name it doesn't have). A flags enum's value has `has(flag)`: `access.has(Access.Write)`. |
+| An object with .NET events | `obj.on(event, handler)` calls the handler each time the event happens; `obj.off(event, handler)` stops it and returns whether it was there. |
+| A list or dictionary from the host | The host's own, so changes reach it; each item must fit its type. |
 
 The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
 
