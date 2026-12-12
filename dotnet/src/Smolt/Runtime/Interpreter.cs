@@ -137,6 +137,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>What scripts may import. All: scripts and .NET assemblies.</summary>
     public ImportPolicy Imports { get; set; } = ImportPolicy.All;
 
+    /// <summary>
+    /// Whether a function checks its hinted parameters as it is entered (see <see cref="HintChecks"/>).
+    /// On by default; parameters without hints are never checked.
+    /// </summary>
+    public bool CheckHints { get; set; } = true;
+
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public bool IsNative(string name, SmoltObject value) =>
         natives.Any(b => b.Name == name && ReferenceEquals(b.Value, value));
@@ -636,6 +642,45 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 if (defaults[i] is { } value)
                     env.Values[i] = Evaluate(value.Value);
             }
+        }
+        finally
+        {
+            environment = previous;
+            Use(previousGlobals);
+        }
+    }
+
+    /// <summary>
+    /// What a parameter's hint names, read in the scope the function was declared in, or null
+    /// when it names nothing. A plain name is looked up without raising an error, so checking a
+    /// hint that names nothing costs no exception.
+    /// </summary>
+    internal SmoltObject? HintValue(Expr type, Environment? closure, GlobalBinding? functionGlobals)
+    {
+        if (type is VariableExpr { Depth: >= 0 } local)
+            return closure?.Ancestor(local.Depth).Values[local.Slot];
+
+        GlobalBinding hintGlobals = functionGlobals ?? binding;
+        if (type is VariableExpr global)
+        {
+            GlobalCell?[] bound = hintGlobals.Cells;
+            if ((uint)global.Slot < (uint)bound.Length && bound[global.Slot] is { } cell)
+                return cell.Value;
+
+            return hintGlobals.Globals.Find(global.Name.Lexeme)?.Value;
+        }
+
+        // "shapes.Circle": a module's member, read as written.
+        Environment? previous = environment;
+        GlobalBinding previousGlobals = Use(hintGlobals);
+        environment = closure;
+        try
+        {
+            return Evaluate(type);
+        }
+        catch (RuntimeError) when (!Stopping)
+        {
+            return null;
         }
         finally
         {
