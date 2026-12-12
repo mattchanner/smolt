@@ -626,16 +626,22 @@ public class Parser
         {
             Token bracket = Previous();
             List<Pattern> items = [];
+            Pattern? rest = null;
             if (!Check(TokenType.RIGHT_SQUARE))
             {
                 do
                 {
-                    items.Add(Pattern());
+                    if (rest != null)
+                        Error(Peek(), "The '...' pattern must be the last.");
+                    if (Match(TokenType.ELLIPSIS))
+                        rest = RestAfterDots();
+                    else
+                        items.Add(Pattern());
                 } while (Match(TokenType.COMMA));
             }
 
             ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after the list pattern.");
-            return new ListPattern(bracket, items);
+            return new ListPattern(bracket, items, rest);
         }
 
         if (Match(TokenType.LEFT_BRACE))
@@ -675,12 +681,22 @@ public class Parser
     {
         Token brace = Previous();
         List<MapPatternEntry> entries = [];
+        Pattern? rest = null;
         if (!Check(TokenType.RIGHT_BRACE))
         {
             do
             {
                 if (Check(TokenType.RIGHT_BRACE))
                     break;
+
+                if (rest != null)
+                    Error(Peek(), "The '...' pattern must be the last.");
+
+                if (Match(TokenType.ELLIPSIS))
+                {
+                    rest = RestAfterDots();
+                    continue;
+                }
 
                 if (Match(TokenType.STRING))
                 {
@@ -696,8 +712,12 @@ public class Parser
         }
 
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the map pattern.");
-        return new MapPattern(brace, entries);
+        return new MapPattern(brace, entries, rest);
     }
+
+    /// <summary>The name or '_' after "..." in a list or map pattern.</summary>
+    private Pattern RestAfterDots() =>
+        NameOrWildcard(Consume(TokenType.IDENTIFIER, "Expect a name or '_' after '...' in a pattern."));
 
     private static Pattern NameOrWildcard(Token name) =>
         name.Lexeme == "_" ? new WildcardPattern(name) : new BindingPattern(name);

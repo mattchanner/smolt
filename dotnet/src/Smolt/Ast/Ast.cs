@@ -625,21 +625,31 @@ public sealed class BindingPattern(Token name) : Pattern
     public int Slot { get; internal set; } = -1;
 }
 
-/// <summary>"[p, q]": matches a list with exactly that many items, each matching its pattern.</summary>
-public sealed class ListPattern(Token bracket, List<Pattern> items) : Pattern
+/// <summary>
+/// "[p, q]": matches a list with exactly that many items, each matching its pattern. With a rest,
+/// "[p, ...rest]", it matches a list of at least that many and binds the items left over as a list.
+/// </summary>
+public sealed class ListPattern(Token bracket, List<Pattern> items, Pattern? rest = null) : Pattern
 {
     public override Token Token { get; } = bracket;
     public List<Pattern> Items { get; } = items;
+
+    /// <summary>The "...name" at the end: a <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>, or null.</summary>
+    public Pattern? Rest { get; } = rest;
 }
 
 /// <summary>
 /// "{ name, email: address }": matches a map or an instance, binding each key's value (or field's)
-/// to a name, nil when it is missing.
+/// to a name, nil when it is missing. A rest, "{ name, ...others }", binds a map of the keys (or
+/// fields) not named.
 /// </summary>
-public sealed class MapPattern(Token brace, List<MapPatternEntry> entries) : Pattern
+public sealed class MapPattern(Token brace, List<MapPatternEntry> entries, Pattern? rest = null) : Pattern
 {
     public override Token Token { get; } = brace;
     public List<MapPatternEntry> Entries { get; } = entries;
+
+    /// <summary>The "...name" at the end: a <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>, or null.</summary>
+    public Pattern? Rest { get; } = rest;
 }
 
 /// <param name="Key">The key's token: a name, or a string for a key that isn't one.</param>

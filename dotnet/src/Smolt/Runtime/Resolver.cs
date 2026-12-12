@@ -427,6 +427,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             case ListPattern list:
                 foreach (Pattern item in list.Items)
                     DeclarePattern(item);
+                if (list.Rest != null)
+                    DeclarePattern(list.Rest);
                 break;
             case MapPattern map:
                 foreach (MapPatternEntry entry in map.Entries)
@@ -436,6 +438,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                         symbols?.AddMapKey(entry.Key);
                     DeclarePattern(entry.Value);
                 }
+                if (map.Rest != null)
+                    DeclarePattern(map.Rest);
                 break;
             case ClassPattern @class:
                 Resolve(@class.Type);
@@ -455,10 +459,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             case ListPattern list:
                 foreach (Pattern item in list.Items)
                     DefinePattern(item);
+                if (list.Rest != null)
+                    DefinePattern(list.Rest);
                 break;
             case MapPattern map:
                 foreach (MapPatternEntry entry in map.Entries)
                     DefinePattern(entry.Value);
+                if (map.Rest != null)
+                    DefinePattern(map.Rest);
                 break;
             case ClassPattern @class:
                 DefinePattern(@class.Inner);

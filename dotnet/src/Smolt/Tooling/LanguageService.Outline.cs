@@ -110,8 +110,8 @@ public sealed partial class LanguageService
     private static IEnumerable<Token> Bindings(Pattern pattern) => pattern switch
     {
         BindingPattern binding => [binding.Name],
-        ListPattern list => list.Items.SelectMany(Bindings),
-        MapPattern map => map.Entries.SelectMany(e => Bindings(e.Value)),
+        ListPattern list => list.Items.Append(list.Rest).OfType<Pattern>().SelectMany(Bindings),
+        MapPattern map => map.Entries.Select(e => e.Value).Append(map.Rest).OfType<Pattern>().SelectMany(Bindings),
         ClassPattern @class => Bindings(@class.Inner),
         _ => []
     };
