@@ -8,9 +8,14 @@ namespace PricingHost;
 public sealed record Order(string Id, Customer Customer, IReadOnlyList<Line> Lines, string Code)
 {
     public decimal Total => Lines.Sum(l => l.Price * l.Quantity);
+
+    /// <summary>Why the order was given its discount: the rules add to this list itself.</summary>
+    public List<string> Reasons { get; } = [];
 }
 
-public sealed record Customer(string Name, int YearsWithUs, bool Member);
+public enum Tier { Standard, Silver, Gold }
+
+public sealed record Customer(string Name, int YearsWithUs, Tier Tier);
 
 public sealed record Line(string Product, string Category, decimal Price, int Quantity);
 
@@ -31,19 +36,19 @@ public static class Program
 
         Order[] orders =
         [
-            new("A-100", new("Ada", 6, Member: true), [new("Kettle", "kitchen", 30m, 1), new("Mugs", "kitchen", 4m, 6)], ""),
-            new("A-101", new("Grace", 0, Member: false), [new("Desk", "office", 240m, 1)], "SPRING10"),
-            new("A-102", new("Alan", 2, Member: false), [new("Pens", "office", 1.5m, 40)], "EXPIRED"),
-            new("A-103", new("Edsger", 11, Member: true), [new("Chair", "office", 180m, 2), new("Lamp", "office", 35m, 1)], "SPRING10"),
+            new("A-100", new("Ada", 6, Tier.Gold), [new("Kettle", "kitchen", 30m, 1), new("Mugs", "kitchen", 4m, 6)], ""),
+            new("A-101", new("Grace", 0, Tier.Standard), [new("Desk", "office", 240m, 1)], "SPRING10"),
+            new("A-102", new("Alan", 2, Tier.Standard), [new("Pens", "office", 1.5m, 40)], "EXPIRED"),
+            new("A-103", new("Edsger", 11, Tier.Silver), [new("Chair", "office", 180m, 2), new("Lamp", "office", 35m, 1)], "SPRING10"),
         ];
 
-        List<string> reasons = [];
         SmoltLang smolt = new(Console.Out, Console.Error);
 
-        // What the rules can use: the shop's module, a way to explain a discount, and nothing
-        // that reaches outside the script.
+        // What the rules can use: the shop's module, the Order type (for the hint order: Order)
+        // and the Tier enum (Tier.Gold), and nothing that reaches outside the script.
         smolt.AddModule(new ShopModule(new HashSet<string> { "SPRING10" }));
-        smolt.SetGlobal("because", (string reason) => reasons.Add(reason), "Records why a discount was given.");
+        smolt.AddType<Order>();
+        smolt.AddType<Tier>();
         smolt.UseBuiltins(Builtins.Safe);
         smolt.Imports = ImportPolicy.None;
         smolt.Timeout = TimeSpan.FromSeconds(1);
@@ -66,12 +71,11 @@ public static class Program
         Console.WriteLine($"{"Order",-7}{"Customer",-9}{"Total",9}{"Off",9}{"Pays",10}  Why");
         foreach (Order order in orders)
         {
-            reasons.Clear();
             try
             {
                 double percent = Math.Clamp(smolt.Call<double>("discount", order), 0, 50);
                 decimal off = Math.Round(order.Total * (decimal)percent / 100, 2);
-                Console.WriteLine($"{order.Id,-7}{order.Customer.Name,-9}{order.Total,9:N2}{off,9:N2}{order.Total - off,10:N2}  {string.Join("; ", reasons)}");
+                Console.WriteLine($"{order.Id,-7}{order.Customer.Name,-9}{order.Total,9:N2}{off,9:N2}{order.Total - off,10:N2}  {string.Join("; ", order.Reasons)}");
             }
             catch (ScriptException e)
             {
