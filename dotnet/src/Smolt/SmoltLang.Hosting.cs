@@ -81,6 +81,17 @@ public sealed partial class SmoltLang
     }
 
     /// <summary>
+    /// Whether a function checks its hinted parameters as it is entered, so <c>discount("x")</c>
+    /// for <c>fun discount(order: Order)</c> stops with "discount(order: Order) was given a string."
+    /// On by default; nil fits every hint, and parameters without hints are never checked.
+    /// </summary>
+    public bool CheckHints
+    {
+        get => interpreter.CheckHints;
+        set => interpreter.CheckHints = value;
+    }
+
+    /// <summary>
     /// The longest a run, call or evaluation may take before it stops with "The script took longer
     /// than 2 seconds."; no limit when null. Module functions are asked to stop too.
     /// </summary>
