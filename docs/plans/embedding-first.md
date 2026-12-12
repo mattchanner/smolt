@@ -188,6 +188,28 @@ Imported files are compiled once per text in the same way.
 - `benchmarks/` gains a host benchmark: the same rule run 100,000 times, compiled once versus
   parsed each time.
 
+## 8a. Reusing script threads
+
+Done. Every run, call and evaluation started a new thread with a 512 MB stack, and the host
+benchmark showed that was nearly all of a run's cost: about 100 us of a 10-line rule's 101.
+Scripts now run on `ScriptThreads`, a pool of large-stack threads shared by every `SmoltLang`.
+On 100,000 runs, compiled once: 99.2 us a run before, 1.2 us after for the 10-line rule, and
+94.9 us before, 2.5 us after for the 250-line one (parsed each time: 112.8 to 24.4 us, and 366.8
+to 253.7 us). `fib`, `loops` and `objects` are unchanged.
+
+Decision: one shared pool rather than a thread per `SmoltLang`. A host may make thousands of
+`SmoltLang`s and drop them without disposing (`SmoltLang` isn't `IDisposable`), so a thread each
+would mean an idle timer each and as many threads as live `SmoltLang`s; a pool's size follows
+how many runs are in progress instead. The pool has no upper limit, because a run may block for
+as long as it likes (a debugger pause, `input()`, a host callback, a nested run of another
+`SmoltLang`) and must never wait behind one. Work goes to the most recently idle thread, whose
+stack is warm, and a thread goes back on the idle list before the caller is told the work is
+done, so a caller's next run finds it there. Threads are background threads and end after ten
+idle seconds, which also gives back stack that deep recursion committed. Each piece of work runs
+in the caller's captured `ExecutionContext` and culture, as a new thread inherited them, and the
+context is restored afterwards, so an `AsyncLocal` or culture a run sets doesn't reach the next.
+Exclusivity (`busy`) is unchanged, and async runs still clear it before completing their task.
+
 ## 9. Regular expressions
 
 Done. The functions are `find` and `findAll` rather than `match` and `matchAll`, since `match` is
