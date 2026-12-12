@@ -21,6 +21,12 @@ together under one version. The heading of each release is what its GitHub Relea
   is an error, and the editor warns about map keys named like a method. Completion after `m.`
   offers a map literal's keys, and hover shows their types. `++` and `--` now work on fields
   too (`counter.n++`).
+- Hosting: `SmoltLang.Compile(source)` parses and resolves a script once, and `Run(script)` or
+  `RunAsync(script)` runs the `SmoltScript` in any `SmoltLang`, on any thread, as often as
+  needed; one compiled script can be run by many `SmoltLang`s at the same time. Imported files
+  are compiled once per text. `docs/embedding.md` has a section on threads and pooling.
+- A default parameter value now reads the globals of the file its function is in, even when the
+  function is called from another file.
 
 ## 0.1.2
 

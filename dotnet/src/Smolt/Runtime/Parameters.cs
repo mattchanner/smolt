@@ -11,16 +11,17 @@ internal static class Parameters
 
     /// <summary>
     /// Copies the arguments into the first slots, fills in defaults for those left out, and with a
-    /// "..." parameter gives it the arguments past the others as a list.
+    /// "..." parameter gives it the arguments past the others as a list. Defaults read
+    /// <paramref name="globals"/>, those of the file the function came from.
     /// </summary>
     public static void Bind(Interpreter interpreter, SmoltObject[] arguments, int count, List<ParameterDefault?> defaults,
-        bool hasRest, Environment env)
+        bool hasRest, Environment env, GlobalBinding? globals)
     {
         if (!hasRest)
         {
             Array.Copy(arguments, env.Values, arguments.Length);
             if (arguments.Length < count)
-                interpreter.ApplyDefaults(defaults, arguments.Length, env);
+                interpreter.ApplyDefaults(defaults, arguments.Length, env, globals);
             return;
         }
 
@@ -36,6 +37,6 @@ internal static class Parameters
         Array.Copy(arguments, env.Values, given);
         env.Values[fixedCount] = new SmoltObject(new SmoltList(arguments.Skip(fixedCount)));
         if (given < fixedCount)
-            interpreter.ApplyDefaults(defaults, given, env);
+            interpreter.ApplyDefaults(defaults, given, env, globals);
     }
 }

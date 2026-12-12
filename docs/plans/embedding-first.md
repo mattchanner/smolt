@@ -166,6 +166,10 @@ test per hinted parameter.
 
 ## 8. Parse once, run many
 
+Done. `SmoltLang.Compile` returns a `SmoltScript` with its diagnostics rather than throwing;
+global cells live in a per-run `GlobalBinding` indexed by numbers the resolver gives each file's
+globals; the host benchmark is `CompiledScriptTests.Host_benchmark` (`SMOLT_BENCHMARK=1`).
+
 `SmoltScript script = SmoltLang.Compile(source)` scans, parses and resolves once, reporting
 errors as `Check` does; `smolt.Run(script)` and `smolt.Call(...)` after it run it in any
 `SmoltLang`, on any thread. A web host keeps one `SmoltScript` per rule and a pool of

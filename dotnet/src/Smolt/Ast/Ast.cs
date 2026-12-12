@@ -50,11 +50,14 @@ public readonly record struct SourceSpan(int StartLine, int StartColumn, int End
 public abstract class VariableReference : Expr
 {
     public int Depth { get; internal set; } = -1;
-    public int Slot { get; internal set; } = -1;
-    public bool IsGlobal => Depth < 0;
 
-    /// <summary>Cached global cell, set by the interpreter on first global access.</summary>
-    internal GlobalCell? GlobalCell { get; set; }
+    /// <summary>
+    /// A local's slot in its environment; for a global, the number the Resolver gave its name in
+    /// this file, which indexes the interpreter's <see cref="Runtime.GlobalBinding"/> cells.
+    /// </summary>
+    public int Slot { get; internal set; } = -1;
+
+    public bool IsGlobal => Depth < 0;
 
     internal void Resolve(int depth, int slot)
     {
