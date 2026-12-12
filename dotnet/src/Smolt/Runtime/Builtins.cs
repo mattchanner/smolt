@@ -24,6 +24,22 @@ public sealed record Builtin(string Name, string Signature, string Documentation
             Module = module
         };
 
+    /// <summary>
+    /// A .NET type the host added: its static members complete like a module's, and its
+    /// constructors are its function, whose result completes as an instance.
+    /// </summary>
+    public static Builtin ForType(HostType type) =>
+        new(type.Name, type.Constructor?.Signatures[0] ?? type.Name, type.Constructor?.Documentation ?? type.Statics.Documentation,
+            new SmoltObject(type))
+        {
+            Function = type.Constructor,
+            Module = type.Statics,
+            Type = type
+        };
+
+    /// <summary>For a .NET type the host added with AddType.</summary>
+    public HostType? Type { get; init; }
+
     /// <summary>A module made from an object: its instance members, called on it.</summary>
     public static Builtin ForInstance(NativeType module, object instance) =>
         new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))

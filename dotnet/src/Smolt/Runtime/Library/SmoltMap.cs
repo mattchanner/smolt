@@ -1,35 +1,122 @@
 namespace Smolt.Runtime;
 
-/// <summary>A Smolt map from keys to values, kept in the order keys were first added.</summary>
+/// <summary>
+/// A Smolt map from keys to values, kept in the order keys were first added; or a .NET dictionary
+/// with string keys the host gave, used in place, so changes reach the host's dictionary.
+/// </summary>
 public sealed class SmoltMap
 {
-    private readonly OrderedDictionary<SmoltObject, SmoltObject> entries = new();
+    private readonly OrderedDictionary<SmoltObject, SmoltObject>? entries;
+    private readonly HostEntries? host;
 
-    public IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> Entries => entries;
+    public SmoltMap()
+    {
+        entries = new OrderedDictionary<SmoltObject, SmoltObject>();
+    }
 
-    public IEnumerable<SmoltObject> Keys => entries.Keys;
+    /// <summary>A .NET dictionary used in place.</summary>
+    internal SmoltMap(HostEntries host)
+    {
+        this.host = host;
+    }
 
-    public IEnumerable<SmoltObject> Values => entries.Values;
+    /// <summary>For a host's dictionary: the .NET dictionary itself; null for a script's own map.</summary>
+    public object? Host => host?.Source;
 
-    public int Count => entries.Count;
+    public IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> Entries => entries ?? host!.Entries;
+
+    public IEnumerable<SmoltObject> Keys => entries?.Keys ?? host!.Entries.Select(e => e.Key);
+
+    public IEnumerable<SmoltObject> Values => entries?.Values ?? host!.Entries.Select(e => e.Value);
+
+    public int Count => entries?.Count ?? host!.Count;
 
     /// <summary>The value for a key, or <paramref name="missing"/> if there is none.</summary>
-    public SmoltObject Get(SmoltObject key, SmoltObject? missing = null) =>
-        entries.TryGetValue(key, out SmoltObject? value) ? value : missing ?? SmoltObject.Nil;
+    public SmoltObject Get(SmoltObject key, SmoltObject? missing = null)
+    {
+        if (entries != null)
+            return entries.TryGetValue(key, out SmoltObject? value) ? value : missing ?? SmoltObject.Nil;
 
-    public void Set(SmoltObject key, SmoltObject value) => entries[key] = value;
+        return key.AsString() is { } name && host!.TryGet(name, out SmoltObject found) ? found : missing ?? SmoltObject.Nil;
+    }
 
-    public bool Has(SmoltObject key) => entries.ContainsKey(key);
+    public void Set(SmoltObject key, SmoltObject value)
+    {
+        if (entries != null)
+            entries[key] = value;
+        else
+            host!.Set(key.AsString() ?? throw new RuntimeError($"The keys of this map must be strings, not {key.TypeName}."), value);
+    }
+
+    public bool Has(SmoltObject key) =>
+        entries?.ContainsKey(key) ?? (key.AsString() is { } name && host!.TryGet(name, out _));
 
     /// <returns>The removed value, or nil if the key wasn't there.</returns>
-    public SmoltObject Remove(SmoltObject key) => entries.Remove(key, out SmoltObject? value) ? value : SmoltObject.Nil;
+    public SmoltObject Remove(SmoltObject key)
+    {
+        if (entries != null)
+            return entries.Remove(key, out SmoltObject? value) ? value : SmoltObject.Nil;
 
-    public void Clear() => entries.Clear();
+        return key.AsString() is { } name && host!.Remove(name, out SmoltObject removed) ? removed : SmoltObject.Nil;
+    }
+
+    public void Clear()
+    {
+        if (entries != null)
+            entries.Clear();
+        else
+            host!.Clear();
+    }
 
     public bool ContentEquals(SmoltMap other) =>
         ReferenceEquals(this, other)
-        || Count == other.Count && entries.All(e => other.entries.TryGetValue(e.Key, out SmoltObject? value) && value == e.Value);
+        || Count == other.Count && Entries.All(e => other.Has(e.Key) && other.Get(e.Key) == e.Value);
 
     public override string ToString() =>
-        "Map {" + string.Join(", ", entries.Select(e => $"{e.Key.Repr()}: {e.Value.Repr()}")) + "}";
+        "Map {" + string.Join(", ", Entries.Select(e => $"{e.Key.Repr()}: {e.Value.Repr()}")) + "}";
+}
+
+/// <summary>A .NET dictionary with string keys as a map sees it, converting values in and out.</summary>
+internal abstract class HostEntries
+{
+    public abstract object Source { get; }
+
+    public abstract int Count { get; }
+
+    public abstract IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> Entries { get; }
+
+    public abstract bool TryGet(string key, out SmoltObject value);
+
+    public abstract void Set(string key, SmoltObject value);
+
+    public abstract bool Remove(string key, out SmoltObject value);
+
+    public abstract void Clear();
+}
+
+internal sealed class HostEntries<T>(IDictionary<string, T> dictionary) : HostEntries
+{
+    public override object Source => dictionary;
+
+    public override int Count => dictionary.Count;
+
+    public override IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> Entries =>
+        dictionary.Select(p => KeyValuePair.Create(new SmoltObject(p.Key), Interop.FromClr(p.Value)));
+
+    public override bool TryGet(string key, out SmoltObject value)
+    {
+        bool found = dictionary.TryGetValue(key, out T? item);
+        value = found ? Interop.FromClr(item) : SmoltObject.Nil;
+        return found;
+    }
+
+    public override void Set(string key, SmoltObject value) => dictionary[key] = (T)Interop.Item(value, typeof(T), "value")!;
+
+    public override bool Remove(string key, out SmoltObject value)
+    {
+        bool found = TryGet(key, out value);
+        return found && dictionary.Remove(key);
+    }
+
+    public override void Clear() => dictionary.Clear();
 }

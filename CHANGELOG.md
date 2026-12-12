@@ -9,6 +9,28 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
+  inherits from it. `is` is now a keyword, so it can't be a variable's name.
+- Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
+  type, `Discount(10, "SUMMER")`, picking the constructor by the arguments; read its public static
+  members, `Discount.none`; and test for it with `d is Discount` or the `match` pattern
+  `Discount d`. The editor completes its constructors and members.
+- Hosting: a .NET enum value is now a value of its own instead of a string. It prints as its name
+  and `str` gives the name, but `==` is true only for the same value of the same enum, so
+  **`order.status == "Shipped"` is now false**: compare with `Status.Shipped` (after
+  `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
+  lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
+  converts to an enum parameter, in any case.
+- Hosting: a `List<T>` (or other writable `IList<T>`) or `Dictionary<string, T>` (or other writable
+  `IDictionary<string, T>`) that the host gives a script, or a .NET method returns, is now used in
+  place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
+  converted to the item type, with an error that says what fits. Arrays and read-only
+  collections are still copied. Two reads of the same .NET object are now `==`.
+- Hosting: a script function can be passed wherever .NET expects a delegate (`Func<Order, bool>`,
+  `Action<string>`, the host's own delegate types), and `GetGlobal<Func<...>>` gives one. Objects
+  with .NET events have `on(event, handler)` and `off(event, handler)`. A handler runs on the
+  script's interpreter and never alongside the script: at once when raised on the script's own
+  thread, otherwise once the `SmoltLang` is free.
 - Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
   thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
   Idle threads end after ten seconds and never keep a process alive.
@@ -17,7 +39,8 @@ together under one version. The heading of each release is what its GitHub Relea
   string." `nil` fits every hint, a subclass fits its superclass's, and parameters without hints
   are never checked; a host can turn the check off with `SmoltLang.CheckHints = false`. The editor
   warns as you type where a call's argument, a `return` or a hinted `let` certainly doesn't fit,
-  and a hint can name the type of an object the host gives scripts, such as `Order`.
+  and a hint can name the type of an object the host gives scripts, such as `Order`, or a type
+  the host added with `AddType`, which is checked at run time too.
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
 - A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a

@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | `print value` | A statement, not a function: prints the value and a new line. |
-| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
+| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
 | `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. `abs`, `floor`, `ceiling`, `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact; the rest give doubles (see [Numbers](values.md#numbers)). |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
@@ -34,6 +34,18 @@ help(add)   // add(a, b = 1)
             //     Adds two numbers, the second 1 if not given.
 dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
 ```
+
+## What a host gives
+
+An application that embeds Smolt can add its own globals, modules and types (see
+[Embedding](../embedding.md)). Some things come with them:
+
+| | |
+|---|---|
+| A type the host added, as `Discount` | `Discount(...)` makes one, `Discount.name` reads a static member, `d is Discount` tests a value. |
+| An enum the host added, as `Status` | `Status.Shipped` and the other values, `Status.values()`, and `Status.parse(name)` (`nil` for a name it doesn't have). A flags enum's value has `has(flag)`: `access.has(Access.Write)`. |
+| An object with .NET events | `obj.on(event, handler)` calls the handler each time the event happens; `obj.off(event, handler)` stops it and returns whether it was there. |
+| A list or dictionary from the host | The host's own, so changes reach it; each item must fit its type. |
 
 ## Regular expressions
 

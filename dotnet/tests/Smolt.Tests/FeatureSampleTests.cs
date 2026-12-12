@@ -26,11 +26,35 @@ public class FeatureSampleTests
             .Where(name => name is not ("parallel-requests.smolt" or "geometry.smolt"))
             .Order()!);
 
+    // What enums.smolt needs a host to give it.
+    public enum Status { Pending, Shipped, Delivered }
+
+    [Flags]
+    public enum Access { None = 0, Read = 1, Write = 2 }
+
+    public sealed class Order
+    {
+        public Status Status => Status.Shipped;
+        public Access Access => Access.Read | Access.Write;
+    }
+
+    /// <summary>The host a sample needs: for enums.smolt, its enums and order.</summary>
+    private static void Host(SmoltLang smolt, string name)
+    {
+        if (name != "enums.smolt")
+            return;
+
+        smolt.AddType<Status>();
+        smolt.AddType<Access>();
+        smolt.SetGlobal("order", new Order());
+    }
+
     [Theory]
     [MemberData(nameof(Samples))]
     public void Runs_without_errors(string name)
     {
         SmoltRunner runner = new();
+        Host(runner.Smolt, name);
         runner.Smolt.BaseDirectory = Folder;
         RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, name)));
 
@@ -42,7 +66,9 @@ public class FeatureSampleTests
     public void Has_no_problems_in_the_editor(string name)
     {
         string path = Path.Combine(Folder, name);
-        LanguageService service = LanguageService.Create(File.ReadAllText(path), path);
+        SmoltLang host = new(TextWriter.Null, TextWriter.Null);
+        Host(host, name);
+        LanguageService service = host.LanguageServiceFor(File.ReadAllText(path), path);
 
         string[] problems = service.Analysis.Diagnostics.Concat(service.GetNameDiagnostics()).Concat(service.GetImportDiagnostics())
             .Select(d => d.Message).ToArray();
@@ -50,6 +76,18 @@ public class FeatureSampleTests
         // That sample reads a private name on purpose, to show the error.
         string[] expected = name == "private-names.smolt" ? ["'_places' is private to the module 'geometry'."] : [];
         Assert.Equal(expected, problems);
+    }
+
+    [Fact]
+    public void The_enums_sample_prints_what_its_comments_say()
+    {
+        SmoltRunner runner = new();
+        Host(runner.Smolt, "enums.smolt");
+
+        RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "enums.smolt")));
+
+        Assert.Equal(["Shipped", "true", "false", "true", "enum", "  Pending", "* Shipped", "  Delivered",
+            "Delivered", "Read, Write", "true", "true", "Delivered"], result.Output);
     }
 
     [Fact]

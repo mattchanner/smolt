@@ -31,6 +31,8 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/optional-chaining.smolt` | `a?.b`, `a?.b()` and `a?.[i]`, with `??` for a fallback. |
 | `features/map-dot-keys.smolt` | `map.name` reading and setting a map's keys, as with JSON, and methods winning over keys. |
 | `features/in-operator.smolt` | `x in xs` for lists, sets, map keys and text in a string. |
+| `features/is-operator.smolt` | `x is Shape` testing a value's class, subclasses included. |
+| `features/enums.smolt` | .NET enum values from a host: printing, comparing, `values()`, `parse` and `has`. It needs a host that adds the enums, so the tests run it rather than `smolt`. |
 | `features/destructuring.smolt` | `let [a, b]` and `let { name, email: e }` from maps and instances, nested, and in `for` loops. |
 | `features/rest-and-spread.smolt` | `...rest` parameters, and spreading into calls, lists and maps. |
 | `features/rest-patterns.smolt` | `...rest` in list and map patterns, in `let` and in `match`. |
@@ -45,6 +47,6 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 
 ## Embedding
 
-`host/` is a C# console app that uses Smolt as a library, as [docs/embedding.md](../docs/embedding.md) describes. The shop's discount rules are a script, `host/discounts.smolt`: the app gives it a `Shop` module and a `because` function, keeps it to the safe built-ins with a step limit, reports the problems the editor would show before running it, then calls `discount(order)` for each order and prints what each customer pays. Run it with `dotnet run --project samples/host`, or pass another rules file after `--`.
+`host/` is a C# console app that uses Smolt as a library, as [docs/embedding.md](../docs/embedding.md) describes. The shop's discount rules are a script, `host/discounts.smolt`: the app gives it a `Shop` module, the `Order` type and the `Tier` enum, and the rules add their reasons to the order's own list; keeps it to the safe built-ins with a step limit, reports the problems the editor would show before running it, then calls `discount(order)` for each order and prints what each customer pays. Run it with `dotnet run --project samples/host`, or pass another rules file after `--`.
 
 `json/rota.smolt` writes `json/rota.out.json` next to itself, and `todo/todo.smolt` keeps `todo/todo.json`; neither is kept in the repository. The two `web` samples need an internet connection. Smolt has `Json` built in, so scripts don't need `json.smolt`; it is here to show a parser written in Smolt.

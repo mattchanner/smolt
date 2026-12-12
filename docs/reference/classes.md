@@ -24,6 +24,8 @@ let describe = c.describe                        // a method taken from an insta
 
 Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name.
 
+`is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
+
 A method marked `static` belongs to the class rather than its instances, and a method written without parentheses is a getter, which runs when its property is read:
 
 ```js

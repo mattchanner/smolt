@@ -11,7 +11,8 @@ public sealed partial class SmoltLang
 {
     /// <summary>
     /// Defines a global every file of the script sees, from any .NET value: a number, string, bool,
-    /// list or map (copied), a delegate (a function whose parameters convert as a module function's
+    /// enum value, list or dictionary (a writable IList&lt;T&gt; or IDictionary&lt;string, T&gt; is used in
+    /// place, so the script's changes reach it; others are copied), a delegate (a function whose parameters convert as a module function's
     /// do), or any other object, whose public properties and methods the script uses in camelCase.
     /// Host globals are built-ins: they stay through <see cref="Reset"/>, and help() lists them.
     /// </summary>
@@ -50,6 +51,27 @@ public sealed partial class SmoltLang
 
         CheckName(name);
         interpreter.AddNative(Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module));
+    }
+
+    /// <summary>
+    /// Lets scripts use a .NET type by its name: calling it calls a public constructor, picked by
+    /// the arguments (Discount(10, "SUMMER")); its public static members are read through it
+    /// (Discount.none); and 'value is Discount' and the match pattern 'Discount d' test for it.
+    /// </summary>
+    public void AddType<T>(string? name = null) => AddType(typeof(T), name);
+
+    /// <inheritdoc cref="AddType{T}(string?)"/>
+    /// <param name="type">The type.</param>
+    /// <param name="name">The name scripts use; the type's own name when null.</param>
+    public void AddType(Type type, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (type.IsGenericTypeDefinition || type.IsPointer || type.IsByRef)
+            throw new ArgumentException($"{type.Name} can't be used by scripts: give a type with no open type parameters.", nameof(type));
+
+        name ??= type.IsGenericType ? throw new ArgumentException($"Give a name for the generic type {type.Name}.", nameof(name)) : type.Name;
+        CheckName(name);
+        interpreter.AddNative(Builtin.ForType(new HostType(type, name)));
     }
 
     /// <summary>
@@ -124,7 +146,7 @@ public sealed partial class SmoltLang
 
     /// <summary>A global's value converted to a .NET type: a number type, string, bool, IList&lt;object?&gt;, IDictionary&lt;string, object?&gt;, an object the host gave, or object.</summary>
     /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
-    public T GetGlobal<T>(string name) => (T)Interop.To(Global(name), typeof(T), $"'{name}'")!;
+    public T GetGlobal<T>(string name) => (T)Interop.To(Global(name), typeof(T), $"'{name}'", interpreter)!;
 
     /// <summary>Whether the script has a global of that name, such as a function the host may call.</summary>
     public bool HasGlobal(string name) => interpreter.Globals.TryGet(name, out _);
@@ -140,7 +162,7 @@ public sealed partial class SmoltLang
 
     /// <summary>Calls a function the script defined and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
     public T Call<T>(string function, params object?[] arguments) =>
-        (T)Interop.To(CallValue(Global(function), function, arguments), typeof(T), $"What {function} returned")!;
+        (T)Interop.To(CallValue(Global(function), function, arguments), typeof(T), $"What {function} returned", interpreter)!;
 
     /// <summary>
     /// Runs Smolt source in the script's globals, as left by the last run, and returns the value of
@@ -150,7 +172,7 @@ public sealed partial class SmoltLang
     public object? Evaluate(string source) => Interop.ToObject(EvaluateValue(source));
 
     /// <summary>Evaluates source and converts its value, as <see cref="GetGlobal{T}"/> does.</summary>
-    public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value")!;
+    public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value", interpreter)!;
 
     /// <summary>As <see cref="Call(string, object?[])"/>, on the script's thread without blocking the caller.</summary>
     public async Task<object?> CallAsync(string function, params object?[] arguments) =>
@@ -162,7 +184,7 @@ public sealed partial class SmoltLang
 
     /// <summary>As <see cref="Call{T}"/>, without blocking the caller.</summary>
     public async Task<T> CallAsync<T>(string function, params object?[] arguments) =>
-        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned")!;
+        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned", interpreter)!;
 
     /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
     public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
@@ -170,7 +192,7 @@ public sealed partial class SmoltLang
 
     /// <summary>As <see cref="Evaluate{T}"/>, without blocking the caller.</summary>
     public async Task<T> EvaluateAsync<T>(string source, CancellationToken cancellationToken = default) =>
-        (T)Interop.To(await EvaluateValueAsync(source, cancellationToken), typeof(T), "The value")!;
+        (T)Interop.To(await EvaluateValueAsync(source, cancellationToken), typeof(T), "The value", interpreter)!;
 
     private async Task<SmoltObject> CallValueAsync(SmoltObject function, string name, object?[] arguments, CancellationToken cancellationToken)
     {
@@ -203,6 +225,17 @@ public sealed partial class SmoltLang
         CheckCallable(function, name);
         SmoltObject result = SmoltObject.Nil;
         HostRun(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation));
+        return result;
+    }
+
+    /// <summary>
+    /// For a delegate or event handler made from a script function and called on a thread the
+    /// script isn't running on: waits until this SmoltLang is free, then calls the function.
+    /// </summary>
+    private SmoltObject CallWhenIdle(SmoltObject function, SmoltObject[] arguments)
+    {
+        SmoltObject result = SmoltObject.Nil;
+        WhenIdle(() => HostWork(cancellation => result = interpreter.Call(function, arguments, Output, cancellation), CancellationToken.None));
         return result;
     }
 

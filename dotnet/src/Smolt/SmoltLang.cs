@@ -69,6 +69,7 @@ public sealed partial class SmoltLang
         this.output = output;
         this.errors = errors;
         this.input = input;
+        interpreter.CallWhenIdle = CallWhenIdle;
     }
 
     /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
@@ -331,8 +332,37 @@ public sealed partial class SmoltLang
         }
         finally
         {
-            Volatile.Write(ref busy, 0);
+            Release();
         }
+    }
+
+    // Pulsed when busy goes back to 0, for callbacks waiting their turn.
+    private readonly object idle = new();
+
+    /// <summary>As <see cref="Exclusively"/>, but waits for whatever is running to finish instead of refusing.</summary>
+    private void WhenIdle(Action action)
+    {
+        lock (idle)
+        {
+            while (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
+                Monitor.Wait(idle, 50);
+        }
+
+        try
+        {
+            RunWithLargeStack(action);
+        }
+        finally
+        {
+            Release();
+        }
+    }
+
+    private void Release()
+    {
+        Volatile.Write(ref busy, 0);
+        lock (idle)
+            Monitor.PulseAll(idle);
     }
 
     /// <summary>As <see cref="Exclusively"/>, but completes a task instead of blocking the caller.</summary>
@@ -359,7 +389,7 @@ public sealed partial class SmoltLang
             {
                 // Free before completing, so what awaits this can start the next thing straight
                 // away, on the same thread: by now it is waiting for work again.
-                Volatile.Write(ref busy, 0);
+                Release();
                 if (failure == null)
                     done.SetResult();
                 else
@@ -368,7 +398,7 @@ public sealed partial class SmoltLang
         }
         catch
         {
-            Volatile.Write(ref busy, 0);
+            Release();
             throw;
         }
 

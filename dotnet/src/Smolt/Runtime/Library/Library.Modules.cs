@@ -11,7 +11,7 @@ public static partial class Library
         (_, _, a) => ToNumber(a[0]), "num(value)");
 
     public static NativeMethod Type { get; } = Method("type",
-        "Returns the kind of value as a string: \"number\", \"string\", \"boolean\", \"nil\", \"list\", \"set\", \"map\", \"function\", \"class\", \"instance\" or \"module\".",
+        "Returns the kind of value as a string: \"number\", \"string\", \"boolean\", \"nil\", \"list\", \"set\", \"map\", \"function\", \"class\", \"instance\", \"module\", \"object\" (a .NET object the host gave) or \"enum\" (a value of a .NET enum).",
         ResultKind.String, (_, _, a) => new SmoltObject(a[0].TypeName), "type(value)");
 
     public static NativeMethod Input { get; } = Method("input", "Reads a line typed by the user, after showing the prompt. Returns nil if there is no more input.", ResultKind.String,
