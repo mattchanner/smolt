@@ -40,6 +40,27 @@ dotnet publish dotnet/src/Smolt.Cli -c Release -o ~/.local/share/smolt
 ln -s ~/.local/share/smolt/Smolt.Cli ~/.local/bin/smolt
 ```
 
+### When running smolt is refused
+
+On some Windows machines, a security policy stops programs it doesn't know from running, and
+`smolt` fails with "Access is denied". The tool's `smolt.exe` is one of those, but the tool
+itself runs through `dotnet`, which is signed. Add this to your PowerShell profile
+(`notepad $PROFILE`) and `smolt` runs the newest installed version that way:
+
+```powershell
+# Runs the Smolt.Cli .NET tool through dotnet, because policy here blocks the smolt.exe it installs.
+function smolt {
+    $store = Join-Path $HOME '.dotnet\tools\.store\smolt.cli'
+    $dll = Get-ChildItem $store -Recurse -Filter Smolt.Cli.dll -ErrorAction SilentlyContinue |
+        Sort-Object { [version](($_.FullName.Substring($store.Length + 1) -split '\\')[0] -replace '-.*$', '') } |
+        Select-Object -Last 1
+    if (-not $dll) { Write-Error 'Smolt.Cli is not installed: dotnet tool install -g Smolt.Cli'; return }
+    & dotnet $dll.FullName @args
+}
+```
+
+VS Code does the same by itself; see [When VS Code can't start the server](tools/vscode.md#when-vs-code-cant-start-the-server).
+
 ## VS Code
 
 The extension in `editors/vscode/` adds colouring, checks as you type, completion, rename,
