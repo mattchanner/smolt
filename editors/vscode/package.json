@@ -5,6 +5,11 @@
   "version": "0.2.0",
   "publisher": "smolt",
   "license": "Apache-2.0",
+  "icon": "images/smolt.png",
+  "galleryBanner": {
+    "color": "#121A24",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/mattchanner/smolt"
@@ -31,7 +36,11 @@
           ".smolt",
           ".lox"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/smolt-file.svg",
+          "dark": "./images/smolt-file.svg"
+        }
       }
     ],
     "grammars": [
