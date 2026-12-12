@@ -42,7 +42,7 @@ internal static class HintChecks
             return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(@class);
 
         if (type != null && HostType(type) is { } clrType)
-            return value.AsNative() is { } native && clrType.IsInstanceOfType(native.Value);
+            return value.AsNative() is { } native ? clrType.IsInstanceOfType(native.Value) : value.AsEnum() is { } member && clrType.IsInstanceOfType(member);
 
         return true;
     }
@@ -64,17 +64,17 @@ internal static class HintChecks
     /// The .NET type a hint's value stands for, when it names a host type; null for anything else.
     /// </summary>
     /// <remarks>
-    /// The hook for host types (embedding-first step 3): once a host can add a type a script
-    /// constructs, the value its name holds should answer its CLR type here, and an argument then
-    /// fits when it is a <see cref="NativeObject"/> whose value is of that type.
+    /// A type the host added with AddType; an argument fits when it is a <see cref="NativeObject"/>
+    /// (or an enum value) whose value is of that type or one derived from it.
     /// </remarks>
-    private static Type? HostType(SmoltObject type) => null;
+    private static Type? HostType(SmoltObject type) => type.AsHostType()?.ClrType;
 
     /// <summary>"a string", "an Order" (an instance of the class Order), "a HttpResponse" (a host object).</summary>
     public static string Describe(SmoltObject value) => value switch
     {
         _ when value.AsSmoltInstance() is { } instance => WithArticle(instance.Class.Name),
         _ when value.AsNative() is { } native => WithArticle(native.Type.Name),
+        _ when value.AsEnum() is { } member => WithArticle(member.GetType().Name),
         _ when value.IsNil => "nil",
         _ => WithArticle(value.TypeName)
     };

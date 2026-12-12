@@ -61,8 +61,10 @@ smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the applic
 | `string`, `char` | a string |
 | `bool` | `true` or `false` |
 | `null` | `nil` |
-| a list or array | a list, copied |
-| a dictionary with string keys | a map, copied |
+| a `List<T>` or other `IList<T>` | a list, the host's own: changes reach it (see [Collections](#collections)) |
+| a `Dictionary<string, T>` or other `IDictionary<string, T>` | a map, the host's own |
+| an array, a read-only list or dictionary, any other collection | a list or map, copied |
+| an enum value | an [enum value](#enums) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
 | any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)` |
 
@@ -94,12 +96,44 @@ What the host adds is a built-in of that `SmoltLang`: files the script imports s
 `Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
 `ArgumentException`.
 
+## Types scripts can create
+
+`AddType` lets scripts use one of the host's types by name, as they would a class of their own:
+
+```csharp
+smolt.AddType<Discount>();                 // Discount(10, "SUMMER")
+smolt.AddType<SeasonalDiscount>("Seasonal");  // under another name
+smolt.AddType(typeof(Discount));           // the same, for a Type known at run time
+```
+
+```js
+let d = Discount(10, "SUMMER")   // calls a public constructor
+print d.apply(order.total)       // an object, as any the host gives
+print Discount.none              // a public static member, in camelCase
+if (d is Discount) { ... }       // also true for a type derived from Discount
+match (offer) {
+    Seasonal s => print "seasonal ${s.code}"
+    Discount d => print "${d.percent}% off"
+    _ => print "none"
+}
+```
+
+The constructor is picked by the arguments, as a module function's overloads are: those that
+take that many arguments, and the first whose parameters the arguments convert to. A type with
+no public constructor (an abstract or static class) can still be used for its static members and
+with `is`, and a struct can always be made with no arguments. Types are added one at a time;
+nothing else in their namespace is reachable. A generic type needs a name
+(`AddType<List<int>>("Numbers")`). The type is a built-in like a module: imported files see it,
+`help(Discount)` describes it, and the editor completes its constructors, static members and,
+after `Discount(...)`, an instance's members.
+
 ### Type hints
 
-A script's hints can name the type of an object the host gives it, by its .NET class name:
-`fun discount(order: Order)` for the `order` above. The editor tooling then completes `order.`
-inside the function and warns where a call passes something else. A function checks its hinted
-parameters as it starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
+A script's hints can name a type the host added with `AddType`, by the name scripts use, or the
+type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. The
+editor tooling then completes `order.` inside the function and warns where a call passes
+something else (an object of a derived type fits). A function checks its hinted parameters as it
+starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
 "discount(order: Order) was given a string." Hosts that run scripts written before hints were
 checked can turn that off:
 
@@ -107,8 +141,49 @@ checked can turn that off:
 smolt.CheckHints = false;   // hints are for the editor only
 ```
 
-A hint naming a host type is checked by the editor only, until hosts can add types that scripts
-construct.
+At run time a hint is checked against a type the host added with `AddType`; a hint naming only
+the class of an object the host gives (with no `AddType`) is checked by the editor alone.
+
+## Collections
+
+A list or dictionary the host gives a script, or a .NET method or property returns, is used in
+place when it can be changed: `order.lines.add(line)` adds to the order's own `List<Line>`, and
+`stock.tea += 1` changes the `Dictionary<string, int>`. That covers `List<T>` and any `IList<T>`
+that isn't read-only, and `Dictionary<string, T>` and any `IDictionary<string, T>` that isn't.
+Arrays (which can't change size), read-only collections and other `IEnumerable`s are copied, as
+before, so changing one in a script changes only the script's copy.
+
+Everything a list or map does works on the host's: indexing, `for`, `in`, `forEach` and the other
+methods, `==`, `+` (which makes a new list of the script's own), spreading and printing. A value
+put into the host's collection is converted to its item type, and one that doesn't fit is an
+error that says so: adding `1.5` to a `List<int>` is "The item must be a whole number, not 1.5.",
+an exact number goes into a `List<decimal>` without loss, and a map key must be a string. Passed
+back to a .NET parameter of its own type, such a list or dictionary is the host's object itself.
+
+## Enums
+
+A value of a .NET enum is a value of its own in a script: it prints as its name (`Shipped`), `str`
+gives the name, `type` says `"enum"`, and `==` is true only for the same value of the same enum, so
+`order.status == Colour.Red` is false even if both are 1. Add the enum type to name its values:
+
+```csharp
+smolt.AddType<Status>();
+smolt.AddType<Access>();   // [Flags]
+```
+
+```js
+if (order.status == Status.Shipped) { ... }
+print Status.values()            // [Pending, Shipped, Delivered]
+print Status.parse("shipped")    // Shipped, or nil for a name it doesn't have
+print order.access.has(Access.Write)   // flags enums only
+```
+
+An enum value the host gives works whether or not its type was added. Going back to .NET, a
+parameter of the enum's type takes the value, or its name as a string (any case), so scripts that
+passed names keep working; a name the enum doesn't have is an error that lists the ones it does.
+An enum value is not equal to its name: compare with `Status.Shipped`, or `str(status) == "Shipped"`.
+`Json.stringify` writes the name. A `match` arm tests one with a guard:
+`s if s == Status.Shipped => ...`.
 
 ## Calling into scripts
 
@@ -167,6 +242,49 @@ smolt.SetGlobal("each", (IScriptContext context, IList<object?> items, ScriptVal
         context.Invoke(action, item);
 });
 ```
+
+## Events and callbacks
+
+A script function can go wherever .NET expects a delegate: a parameter of type `Func<Order, bool>`,
+`Action<string>` or a delegate type of the host's own takes it directly, and so does
+`GetGlobal<Func<decimal, decimal>>("discount")`.
+
+```js
+let large = orders.where((o) => o.total > 100)   // List<Order> Where(Func<Order, bool> keep)
+```
+
+Arguments convert as they do for `Call`, and the result converts to the delegate's return type,
+with an error if it can't ("The function's result must be a boolean, not string."). A function
+that takes fewer parameters than the delegate gives gets the first ones.
+
+A script handles a .NET event of an object with `on`, and stops with `off`; both take the event's
+name, in any case:
+
+```js
+let onShipped = (e) => log("shipped ${e.id}")
+order.on("shipped", onShipped)
+...
+order.off("shipped", onShipped)   // true if it was handling the event
+```
+
+For an event of the usual shape, `(object sender, TEventArgs e)`, the handler is given `e` first
+and the sender second, so `(e) => ...` is enough. `on` and `off` are offered on any object with
+public events, unless the type has members of those names.
+
+**Threads.** A handler or delegate runs on the script's interpreter, under the script's limits,
+and never at the same time as the script itself:
+
+- Called on the thread that is running the script, as when a .NET method the script called raises
+  the event or calls the delegate, it runs straight away, inside that call.
+- Called on any other thread, it waits until the `SmoltLang` is free, then runs as a host's `Call`
+  would, with the `Timeout` and `MaxSteps` limits of its own. The thread that raised the event
+  waits for it, and a script error reaches that thread as a `ScriptException`.
+
+So raise events from the host when the script is idle, or from work the script is calling. Don't
+make the script wait (in a module function) for other work that raises an event handled by the
+same script: the handler would wait for the script, and the script for the handler. A `Run` or
+`Call` started while a handler from another thread runs throws `InvalidOperationException`, as for
+any call while the `SmoltLang` is busy.
 
 ## Choosing what scripts may use
 
@@ -280,6 +398,11 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   starts each one.
 - `SmoltLang`s share nothing with each other, so any number can run at once.
 - A `SmoltScript` is shared freely: compile it once and give it to every `SmoltLang`.
+- A script function the host holds as a delegate or event handler (see
+  [Events and callbacks](#events-and-callbacks)) runs on its `SmoltLang`, and never at the same
+  time as anything else there: called on the thread that is running the script, it runs straight
+  away; called on any other thread, it waits until the `SmoltLang` is free. While it runs, the
+  `SmoltLang` is busy like any other call.
 - Scripts run on threads with a 512 MB stack, so deep recursion stops with "Stack overflow."
   rather than ending the process. The threads are shared by every `SmoltLang` and kept between
   runs, so a short run costs about a microsecond rather than the hundred it takes to start a
@@ -368,8 +491,10 @@ Lines and columns count from 1.
 
 `samples/host/Program.cs` prices four orders with the rules in `samples/host/discounts.smolt`:
 
-- It gives the rules a `Shop` module made from an object holding the live promotion codes, and a
-  `because` function that records why a discount was given.
+- It gives the rules a `Shop` module made from an object holding the live promotion codes, the
+  `Order` type (so the rules' hint `order: Order` is checked) and the `Tier` enum, which the rules
+  compare with `Tier.Gold`. The rules record why they gave a discount by adding to the order's
+  own `Reasons` list (`order.reasons.add(...)`), which the host then prints.
 - It keeps the rules to `Builtins.Safe`, lets them import nothing, and stops them after a second
   or 100,000 steps.
 - Before running, it reports the problems the editor would show, with the file, line and column.

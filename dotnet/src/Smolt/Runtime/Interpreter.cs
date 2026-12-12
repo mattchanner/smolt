@@ -297,8 +297,25 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Where a call made by the host or a module stands in the script: nowhere.</summary>
     private static readonly Token HostCall = new(TokenType.RIGHT_PAREN, ")", null, 0);
 
+    // The thread a run, call or evaluation is on, while it is on it.
+    private Thread? scriptThread;
+
+    /// <summary>Whether the script is running on this thread now, so a callback from .NET can run straight away.</summary>
+    internal bool IsRunningOnCurrentThread => scriptThread == Thread.CurrentThread;
+
+    /// <summary>
+    /// Runs a function when the interpreter isn't running on this thread: waits for it to be free,
+    /// then calls the function as the host would. Set by SmoltLang.
+    /// </summary>
+    internal Func<SmoltObject, SmoltObject[], SmoltObject>? CallWhenIdle { get; set; }
+
+    /// <summary>Calls a function from .NET code the running script called, on the script's thread.</summary>
+    internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
+        Invoke(function, HostCall, arguments.ToList());
+
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
+        scriptThread = Thread.CurrentThread;
         this.output = output;
         StartLimits(cancellationToken);
         environment = null;
@@ -314,6 +331,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private void End()
     {
+        scriptThread = null;
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;
@@ -1081,14 +1099,23 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
                 return map.Rest == null || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
             case ClassPattern @class:
-                SmoltClass type = Evaluate(@class.Type).AsClass()
-                    ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
-                return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type)
-                    && Matches(@class.Inner, value);
+                SmoltObject type = Evaluate(@class.Type);
+                if (!type.IsClass)
+                    throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
+                return IsA(value, type) && Matches(@class.Inner, value);
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
     }
+
+    /// <summary>
+    /// 'value is type': an instance of a Smolt class or of one that inherits from it, or for a
+    /// type the host added, a .NET value of that type.
+    /// </summary>
+    private static bool IsA(SmoltObject value, SmoltObject type) =>
+        type.AsHostType() is { } host
+            ? host.Has(value)
+            : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
     private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
@@ -1291,6 +1318,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.EQUAL_EQUAL => SmoltObject.FromBool(left == right),
                 TokenType.BANG_EQUAL => SmoltObject.FromBool(left != right),
                 TokenType.IN => SmoltObject.FromBool(Contains(right, left)),
+                TokenType.IS => right.IsClass
+                    ? SmoltObject.FromBool(IsA(left, right))
+                    : throw new RuntimeError($"The right side of 'is' must be a class, not {right.TypeName}."),
                 _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
             };
         }
@@ -1564,7 +1594,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private SmoltObject GetMember(SmoltObject obj, Token name) => obj.SmoltType switch
     {
         SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
-        SmoltType.Class => StaticMember(obj.GetClass(), name),
+        SmoltType.Class => obj.AsHostType() is { } type ? type.Statics.Get(SmoltObject.Nil, name, this) : StaticMember(obj.GetClass(), name),
         SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
         SmoltType.List => Library.List.Get(obj, name),
         SmoltType.Str => Library.String.Get(obj, name),
@@ -1572,6 +1602,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         SmoltType.Set => Library.Set.Get(obj, name),
         SmoltType.Map => MapMember(obj, name),
         SmoltType.Module => obj.AsModule()!.Get(name, this),
+        SmoltType.Enum => Library.Enum.Get(obj, name),
         _ => throw new RuntimeError(name, "Only instances have properties.")
     };
 
