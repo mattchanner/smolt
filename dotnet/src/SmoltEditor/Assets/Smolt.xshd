@@ -76,16 +76,27 @@
 
     <Keywords color="Builtin">
       <Word>clock</Word>
-      <Word>Math</Word>
       <Word>str</Word>
       <Word>num</Word>
       <Word>type</Word>
       <Word>input</Word>
       <Word>Set</Word>
       <Word>Map</Word>
+      <Word>range</Word>
+      <Word>help</Word>
+      <Word>dir</Word>
+      <Word>assert</Word>
+      <Word>Math</Word>
       <Word>Random</Word>
       <Word>File</Word>
-      <Word>range</Word>
+      <Word>Dir</Word>
+      <Word>Path</Word>
+      <Word>Json</Word>
+      <Word>Regex</Word>
+      <Word>Env</Word>
+      <Word>Http</Word>
+      <Word>OAuth</Word>
+      <Word>Date</Word>
     </Keywords>
 
     <!-- Name after 'fun' or 'class' -->
