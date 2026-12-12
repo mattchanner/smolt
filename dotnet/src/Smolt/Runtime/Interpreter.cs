@@ -1213,18 +1213,19 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         // Fast path: arithmetic and comparison on two numbers.
         if (left.IsNumber && right.IsNumber)
         {
-            double a = left.GetNumber(), b = right.GetNumber();
             switch (op)
             {
-                case TokenType.PLUS: return new SmoltObject(a + b);
-                case TokenType.MINUS: return new SmoltObject(a - b);
-                case TokenType.STAR: return new SmoltObject(a * b);
-                case TokenType.SLASH: return new SmoltObject(a / b);
-                case TokenType.PERCENT: return new SmoltObject(a % b);
-                case TokenType.GREATER: return SmoltObject.FromBool(a > b);
-                case TokenType.GREATER_EQUAL: return SmoltObject.FromBool(a >= b);
-                case TokenType.LESS: return SmoltObject.FromBool(a < b);
-                case TokenType.LESS_EQUAL: return SmoltObject.FromBool(a <= b);
+                case TokenType.PLUS: return SmoltObject.Add(left, right);
+                case TokenType.MINUS: return SmoltObject.Subtract(left, right);
+                case TokenType.STAR: return SmoltObject.Multiply(left, right);
+                case TokenType.SLASH: return SmoltObject.Divide(left, right);
+                case TokenType.PERCENT: return SmoltObject.Remainder(left, right);
+                case TokenType.HAT: return SmoltObject.Pow(left, right);
+                // Order is null for NaN, and a null compares false, as NaN does.
+                case TokenType.GREATER: return SmoltObject.FromBool(SmoltObject.Order(left, right) > 0);
+                case TokenType.GREATER_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) >= 0);
+                case TokenType.LESS: return SmoltObject.FromBool(SmoltObject.Order(left, right) < 0);
+                case TokenType.LESS_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) <= 0);
             }
         }
 

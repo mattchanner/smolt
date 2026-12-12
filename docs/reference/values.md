@@ -4,7 +4,7 @@
 
 | Type | Examples | Notes |
 |---|---|---|
-| number | `42`, `3.75` | All numbers are 64-bit floating point. |
+| number | `42`, `3.75` | Exact decimals, so `0.1 + 0.2` is `0.3`. See [Numbers](#numbers). |
 | string | `"text"`, `"total: ${n}"` | Escapes: `\n \t \r \" \\ \$`. Strings can't be changed. |
 | boolean | `true`, `false` | |
 | nil | `nil` | The absence of a value. |
@@ -18,9 +18,28 @@
 
 **Truthiness.** Only `nil` and `false` are false. `0`, `""` and `[]` are all true. `and` and `or` stop early and return one of their operands, so `name or "anonymous"` gives a default.
 
-**Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. Numbers compare exactly, so `0.1 + 0.2 == 0.3` is false, as in most languages.
+**Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. Numbers compare by value, so `0.1 + 0.2 == 0.3` is true and `Math.sqrt(4) == 2` is true.
 
 **Text and `+`.** `+` adds numbers. If either side is a string, the other side is converted to its printed form, so `"total: " + 3` is `"total: 3"`. With a list on the left, `+` joins two lists or appends an item. With two sets, it's their union.
+
+## Numbers
+
+Numbers are exact: a number written in a script is a decimal with up to 28 significant digits,
+and arithmetic on exact numbers stays exact, so money adds up to the cent. `19.99 * 3` is
+`59.97`, and adding `0.1` ten times gives exactly `1`. Division keeps 28 significant digits
+(`1 / 3` is `0.3333333333333333333333333333`), and `^` with a whole exponent stays exact.
+
+A number becomes a double (64-bit floating point, as in most languages) only when something
+inexact touches it: a `Math` function such as `Math.sqrt` or `Math.sin`, `Math.PI`, a `double`
+from .NET, or a result too large or too small for a decimal, such as `10 ^ 30`. Arithmetic
+with a double gives a double, so `Math.sqrt(2) * Math.sqrt(2)` is `2.0000000000000004`.
+Dividing by zero gives `Infinity` or `NaN`, as a double does. `Math.abs`, `floor`, `ceiling`,
+`round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact.
+
+Both forms are the same type, `number`, and print the same way: `2.50` prints `2.5`, and very
+small numbers print in exponent form (`1E-05`). An exact number and a double are compared as
+doubles, and a set or map finds either form of an equal value, so `Set([2, Math.sqrt(4)])` holds
+one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both.
 
 ## Strings
 
