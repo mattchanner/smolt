@@ -7,12 +7,13 @@ name: Release
 #
 # Running the workflow by hand builds and packs without publishing, to try it.
 #
-# nuget.org and the VS Code Marketplace use trusted publishing: each trusts runs of this file in
-# this repository (nuget.org's policy also names the "release" environment), and the run's GitHub
-# identity token is exchanged for a short-lived key, so neither has a key stored here.
+# nuget.org, the VS Code Marketplace and Open VSX use trusted publishing: each trusts runs of
+# this file in this repository (nuget.org's policy also names the "release" environment), and the
+# run's GitHub identity token is exchanged for a short-lived key, so no key is stored here.
 #
-# Secrets: NUGET_USER (the nuget.org account name, not its email) and OVSX_PAT (Open VSX). A
-# missing one skips its step with a warning. Publishing runs in the
+# Secrets: NUGET_USER (the nuget.org account name, not its email); without it the packages are
+# skipped with a warning. OVSX_PAT, an Open VSX access token, is only for publishing there before
+# the namespace is owned and has a trusted publisher; when it is set, it is used instead. Publishing runs in the
 # "release" environment, which can be set to wait for approval.
 
 on:
@@ -96,7 +97,7 @@ jobs:
     environment: release
     permissions:
       contents: write
-      id-token: write   # for trusted publishing to nuget.org and the Marketplace
+      id-token: write   # for trusted publishing
     env:
       VERSION: ${{ needs.build.outputs.version }}
       NUGET_USER: ${{ secrets.NUGET_USER }}
@@ -138,10 +139,15 @@ jobs:
       - name: VS Code Marketplace
         run: npx --yes @vscode/vsce@4 publish --oidc --packagePath "release/smolt-$VERSION.vsix" --skip-duplicate
 
+      # The smolt namespace must list this repository and workflow as a trusted publisher on
+      # open-vsx.org, unless the OVSX_PAT secret is set.
       - name: Open VSX
         run: |
-          if [ -z "$OVSX_PAT" ]; then echo "::warning::No OVSX_PAT secret: the extension wasn't published to Open VSX."; exit 0; fi
-          npx --yes ovsx@0 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
+          else
+            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate
+          fi
 
       - name: GitHub Release
         run: |
