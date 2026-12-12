@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Smolt">
+  <rect width="128" height="128" rx="28" fill="#121A24" />
+  <g transform="translate(0 2)">
+  <defs>
+    <!-- A smolt is a young salmon turning silver as it leaves for the sea:
+         teal at the tail, silver at the head, its parr marks fading. -->
+    <linearGradient id="mbody" x1="44" y1="0" x2="116" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#36AE9C" />
+      <stop offset="0.5" stop-color="#6FD3C1" />
+      <stop offset="1" stop-color="#E8F7F3" />
+    </linearGradient>
+  </defs>
+  <path d="M47 56 L21.4 39.4 Q13 34 16.1 43.5 Q20.9 62 16.1 80.5 Q13 90 21.4 84.6 L47 68 Z" fill="#36AE9C" />
+  <path d="M44 55 C70 33 104 38 114 56 Q117.5 62 114 68 C104 86 70 91 44 69 Z" fill="url(#mbody)" />
+  <g fill="#1B6B62">
+    <ellipse cx="58" cy="62" rx="4.2" ry="9" opacity="0.6" />
+    <ellipse cx="72" cy="62" rx="4.2" ry="9.5" opacity="0.38" />
+    <ellipse cx="86" cy="62" rx="4.2" ry="9" opacity="0.18" />
+  </g>
+  <circle cx="101" cy="57" r="3.8" fill="#121A24" />
+  </g>
+</svg>
