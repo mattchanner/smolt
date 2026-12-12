@@ -103,7 +103,7 @@ public static class Program
 
     private static int RunPrompt()
     {
-        Console.Write(Repl.Banner);
+        Terminal.WriteBanner();
         Repl.Run(new SmoltLang(), Console.In, Console.Out);
         return 0;
     }
