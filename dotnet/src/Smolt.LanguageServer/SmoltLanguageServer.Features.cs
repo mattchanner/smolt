@@ -19,7 +19,8 @@ public sealed partial class SmoltLanguageServer
         ["documentSymbolProvider"] = true,
         ["foldingRangeProvider"] = true,
         ["documentFormattingProvider"] = true,
-        ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix") }
+        ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix") },
+        ["inlayHintProvider"] = true
     };
 
     private partial JsonNode? Answer(string method, JsonNode? parameters)
@@ -37,6 +38,7 @@ public sealed partial class SmoltLanguageServer
             "textDocument/foldingRange" => FoldingRanges,
             "textDocument/formatting" => Formatting,
             "textDocument/codeAction" => CodeActions,
+            "textDocument/inlayHint" => InlayHints,
             _ => null
         };
 
@@ -176,6 +178,21 @@ public sealed partial class SmoltLanguageServer
             throw new LspException(LspException.RequestFailed, result.Error);
 
         return WorkspaceEdit(document, result.Locations.Select(l => (l.File, new TextEdit(l.Line, l.Column, l.Length, newName))));
+    }
+
+    // ---- Inlay hints ----
+
+    private JsonNode? InlayHints(OpenDocument document, JsonNode? parameters)
+    {
+        var (startLine, _) = Lsp.FromPosition(parameters?["range"]?["start"]);
+        var (endLine, _) = Lsp.FromPosition(parameters?["range"]?["end"]);
+        return new JsonArray([.. ServiceFor(document).GetInlayHints(startLine, endLine).Select(hint => (JsonNode)new JsonObject
+        {
+            ["position"] = Lsp.Position(hint.Line, hint.Column),
+            ["label"] = hint.Label.Trim(),
+            ["kind"] = hint.Kind == InlayHintKind.Type ? 1 : 2,
+            ["paddingRight"] = hint.Kind == InlayHintKind.Parameter
+        })]);
     }
 
     // ---- Outline, folding and formatting ----

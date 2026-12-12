@@ -8,6 +8,7 @@
 - Completion (after `.` too), hover with documentation, and signature help.
 - Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
 - The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
+- Inlay hints: the type a `let` holds when its value doesn't make it plain, and parameter names before literal arguments.
 
 Imported files that are open with unsaved changes are read as they are in the editor. When an imported file changes, in the editor or on disk, the problems of the open scripts that import it are published again; for changes on disk, the client must send `workspace/didChangeWatchedFiles` for `.smolt` files.
 

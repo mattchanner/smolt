@@ -18,6 +18,11 @@ what VS Code reports is exactly what the script will do.
 - Completion as you type a name and after `.`, using the types the tooling infers and any type
   hints, with documentation from the `//` comments above a declaration.
 - Hover for what a name is, and signature help as you type a call's arguments.
+- Inlay hints: the type a `let` was worked out to hold, such as `let total: number = sum(xs)`,
+  when the value doesn't make it plain, and the parameter name before an argument that is a
+  number, string, `true`, `false` or `nil`, as in `move(fast: true)`. Calls that take only one
+  argument, and one-letter parameter names, get none. The **Editor > Inlay Hints: Enabled**
+  setting turns them off.
 - Go to definition (F12), into imported files too; find references (Shift+F12); rename (F2),
   which says why when a name can't be renamed.
 - The outline and breadcrumbs, folding, and Format Document (Shift+Alt+F), which lays the
