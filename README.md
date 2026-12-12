@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://smolt-lang.org/"><img src="https://img.shields.io/badge/website-smolt--lang.org-1A2633" alt="The website, smolt-lang.org"></a>
   <a href="https://www.nuget.org/packages/Smolt.Cli"><img src="https://img.shields.io/nuget/v/Smolt.Cli?label=smolt%20command" alt="Smolt.Cli on NuGet"></a>
   <a href="https://www.nuget.org/packages/Smolt"><img src="https://img.shields.io/nuget/v/Smolt?label=Smolt%20library" alt="Smolt on NuGet"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=smolt.smolt"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC" alt="Smolt in the VS Code Marketplace"></a>

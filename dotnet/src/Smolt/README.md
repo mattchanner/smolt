@@ -26,7 +26,7 @@ smolt.Imports = ImportPolicy.None;
 smolt.Timeout = TimeSpan.FromSeconds(1);
 ```
 
-See [Embedding Smolt in an application](https://github.com/mattchanner/smolt/blob/main/docs/embedding.md)
-for the whole hosting API, and the [language reference](https://github.com/mattchanner/smolt/blob/main/docs/README.md)
+See [Embedding Smolt in an application](https://smolt-lang.org/docs/embedding.html)
+for the whole hosting API, and the [language reference](https://smolt-lang.org/docs/)
 for the language itself. The `smolt` command (scripts, tests, the REPL, the formatter and the
 editor tooling) is the `Smolt.Cli` .NET tool.
