@@ -111,8 +111,9 @@ To debug with arguments, or a script other than the open one, add a `launch.json
 On some machines, a security policy stops VS Code starting programs it doesn't know
 (`spawn EPERM`). With the settings left at their defaults, the extension gets round this by
 itself: it runs the installed `Smolt.Cli` tool's DLL through `dotnet`, which is signed, and
-keeps finding the newest after `dotnet tool update`. For a build of your own, point the
-settings at its `Smolt.Cli.dll` in the same way:
+keeps finding the newest after `dotnet tool update`. (For `smolt` in a terminal on such a
+machine, see [When running smolt is refused](../installation.md#when-running-smolt-is-refused).)
+For a build of your own, point the settings at its `Smolt.Cli.dll` in the same way:
 
 ```json
 "smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
