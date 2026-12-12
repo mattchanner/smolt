@@ -9,6 +9,14 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.1.1
+
+- The VS Code extension's page on the Marketplace is written for people installing it: what
+  Smolt is, getting started, the features, settings and troubleshooting.
+- The release workflows run on Node 24 versions of their GitHub Actions.
+
+There are no changes to the language, the `smolt` command or the libraries.
+
 ## 0.1.0
 
 The first release.
