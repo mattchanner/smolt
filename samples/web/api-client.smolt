@@ -35,7 +35,7 @@ if (clientId == nil or secret == nil or apiUrl == nil) {
     try {
         let discovery = Http.get("${issuer}/.well-known/openid-configuration", { timeout: 20 })
         if (!discovery.ok) throw "${issuer} has no discovery document (${discovery.status})."
-        let tokenUrl = discovery.json()["token_endpoint"]
+        let tokenUrl = discovery.json().token_endpoint
         print "Token endpoint: ${tokenUrl}${demo ? "  (Duende's demo server)" : ""}"
 
         let token = OAuth.clientCredentials(tokenUrl, clientId, secret, { scopes: scope })
@@ -51,7 +51,7 @@ if (clientId == nil or secret == nil or apiUrl == nil) {
         // The demo API answers with the claims it read from the token, as { type, value } pairs.
         let body = response.json()
         if (type(body) == "list" and body.all((c) => type(c) == "map" and c.has("type"))) {
-            for (let claim in body) print "  ${padRight(claim["type"], 22)} ${claim["value"]}"
+            for (let claim in body) print "  ${padRight(claim.type, 22)} ${claim.value}"
         } else {
             print Json.stringify(body, 2)
         }

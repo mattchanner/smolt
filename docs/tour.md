@@ -62,6 +62,9 @@ ages["alan"] = 41
 print ages["nobody"] ?? "unknown"                      // a missing key is nil
 for (let [person, age] in ages.entries()) print "${person}: ${age}"
 
+let user = { name: "Ada", address: { city: "London" } }
+print user.address.city                                // London: '.' reads a key too
+
 let tags = Set(["new", "sale"])
 print "sale" in tags                                   // true
 ```
