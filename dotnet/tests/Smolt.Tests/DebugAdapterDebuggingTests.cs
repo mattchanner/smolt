@@ -285,4 +285,78 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         client.WaitFor("terminated");
         Assert.Equal("", client.Output());
     }
+
+    // ---- Pausing on errors ----
+
+    private const string Failing = """
+        fun half(n) {
+          let result = n / 2;
+          return result + nil;
+        }
+        try { throw "caught"; } catch (e) {}
+        print half(4);
+        """;
+
+    private static Task<Client> DebugWithErrors(string program, params string[] filters)
+    {
+        Client client = new();
+        return client.Launched(program, configure: () => client.Request("setExceptionBreakpoints",
+            new JsonObject { ["filters"] = new JsonArray(filters.Select(f => (JsonNode)f).ToArray()) }));
+    }
+
+    [Fact]
+    public async Task Initialize_offers_uncaught_and_all_errors_as_exception_filters()
+    {
+        JsonObject response = await new Client().Request("initialize");
+
+        JsonArray filters = response["body"]!["exceptionBreakpointFilters"]!.AsArray();
+        Assert.Equal(["uncaught True", "all False"],
+            filters.Select(f => $"{f!["filter"]} {f["default"]!.GetValue<bool>()}"));
+        Assert.True(response["body"]!["supportsExceptionInfoRequest"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task An_uncaught_error_stops_as_an_exception_where_it_happened()
+    {
+        Client client = await DebugWithErrors(File("script.smolt", Failing), "uncaught");
+
+        JsonObject stopped = client.WaitFor("stopped");
+        Assert.Equal("exception", stopped["body"]!["reason"]!.GetValue<string>());
+        Assert.Equal("half 3", await Where(client));
+        Assert.Equal(["n = 4", "result = 2"], await Variables(client, await ScopeReference(client, "Locals")));
+
+        JsonObject info = await client.Request("exceptionInfo", new JsonObject { ["threadId"] = 1 });
+        Assert.Equal("unhandled", info["body"]!["breakMode"]!.GetValue<string>());
+        Assert.Equal(stopped["body"]!["text"]!.GetValue<string>(), info["body"]!["description"]!.GetValue<string>());
+
+        await client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        Assert.Equal(70, client.ExitCode());
+    }
+
+    [Fact]
+    public async Task All_errors_stop_at_caught_ones_too()
+    {
+        Client client = await DebugWithErrors(File("script.smolt", Failing), "all");
+
+        client.WaitFor("stopped");
+        Assert.Equal("script 5", await Where(client));
+        JsonObject info = await client.Request("exceptionInfo", new JsonObject { ["threadId"] = 1 });
+        Assert.Equal("always", info["body"]!["breakMode"]!.GetValue<string>());
+        Assert.Equal("caught", info["body"]!["description"]!.GetValue<string>());
+
+        await client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.WaitFor("stopped", 2);
+        Assert.Equal("half 3", await Where(client));
+        await client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        Assert.Equal(70, client.ExitCode());
+    }
+
+    [Fact]
+    public async Task Without_exception_filters_an_error_ends_the_run_without_stopping()
+    {
+        Client client = await DebugWithErrors(File("script.smolt", Failing));
+
+        Assert.Equal(70, client.ExitCode());
+        Assert.Empty(client.Events("stopped"));
+    }
 }

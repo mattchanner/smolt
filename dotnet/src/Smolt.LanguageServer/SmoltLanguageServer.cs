@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Smolt.Ast;
+using Smolt.Parser;
 using Smolt.Tooling;
 
 namespace Smolt.LanguageServer;
@@ -89,6 +91,10 @@ public sealed partial class SmoltLanguageServer
             return Task.FromResult<JsonNode?>(null);
         }
 
+        // A file's tests, for an editor's test explorer: open or not, as tests are found in every file.
+        if (method == "smolt/tests")
+            return Task.FromResult<JsonNode?>(Tests(parameters));
+
         return Task.FromResult(Answer(method, parameters));
     }
 
@@ -108,6 +114,9 @@ public sealed partial class SmoltLanguageServer
                 break;
             case "textDocument/didClose" when initialized:
                 await CloseAsync(parameters?["textDocument"]);
+                break;
+            case "workspace/didChangeWatchedFiles" when initialized:
+                await RefreshImportersAsync(except: null);
                 break;
         }
     }
@@ -133,6 +142,9 @@ public sealed partial class SmoltLanguageServer
 
         /// <summary>The tooling for the current text, made when first needed.</summary>
         public LanguageService? Service { get; set; }
+
+        /// <summary>The problems last published, so an unchanged set isn't sent again.</summary>
+        public JsonArray? Published { get; set; }
     }
 
     private async Task OpenAsync(JsonNode? item)
@@ -140,6 +152,7 @@ public sealed partial class SmoltLanguageServer
         string uri = Lsp.Text(item, "uri");
         documents[uri] = new OpenDocument(uri, Lsp.Text(item, "text"), item?["version"]?.GetValue<int>() ?? 0);
         await PublishDiagnosticsAsync(documents[uri]);
+        await RefreshImportersAsync(except: documents[uri]);
     }
 
     private async Task ChangeAsync(JsonNode? parameters)
@@ -154,13 +167,17 @@ public sealed partial class SmoltLanguageServer
         document.Version = parameters?["textDocument"]?["version"]?.GetValue<int>() ?? document.Version;
         document.Service = null;
         await PublishDiagnosticsAsync(document);
+        await RefreshImportersAsync(except: document);
     }
 
     private async Task CloseAsync(JsonNode? item)
     {
         string uri = Lsp.Text(item, "uri");
         if (documents.Remove(uri))
+        {
             await SendAsync("textDocument/publishDiagnostics", new JsonObject { ["uri"] = uri, ["diagnostics"] = new JsonArray() });
+            await RefreshImportersAsync(except: null);
+        }
     }
 
     private OpenDocument Document(JsonNode? parameters)
@@ -194,9 +211,53 @@ public sealed partial class SmoltLanguageServer
         }
     }
 
+    // ---- Tests ----
+
+    /// <summary>
+    /// The test functions <c>smolt test</c> would run in a document, open or on disk: each one's
+    /// name, and a range from its name to its closing brace. Empty when the file can't be read.
+    /// </summary>
+    private JsonArray Tests(JsonNode? parameters)
+    {
+        string uri = Lsp.Text(parameters?["textDocument"], "uri");
+        string? text = documents.TryGetValue(uri, out OpenDocument? open) ? open.Text
+            : Lsp.PathOf(uri) is { } path ? ReadFile(path) : null;
+        if (text == null)
+            return [];
+
+        JsonArray tests = [];
+        foreach (FunctionStmt test in TestRunner.Find(SmoltLang.Analyze(text)))
+        {
+            Token name = test.Name;
+            SourceSpan body = test.Span;
+            tests.Add(new JsonObject
+            {
+                ["name"] = name.Lexeme,
+                ["range"] = body.EndLine >= name.Line
+                    ? Lsp.Range(name.Line, name.Column, body.EndLine, body.EndColumn + 1)
+                    : Lsp.Range(name.Line, name.Column, name.Lexeme.Length)
+            });
+        }
+
+        return tests;
+    }
+
     // ---- Problems ----
 
-    private async Task PublishDiagnosticsAsync(OpenDocument document)
+    /// <summary>
+    /// Publishes again the problems of open scripts that import anything, when they have
+    /// changed: an import's text, open or on disk, decides whether it is found and what it has.
+    /// </summary>
+    private async Task RefreshImportersAsync(OpenDocument? except)
+    {
+        foreach (OpenDocument document in documents.Values.ToList())
+        {
+            if (document != except && ServiceFor(document).Analysis.Statements.OfType<ImportStmt>().Any())
+                await PublishDiagnosticsAsync(document, onlyIfChanged: true);
+        }
+    }
+
+    private async Task PublishDiagnosticsAsync(OpenDocument document, bool onlyIfChanged = false)
     {
         JsonArray diagnostics = [];
         foreach (Diagnostic problem in Problems(ServiceFor(document)))
@@ -210,6 +271,10 @@ public sealed partial class SmoltLanguageServer
             });
         }
 
+        if (onlyIfChanged && document.Published != null && JsonNode.DeepEquals(document.Published, diagnostics))
+            return;
+
+        document.Published = (JsonArray)diagnostics.DeepClone();
         await SendAsync("textDocument/publishDiagnostics", new JsonObject
         {
             ["uri"] = document.Uri,

@@ -19,7 +19,11 @@ public class DebuggerTests
         """;
 
     /// <summary>Runs a script, pausing where the debugger says, answering each pause from the list.</summary>
-    private static (List<PauseInfo> Pauses, RunResult Result) Debug(string source, int[] breakpoints, params DebugAction[] actions)
+    private static (List<PauseInfo> Pauses, RunResult Result) Debug(string source, int[] breakpoints, params DebugAction[] actions) =>
+        Debug(source, breakpoints, PauseOnErrors.Never, actions);
+
+    private static (List<PauseInfo> Pauses, RunResult Result) Debug(string source, int[] breakpoints, PauseOnErrors onErrors,
+        params DebugAction[] actions)
     {
         List<PauseInfo> pauses = [];
         Queue<DebugAction> answers = new(actions);
@@ -29,6 +33,7 @@ public class DebuggerTests
             return answers.Count > 0 ? answers.Dequeue() : DebugAction.Continue;
         });
         debugger.SetBreakpoints(null, breakpoints);
+        debugger.PauseOnErrors = onErrors;
 
         SmoltRunner runner = new();
         runner.Smolt.Debugger = debugger;
@@ -197,5 +202,96 @@ public class DebuggerTests
         RunResult result = SmoltRunner.RunOnce(Script);
 
         Assert.Equal(["6"], result.Output);
+    }
+
+    // ---- Pausing on errors ----
+
+    private const string Failing = """
+        fun check(n) {
+          let limit = 2;
+          if (n > limit) throw "too big: ${n}";
+          return n;
+        }
+        try {
+          check(5);
+        } catch (e) {
+          print e;
+        }
+        let total = 1 + nil;
+        print "never";
+        """;
+
+    [Fact]
+    public void An_uncaught_error_pauses_where_it_happened_with_its_variables()
+    {
+        var (pauses, result) = Debug(Failing, [], PauseOnErrors.Uncaught);
+
+        PauseInfo pause = Assert.Single(pauses);
+        Assert.Equal("Error", pause.Reason);
+        Assert.Equal(11, pause.Line);
+        Assert.Equal(["too big: 5"], result.Output);
+        Assert.StartsWith(pause.Error!, result.Errors);
+    }
+
+    [Fact]
+    public void All_errors_pause_where_they_are_thrown_even_when_caught()
+    {
+        var (pauses, _) = Debug(Failing, [], PauseOnErrors.All);
+
+        Assert.Equal([3, 11], Lines(pauses));
+        Assert.Equal("too big: 5", pauses[0].Error);
+        Assert.Equal(["check", "script"], pauses[0].Frames.Select(f => f.Name));
+        Assert.Equal(["n = 5", "limit = 2"], pauses[0].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}"));
+    }
+
+    [Fact]
+    public void An_error_pauses_once_however_many_calls_it_leaves()
+    {
+        var (pauses, _) = Debug("""
+            fun inner() { return 1 + nil; }
+            fun outer() { return inner(); }
+            outer();
+            """, [], PauseOnErrors.Uncaught);
+
+        Assert.Equal([1], Lines(pauses));
+    }
+
+    [Fact]
+    public void Errors_dont_pause_unless_asked()
+    {
+        var (pauses, _) = Debug(Failing, []);
+
+        Assert.Empty(pauses);
+    }
+
+    [Fact]
+    public void Stopping_at_an_error_pause_isnt_caught_by_the_script()
+    {
+        var (pauses, result) = Debug("""
+            try {
+              let x = 1 + nil;
+            } catch (e) {
+              print "caught";
+            }
+            print "after";
+            """, [], PauseOnErrors.All, DebugAction.Stop);
+
+        Assert.Single(pauses);
+        Assert.Empty(result.Output);
+    }
+
+    [Fact]
+    public void Stopping_at_a_breakpoint_isnt_caught_by_the_script()
+    {
+        var (_, result) = Debug("""
+            try {
+              print "inside";
+            } catch (e) {
+              print "caught";
+            }
+            print "after";
+            """, [2], DebugAction.Stop);
+
+        Assert.Empty(result.Output);
     }
 }

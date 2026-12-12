@@ -36,7 +36,7 @@ public class AssertAndTestRunnerTests
         Assert.Equal(["Assertion failed: bad"], result.Output);
     }
 
-    private static (int Code, string Output, string Errors) Test(string source)
+    private static (int Code, string Output, string Errors) Test(string source, TestOptions? options = null)
     {
         string folder = Path.Combine(Path.GetTempPath(), "smolt-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -45,7 +45,7 @@ public class AssertAndTestRunnerTests
         try
         {
             StringWriter output = new(), errors = new();
-            int code = TestRunner.Run(path, output, errors);
+            int code = TestRunner.Run(path, output, errors, options);
             return (code, output.ToString().Replace("\r\n", "\n"), errors.ToString());
         }
         finally
@@ -113,5 +113,71 @@ public class AssertAndTestRunnerTests
 
         Assert.Equal(0, code);
         Assert.StartsWith("No tests in maths.smolt", output);
+    }
+
+    private const string Maths = """
+        fun add(a, b) { return a + b }
+        fun testAdds() { assert(add(1, 2) == 3) }
+        fun testSubtracts() {
+            print "checking"
+            assert(add(1, -1) == 1, "1 + -1 should be 1")
+        }
+        fun testMultiplies() { assert(2 * 3 == 6) }
+        """;
+
+    [Fact]
+    public void Named_tests_run_alone_in_the_order_they_are_written()
+    {
+        (int code, string output, _) = Test(Maths, new TestOptions { Only = ["testMultiplies", "testAdds"] });
+
+        Assert.Equal(0, code);
+        Assert.Equal("ok      testAdds\nok      testMultiplies\n\n2 passed\n", output);
+    }
+
+    [Fact]
+    public void A_test_name_the_file_doesnt_have_is_a_usage_error()
+    {
+        (int code, string output, string errors) = Test(Maths, new TestOptions { Only = ["testAdds", "testDivides"] });
+
+        Assert.Equal(64, code);
+        Assert.Equal("", output);
+        Assert.StartsWith("maths.smolt has no test named 'testDivides'.", errors);
+    }
+
+    [Fact]
+    public void Json_reports_each_test_as_a_line_of_its_own()
+    {
+        (int code, string output, string errors) = Test(Maths, new TestOptions { Json = true });
+
+        Assert.Equal(1, code);
+        Assert.Equal("", errors);
+        List<System.Text.Json.Nodes.JsonNode> events = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!).ToList();
+        Assert.Equal(["started", "passed", "started", "failed", "started", "passed"],
+            events.Select(e => e["event"]!.GetValue<string>()));
+        Assert.Equal("testSubtracts", events[3]["test"]!.GetValue<string>());
+        Assert.Equal("Assertion failed: 1 + -1 should be 1", events[3]["message"]!.GetValue<string>());
+        Assert.Equal(5, events[3]["line"]!.GetValue<int>());
+        Assert.Equal("checking\n", events[3]["output"]!.GetValue<string>().Replace("\r\n", "\n"));
+        Assert.True(events[1]["duration"]!.GetValue<double>() >= 0);
+    }
+
+    [Fact]
+    public void Json_reports_a_file_that_doesnt_compile_as_errors()
+    {
+        (int code, string output, _) = Test("fun testBroken( {", new TestOptions { Json = true });
+
+        Assert.Equal(65, code);
+        System.Text.Json.Nodes.JsonNode error = System.Text.Json.Nodes.JsonNode.Parse(output.Split('\n')[0])!;
+        Assert.Equal("error", error["event"]!.GetValue<string>());
+        Assert.Equal(1, error["line"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Find_lists_the_tests_a_file_has()
+    {
+        AnalysisResult analysis = SmoltLang.Analyze(Maths + "\nfun testTakes(x) {}\nfun helper() {}");
+
+        Assert.Equal(["testAdds", "testSubtracts", "testMultiplies"], TestRunner.Find(analysis).Select(f => f.Name.Lexeme));
     }
 }
