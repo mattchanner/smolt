@@ -40,7 +40,9 @@ first defined. `Reset()` clears them and keeps what the host added.
 
 A `SmoltLang` runs one script at a time: starting a second while the first is still running
 throws `InvalidOperationException`. Make one per script that runs at the same time, such as one
-per request in a web application. They share nothing.
+per request in a web application. They share nothing. A script run often is better compiled
+once and shared, as [Compiling once, running many times](#compiling-once-running-many-times)
+describes.
 
 ## Giving scripts the host's values
 
@@ -213,6 +215,98 @@ smolt.SetGlobal("price", async (string sku) => await catalogue.PriceAsync(sku));
 ```smolt
 let total = price("KETTLE-01") * 2
 ```
+
+## Compiling once, running many times
+
+`Run(source)` scans, parses and resolves the source each time. A host that runs the same script
+over and over, such as a rule for each order, can do that once with `SmoltLang.Compile` and run
+the result as often as it likes:
+
+```csharp
+SmoltScript rules = SmoltLang.Compile(File.ReadAllText("rules.smolt"));
+if (rules.HasErrors)
+{
+    foreach (Diagnostic problem in rules.Diagnostics)
+        Console.WriteLine($"{problem.Line}:{problem.Column} {problem.Message}");
+    return;
+}
+
+smolt.Run(rules);                      // or await smolt.RunAsync(rules)
+double percent = smolt.Call<double>("discount", order);
+```
+
+`Compile` doesn't throw for a mistake in the script: the `SmoltScript`'s `Diagnostics` are the
+syntax and scope errors `Check` gives, and running a script that has any reports them, as
+`Run(source)` would, without running anything. Everything else is as for `Run(source)`: the
+globals stay in the `SmoltLang` afterwards for `Call`, `GetGlobal` and `Evaluate`, a runtime
+error is in `Diagnostics`, and the files the script imports are read again on each run (each
+file is compiled again only when its text has changed).
+
+A `SmoltScript` never changes once compiled. Everything a run changes, its globals, the files it
+imported and its limits, belongs to the `SmoltLang` that ran it, so one `SmoltScript` can be run
+by any number of `SmoltLang`s, on any threads, at the same time.
+
+## Threads
+
+- A `SmoltLang` does one thing at a time: a run, a call or an evaluation. Starting another
+  while one is in progress throws `InvalidOperationException`. It doesn't matter which thread
+  starts each one.
+- `SmoltLang`s share nothing with each other, so any number can run at once.
+- A `SmoltScript` is shared freely: compile it once and give it to every `SmoltLang`.
+
+A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
+the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:
+
+```csharp
+using Microsoft.Extensions.ObjectPool;
+
+SmoltScript rules = SmoltLang.Compile(File.ReadAllText("rules.smolt"));
+if (rules.HasErrors)
+    throw new InvalidOperationException(string.Join("\n", rules.Diagnostics));
+
+builder.Services.AddSingleton(rules);
+builder.Services.AddSingleton<ObjectPool<SmoltLang>>(
+    new DefaultObjectPool<SmoltLang>(new SmoltLangPolicy(), maximumRetained: 32));
+
+app.MapPost("/discount", async (Order order, SmoltScript rules, ObjectPool<SmoltLang> pool) =>
+{
+    SmoltLang smolt = pool.Get();
+    try
+    {
+        await smolt.RunAsync(rules);
+        if (smolt.HasRuntimeError)
+            return Results.Problem(smolt.Diagnostics[0].Message);
+
+        return Results.Ok(await smolt.CallAsync<double>("discount", order));
+    }
+    finally
+    {
+        pool.Return(smolt);
+    }
+});
+
+sealed class SmoltLangPolicy : IPooledObjectPolicy<SmoltLang>
+{
+    public SmoltLang Create()
+    {
+        SmoltLang smolt = new(TextWriter.Null, TextWriter.Null) { Timeout = TimeSpan.FromSeconds(1), Imports = ImportPolicy.None };
+        smolt.UseBuiltins(Builtins.Safe);
+        smolt.AddModule(typeof(PricingModule));
+        return smolt;
+    }
+
+    // Reset clears what the last request's run left, and keeps the host's modules and globals.
+    public bool Return(SmoltLang smolt)
+    {
+        smolt.Reset();
+        return true;
+    }
+}
+```
+
+Without the package, a `ConcurrentBag<SmoltLang>` does the same: take one or make one, and put it
+back after `Reset()`. Values the host gives for one request (`SetGlobal("order", order)`) should
+be set each time a `SmoltLang` is taken, since `Reset` keeps them.
 
 ## Editor help for the host's scripts
 

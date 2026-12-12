@@ -26,6 +26,13 @@ smolt.Imports = ImportPolicy.None;
 smolt.Timeout = TimeSpan.FromSeconds(1);
 ```
 
+A script run often can be compiled once and shared by any number of `SmoltLang`s, on any threads:
+
+```csharp
+SmoltScript rules = SmoltLang.Compile(source);
+smolt.Run(rules);
+```
+
 See [Embedding Smolt in an application](https://smolt-lang.org/docs/embedding.html)
 for the whole hosting API, and the [language reference](https://smolt-lang.org/docs/)
 for the language itself. The `smolt` command (scripts, tests, the REPL, the formatter and the
