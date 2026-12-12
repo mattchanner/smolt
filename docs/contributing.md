@@ -56,9 +56,11 @@ repository, `release.yml` and the `release` environment, and the `smolt` publish
 [Marketplace](https://marketplace.visualstudio.com/manage) and the `smolt` namespace on
 [Open VSX](https://open-vsx.org) each list this repository and `release.yml` as a trusted
 publisher. The workflow reads the nuget.org account name from the secret `NUGET_USER`, and
-skips the packages (with a warning) without it. An Open VSX namespace must be owned before it
-can have a trusted publisher; until then, an access token in the secret `OVSX_PAT` publishes
-there instead. Its publishing job runs in the
+skips the packages (with a warning) without it. An Open VSX namespace must be
+[claimed](https://github.com/EclipseFdn/open-vsx.org/wiki/Managing-Namespaces) before it can
+have a trusted publisher, and an extension that is also on the Marketplace can only be published
+to an owned namespace. So Open VSX is the last step: until the claim is approved it fails, and
+afterwards running the publishing job again publishes there, skipping everything already out. Its publishing job runs in the
 `release` environment, so a required reviewer there makes it wait for approval. Running the
 workflow by hand from the Actions tab builds and packs without publishing, to try it.
 
