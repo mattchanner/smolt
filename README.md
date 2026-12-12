@@ -18,40 +18,114 @@ users can write rules and automations, and keep each script inside limits you se
 
 ```js
 class Order {
-  init(item, qty, price) {
-    self.item = item
-    self.qty = qty
-    self.price = price
-  }
+    init(item, qty, price) {
+        self.item = item
+        self.qty = qty
+        self.price = price
+    }
 
-  total() { return self.qty * self.price }
+    total { return self.qty * self.price }
 }
 
 let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)]
 
 let spend = Map()
-orders.forEach((o) => { spend[o.item] = spend.get(o.item, 0) + o.total() })
+for (let o in orders) spend[o.item] = spend.get(o.item, 0) + o.total
+
 for (let [item, amount] in spend.entries()) {
-  print("${item}: ${amount.fixed(2)}")          // tea: 10.50, then cake: 4.00
+    print("${item}: ${amount.fixed(2)}")        // tea: 10.50, then cake: 4.00
 }
-
-let { item, qty } = orders[0]
-print("first order: ${qty} x ${item}")          // first order: 2 x tea
-
-fun describe(order) {
-  return match (order) {
-    Order o if o.qty > 1 => "${o.qty} x ${o.item}"
-    Order o => "one ${o.item}"
-    _ => "not an order"
-  }
-}
-
-fun cheaperThan(list, limit) { return list.filter((o) => o.total() < limit) }
-
-let cheap = orders |> cheaperThan(5) |> ((list) => list.map(describe))
-print(Set(cheap))                               // Set {"one cake", "one tea"}
-print(orders.map(describe).join(", "))          // 2 x tea, one cake, one tea
 ```
+
+<details>
+<summary><b>Pattern matching</b>: pick apart values by their class and shape</summary>
+
+```js
+class Circle { init(r) { self.r = r } }
+class Rect { init(w, h) { self.w = w; self.h = h } }
+
+fun area(shape) {
+    return match (shape) {
+        Circle c => Math.PI * c.r ^ 2
+        Rect r if r.w == r.h => r.w ^ 2          // a square
+        Rect r => r.w * r.h
+        [a, b] => area(a) + area(b)
+    }
+}
+
+print(area(Rect(2, 3)))                          // 6
+print(area([Circle(1), Rect(2, 2)]).fixed(2))    // 7.14
+```
+
+</details>
+
+<details>
+<summary><b>Pipelines and lambdas</b>: pass a value through a chain of functions</summary>
+
+```js
+fun words(text) { return text.lower().split(" ") }
+fun longerThan(list, n) { return list.filter((w) => w.length() > n) }
+
+"The Quick Brown Fox" |> words |> longerThan(3) |> print   // ["quick", "brown"]
+
+let counts = Map()
+for (let w in "the cat and the hat and the bat".split(" ")) counts[w] = counts.get(w, 0) + 1
+print(counts.keys().filter((w) => counts[w] > 1).map((w) => "${w} x${counts[w]}").join(", "))
+// the x3, and x2
+```
+
+</details>
+
+<details>
+<summary><b>Files and JSON</b>: built in, with nothing to install</summary>
+
+```js
+let config = Json.parse(File.read("config.json"))   // paths start from the script's folder
+let port = config.port ?? 8080
+print("Listening on ${port}")
+
+File.write("checked.json", Json.stringify({ port: port, checked: Date.now().iso() }, 2))
+```
+
+</details>
+
+<details>
+<summary><b>Web APIs</b>: HTTP requests, with OAuth sign-in when an API needs it</summary>
+
+```js
+let response = Http.get("https://api.github.com/repos/mattchanner/smolt", {
+    headers: { "User-Agent": "smolt" }
+})
+if (response.ok) print("${response.json().stargazers_count} stars")
+else print("Failed with ${response.status}")
+```
+
+</details>
+
+<details>
+<summary><b>Tests</b>: every <code>fun test...()</code> is a test that <code>smolt test</code> runs</summary>
+
+```js
+fun add(a, b) { return a + b }
+
+fun testAdd() {
+    assert(add(2, 2) == 4)
+}
+
+fun testAddStrings() {
+    assert(add("sm", "olt") == "smolt", "strings join")
+}
+```
+
+```
+$ smolt test maths.smolt
+ok      testAdd
+ok      testAddStrings
+
+2 passed
+```
+
+</details>
 
 ## Why Smolt
 
