@@ -264,6 +264,14 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   starts each one.
 - `SmoltLang`s share nothing with each other, so any number can run at once.
 - A `SmoltScript` is shared freely: compile it once and give it to every `SmoltLang`.
+- Scripts run on threads with a 512 MB stack, so deep recursion stops with "Stack overflow."
+  rather than ending the process. The threads are shared by every `SmoltLang` and kept between
+  runs, so a short run costs about a microsecond rather than the hundred it takes to start a
+  thread. Each run gets one of its own (a run that waits, in `input()`, a debugger pause or a
+  host function, never holds up another), and it sees the culture and `AsyncLocal` values of the
+  code that started it, as a new thread would, and leaves none behind for the next run. They are
+  background threads, so they never keep a process from ending, and one left idle for ten
+  seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
 
 A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
 the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:

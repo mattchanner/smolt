@@ -9,6 +9,9 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
+  thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
+  Idle threads end after ten seconds and never keep a process alive.
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
 - A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
