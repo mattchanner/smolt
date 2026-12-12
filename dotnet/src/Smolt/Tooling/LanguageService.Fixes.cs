@@ -32,11 +32,14 @@ public sealed partial class LanguageService
             return [];
 
         List<Diagnostic> found = [];
+        HashSet<Token> hostTypeHints = new(symbols.ClassHints.Where(h => HostTypeOfHint(h) != null)
+            .Select(h => ((VariableExpr)h.Type).Name), ReferenceEqualityComparer.Instance);
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
             if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
-                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null)
+                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null
+                || hostTypeHints.Contains(token))
                 continue;
 
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
@@ -61,7 +64,7 @@ public sealed partial class LanguageService
         foreach (TypeHint hint in symbols.ClassHints)
         {
             InferredType type = TypeOf(hint.Type);
-            if (type.Kind is TypeKind.Unknown or TypeKind.Class)
+            if (type.Kind is TypeKind.Unknown or TypeKind.Class || HostTypeOfHint(hint) != null)
                 continue;
 
             Token last = hint.Type is GetExpr get ? get.Name : ((VariableExpr)hint.Type).Name;
@@ -70,6 +73,7 @@ public sealed partial class LanguageService
         }
 
         found.AddRange(MethodNamedKeys());
+        found.AddRange(HintDiagnostics());
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
     }

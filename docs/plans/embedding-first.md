@@ -155,6 +155,20 @@ idle, or the call waits. This keeps one thread in an interpreter at a time.
 
 ## 7. Type hints checked against host types
 
+Done, as far as it goes without step 3. The editor warns (`GetNameDiagnostics`, `IsWarning`)
+where a call's argument, a `return` or a hinted `let` certainly doesn't fit its hint, using a
+stricter inference than completion's so it never warns on a guess. At run time every hinted
+parameter is checked on entry, not only host types: a built-in name or a class, with "discount(order:
+Order) was given a string." `nil` fits every hint, as there is no way to write "or nil", and a
+subclass fits its superclass. The run-time check is on by default (`SmoltLang.CheckHints`), since
+a hint is a promise the editor already holds scripts to, unhinted scripts are unchanged, and the
+cost is a length test per call plus one type test per hinted parameter (the benchmarks, which have
+no hints, measured within noise); a host running scripts whose hints were never true can turn it
+off. Hints can name a host object's type by its .NET name (objects given with `SetGlobal`, and
+results of functions that return objects), which the editor checks and completes; the run-time
+check for host types waits for `AddType`, through `HintChecks.HostType` and
+`LanguageService.HostTypes`.
+
 A hint can name a host type (`fun discount(order: Order)`), and the editor checks calls against
 hints where types are known: passing a string where `Order` is expected is a problem shown as
 you type. At run time, a hinted parameter of a host type is checked on entry, with an error that
