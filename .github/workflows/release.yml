@@ -139,16 +139,6 @@ jobs:
       - name: VS Code Marketplace
         run: npx --yes @vscode/vsce@4 publish --oidc --packagePath "release/smolt-$VERSION.vsix" --skip-duplicate
 
-      # The smolt namespace must list this repository and workflow as a trusted publisher on
-      # open-vsx.org, unless the OVSX_PAT secret is set.
-      - name: Open VSX
-        run: |
-          if [ -n "$OVSX_PAT" ]; then
-            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
-          else
-            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate
-          fi
-
       - name: GitHub Release
         run: |
           files=(release/packages/* "release/smolt-$VERSION.vsix")
@@ -157,4 +147,14 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
               --title "Smolt $VERSION" --notes-file release/notes.md --verify-tag
+          fi
+
+      # The smolt namespace must list this repository and workflow as a trusted publisher on
+      # open-vsx.org, unless the OVSX_PAT secret is set.
+      - name: Open VSX
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
+          else
+            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate
           fi
