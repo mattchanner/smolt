@@ -39,6 +39,10 @@ problems of the scripts that import it update straight away.
   that has some.
 - F5 debugs the open script, with no `launch.json` needed. Ctrl+F5 runs it without stopping.
 - Continue, step over (F10), step into (F11), step out (Shift+F11) and pause.
+- Stopping at errors: with **Uncaught Errors** ticked under Breakpoints, as it is to start with,
+  an error that would end the script stops it where the error happened instead, with that
+  call's variables still there to look at. **All Errors** stops at errors a `try`/`catch` will
+  catch too. Continue lets the error go on.
 - The call stack, each call's local variables, the globals, and what lists, sets, maps and
   instances hold.
 - Hover over a variable while paused to see its value, and watch a variable and its fields and

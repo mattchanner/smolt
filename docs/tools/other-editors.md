@@ -17,6 +17,7 @@ Imported files that are open with unsaved changes are read as they are in the ed
 
 - Breakpoints, in the script and in files it imports. A breakpoint where no statement starts, such as on a blank line or a comment, moves to the next line that has one.
 - Continue, step over, step into, step out and pause.
+- Exception breakpoints: the filters `uncaught` (on by default) and `all` stop where an error happens, before anything unwinds, with the reason `exception`; `exceptionInfo` gives the error's message.
 - The call stack, each call's locals, the globals, and what lists, sets, maps and instances hold.
 - Hover and watch for a variable and its fields and list items, such as `order.customer.name` or `rows[0]`. Other expressions aren't evaluated.
 
