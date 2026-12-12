@@ -8,7 +8,9 @@ says how to build it and put it on your `PATH`.
 ```text
 smolt                      start the REPL
 smolt script.smolt [args]  run a script; it reads the arguments as Env.args
-smolt test script.smolt    run the script's test functions
+smolt test [--json] script.smolt [test...]
+                           run the script's test functions, or those named;
+                           --json reports each as a line of JSON, for editors
 smolt fmt [--check] path   format scripts, or the .smolt files in a folder;
                            --check lists those not formatted and changes nothing
 smolt lsp                  run the language server, for editors, over stdin and stdout
@@ -59,6 +61,16 @@ fun add(a, b) { return a + b }
 fun testAdds() { assert(add(1, 2) == 3) }
 fun testAddsNegatives() { assert(add(1, -1) == 0, "1 + -1 should be 0") }
 ```
+
+Name tests after the script to run only those, still in the order they are written:
+`smolt test maths.smolt testAdds`. Naming a test the script doesn't have is an error (exit code
+`64`). Tests read an empty input, so a test that calls `input()` gets `nil` rather than waiting.
+
+`--json` is for editors and other tools: instead of text, each line is one JSON object, whose
+`event` is `started` (with the `test`), `passed` (the `test`, its `duration` in milliseconds and
+the `output` it printed), `failed` (those, and the error's `message`, `line`, `column` and
+`file`, which is `null` for the script itself), or `error` (the script doesn't compile: the
+`message`, `line` and `column`). The [VS Code extension](vscode.md) uses it.
 
 ## Formatting
 

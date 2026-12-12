@@ -142,6 +142,13 @@ public sealed partial class SmoltDebugAdapter
         bool debugging = arguments?["noDebug"]?.GetValue<bool>() != true;
 
         program = path;
+        if (arguments?["tests"] is JsonArray named)
+        {
+            List<string> tests = TestsToRun(path, named.Select(t => t?.GetValue<string>() ?? "").ToList());
+            run = RunTestsAsync(path, tests, debugging);
+            return;
+        }
+
         run = RunScriptAsync(path, scriptArguments, debugging);
     }
 
@@ -183,6 +190,77 @@ public sealed partial class SmoltDebugAdapter
 
         int exitCode = smolt.HasError ? ErrorsBeforeRunning : smolt.HasRuntimeError ? RuntimeErrorExit : 0;
         await EventAsync("exited", new JsonObject { ["exitCode"] = exitCode });
+        await EventAsync("terminated");
+    }
+
+    // ---- Tests ----
+
+    /// <summary>The tests to run, in the file's order: those named, or all of them when none are.</summary>
+    private static List<string> TestsToRun(string path, List<string> named)
+    {
+        List<string> tests = TestRunner.Find(SmoltLang.Analyze(File.ReadAllText(path), path)).Select(f => f.Name.Lexeme).ToList();
+        if (named.FirstOrDefault(name => !tests.Contains(name)) is { } missing)
+            throw new DebugAdapterException($"{Path.GetFileName(path)} has no test named '{missing}'.");
+        return named.Count == 0 ? tests : tests.Where(named.Contains).ToList();
+    }
+
+    /// <summary>
+    /// Runs tests as <c>smolt test</c> does, each after a fresh run of the script, and sends a
+    /// "smoltTest" event as each starts and ends: "test", "state" (started, passed or failed),
+    /// and for a failure the error's "message", "line", "column" and "file".
+    /// </summary>
+    private async Task RunTestsAsync(string path, List<string> tests, bool debugging)
+    {
+        await configured.Task.WaitAsync(stopping.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+
+        OutputEventWriter output = new(text => Output("stdout", text));
+        OutputEventWriter errors = new(text => Output("stderr", text));
+        int failed = 0;
+        try
+        {
+            string source = File.ReadAllText(path);
+            foreach (string test in tests)
+            {
+                if (stopping.IsCancellationRequested)
+                    break;
+
+                await EventAsync("smoltTest", new JsonObject { ["test"] = test, ["state"] = "started" });
+                TestOutcome outcome = await TestRunner.RunTestAsync(source, path, test, output, errors,
+                    debugging ? Attach : null, stopping.Token);
+                if (stopping.IsCancellationRequested)
+                    break;
+
+                JsonObject report = new()
+                {
+                    ["test"] = test,
+                    ["state"] = outcome.Passed ? "passed" : "failed",
+                    ["duration"] = outcome.Duration.TotalMilliseconds
+                };
+                if (outcome.Error is { } error)
+                {
+                    failed++;
+                    report["message"] = error.Message;
+                    report["line"] = error.Line;
+                    report["column"] = error.Column;
+                    report["file"] = error.File ?? path;
+                }
+
+                Output("console", $"{(outcome.Passed ? "ok" : "FAILED"),-8}{test}\n");
+                await EventAsync("smoltTest", report);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            errors.WriteLine($"Can't read the script: {e.Message}");
+            failed++;
+        }
+        finally
+        {
+            output.Flush();
+            errors.Flush();
+        }
+
+        await EventAsync("exited", new JsonObject { ["exitCode"] = failed == 0 ? 0 : 1 });
         await EventAsync("terminated");
     }
 
