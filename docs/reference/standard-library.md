@@ -78,7 +78,7 @@ let response = Http.get("https://api.example.com/tickets", {
   token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
 })
 if (response.ok) {
-  for (let ticket in response.json()) print ticket["title"]
+  for (let ticket in response.json()) print ticket.title
 } else {
   print "Failed with ${response.status}: ${response.text}"
 }
@@ -91,7 +91,7 @@ The options are `headers`, `query`, a body as `json` (any value, sent as JSON), 
 ```js
 let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
 for (let page in pages) {
-  for (let ticket in page.json()) print ticket["title"]
+  for (let ticket in page.json()) print ticket.title
 }
 ```
 

@@ -73,7 +73,8 @@ public sealed class Symbol
 /// <summary>A property access, 'object.name' or 'base.name', as written in the source.</summary>
 /// <param name="Object">The receiver; for 'base.name', the class's superclass expression.</param>
 /// <param name="ViaBase">True for 'base.name'.</param>
-public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase);
+/// <param name="IsWrite">True for 'object.name = value'.</param>
+public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase, bool IsWrite = false);
 
 public enum ScopeKind
 {
@@ -141,6 +142,19 @@ public sealed class SymbolTable
     public bool IsMapKey(Token token) => mapKeys.Contains(token);
 
     internal void AddMapKey(Token token) => mapKeys.Add(token);
+
+    private readonly List<MapExpr> mapLiterals = [];
+    private readonly List<IndexSetExpr> indexWrites = [];
+
+    /// <summary>Every map literal, in source order.</summary>
+    public IReadOnlyList<MapExpr> MapLiterals => mapLiterals;
+
+    /// <summary>Every 'x[key] = value', in source order.</summary>
+    public IReadOnlyList<IndexSetExpr> IndexWrites => indexWrites;
+
+    internal void AddMapLiteral(MapExpr map) => mapLiterals.Add(map);
+
+    internal void AddIndexWrite(IndexSetExpr write) => indexWrites.Add(write);
 
     private readonly HashSet<Token> builtinHints = new(ReferenceEqualityComparer.Instance);
     private readonly List<TypeHint> typeHints = [];

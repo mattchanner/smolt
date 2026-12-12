@@ -29,7 +29,7 @@ print more
 // Merging maps: defaults first, so the options given win.
 fun connect(options) {
     let settings = { host: "localhost", port: 80, secure: false, ...options }
-    return "${settings["secure"] ? "https" : "http"}://${settings["host"]}:${settings["port"]}"
+    return "${settings.secure ? "https" : "http"}://${settings.host}:${settings.port}"
 }
 print connect({})
 print connect({ host: "example.com", secure: true, port: 443 })

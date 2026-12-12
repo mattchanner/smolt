@@ -1,9 +1,9 @@
 let path = "settings.json"
 let settings = File.exists(path) ? Json.parse(File.read(path)) : {}
 
-let port = settings["port"] ?? 8080
-let name = settings["name"]?.upper() ?? "SHOP"
+let port = settings.port ?? 8080
+let name = settings.name?.upper() ?? "SHOP"
 print "${name} listening on ${port}"             // SHOP listening on 8080
 
-settings["checked"] = Date.now().iso()
+settings.checked = Date.now().iso()
 File.write(path, Json.stringify(settings, 2))

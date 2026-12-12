@@ -90,7 +90,7 @@ public static partial class Library
             "forEach(f)")
     ]);
 
-    public static NativeType Map { get; } = new("Map", "Keys and their values. Make one with Map(); read and write with map[key].",
+    public static NativeType Map { get; } = new("Map", "Keys and their values. Make one with Map() or { name: value }; read and write with map[key], or map.name for a key that is a name and not a method's.",
     [
         Method("get", "Returns the value for a key, or missing (nil if not given) if there is none.", ResultKind.Unknown,
             (_, m, a) => M(m).Get(a[0], a.Length > 1 ? a[1] : null), "get(key)", "get(key, missing)"),

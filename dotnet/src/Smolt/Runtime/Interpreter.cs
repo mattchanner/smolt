@@ -1127,10 +1127,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             }
             case GetExpr get:
             {
-                SmoltInstance instance = Evaluate(get.Object).AsSmoltInstance()
-                    ?? throw new RuntimeError(get.Name, "Only instances have fields.");
-                SmoltObject updated = Apply(op, instance.Get(get.Name, this), Evaluate(compound.Value));
-                instance.Set(get.Name, updated);
+                SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+                SmoltObject updated = Apply(op, GetMember(target, get.Name), Evaluate(compound.Value));
+                SetMember(target, get.Name, updated);
                 return updated;
             }
             case IndexExpr item:
@@ -1233,6 +1232,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (unary.Right is IndexExpr item && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
             return IncrementItem(unary, item);
 
+        if (unary.Right is GetExpr get && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+            return IncrementMember(unary, get);
+
         SmoltObject right = Evaluate(unary.Right);
 
         try
@@ -1276,6 +1278,24 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltObject updated = old;
             updated = unary.Operator.Type == TokenType.PLUS_PLUS ? ++updated : --updated;
             WriteItem(target, index, updated, item.Bracket);
+            return unary.IsPostfix ? old : updated;
+        }
+        catch (RuntimeError error) when (error.Token == null)
+        {
+            throw error.WithToken(unary.Operator);
+        }
+    }
+
+    /// <summary>obj.field++ and map.key++: the object is evaluated once.</summary>
+    private SmoltObject IncrementMember(UnaryExpr unary, GetExpr get)
+    {
+        SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+        SmoltObject old = GetMember(target, get.Name);
+        try
+        {
+            SmoltObject updated = old;
+            updated = unary.Operator.Type == TokenType.PLUS_PLUS ? ++updated : --updated;
+            SetMember(target, get.Name, updated);
             return unary.IsPostfix ? old : updated;
         }
         catch (RuntimeError error) when (error.Token == null)
@@ -1450,29 +1470,62 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (ReferenceEquals(obj, Skipped) || getExpr.Optional && obj.IsNil)
             return Skipped;
 
-        return obj.SmoltType switch
-        {
-            SmoltType.Instance => obj.GetSmoltInstance().Get(getExpr.Name, this),
-            SmoltType.Class => StaticMember(obj.GetClass(), getExpr.Name),
-            SmoltType.Native => obj.AsNative()!.Get(obj, getExpr.Name, this),
-            SmoltType.List => Library.List.Get(obj, getExpr.Name),
-            SmoltType.Str => Library.String.Get(obj, getExpr.Name),
-            SmoltType.Num => Library.Number.Get(obj, getExpr.Name),
-            SmoltType.Set => Library.Set.Get(obj, getExpr.Name),
-            SmoltType.Map => Library.Map.Get(obj, getExpr.Name),
-            SmoltType.Module => obj.AsModule()!.Get(getExpr.Name, this),
-            _ => throw new RuntimeError(getExpr.Name, "Only instances have properties.")
-        };
+        return GetMember(obj, getExpr.Name);
     }
+
+    private SmoltObject GetMember(SmoltObject obj, Token name) => obj.SmoltType switch
+    {
+        SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
+        SmoltType.Class => StaticMember(obj.GetClass(), name),
+        SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
+        SmoltType.List => Library.List.Get(obj, name),
+        SmoltType.Str => Library.String.Get(obj, name),
+        SmoltType.Num => Library.Number.Get(obj, name),
+        SmoltType.Set => Library.Set.Get(obj, name),
+        SmoltType.Map => MapMember(obj, name),
+        SmoltType.Module => obj.AsModule()!.Get(name, this),
+        _ => throw new RuntimeError(name, "Only instances have properties.")
+    };
+
+    /// <summary>
+    /// 'map.name': a Map method if there is one by that name (methods win, so 'm.keys' is always
+    /// the method), otherwise the value of the key "name", nil if it isn't there.
+    /// </summary>
+    private static SmoltObject MapMember(SmoltObject map, Token name) =>
+        Library.Map.Find(name.Lexeme) != null
+            ? Library.Map.Get(map, name)
+            : map.GetMap().Get(new SmoltObject(name.Lexeme));
 
     public SmoltObject VisitSet(SetExpr setExpr)
     {
-        SmoltInstance instance = Evaluate(setExpr.Object).AsSmoltInstance()
-            ?? throw new RuntimeError(setExpr.Name, "Only instances have fields.");
-
+        SmoltObject target = Fields(Evaluate(setExpr.Object), setExpr.Name);
         SmoltObject value = Evaluate(setExpr.Value);
-        instance.Set(setExpr.Name, value);
+        SetMember(target, setExpr.Name, value);
         return value;
+    }
+
+    /// <summary>
+    /// The object of 'obj.name = ...', checked before the value is evaluated: an instance, or a
+    /// map whose key 'name' doesn't share its name with a Map method (that key could be set but
+    /// never read back with '.').
+    /// </summary>
+    private static SmoltObject Fields(SmoltObject target, Token name)
+    {
+        if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
+            throw new RuntimeError(name, $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"].");
+
+        if (target.SmoltType is not (SmoltType.Instance or SmoltType.Map))
+            throw new RuntimeError(name, "Only instances and maps have fields.");
+
+        return target;
+    }
+
+    private static void SetMember(SmoltObject target, Token name, SmoltObject value)
+    {
+        if (target.SmoltType == SmoltType.Map)
+            target.GetMap().Set(new SmoltObject(name.Lexeme), value);
+        else
+            target.GetSmoltInstance().Set(name, value);
     }
 
     public SmoltObject VisitSuper(SuperExpr superExpr)
