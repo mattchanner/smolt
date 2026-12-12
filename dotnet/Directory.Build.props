@@ -4,6 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <!-- Keep the build free of warnings. A newly published advisory for a package (NU1901-NU1904)
+         stays a warning, so it can't break a build of code that hasn't changed. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!-- For the packages dotnet pack makes of Smolt and Smolt.Modules; other projects aren't packable. -->
@@ -12,5 +16,19 @@
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/mattchanner/smolt</RepositoryUrl>
     <PackageProjectUrl>https://github.com/mattchanner/smolt</PackageProjectUrl>
+    <Authors>mattchanner</Authors>
+    <PackageIcon>smolt.png</PackageIcon>
+    <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)/README.md')">README.md</PackageReadmeFile>
+    <!-- Source Link (in the SDK) points the symbols at the commit on GitHub, so users can step into Smolt. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../logo/smolt-256.png" Pack="true" PackagePath="smolt.png" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="" Condition="Exists('README.md')" />
+  </ItemGroup>
 </Project>

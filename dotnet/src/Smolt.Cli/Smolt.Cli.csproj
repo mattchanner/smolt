@@ -1,10 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The smolt command: runs scripts, their tests and the REPL, using the Smolt library. -->
+  <!-- The smolt command: runs scripts, their tests and the REPL, using the Smolt library.
+       dotnet pack makes it a .NET tool: dotnet tool install -g Smolt.Cli puts smolt on the PATH. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <ApplicationIcon>..\..\..\logo\smolt.ico</ApplicationIcon>
-    <IsPackable>false</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>smolt</ToolCommandName>
+    <PackageId>Smolt.Cli</PackageId>
+    <Description>The smolt command: run Smolt scripts and their tests, use the REPL, format scripts, and run the language server and debug adapter that editors use.</Description>
+    <PackageTags>scripting;language;interpreter;smolt;cli;lsp</PackageTags>
+    <!-- Run on a newer .NET when 10 isn't installed. -->
+    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>
