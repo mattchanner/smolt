@@ -9,6 +9,7 @@
 - Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
 - The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
 - Inlay hints: the type a `let` holds when its value doesn't make it plain, and parameter names before literal arguments.
+- `smolt/tests`, a request of Smolt's own: given a `textDocument` `uri`, it answers with the tests `smolt test` would run in that file, open or not, as `{ name, range }`, for a test explorer.
 
 Imported files that are open with unsaved changes are read as they are in the editor. When an imported file changes, in the editor or on disk, the problems of the open scripts that import it are published again; for changes on disk, the client must send `workspace/didChangeWatchedFiles` for `.smolt` files.
 
@@ -20,6 +21,8 @@ Imported files that are open with unsaved changes are read as they are in the ed
 - Hover and watch for a variable and its fields and list items, such as `order.customer.name` or `rows[0]`. Other expressions aren't evaluated.
 
 The script reads an empty input, because standard input carries the protocol.
+
+To run the script's tests instead, add `tests` to the launch: the names of the tests to run, or an empty list for all of them. Each test runs as `smolt test` runs it, with the breakpoints, and the adapter sends a `smoltTest` event as each starts and ends: `test`, `state` (`started`, `passed` or `failed`), `duration`, and for a failure the error's `message`, `line`, `column` and `file`. The exit code is `1` when any failed. A name the script has no test for fails the launch.
 
 For VS Code, the Smolt extension sets both up: see [VS Code](vscode.md). Both come with the
 `smolt` command, so an editor that can run one can run the other. See

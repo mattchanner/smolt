@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
+import { registerTesting } from "./testing";
 
 let client: LanguageClient | undefined;
 let watcher: vscode.FileSystemWatcher | undefined;
@@ -22,6 +23,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     );
 
     await start(context);
+    registerTesting(context, () => client, smoltCommand);
 }
 
 export async function deactivate(): Promise<void> {
@@ -65,13 +67,21 @@ async function stop(): Promise<void> {
     }
 }
 
+/** The server's command with `lsp` changed to another subcommand, such as `test`. */
+function smoltCommand(subcommand: string): { command: string; args: string[] } {
+    const server = vscode.workspace.getConfiguration("smolt.server");
+    return {
+        command: server.get<string>("path", "smolt"),
+        args: server.get<string[]>("args", ["lsp"]).map((arg) => (arg === "lsp" ? subcommand : arg))
+    };
+}
+
 /** Starts `smolt dap`: the debugger settings, or the server's with `lsp` changed to `dap`. */
 function debugAdapter(): vscode.DebugAdapterDescriptor {
-    const server = vscode.workspace.getConfiguration("smolt.server");
     const settings = vscode.workspace.getConfiguration("smolt.debugger");
-    const command = settings.get<string>("path") || server.get<string>("path", "smolt");
-    const args = settings.get<string[] | null>("args")
-        ?? server.get<string[]>("args", ["lsp"]).map((arg) => (arg === "lsp" ? "dap" : arg));
+    const server = smoltCommand("dap");
+    const command = settings.get<string>("path") || server.command;
+    const args = settings.get<string[] | null>("args") ?? server.args;
     return new vscode.DebugAdapterExecutable(command, args);
 }
 

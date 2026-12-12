@@ -146,4 +146,26 @@ public class CliTests
         Assert.Equal(Program.UsageError, code);
         Assert.StartsWith("Can't find the script 'no-such-script.smolt'.", errors);
     }
+
+    [Fact]
+    public void Test_takes_json_and_the_names_of_tests_to_run()
+    {
+        string folder = TempFolder();
+        try
+        {
+            string script = Path.Combine(folder, "maths.smolt");
+            File.WriteAllText(script, "fun testOne() {}\nfun testTwo() { assert(false) }\n");
+
+            (int code, string output, _) = RunCli("test", "--json", script, "testOne");
+
+            Assert.Equal(0, code);
+            Assert.Equal(2, output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+            Assert.Contains("\"testOne\"", output);
+            Assert.DoesNotContain("testTwo", output);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
 }

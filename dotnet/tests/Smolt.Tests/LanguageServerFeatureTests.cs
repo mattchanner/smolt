@@ -71,6 +71,39 @@ public class LanguageServerFeatureTests
     }
 
     [Fact]
+    public async Task Tests_lists_an_open_documents_test_functions_with_their_ranges()
+    {
+        Client client = await Opened("fun helper() {}\nfun testAdds() {\n    assert(true)\n}\nfun testTakes(x) {}");
+
+        JsonNode? result = await client.Request("smolt/tests", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } });
+
+        JsonNode test = Assert.Single(result!.AsArray())!;
+        Assert.Equal("testAdds", test["name"]!.GetValue<string>());
+        Assert.Equal((1, 4), Start(test["range"]));
+        Assert.Equal(3, test["range"]!["end"]!["line"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Tests_reads_a_file_that_isnt_open_from_disk()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N") + ".smolt");
+        File.WriteAllText(path, "fun testOne() {}\nfun testTwo() {}\n");
+        try
+        {
+            Client client = await new Client().Initialized();
+
+            JsonNode? result = await client.Request("smolt/tests",
+                new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = new System.Uri(path).AbsoluteUri } });
+
+            Assert.Equal(["testOne", "testTwo"], result!.AsArray().Select(t => t!["name"]!.GetValue<string>()));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Completion_offers_names_in_scope_replacing_the_word_typed()
     {
         Client client = await Opened("let counter = 1\nprint cou");

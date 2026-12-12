@@ -48,6 +48,18 @@ problems of the scripts that import it update straight away.
 A script being debugged reads an empty input, because standard input carries the debugger's
 messages.
 
+**Testing**
+
+- The Test Explorer lists the tests in every script in the workspace: the functions whose name
+  starts with `test` and that take no arguments, which [`smolt test`](command-line.md#tests)
+  runs. It keeps up as you type, and with files that change on disk.
+- Run a test, a script's tests or all of them from the Test Explorer, or with the buttons beside
+  each test in the editor. A failure shows its message at the line that failed, and the
+  Test Results panel shows what each test printed.
+- Debug a test the same way: it stops at your breakpoints, as debugging a script does.
+
+Unsaved scripts are saved before their tests run, because tests run from the file on disk.
+
 ## Installing
 
 Build the `smolt` command and the extension as [Installation](../installation.md) describes.

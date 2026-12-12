@@ -1,7 +1,7 @@
 {
   "name": "smolt",
   "displayName": "Smolt",
-  "description": "Smolt scripts: colouring, completion, problems, navigation, rename and formatting from the Smolt language server, and debugging.",
+  "description": "Smolt scripts: colouring, completion, problems, navigation, rename and formatting from the Smolt language server, debugging, and tests in the Test Explorer.",
   "version": "0.2.0",
   "publisher": "smolt",
   "license": "Apache-2.0",
@@ -15,7 +15,8 @@
   "categories": [
     "Programming Languages",
     "Formatters",
-    "Debuggers"
+    "Debuggers",
+    "Testing"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -112,6 +113,13 @@
                 },
                 "default": [],
                 "description": "The arguments the script reads as Env.args."
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Run the script's tests instead of the script: those named, or all of them when empty, as smolt test does."
               }
             }
           }
@@ -156,6 +164,7 @@
   },
   "activationEvents": [
     "onDebugResolve:smolt",
-    "onDebugInitialConfigurations"
+    "onDebugInitialConfigurations",
+    "workspaceContains:**/*.smolt"
   ]
 }
