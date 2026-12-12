@@ -27,6 +27,14 @@ together under one version. The heading of each release is what its GitHub Relea
   are compiled once per text. `docs/embedding.md` has a section on threads and pooling.
 - A default parameter value now reads the globals of the file its function is in, even when the
   function is called from another file.
+- Numbers are exact. A number written in a script, or a `decimal` from the host, is a decimal,
+  so `0.1 + 0.2 == 0.3` is true and `19.99 * 3` is `59.97`. A number becomes a double only when
+  something inexact touches it: `Math.sqrt` and the other `Math` functions, `Math.PI`, a .NET
+  `double` or `float`, or a result too large or too small for a decimal. `type()` still says
+  `number`, and whole numbers print as before. For hosts: `decimal` goes in and out without loss,
+  `int` and `long` become exact numbers, and the untyped `GetGlobal`, `Call` and `Evaluate` (and a
+  module parameter of type `object`) now give an exact number as a `decimal` rather than a
+  `double`. `Json.parse` reads numbers as exact where they fit.
 
 ## 0.1.2
 

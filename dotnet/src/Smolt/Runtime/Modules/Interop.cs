@@ -61,17 +61,8 @@ internal static class Interop
         if (target == typeof(object))
             return ToObject(value);
 
-        if (value.AsNumber() is { } number)
-        {
-            if (target == typeof(double)) return number;
-            if (target == typeof(float)) return (float)number;
-            if (target == typeof(decimal)) return (decimal)number;
-            if (target == typeof(int)) return (int)Whole(value, number, int.MinValue, int.MaxValue, what);
-            if (target == typeof(long)) return (long)Whole(value, number, long.MinValue, long.MaxValue, what);
-            if (target == typeof(short)) return (short)Whole(value, number, short.MinValue, short.MaxValue, what);
-            if (target == typeof(byte)) return (byte)Whole(value, number, byte.MinValue, byte.MaxValue, what);
-            return null;
-        }
+        if (value.IsNumber)
+            return Number(value, target, what);
 
         if (value.AsString() is { } text)
             return target == typeof(string) ? text : null;
@@ -95,6 +86,7 @@ internal static class Interop
     public static object? ToObject(SmoltObject value)
     {
         if (value.IsNil) return null;
+        if (value.AsDecimal() is { } exact) return exact;
         if (value.AsNumber() is { } number) return number;
         if (value.AsString() is { } text) return text;
         if (value.AsBool() is { } flag) return flag;
@@ -117,8 +109,12 @@ internal static class Interop
         char c => new SmoltObject(c.ToString()),
         bool flag => SmoltObject.FromBool(flag),
         double number => new SmoltObject(number),
-        float or decimal or int or long or short or byte or sbyte or ushort or uint or ulong =>
-            new SmoltObject(System.Convert.ToDouble(value, CultureInfo.InvariantCulture)),
+        float number => new SmoltObject((double)number),
+        decimal number => new SmoltObject(number),
+        int number => new SmoltObject(number),
+        long number => new SmoltObject(number),
+        short or byte or sbyte or ushort or uint or ulong =>
+            new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
         Enum e => new SmoltObject(e.ToString()),
         IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
         IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
@@ -147,10 +143,45 @@ internal static class Interop
     private static bool IsSet(Type type) =>
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>));
 
-    private static double Whole(SmoltObject value, double number, double min, double max, string what) =>
-        number == Math.Floor(number) && number >= min && number <= max
-            ? number
+    /// <summary>
+    /// A number as a .NET number type: a double or float rounds an exact number, a decimal takes it
+    /// as it is (and a double as near as a decimal can), and the whole types need a whole number in
+    /// their range. Null for a type that isn't a number.
+    /// </summary>
+    private static object? Number(SmoltObject value, Type target, string what)
+    {
+        if (target == typeof(double)) return value.GetNumber();
+        if (target == typeof(float)) return (float)value.GetNumber();
+        if (target == typeof(decimal))
+        {
+            if (value.AsDecimal() is { } exact) return exact;
+            return AsDecimal(value.GetNumber())
+                   ?? throw new RuntimeError($"The {what} must be a number a decimal can hold, not {value}.");
+        }
+
+        if (target == typeof(int)) return (int)Whole(value, int.MinValue, int.MaxValue, what);
+        if (target == typeof(long)) return (long)Whole(value, long.MinValue, long.MaxValue, what);
+        if (target == typeof(short)) return (short)Whole(value, short.MinValue, short.MaxValue, what);
+        if (target == typeof(byte)) return (byte)Whole(value, byte.MinValue, byte.MaxValue, what);
+        return null;
+    }
+
+    private static decimal Whole(SmoltObject value, decimal min, decimal max, string what)
+    {
+        decimal? whole = value.IsWhole ? value.AsDecimal() ?? AsDecimal(value.GetNumber()) : null;
+        return whole >= min && whole <= max
+            ? whole.Value
             : throw new RuntimeError($"The {what} must be a whole number, not {value}.");
+    }
+
+    /// <summary>
+    /// A double as a decimal, or null if it is outside a decimal's range (or NaN). Through its
+    /// shortest text, since a plain conversion keeps only 15 significant digits.
+    /// </summary>
+    private static decimal? AsDecimal(double number) =>
+        Math.Abs(number) < 7.9e28
+            ? decimal.Parse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture)
+            : null;
 
     private static bool AcceptsNull(ParameterInfo parameter)
     {

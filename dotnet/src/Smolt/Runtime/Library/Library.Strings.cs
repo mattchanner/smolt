@@ -80,7 +80,7 @@ public static partial class Library
     {
         double value = index.GetNumber();
         double from = value < 0 ? value + text.Length : value;
-        if (from < 0 || from >= text.Length || value != Math.Floor(value))
+        if (from < 0 || from >= text.Length || !index.IsWhole)
             throw new RuntimeError($"String index {index} is out of range (length {text.Length}).");
 
         return new SmoltObject(text[(int)from].ToString());

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -51,7 +52,8 @@ public static class JsonModule
             .Aggregate(new Dictionary<string, object?>(), (map, p) => { map[p.Name] = ToValue(p.Value); return map; }),
         JsonValueKind.Array => element.EnumerateArray().Select(ToValue).ToList(),
         JsonValueKind.String => element.GetString(),
-        JsonValueKind.Number => element.GetDouble(),
+        // Exact where a decimal holds the number, as a number in a script is.
+        JsonValueKind.Number => SmoltObject.ParseNumber(element.GetRawText()),
         JsonValueKind.True => true,
         JsonValueKind.False => false,
         _ => null
@@ -75,6 +77,10 @@ public static class JsonModule
                 if (!double.IsFinite(number))
                     throw new ScriptError($"JSON has no way to write {number}.");
                 writer.WriteNumberValue(number);
+                return;
+            case decimal exact:
+                // As Smolt prints it: 2.50 is written 2.5.
+                writer.WriteNumberValue(decimal.Parse(exact.ToString("G29", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture));
                 return;
         }
 

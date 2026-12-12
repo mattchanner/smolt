@@ -619,7 +619,7 @@ public class Parser
         {
             Token minus = Previous();
             Token number = Consume(TokenType.NUMBER, "Expect a number after '-' in a pattern.");
-            return new LiteralPattern(minus, new SmoltObject(-number.Literal!.GetNumber()));
+            return new LiteralPattern(minus, -number.Literal!);
         }
 
         if (Match(TokenType.LEFT_SQUARE))

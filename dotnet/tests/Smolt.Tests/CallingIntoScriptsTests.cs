@@ -27,11 +27,11 @@ public class CallingIntoScriptsTests
             let missing = nil
             """);
 
-        Assert.Equal(100.0, smolt.GetGlobal("threshold"));
+        Assert.Equal(100m, smolt.GetGlobal("threshold"));
         Assert.Equal(100, smolt.GetGlobal<int>("threshold"));
         Assert.Equal("rules", smolt.GetGlobal<string>("name"));
         Assert.Equal(["gold", "silver"], smolt.GetGlobal<IList<object?>>("tiers"));
-        Assert.Equal(0.2, smolt.GetGlobal<IDictionary<string, object?>>("rates")["gold"]);
+        Assert.Equal(0.2m, smolt.GetGlobal<IDictionary<string, object?>>("rates")["gold"]);
         Assert.Null(smolt.GetGlobal<string?>("missing"));
         Assert.True(smolt.HasGlobal("tiers"));
         Assert.False(smolt.HasGlobal("nowhere"));
@@ -63,7 +63,7 @@ public class CallingIntoScriptsTests
         Assert.Equal(15.0, smolt.Call("discount", new Order(1, 150)));
         Assert.Equal(0, smolt.Call<int>("discount", new Order(2, 50)));
         Assert.Equal("hello you", smolt.Call<string>("greet"));
-        Assert.Equal([1.0, 2.0], smolt.GetGlobal<IList<object?>>("seen"));
+        Assert.Equal([1m, 2m], smolt.GetGlobal<IList<object?>>("seen"));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class CallingIntoScriptsTests
 
         Assert.Equal(true, smolt.Evaluate("order.total > 100"));
         Assert.Equal(40, smolt.Evaluate<int>("order.total * rate"));
-        Assert.Equal(3.0, smolt.Evaluate("let doubled = rate * 2\nrate + doubled + 2.4"));
+        Assert.Equal(3m, smolt.Evaluate("let doubled = rate * 2\nrate + doubled + 2.4"));
         Assert.Null(smolt.Evaluate("let x = 1"));
 
         ScriptException mistake = Assert.Throws<ScriptException>(() => smolt.Evaluate("order.total >"));
