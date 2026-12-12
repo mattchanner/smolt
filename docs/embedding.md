@@ -48,13 +48,14 @@ per request in a web application. They share nothing.
 
 ```csharp
 smolt.SetGlobal("order", order);
-smolt.SetGlobal("taxRate", 0.2);
+smolt.SetGlobal("taxRate", 0.2m);
 smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the application's log.");
 ```
 
 | The host gives | The script sees |
 |---|---|
-| a number of any .NET type | a number |
+| `decimal`, `int`, `long` and the other whole types | an exact number |
+| `double`, `float` | a number that is a double (see [Numbers](reference/values.md#numbers)) |
 | `string`, `char` | a string |
 | `bool` | `true` or `false` |
 | `null` | `nil` |
@@ -107,12 +108,22 @@ double percent = smolt.Call<double>("discount", order);
 bool large = smolt.Evaluate<bool>("order.total > threshold");
 ```
 
-The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `object?`: a
-number is a `double`, a string a `string`, a list an `IList<object?>` and a map an
+The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `object?`: an
+exact number is a `decimal` and one that has become a double a `double`, a string a `string`, a list an `IList<object?>` and a map an
 `IDictionary<string, object?>` (both the script's own, so changes show in the script), an object
 the host passed in comes back as itself, and anything else is a `ScriptValue`. The generic forms
 convert to a number type, `string`, `bool`, those interfaces or the host's own type, and throw
 `InvalidCastException` saying what the value was: "'name' is a string, not a number."
+
+### Numbers and money
+
+A script's numbers are exact decimals, so use `decimal` for money and other figures that must
+add up: a `decimal` goes into a script and comes back out without loss, and `19.99m` passed in
+times `3` comes back as `59.97m`. A `double` or `float` stays a double in the script, with a
+double's rounding, so `SetGlobal("rate", 0.1)` then `rate + 0.2` is `0.30000000000000004`.
+Asking for a `double` or `int` (`Call<double>`, a module parameter of type `double`) converts
+either form; an `int` or `long` must be whole. A module function with both a `decimal` and a
+`double` overload gets the `decimal` one for an exact number and the `double` one for a double.
 
 A script that fails during a call throws `ScriptException`, whose `Diagnostics` say what and
 where, as `Run` would have reported them. So does asking for a global the script doesn't have
