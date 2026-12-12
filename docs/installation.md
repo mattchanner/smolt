@@ -20,26 +20,25 @@ it through `dotnet`:
 dotnet run --project dotnet/src/Smolt.Cli -- script.smolt
 ```
 
-To install it, publish it to a folder of its own and put that folder on your `PATH` under the
-name `smolt`.
+To install it, make it a [.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools)
+package and install that, which puts `smolt` on your `PATH` on every system:
 
-On Windows:
-
-```powershell
-dotnet publish dotnet/src/Smolt.Cli -c Release -o C:\Tools\Smolt
-Set-Content C:\Tools\Smolt\smolt.cmd '@"%~dp0Smolt.Cli.exe" %*'
+```bash
+dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
+dotnet tool install -g Smolt.Cli --add-source packages
 ```
 
-Then add `C:\Tools\Smolt` to your `PATH`.
+Check it with `smolt --help`, which lists what it can do. After pulling newer source, pack it
+again and run `dotnet tool update -g Smolt.Cli --add-source packages`. It needs .NET 10 or
+later.
 
-On macOS and Linux:
+If you'd rather not use a tool, publish it to a folder of your own and run `Smolt.Cli` (or
+`Smolt.Cli.exe`) from there, putting the folder on your `PATH` under the name `smolt`:
 
 ```bash
 dotnet publish dotnet/src/Smolt.Cli -c Release -o ~/.local/share/smolt
 ln -s ~/.local/share/smolt/Smolt.Cli ~/.local/bin/smolt
 ```
-
-Check it with `smolt --help`, which lists what it can do.
 
 ## VS Code
 
@@ -53,8 +52,8 @@ npm run package
 code --install-extension smolt-0.2.0.vsix
 ```
 
-The extension starts `smolt lsp` for editing and `smolt dap` for debugging. If `smolt` isn't on
-your `PATH`, or on Windows, where VS Code can't start a `.cmd` file, set **Smolt: Server Path**
+The extension starts `smolt lsp` for editing and `smolt dap` for debugging, which works as it
+is once the tool is installed. If `smolt` isn't on your `PATH`, set **Smolt: Server Path**
 (`smolt.server.path`) to the full path of `Smolt.Cli.exe` in the folder you published to. See
 [VS Code](tools/vscode.md) for the other settings and for machines that block it.
 
