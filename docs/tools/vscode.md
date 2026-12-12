@@ -23,7 +23,9 @@ what VS Code reports is exactly what the script will do.
 - The outline and breadcrumbs, folding, and Format Document (Shift+Alt+F), which lays the
   script out as [`smolt fmt`](formatting.md) does.
 
-Imported files that are open with unsaved changes are checked as they are in the editor.
+Imported files that are open with unsaved changes are checked as they are in the editor. When
+an imported file changes, whether you edit it or something else changes it on disk, the
+problems of the scripts that import it update straight away.
 
 **Debugging**
 
