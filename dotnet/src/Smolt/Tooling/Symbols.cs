@@ -63,6 +63,9 @@ public sealed class Symbol
     /// <summary>A variable's or parameter's type hint, or for a function or method, the hint for what it returns.</summary>
     public TypeHint? Hint { get; init; }
 
+    /// <summary>For functions and methods: the declaration, with its parameters and their hints.</summary>
+    public IFunctionNode? Function { get; init; }
+
     /// <summary>For classes: their methods.</summary>
     public List<Symbol> Members { get; } = [];
 
@@ -164,6 +167,19 @@ public sealed class SymbolTable
 
     /// <summary>Every type hint that names a class, in source order.</summary>
     public IReadOnlyList<TypeHint> ClassHints => typeHints;
+
+    private readonly List<CallExpr> calls = [];
+    private readonly List<(Symbol Function, ReturnStmt Return)> hintedReturns = [];
+
+    /// <summary>Every call, in the order the Resolver met them.</summary>
+    public IReadOnlyList<CallExpr> Calls => calls;
+
+    /// <summary>Every 'return value;' in a function or method with a hint for what it returns.</summary>
+    public IReadOnlyList<(Symbol Function, ReturnStmt Return)> HintedReturns => hintedReturns;
+
+    internal void AddCall(CallExpr call) => calls.Add(call);
+
+    internal void AddHintedReturn(Symbol function, ReturnStmt returnStatement) => hintedReturns.Add((function, returnStatement));
 
     internal void AddHint(TypeHint hint)
     {
