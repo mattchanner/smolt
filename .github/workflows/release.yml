@@ -7,12 +7,12 @@ name: Release
 #
 # Running the workflow by hand builds and packs without publishing, to try it.
 #
-# nuget.org uses Trusted Publishing: a policy there names this repository, this file and the
-# "release" environment, and NuGet/login swaps the run's GitHub identity token for a key that
-# lasts an hour. No nuget.org key is stored here.
+# nuget.org and the VS Code Marketplace use trusted publishing: each trusts runs of this file in
+# this repository (nuget.org's policy also names the "release" environment), and the run's GitHub
+# identity token is exchanged for a short-lived key, so neither has a key stored here.
 #
-# Secrets: NUGET_USER (the nuget.org account name, not its email), VSCE_PAT (Marketplace) and
-# OVSX_PAT (Open VSX). A missing one skips its step with a warning. Publishing runs in the
+# Secrets: NUGET_USER (the nuget.org account name, not its email) and OVSX_PAT (Open VSX). A
+# missing one skips its step with a warning. Publishing runs in the
 # "release" environment, which can be set to wait for approval.
 
 on:
@@ -96,11 +96,10 @@ jobs:
     environment: release
     permissions:
       contents: write
-      id-token: write   # for nuget.org Trusted Publishing
+      id-token: write   # for trusted publishing to nuget.org and the Marketplace
     env:
       VERSION: ${{ needs.build.outputs.version }}
       NUGET_USER: ${{ secrets.NUGET_USER }}
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -134,10 +133,10 @@ jobs:
           dotnet nuget push "release/packages/*.nupkg" --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+      # The publisher (package.json's "publisher") must list this repository and workflow as a
+      # trusted publisher on marketplace.visualstudio.com/manage.
       - name: VS Code Marketplace
-        run: |
-          if [ -z "$VSCE_PAT" ]; then echo "::warning::No VSCE_PAT secret: the extension wasn't published to the Marketplace."; exit 0; fi
-          npx --yes @vscode/vsce@3 publish --packagePath "release/smolt-$VERSION.vsix" --pat "$VSCE_PAT" --skip-duplicate
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath "release/smolt-$VERSION.vsix" --skip-duplicate
 
       - name: Open VSX
         run: |
