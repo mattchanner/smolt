@@ -34,7 +34,7 @@ dotnet run --project dotnet/src/SmoltEditor -- optional/file.smolt             #
 dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   # benchmark (always Release)
 ```
 
-Releases: one version in `dotnet/Directory.Build.props`, repeated in `editors/vscode/package.json` (`.github/scripts/version.sh` checks), and a `CHANGELOG.md` section headed `## <version>`; a `v<version>` tag runs `.github/workflows/release.yml` (see `docs/contributing.md`), which publishes to nuget.org (`NuGet/login`, secret `NUGET_USER`) the Marketplace (`vsce publish --oidc`) and Open VSX (`ovsx publish --trusted-publishing`, or the `OVSX_PAT` token when that secret is set) by trusted publishing, so no key is stored. Put each user-visible change under **Unreleased** in `CHANGELOG.md`.
+Releases: one version in `dotnet/Directory.Build.props`, repeated in `editors/vscode/package.json` (`.github/scripts/version.sh` checks), and a `CHANGELOG.md` section headed `## <version>`; a `v<version>` tag runs `.github/workflows/release.yml` (see `docs/contributing.md`), which publishes to nuget.org (`NuGet/login`, secret `NUGET_USER`) the Marketplace (`vsce publish --oidc`) and Open VSX (`ovsx publish --trusted-publishing`, last, as it needs the namespace claimed) by trusted publishing, so no key is stored. Put each user-visible change under **Unreleased** in `CHANGELOG.md`.
 
 Warnings are errors (`TreatWarningsAsErrors` in `Directory.Build.props`, except NuGet vulnerability advisories), so fix a warning rather than leave it.
 
