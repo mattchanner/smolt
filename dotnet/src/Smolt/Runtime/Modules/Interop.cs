@@ -65,7 +65,16 @@ internal static class Interop
             return Number(value, target, what);
 
         if (value.AsString() is { } text)
+        {
+            if (target.IsEnum)
+                return EnumByName(target, text)
+                       ?? throw new RuntimeError($"'{text}' isn't a {target.Name}: it is one of {string.Join(", ", Enum.GetNames(target))}.");
+
             return target == typeof(string) ? text : null;
+        }
+
+        if (value.AsEnum() is { } member)
+            return target.IsInstanceOfType(member) ? member : null;
 
         if (value.AsBool() is { } flag)
             return target == typeof(bool) ? flag : null;
@@ -94,6 +103,7 @@ internal static class Interop
         if (value.AsMap() is { } map) return new ScriptMap(value, map);
         if (value.AsSet() is { } set) return set.Items.Select(ToObject).ToHashSet();
         if (value.AsNative() is { } native) return native.Value;
+        if (value.AsEnum() is { } member) return member;
         return new ScriptValue(value);
     }
 
@@ -115,7 +125,7 @@ internal static class Interop
         long number => new SmoltObject(number),
         short or byte or sbyte or ushort or uint or ulong =>
             new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
-        Enum e => new SmoltObject(e.ToString()),
+        Enum e => new SmoltObject(e),
         IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
         IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
         IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),
@@ -139,6 +149,16 @@ internal static class Interop
             map.Set(new SmoltObject(key), FromClr(item));
         return map;
     }
+
+    /// <summary>
+    /// The value of an enum a name gives, ignoring case, or for a flags enum names joined by commas
+    /// ("Read, Write"); null when it gives none. A number written as text isn't a name.
+    /// </summary>
+    public static Enum? EnumByName(Type type, string name) =>
+        name.Length > 0 && !char.IsDigit(name.TrimStart()[0]) && name.TrimStart()[0] != '-'
+        && Enum.TryParse(type, name, ignoreCase: true, out object? value)
+            ? (Enum)value!
+            : null;
 
     private static bool IsSet(Type type) =>
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>));
@@ -210,7 +230,8 @@ internal static class Interop
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(void)) return ResultKind.Nil;
-        if (type == typeof(string) || type == typeof(char) || type.IsEnum) return ResultKind.String;
+        if (type == typeof(string) || type == typeof(char)) return ResultKind.String;
+        if (type.IsEnum) return ResultKind.Unknown;
         if (type == typeof(bool)) return ResultKind.Bool;
         if (type.IsPrimitive || type == typeof(decimal)) return ResultKind.Number;
         if (type == typeof(object)) return ResultKind.Unknown;

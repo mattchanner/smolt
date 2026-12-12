@@ -37,7 +37,9 @@ public static class NativeModules
 
     /// <summary>The public static members of a type the host added, reached through its name: Discount.none.</summary>
     public static NativeType TypeOfStatics(Type type, string name) =>
-        StaticMembers.GetOrAdd((type, name), key => Build(key.Item1, key.Item2, instance: false));
+        StaticMembers.GetOrAdd((type, name), key => key.Item1.IsEnum
+            ? Library.EnumType(key.Item1, key.Item2)
+            : Build(key.Item1, key.Item2, instance: false));
 
     /// <summary>
     /// A type's public constructors as one function named after it, picking the overload by the

@@ -71,6 +71,10 @@ public static class HelpText
                 Documentation(type.Documentation, Indent, lines);
                 Members(type, value.TypeName + ".", "Methods", lines);
                 break;
+            case SmoltType.Enum:
+                lines.Add($"A {value.AsEnum()!.GetType().Name} value: {value}");
+                Documentation(Library.Enum.Documentation, Indent, lines);
+                break;
             case SmoltType.Bool:
                 lines.Add($"A boolean: {value}");
                 break;
@@ -97,6 +101,7 @@ public static class HelpText
                 ? NamesOf(host.Statics)
                 : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
+            SmoltType.Enum => NamesOf(Library.Enum),
             _ => TypeOf(value) is { } type ? NamesOf(type) : []
         };
 
@@ -206,12 +211,12 @@ public static class HelpText
     /// <summary>A type the host added: how to make one, its static members, and what an instance has.</summary>
     private static void DescribeHostType(HostType type, List<string> lines)
     {
-        lines.Add($"class {type.Name} (.NET {type.ClrType.Name})");
+        lines.Add(type.ClrType.IsEnum ? $"enum {type.Name} (.NET {type.ClrType.Name})" : $"class {type.Name} (.NET {type.ClrType.Name})");
         Documentation(type.Constructor?.Documentation ?? type.Statics.Documentation, Indent, lines);
         if (type.Constructor != null)
             Section("Constructors", type.Constructor.Signatures, s => s, _ => null, lines);
 
-        Members(type.Statics, type.Name + ".", "Static methods", lines);
+        Members(type.Statics, type.Name + ".", type.ClrType.IsEnum ? "Functions" : "Static methods", lines);
         if (!type.ClrType.IsEnum && type.Instances is { } instances && (instances.Methods.Count > 0 || instances.Properties.Count > 0))
         {
             Section("Instance values", instances.Properties, p => p.Signature, p => p.Documentation, lines);

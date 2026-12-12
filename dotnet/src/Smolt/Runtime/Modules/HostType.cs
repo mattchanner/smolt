@@ -38,6 +38,9 @@ public sealed class HostType : ISmoltCallable
         if (Constructor != null)
             return Constructor.Invoke(interpreter, SmoltObject.Nil, arguments);
 
+        if (ClrType.IsEnum)
+            throw new RuntimeError($"{Name} is an enum: use one of its values, as {Name}.{Enum.GetNames(ClrType).FirstOrDefault() ?? "value"}.");
+
         // A struct can always be made with no arguments, though it declares no such constructor.
         if (ClrType.IsValueType && arguments.Length == 0)
             return Interop.FromClr(Activator.CreateInstance(ClrType));
@@ -46,7 +49,8 @@ public sealed class HostType : ISmoltCallable
     }
 
     /// <summary>Whether a value is of this type, or of a type that derives from it.</summary>
-    public bool Has(SmoltObject value) => value.AsNative() is { } native && ClrType.IsInstanceOfType(native.Value);
+    public bool Has(SmoltObject value) =>
+        value.AsNative() is { } native ? ClrType.IsInstanceOfType(native.Value) : value.AsEnum()?.GetType() == ClrType;
 
-    public override string ToString() => $"<class {Name}>";
+    public override string ToString() => ClrType.IsEnum ? $"<enum {Name}>" : $"<class {Name}>";
 }
