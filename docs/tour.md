@@ -9,7 +9,7 @@ details.
 ## Values
 
 ```js
-print 42              // numbers are 64-bit floating point
+print 42              // numbers are exact: 0.1 + 0.2 is 0.3
 print "text"          // strings, which never change
 print true and nil    // booleans and nil
 print [1, "two", 3]   // lists
@@ -61,6 +61,9 @@ let ages = { ada: 36, grace: 45 }
 ages["alan"] = 41
 print ages["nobody"] ?? "unknown"                      // a missing key is nil
 for (let [person, age] in ages.entries()) print "${person}: ${age}"
+
+let user = { name: "Ada", address: { city: "London" } }
+print user.address.city                                // London: '.' reads a key too
 
 let tags = Set(["new", "sale"])
 print "sale" in tags                                   // true
@@ -119,8 +122,9 @@ fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
 print "12.5" |> num |> clamp(0, 10)                    // 10
 ```
 
-Type hints, such as `fun area(c: Circle): number`, help the editor check and complete; the
-script runs the same without them. [Functions and lambdas](reference/functions.md) and
+Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
+function checks its hinted parameters as it starts: `area("big")` stops with "area(c: Circle)
+was given a string." [Functions and lambdas](reference/functions.md) and
 [Operators](reference/operators.md)
 
 ## Classes
@@ -196,9 +200,10 @@ let response = Http.get("https://api.example.com/tickets", { query: { status: "o
 if (response.ok) print response.json().count()
 
 print Date.today().addDays(7).format("dd MMM yyyy")
+print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")      // home: ada
 ```
 
-Also `Math`, `Random`, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
+Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
 for access tokens. [The standard library](reference/standard-library.md)
 
 ## Where next

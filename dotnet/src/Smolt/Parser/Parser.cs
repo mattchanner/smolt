@@ -619,7 +619,7 @@ public class Parser
         {
             Token minus = Previous();
             Token number = Consume(TokenType.NUMBER, "Expect a number after '-' in a pattern.");
-            return new LiteralPattern(minus, new SmoltObject(-number.Literal!.GetNumber()));
+            return new LiteralPattern(minus, -number.Literal!);
         }
 
         if (Match(TokenType.LEFT_SQUARE))
@@ -1020,7 +1020,7 @@ public class Parser
     }
 
     private Expr Equality() =>
-        LeftAssociative(Comparison, TokenType.BANG_EQUAL, TokenType.EQUAL_EQUAL, TokenType.IN);
+        LeftAssociative(Comparison, TokenType.BANG_EQUAL, TokenType.EQUAL_EQUAL, TokenType.IN, TokenType.IS);
 
     private Expr Comparison() =>
         LeftAssociative(Term, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL);
@@ -1095,7 +1095,7 @@ public class Parser
 
     private void CheckIncrementTarget(Token op, Expr target)
     {
-        if (target is not (VariableExpr or IndexExpr))
+        if (target is not (VariableExpr or IndexExpr or GetExpr))
             Error(op, "Invalid increment target.");
     }
 
@@ -1327,16 +1327,17 @@ public class Parser
                     continue;
                 }
 
-                Token? name = null;
+                Token? name = null, keyToken = null;
                 Expr key;
                 if (Match(TokenType.IDENTIFIER))
                 {
-                    name = Previous();
+                    name = keyToken = Previous();
                     key = new LiteralExpr(new SmoltObject(name.Lexeme));
                 }
                 else if (Match(TokenType.STRING, TokenType.NUMBER))
                 {
-                    key = new LiteralExpr(Previous().Literal!);
+                    keyToken = Previous();
+                    key = new LiteralExpr(keyToken.Literal!);
                 }
                 else if (Match(TokenType.LEFT_SQUARE))
                 {
@@ -1349,7 +1350,7 @@ public class Parser
                 }
 
                 Consume(TokenType.COLON, "Expect ':' after a map key.");
-                entries.Add(new MapEntry(key, Nested(Expression), name));
+                entries.Add(new MapEntry(key, Nested(Expression), name, keyToken));
             } while (Match(TokenType.COMMA));
         }
 

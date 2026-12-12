@@ -9,6 +9,65 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
+  inherits from it. `is` is now a keyword, so it can't be a variable's name.
+- Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
+  type, `Discount(10, "SUMMER")`, picking the constructor by the arguments; read its public static
+  members, `Discount.none`; and test for it with `d is Discount` or the `match` pattern
+  `Discount d`. The editor completes its constructors and members.
+- Hosting: a .NET enum value is now a value of its own instead of a string. It prints as its name
+  and `str` gives the name, but `==` is true only for the same value of the same enum, so
+  **`order.status == "Shipped"` is now false**: compare with `Status.Shipped` (after
+  `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
+  lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
+  converts to an enum parameter, in any case.
+- Hosting: a `List<T>` (or other writable `IList<T>`) or `Dictionary<string, T>` (or other writable
+  `IDictionary<string, T>`) that the host gives a script, or a .NET method returns, is now used in
+  place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
+  converted to the item type, with an error that says what fits. Arrays and read-only
+  collections are still copied. Two reads of the same .NET object are now `==`.
+- Hosting: a script function can be passed wherever .NET expects a delegate (`Func<Order, bool>`,
+  `Action<string>`, the host's own delegate types), and `GetGlobal<Func<...>>` gives one. Objects
+  with .NET events have `on(event, handler)` and `off(event, handler)`. A handler runs on the
+  script's interpreter and never alongside the script: at once when raised on the script's own
+  thread, otherwise once the `SmoltLang` is free.
+- Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
+  thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
+  Idle threads end after ten seconds and never keep a process alive.
+- Type hints are checked. A function checks its hinted parameters as it starts, and one given a
+  value of another type stops with an error naming it: "discount(order: Order) was given a
+  string." `nil` fits every hint, a subclass fits its superclass's, and parameters without hints
+  are never checked; a host can turn the check off with `SmoltLang.CheckHints = false`. The editor
+  warns as you type where a call's argument, a `return` or a hinted `let` certainly doesn't fit,
+  and a hint can name the type of an object the host gives scripts, such as `Order`, or a type
+  the host added with `AddType`, which is checked at run time too.
+- The Smolt editor shows warnings in the warning colour: their underlines, their dots in
+  Problems, and the problem count when every problem is a warning.
+- A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
+  replacement string or a function of the match), `split` and `escape`, with flags such as `"i"`,
+  and `s.matches(pattern)` on strings. A match that takes longer than a second is stopped with an
+  error. `Regex` is one of the safe built-ins.
+- `.` reads and sets a map's keys: `user.name` is `user["name"]` (nil when missing), and
+  `user.name = "Ada"`, `+=`, `++` and `?.` work on keys, so JSON reads as in JavaScript. A Map
+  method wins over a key of the same name (`m.keys` is the method); setting such a key with `.`
+  is an error, and the editor warns about map keys named like a method. Completion after `m.`
+  offers a map literal's keys, and hover shows their types. `++` and `--` now work on fields
+  too (`counter.n++`).
+- Hosting: `SmoltLang.Compile(source)` parses and resolves a script once, and `Run(script)` or
+  `RunAsync(script)` runs the `SmoltScript` in any `SmoltLang`, on any thread, as often as
+  needed; one compiled script can be run by many `SmoltLang`s at the same time. Imported files
+  are compiled once per text. `docs/embedding.md` has a section on threads and pooling.
+- A default parameter value now reads the globals of the file its function is in, even when the
+  function is called from another file.
+- Numbers are exact. A number written in a script, or a `decimal` from the host, is a decimal,
+  so `0.1 + 0.2 == 0.3` is true and `19.99 * 3` is `59.97`. A number becomes a double only when
+  something inexact touches it: `Math.sqrt` and the other `Math` functions, `Math.PI`, a .NET
+  `double` or `float`, or a result too large or too small for a decimal. `type()` still says
+  `number`, and whole numbers print as before. For hosts: `decimal` goes in and out without loss,
+  `int` and `long` become exact numbers, and the untyped `GetGlobal`, `Call` and `Evaluate` (and a
+  module parameter of type `object`) now give an exact number as a `decimal` rather than a
+  `double`. `Json.parse` reads numbers as exact where they fit.
+
 ## 0.1.2
 
 - A website, [smolt-lang.org](https://smolt-lang.org/), with the documentation and a home page

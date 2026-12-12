@@ -13,5 +13,6 @@ public enum SmoltType
     Instance,
     Native,
     Callable,
-    Class
+    Class,
+    Enum
 }

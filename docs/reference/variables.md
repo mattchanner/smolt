@@ -5,7 +5,7 @@
 ```js
 let count = 0            // 'let' declares; a variable without a value starts as nil
 count = count + 1
-count++                  // ++ and -- work on variables and on list and map items
+count++                  // ++ and -- work on variables, list and map items, and fields
 count += 10              // also -=, *=, /= and %=
 
 let [x, y] = [3, 4]      // unpacks a list into variables

@@ -7,15 +7,16 @@
 | | |
 |---|---|
 | `print value` | A statement, not a function: prints the value and a new line. |
-| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type. |
+| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
-| `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. |
+| `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. `abs`, `floor`, `ceiling`, `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact; the rest give doubles (see [Numbers](values.md#numbers)). |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
 | `File` | `read`, `lines`, `write`, `append`, `exists`, `copy(from, to)` and `move(from, to)`, which replace a file already there only when given `true` as a third argument, `delete`, `size` in bytes, and `modified` in seconds since 1970, as `clock()` gives. Relative paths start from the script's folder. |
 | `Dir` | `list(path)` gives the names in a folder; `files(path)`, `files(path, "*.json")` and `files(path, "*.json", true)` give full paths of files, the last including the folders below. `create` makes a folder and those above it, `delete(path)` an empty one (`delete(path, true)` everything in it), and `exists` checks. |
 | `Path` | `join(a, b)` (up to four parts), `name`, `extension`, `folder` and `full`. These work on the text and don't look at the disk, except that `full` starts from the script's folder. |
 | `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. |
-| `Json` | `parse(text)` makes maps, lists and `nil` from JSON, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
+| `Json` | `parse(text)` makes maps, lists and `nil` from JSON, with numbers exact where a decimal holds them, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
+| `Regex` | Regular expressions: `test(pattern, text)`, `find` (the first match, or `nil`), `findAll`, `replace(pattern, text, replacement)`, `split` and `escape`, with flags such as `"i"` as an optional last argument. See [Regular expressions](#regular-expressions). |
 | `Date` | `now()` (UTC), `local()`, `today()`, `of(year, month, day)` with an optional hour, minute and second, `parse(text)` and `fromTimestamp(seconds)`. A date has `year`, `month`, `day`, `hour`, `minute`, `second`, `dayOfWeek` and `timestamp`; `format("dd MMM yyyy")` and `iso()` write it; `addDays`, `addHours`, `addMinutes`, `addSeconds` and `addMonths` return a new date; `secondsUntil(other)`, `daysUntil(other)`, `isBefore`, `isAfter` and `isSame` compare two. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
@@ -34,6 +35,50 @@ help(add)   // add(a, b = 1)
 dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
 ```
 
+## What a host gives
+
+An application that embeds Smolt can add its own globals, modules and types (see
+[Embedding](../embedding.md)). Some things come with them:
+
+| | |
+|---|---|
+| A type the host added, as `Discount` | `Discount(...)` makes one, `Discount.name` reads a static member, `d is Discount` tests a value. |
+| An enum the host added, as `Status` | `Status.Shipped` and the other values, `Status.values()`, and `Status.parse(name)` (`nil` for a name it doesn't have). A flags enum's value has `has(flag)`: `access.has(Access.Write)`. |
+| An object with .NET events | `obj.on(event, handler)` calls the handler each time the event happens; `obj.off(event, handler)` stops it and returns whether it was there. |
+| A list or dictionary from the host | The host's own, so changes reach it; each item must fit its type. |
+
+## Regular expressions
+
+`Regex` matches text against a pattern written in [.NET's regular expression language](https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-language-quick-reference), given as a string. A backslash in a Smolt string is written twice, so the pattern `\d+` is `"\\d+"`.
+
+```js
+print Regex.test("^\\d{4}-\\d\\d$", "2024-05")             // true
+print "Hello".matches("^hello", "i")                     // true: s.matches is Regex.test
+
+let date = Regex.find("(?<year>\\d{4})-(\\d\\d)", "due 2024-05-31")
+print date.value                                         // 2024-05
+print date.index                                         // 4
+print date.groups                                        // ["05", "2024"]
+print date.named["year"]                                 // 2024
+
+print Regex.findAll("\\d+", "a1b22").map((m) => m.value)   // ["1", "22"]
+print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")  // home: ada
+print Regex.replace("\\d+", "3 pears", (m) => str(num(m.value) * 2))  // 6 pears
+print Regex.split("\\s*,\\s*", "a , b,c")                // ["a", "b", "c"]
+print Regex.escape("1+1")                                // 1\+1
+```
+
+- `test(pattern, text)` is true if the pattern matches anywhere in the text; `s.matches(pattern)` is the same on a string.
+- `find(pattern, text)` gives the first match, or `nil`. A match has `value` (the text matched), `index` (where it starts, from 0), `groups` (a list of the numbered groups' text, starting with group 1, so `groups[0]` is `$1`; `nil` for a group that took no part) and `named` (a map of the named groups, `(?<name>...)`). .NET numbers named groups after the unnamed ones, so they come last in `groups`. (`match` is a keyword, which is why these are `find` and `findAll`.)
+- `findAll(pattern, text)` gives a list of every match.
+- `replace(pattern, text, replacement)` replaces every match. A replacement string uses .NET's references: `$1` for a group, `$0` for the whole match, `$$` for a dollar sign and `\${name}` for a named group. Write that last one with the backslash, because `${` in a Smolt string starts interpolation. The replacement can instead be a function, given each match and returning its replacement.
+- `split(pattern, text)` cuts the text at each match; groups in the pattern are kept in the list as pieces of their own.
+- `escape(text)` escapes the characters that mean something in a pattern, so a pattern made from it matches the text exactly.
+
+Each function takes optional flags as its last argument, a string of letters in any order: `i` ignores case, `m` makes `^` and `$` match at the start and end of each line, `s` lets `.` match a line break, and `x` ignores spaces and `#` comments in the pattern. `Regex.test("^a.b$", "A\nB", "is")` is true.
+
+A pattern that isn't valid is an error saying what is wrong and where, and a match taking longer than a second is stopped with an error naming the pattern, so a pattern that backtracks without end can't hang a script. Both can be caught with `try`. Patterns are compiled once and kept, so using the same one in a loop is cheap.
+
 ## Calling web APIs
 
 `Http` has `get`, `post`, `put`, `patch` and `delete`, each taking a URL and, optionally, a map of options, and `request(method, url, options)` for any other method.
@@ -45,7 +90,7 @@ let response = Http.get("https://api.example.com/tickets", {
   token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
 })
 if (response.ok) {
-  for (let ticket in response.json()) print ticket["title"]
+  for (let ticket in response.json()) print ticket.title
 } else {
   print "Failed with ${response.status}: ${response.text}"
 }
@@ -58,7 +103,7 @@ The options are `headers`, `query`, a body as `json` (any value, sent as JSON), 
 ```js
 let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
 for (let page in pages) {
-  for (let ticket in page.json()) print ticket["title"]
+  for (let ticket in page.json()) print ticket.title
 }
 ```
 
