@@ -152,7 +152,7 @@ smolt.Locator = new ModuleLocator(null, []);
 ```
 
 `Builtins.Safe` is `clock`, `str`, `num`, `type`, `Set`, `Map`, `range`, `help`, `dir`,
-`assert`, `Math`, `Random`, `Path`, `Json` and `Date`, so it leaves out `File`, `Dir`, `Env`,
+`assert`, `Math`, `Random`, `Path`, `Json`, `Regex` and `Date`, so it leaves out `File`, `Dir`, `Env`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this
 script."

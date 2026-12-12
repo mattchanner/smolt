@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
+  replacement string or a function of the match), `split` and `escape`, with flags such as `"i"`,
+  and `s.matches(pattern)` on strings. A match that takes longer than a second is stopped with an
+  error. `Regex` is one of the safe built-ins.
+
 ## 0.1.2
 
 - A website, [smolt-lang.org](https://smolt-lang.org/), with the documentation and a home page
