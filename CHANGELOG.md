@@ -9,6 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `.` reads and sets a map's keys: `user.name` is `user["name"]` (nil when missing), and
+  `user.name = "Ada"`, `+=`, `++` and `?.` work on keys, so JSON reads as in JavaScript. A Map
+  method wins over a key of the same name (`m.keys` is the method); setting such a key with `.`
+  is an error, and the editor warns about map keys named like a method. Completion after `m.`
+  offers a map literal's keys, and hover shows their types. `++` and `--` now work on fields
+  too (`counter.n++`).
+
 ## 0.1.2
 
 - A website, [smolt-lang.org](https://smolt-lang.org/), with the documentation and a home page
