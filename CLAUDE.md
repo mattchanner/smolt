@@ -34,6 +34,8 @@ dotnet run --project dotnet/src/SmoltEditor -- optional/file.smolt             #
 dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   # benchmark (always Release)
 ```
 
+Warnings are errors (`TreatWarningsAsErrors` in `Directory.Build.props`, except NuGet vulnerability advisories), so fix a warning rather than leave it.
+
 If a build fails with MSB3021/MSB3027 "file is locked by SmoltEditor", the editor is running. Close it, or build elsewhere with `--artifacts-path .artifacts` (gitignored). Don't use the temp folder for that: executables there are blocked from running.
 
 `MainWindowTests` saves a rendered screenshot, `main-window.png`, to `SMOLT_SCREENSHOT_DIR` (or the test bin folder). Read it to check UI changes visually.

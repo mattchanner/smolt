@@ -93,7 +93,7 @@ public class LanguageServerTests
 
         await client.Open("let count = 1\nprint cuont");
 
-        JsonNode problem = Assert.Single(client.LastDiagnostics());
+        JsonNode problem = Assert.Single(client.LastDiagnostics())!;
         Assert.Equal("'cuont' isn't declared anywhere.", problem["message"]!.GetValue<string>());
         Assert.Equal(1, problem["range"]!["start"]!["line"]!.GetValue<int>());
         Assert.Equal(6, problem["range"]!["start"]!["character"]!.GetValue<int>());
@@ -193,7 +193,7 @@ public class LanguageServerTests
 
             await client.Change("fun renamed() {}\n", version: 2, lib);
 
-            Assert.Contains("helper", Assert.Single(client.LastDiagnostics(main))["message"]!.GetValue<string>());
+            Assert.Contains("helper", Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>());
         });
     }
 
@@ -223,7 +223,7 @@ public class LanguageServerTests
             string path = Path.Combine(folder, "lib.smolt"), main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             Client client = await new Client().Initialized();
             await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
-            Assert.Equal("Can't find 'lib'.", Assert.Single(client.LastDiagnostics(main))["message"]!.GetValue<string>());
+            Assert.Equal("Can't find 'lib'.", Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>());
 
             File.WriteAllText(path, "fun helper() {}\n");
             await client.Notify("workspace/didChangeWatchedFiles", new JsonObject
