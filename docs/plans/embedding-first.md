@@ -122,6 +122,11 @@ by namespace. `AddType<T>(name)` renames.
 
 ## 4. Enums as values
 
+Done. `type()` of an enum value is `"enum"` (like `"object"` for host objects); `Status.parse(name)`
+was added beside `values()`. An enum value is never equal to a string, so a script that compared
+`order.status == "Shipped"` must now use `Status.Shipped` or `str(...)` (in the changelog). A match
+arm can't name an enum value as a pattern; a guard does it.
+
 A .NET enum becomes a value of its own: `order.status == Status.Shipped`, printed `Shipped`,
 with `Status.values()` listing them. Adding an enum type (`smolt.AddType<Status>()`) makes its
 names reachable; an enum value from the host is usable whether or not the type was added.

@@ -1539,6 +1539,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         SmoltType.Set => Library.Set.Get(obj, name),
         SmoltType.Map => MapMember(obj, name),
         SmoltType.Module => obj.AsModule()!.Get(name, this),
+        SmoltType.Enum => Library.Enum.Get(obj, name),
         _ => throw new RuntimeError(name, "Only instances have properties.")
     };
 

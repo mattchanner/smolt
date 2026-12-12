@@ -78,6 +78,9 @@ public static class JsonModule
                     throw new ScriptError($"JSON has no way to write {number}.");
                 writer.WriteNumberValue(number);
                 return;
+            case Enum member:
+                writer.WriteStringValue(member.ToString());
+                return;
             case decimal exact:
                 // As Smolt prints it: 2.50 is written 2.5.
                 writer.WriteNumberValue(decimal.Parse(exact.ToString("G29", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture));

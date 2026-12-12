@@ -38,6 +38,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(NativeObject native) : this(SmoltType.Native, 0, native) { }
     public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
     public SmoltObject(HostType type) : this(SmoltType.Class, 0, type) { }
+    public SmoltObject(Enum value) : this(SmoltType.Enum, 0, value) { }
     public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
 
     public static SmoltObject FromBool(bool value) => value ? True : False;
@@ -74,6 +75,9 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     /// <summary>A .NET type the host added, which is a class to scripts.</summary>
     public HostType? AsHostType() => reference as HostType;
 
+    /// <summary>A value of a .NET enum.</summary>
+    public Enum? AsEnum() => reference as Enum;
+
     public SmoltList? AsList() => reference as SmoltList;
     public SmoltList GetList() => AsList() ?? throw TypeError("a list");
 
@@ -100,6 +104,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Callable => "function",
         SmoltType.Module => "module",
         SmoltType.Native => "object",
+        SmoltType.Enum => "enum",
         _ => SmoltType.ToString().ToLowerInvariant()
     };
 
@@ -225,6 +230,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
             SmoltType.List => left.GetList().ContentEquals(right.GetList()),
             SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
             SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
+            SmoltType.Enum => left.reference!.Equals(right.reference),
             _ => ReferenceEquals(left.reference, right.reference)
         };
     }

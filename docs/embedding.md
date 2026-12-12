@@ -125,6 +125,31 @@ nothing else in their namespace is reachable. A generic type needs a name
 `help(Discount)` describes it, and the editor completes its constructors, static members and,
 after `Discount(...)`, an instance's members.
 
+## Enums
+
+A value of a .NET enum is a value of its own in a script: it prints as its name (`Shipped`), `str`
+gives the name, `type` says `"enum"`, and `==` is true only for the same value of the same enum, so
+`order.status == Colour.Red` is false even if both are 1. Add the enum type to name its values:
+
+```csharp
+smolt.AddType<Status>();
+smolt.AddType<Access>();   // [Flags]
+```
+
+```js
+if (order.status == Status.Shipped) { ... }
+print Status.values()            // [Pending, Shipped, Delivered]
+print Status.parse("shipped")    // Shipped, or nil for a name it doesn't have
+print order.access.has(Access.Write)   // flags enums only
+```
+
+An enum value the host gives works whether or not its type was added. Going back to .NET, a
+parameter of the enum's type takes the value, or its name as a string (any case), so scripts that
+passed names keep working; a name the enum doesn't have is an error that lists the ones it does.
+An enum value is not equal to its name: compare with `Status.Shipped`, or `str(status) == "Shipped"`.
+`Json.stringify` writes the name. A `match` arm tests one with a guard:
+`s if s == Status.Shipped => ...`.
+
 ## Calling into scripts
 
 After a run, the host can read the script's globals, call its functions and evaluate
