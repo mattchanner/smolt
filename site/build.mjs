@@ -1,0 +1,381 @@
+// Builds Smolt's website into site/_site: the home page (home.html, with the examples in
+// examples/) and every page of docs/ as HTML, with the docs index's sections as the sidebar.
+// Links between docs pages become links between the HTML pages; links to anything else in the
+// repository go to it on GitHub. `node build.mjs --serve` also serves the result on a local port.
+
+import fs from "node:fs";
+import path from "node:path";
+import http from "node:http";
+import { fileURLToPath } from "node:url";
+import MarkdownIt from "markdown-it";
+import { createHighlighter } from "shiki";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const docs = path.join(root, "docs");
+const out = path.join(here, "_site");
+const repo = "https://github.com/mattchanner/smolt";
+
+const version = /<Version>([^<]+)<\/Version>/.exec(fs.readFileSync(path.join(root, "dotnet", "Directory.Build.props"), "utf8"))[1];
+
+// --- Highlighting -------------------------------------------------------------------------
+
+// Code sits on the logo's navy tile, in the mascot's colours.
+const theme = {
+  name: "smolt-tile",
+  type: "dark",
+  colors: { "editor.background": "#1A2633", "editor.foreground": "#E3ECF2" },
+  tokenColors: [
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#8FA5B8", fontStyle: "italic" } },
+    { scope: ["keyword", "storage", "keyword.operator.word"], settings: { foreground: "#5FC6B4" } },
+    { scope: ["keyword.operator", "punctuation.accessor"], settings: { foreground: "#A9CFC7" } },
+    { scope: ["string", "punctuation.definition.string"], settings: { foreground: "#FFA58F" } },
+    { scope: ["constant.character.escape"], settings: { foreground: "#FFD0C2" } },
+    { scope: ["punctuation.section.interpolation", "punctuation.definition.template-expression"], settings: { foreground: "#5FC6B4" } },
+    { scope: ["meta.interpolation", "meta.template.expression"], settings: { foreground: "#E3ECF2" } },
+    { scope: ["constant.numeric", "constant.language"], settings: { foreground: "#F6C9A0" } },
+    { scope: ["entity.name.function", "support.function"], settings: { foreground: "#BDEBE2" } },
+    { scope: ["entity.name.type", "entity.other.inherited-class", "support.class", "support.type"], settings: { foreground: "#FFFFFF", fontStyle: "bold" } },
+    { scope: ["variable.language"], settings: { foreground: "#F49A84", fontStyle: "italic" } },
+    { scope: ["variable.parameter"], settings: { foreground: "#E3ECF2" } },
+  ],
+};
+
+const smoltGrammar = JSON.parse(fs.readFileSync(path.join(root, "editors", "vscode", "syntaxes", "smolt.tmLanguage.json"), "utf8"));
+const highlighter = await createHighlighter({
+  themes: [theme],
+  langs: [{ ...smoltGrammar, name: "smolt" }, "csharp", "bash", "powershell", "json", "xml"],
+});
+
+// The docs mark Smolt code as js, which GitHub can colour; here it gets Smolt's own grammar.
+const languages = { js: "smolt", smolt: "smolt", csharp: "csharp", cs: "csharp", bash: "bash", sh: "bash", powershell: "powershell", json: "json", xml: "xml" };
+
+function highlight(code, lang) {
+  const language = languages[(lang || "").toLowerCase()];
+  if (!language) return `<pre class="code plain"><code>${escapeHtml(code)}</code></pre>`;
+  return highlighter.codeToHtml(code.replace(/\n$/, ""), { lang: language, theme: "smolt-tile" })
+    .replace(/^<pre class="shiki[^"]*"[^>]*>/, `<pre class="code" data-lang="${language === "smolt" ? "Smolt" : lang}">`);
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// --- Markdown -----------------------------------------------------------------------------
+
+// GitHub's heading anchors, so links such as embedding.md#limits keep working.
+function slugger() {
+  const seen = new Map();
+  return (text) => {
+    let slug = text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+    const count = seen.get(slug) ?? 0;
+    seen.set(slug, count + 1);
+    return count ? `${slug}-${count}` : slug;
+  };
+}
+
+function markdown(file, linkFor) {
+  const md = new MarkdownIt({ html: true, linkify: false, typographer: false, highlight });
+  const slug = slugger();
+  const headings = [];
+
+  md.core.ruler.push("anchors", (state) => {
+    for (let i = 0; i < state.tokens.length; i++) {
+      const token = state.tokens[i];
+      if (token.type !== "heading_open") continue;
+      const text = state.tokens[i + 1].children.filter((t) => t.type === "text" || t.type === "code_inline").map((t) => t.content).join("");
+      const id = slug(text);
+      token.attrSet("id", id);
+      headings.push({ level: Number(token.tag.slice(1)), text, id });
+    }
+  });
+
+  const defaultLink = md.renderer.rules.link_open ?? ((tokens, i, options, env, self) => self.renderToken(tokens, i, options));
+  md.renderer.rules.link_open = (tokens, i, options, env, self) => {
+    const href = tokens[i].attrGet("href");
+    const target = linkFor(href);
+    tokens[i].attrSet("href", target);
+    if (/^https?:/.test(target) && !target.startsWith(siteUrl)) tokens[i].attrSet("rel", "noopener");
+    return defaultLink(tokens, i, options, env, self);
+  };
+
+  const html = md.render(fs.readFileSync(file, "utf8"));
+  return { html, headings };
+}
+
+const siteUrl = "https://smolt-lang.org/";
+
+// Where a link in a docs page should go, from that page.
+function linker(sourceFile) {
+  return (href) => {
+    if (!href || /^(https?:|mailto:|#)/.test(href)) return href;
+    const [target, hash] = href.split("#");
+    const resolved = path.resolve(path.dirname(sourceFile), decodeURI(target));
+    const inDocs = !path.relative(docs, resolved).startsWith("..");
+    const relativeToRoot = path.relative(root, resolved).split(path.sep).join("/");
+    const anchor = hash ? `#${hash}` : "";
+
+    if (inDocs && resolved.endsWith(".md") && fs.existsSync(resolved)) {
+      const page = pageOf(resolved);
+      return relativeUrl(pageOf(sourceFile), page) + anchor;
+    }
+    const isFolder = fs.existsSync(resolved) && fs.statSync(resolved).isDirectory();
+    return `${repo}/${isFolder ? "tree" : "blob"}/main/${relativeToRoot}${anchor}`;
+  };
+}
+
+// The site path of a docs file: docs/README.md is docs/index.html, docs/tour.md docs/tour.html.
+function pageOf(file) {
+  const relative = path.relative(docs, file).split(path.sep).join("/");
+  return "docs/" + (relative.endsWith("README.md") ? relative.replace(/README\.md$/, "index.html") : relative.replace(/\.md$/, ".html"));
+}
+
+function relativeUrl(from, to) {
+  const fromParts = from.split("/").slice(0, -1);
+  const toParts = to.split("/");
+  while (fromParts.length && toParts.length > 1 && fromParts[0] === toParts[0]) {
+    fromParts.shift();
+    toParts.shift();
+  }
+  return "../".repeat(fromParts.length) + toParts.join("/");
+}
+
+// --- The sidebar, from the docs index -------------------------------------------------------
+
+function sections() {
+  const text = fs.readFileSync(path.join(docs, "README.md"), "utf8");
+  const result = [];
+  let current = null;
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^## (.+)/.exec(line);
+    if (heading) {
+      current = { title: heading[1], pages: [] };
+      result.push(current);
+      continue;
+    }
+    const item = /^- \[([^\]]+)\]\(([^)]+\.md)\)/.exec(line);
+    if (item && current) current.pages.push({ title: item[1].replace(/\.$/, ""), page: pageOf(path.join(docs, item[2])) });
+  }
+  return result;
+}
+
+// --- Templates ------------------------------------------------------------------------------
+
+const fonts = `<link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">`;
+
+function header(page, current) {
+  const to = (target) => relativeUrl(page, target);
+  const link = (target, text, key) => `<a href="${to(target)}"${current === key ? ' aria-current="page"' : ""}>${text}</a>`;
+  return `<header class="bar">
+  <div class="bar-inner">
+    <a class="brand" href="${to("index.html")}"><img src="${to("assets/smolt-mark.svg")}" alt="" width="36" height="36"><span>smolt</span></a>
+    <nav aria-label="Site">
+      ${link("docs/installation.html", "Install", "install")}
+      ${link("docs/getting-started.html", "Learn", "learn")}
+      ${link("docs/index.html", "Docs", "docs")}
+      <a href="${repo}">GitHub</a>
+    </nav>
+  </div>
+</header>`;
+}
+
+function footer(page) {
+  const to = (target) => relativeUrl(page, target);
+  return `<footer class="foot">
+  <div class="foot-inner">
+    <img src="${to("assets/smolt-mark.svg")}" alt="" width="28" height="28">
+    <p>Smolt ${version}. A smolt is a young salmon, just old enough for the sea.</p>
+    <nav aria-label="Project">
+      <a href="${repo}/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://www.nuget.org/packages/Smolt.Cli">NuGet</a>
+      <a href="https://marketplace.visualstudio.com/items?itemName=smolt.smolt">VS Code Marketplace</a>
+      <a href="${repo}/blob/main/LICENSE">Licence</a>
+    </nav>
+  </div>
+</footer>`;
+}
+
+function document({ page, title, description, body, current, bodyClass }) {
+  const to = (target) => relativeUrl(page, target);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="icon" href="${to("assets/smolt-mark.svg")}" type="image/svg+xml">
+  ${fonts}
+  <link rel="stylesheet" href="${to("assets/site.css")}">
+</head>
+<body class="${bodyClass}">
+<a class="skip" href="#content">Skip to the content</a>
+${header(page, current)}
+${body}
+${footer(page)}
+<script src="${to("assets/site.js")}" defer></script>
+</body>
+</html>
+`;
+}
+
+// --- Docs pages -----------------------------------------------------------------------------
+
+function docsPages() {
+  const files = [];
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".md")) files.push(full);
+    }
+  };
+  walk(docs);
+  return files;
+}
+
+function buildDocs() {
+  const nav = sections();
+  const order = nav.flatMap((s) => s.pages);
+
+  for (const file of docsPages()) {
+    const page = pageOf(file);
+    let { html, headings } = markdown(file, linker(file));
+    // The sidebar does the work of each page's "Documentation > section" line, and of empty table headers.
+    html = html.replace(/<p><a href="[^"]*index\.html">Documentation<\/a>[^<]*<\/p>\n?/, "")
+      .replace(/<thead>\s*<tr>(\s*<th><\/th>)+\s*<\/tr>\s*<\/thead>/g, "");
+    const title = headings.find((h) => h.level === 1)?.text ?? "Smolt";
+    const firstParagraph = /<p>([\s\S]*?)<\/p>/.exec(html)?.[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() ?? "";
+    const to = (target) => relativeUrl(page, target);
+
+    const sidebar = nav.map((section) => `<section>
+        <h2>${section.title}</h2>
+        <ul>${section.pages.map((p) => `<li><a href="${to(p.page)}"${p.page === page ? ' aria-current="page"' : ""}>${p.title}</a></li>`).join("")}</ul>
+      </section>`).join("\n      ");
+
+    const contents = headings.filter((h) => h.level === 2);
+    const toc = contents.length > 2
+      ? `<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul>${contents.map((h) => `<li><a href="#${h.id}">${escapeHtml(h.text)}</a></li>`).join("")}</ul></nav>`
+      : "";
+
+    const index = order.findIndex((p) => p.page === page);
+    const previous = index > 0 ? order[index - 1] : null;
+    const next = index >= 0 && index < order.length - 1 ? order[index + 1] : null;
+    const steps = index < 0 ? "" : `<nav class="steps" aria-label="Previous and next">
+        ${previous ? `<a class="previous" href="${to(previous.page)}"><small>Previous</small>${previous.title}</a>` : "<span></span>"}
+        ${next ? `<a class="next" href="${to(next.page)}"><small>Next</small>${next.title}</a>` : "<span></span>"}
+      </nav>`;
+
+    const source = path.relative(root, file).split(path.sep).join("/");
+    const current = page === "docs/installation.html" ? "install" : page === "docs/getting-started.html" ? "learn" : "docs";
+    const body = `<div class="docs">
+  <button class="menu" type="button" aria-expanded="false" aria-controls="sidebar">Contents</button>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation">
+      ${sidebar}
+  </nav>
+  <main id="content" class="page">
+    <article class="prose">
+${html}
+    </article>
+    ${steps}
+    <p class="edit"><a href="${repo}/edit/main/${source}">Edit this page on GitHub</a></p>
+  </main>
+  ${toc}
+</div>`;
+
+    write(page, document({ page, title: title === "Smolt documentation" ? title : `${title} · Smolt`, description: firstParagraph, body, current, bodyClass: "docs-page" }));
+  }
+}
+
+// --- Home page ------------------------------------------------------------------------------
+
+const examples = [
+  { file: "1-classes.smolt", tab: "Classes", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
+  { file: "2-matching.smolt", tab: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
+  { file: "3-pipelines.smolt", tab: "Pipelines", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
+  { file: "4-files.smolt", tab: "Files and JSON", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
+  { file: "5-web.smolt", tab: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
+  { file: "6-tests.smolt", tab: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+];
+
+function carousel() {
+  const tabs = examples.map((e, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="example-${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}>${e.tab}</button>`).join("");
+  const panels = examples.map((e, i) => {
+    const code = fs.readFileSync(path.join(here, "examples", e.file), "utf8");
+    return `<div class="example" role="tabpanel" id="example-${i}" aria-labelledby="tab-${i}"${i ? " hidden" : ""}>
+        ${highlight(code, "smolt")}
+        <p>${escapeHtml(e.caption)}</p>
+      </div>`;
+  }).join("\n      ");
+  return `<div class="examples" data-carousel>
+      <div class="tabs" role="tablist" aria-label="Examples">${tabs}</div>
+      ${panels}
+    </div>`;
+}
+
+function buildHome() {
+  let html = fs.readFileSync(path.join(here, "home.html"), "utf8");
+  html = html.replace("{{examples}}", carousel());
+  // Code in the home page is written between <!--code:lang--> and <!--/code-->.
+  html = html.replace(/<!--code:(\w+)-->\n?([\s\S]*?)<!--\/code-->/g, (_, lang, code) => highlight(code, lang));
+  html = html.replaceAll("{{version}}", version).replaceAll("{{repo}}", repo);
+  write("index.html", document({
+    page: "index.html",
+    title: "Smolt: a small scripting language for .NET",
+    description: "Smolt is a small scripting language for .NET: write scripts in VS Code with checks, completion and a debugger, run them from the command line, or embed them in your application.",
+    body: html,
+    current: "home",
+    bodyClass: "home",
+  }));
+}
+
+// --- Output ---------------------------------------------------------------------------------
+
+function write(page, html) {
+  const file = path.join(out, page);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, html);
+}
+
+function copyAssets() {
+  fs.mkdirSync(path.join(out, "assets"), { recursive: true });
+  for (const name of fs.readdirSync(path.join(here, "assets"))) fs.copyFileSync(path.join(here, "assets", name), path.join(out, "assets", name));
+  for (const name of ["smolt-mark.svg", "smolt-mascot-no-tile.svg"]) fs.copyFileSync(path.join(root, "logo", name), path.join(out, "assets", name));
+  fs.writeFileSync(path.join(out, ".nojekyll"), "");
+}
+
+// GitHub Pages serves this for any address it doesn't have, at that address, so its links are
+// from the root of the site.
+function build404() {
+  const body = `<main id="content" class="missing">
+  <img src="assets/smolt-mascot-no-tile.svg" alt="" width="200" height="200">
+  <h1>Nothing swims here</h1>
+  <p>There's no page at this address. It may have moved when the documentation changed.</p>
+  <p class="actions"><a class="button primary" href="docs/index.html">Browse the documentation</a> <a class="button" href="index.html">Go to the home page</a></p>
+</main>`;
+  write("404.html", document({ page: "404.html", title: "Page not found · Smolt", description: "There's no page at this address.", body, current: "", bodyClass: "missing-page" })
+    .replace("<head>", '<head>\n  <base href="/">'));
+}
+
+fs.rmSync(out, { recursive: true, force: true });
+copyAssets();
+buildHome();
+buildDocs();
+build404();
+console.log(`Built the site into ${path.relative(process.cwd(), out) || "."}`);
+
+if (process.argv.includes("--serve")) {
+  const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
+  const port = 8321;
+  http.createServer((request, response) => {
+    let file = path.join(out, decodeURIComponent(new URL(request.url, "http://x").pathname));
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+    if (!file.startsWith(out) || !fs.existsSync(file)) {
+      response.writeHead(404).end("Not found");
+      return;
+    }
+    response.writeHead(200, { "Content-Type": types[path.extname(file)] ?? "application/octet-stream" }).end(fs.readFileSync(file));
+  }).listen(port, "127.0.0.1", () => console.log(`Serving on http://127.0.0.1:${port}/`));
+}

@@ -12,6 +12,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - A new logo: Smolt's mascot, a cheerful young salmon, on the editor, the `smolt` command, the
   packages and the VS Code extension.
 - The REPL greets you with the mascot drawn in colour, in terminals that can show it.
+- A website, [smolt-lang.org](https://smolt-lang.org/), with the
+  documentation and a home page of examples.
 
 ## 0.1.1
 
