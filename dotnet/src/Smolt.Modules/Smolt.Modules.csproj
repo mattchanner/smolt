@@ -7,6 +7,9 @@
     <PackageId>Smolt.Modules</PackageId>
     <Description>The contract for Smolt modules written in .NET: reference this alone to write a module scripts can import.</Description>
     <PackageTags>scripting;smolt;modules</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member has a comment yet. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
 </Project>
