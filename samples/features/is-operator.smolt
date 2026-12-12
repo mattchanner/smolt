@@ -1,0 +1,22 @@
+// x is Shape is true when x is an instance of Shape or of a class that
+// inherits from it. It works the same for a .NET type the host added
+// with AddType. For the built-in kinds of value, use type(x).
+
+class Shape {}
+class Circle < Shape {
+    init(radius) { self.radius = radius }
+}
+class Square < Shape {
+    init(side) { self.side = side }
+}
+
+let things = [Circle(2), Square(3), "a label", 4]
+
+for (let thing in things) {
+    if (thing is Circle) print "a circle of radius ${thing.radius}"
+    else if (thing is Shape) print "some other shape"
+    else print "not a shape: ${type(thing)}"
+}
+
+print things.filter((t) => t is Shape).count()   // 2
+print !(things[2] is Shape)                      // true

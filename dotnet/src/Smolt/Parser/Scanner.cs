@@ -30,6 +30,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "break", TokenType.BREAK },
         { "continue", TokenType.CONTINUE },
         { "in", TokenType.IN },
+        { "is", TokenType.IS },
         { "try", TokenType.TRY },
         { "catch", TokenType.CATCH },
         { "finally", TokenType.FINALLY },

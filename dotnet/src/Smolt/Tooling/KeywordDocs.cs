@@ -17,6 +17,7 @@ public static class KeywordDocs
         ["else"] = "The branch an if statement takes when its condition is falsy.",
         ["for"] = "A loop: for (let i = 0; i < n; i++) { ... }, or for (let x in items) { ... } over a list, set, map's keys or string.",
         ["in"] = "Names the collection a for loop walks: for (let x in items) { ... }. As an operator, x in items is true when items (a list or set) holds x, a map has the key x, or a string contains the text x.",
+        ["is"] = "Tests a value's type: d is Discount is true when d is an instance of the class Discount or of a class that inherits from it, or an object or enum value of a type the host added.",
         ["while"] = "Repeats a statement while a condition is truthy.",
         ["break"] = "Leaves the innermost for or while loop.",
         ["continue"] = "Skips to the next iteration of the innermost loop.",

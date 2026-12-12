@@ -101,6 +101,11 @@ key).
 
 ## 3. Host types scripts can create
 
+Done. `is` is a keyword at equality's precedence and also works with Smolt classes (subclasses
+included); it doesn't take built-in kinds (`x is number`), since those aren't values: scripts use
+`type(x)`. A struct can be made with no arguments; a type with no public constructor is still
+usable for its statics and `is`. A generic type must be given a name.
+
 `smolt.AddType<Discount>()` lets a script write `Discount(10, "SUMMER")`, picking the
 constructor by the arguments as module functions pick overloads. The type's public static
 members are reached through it (`Discount.none`), its instances are objects as today, and `is`

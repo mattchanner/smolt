@@ -9,6 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
+  inherits from it. `is` is now a keyword, so it can't be a variable's name.
+- Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
+  type, `Discount(10, "SUMMER")`, picking the constructor by the arguments; read its public static
+  members, `Discount.none`; and test for it with `d is Discount` or the `match` pattern
+  `Discount d`. The editor completes its constructors and members.
+
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
 - A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a

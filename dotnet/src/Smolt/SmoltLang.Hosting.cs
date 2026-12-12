@@ -53,6 +53,27 @@ public sealed partial class SmoltLang
     }
 
     /// <summary>
+    /// Lets scripts use a .NET type by its name: calling it calls a public constructor, picked by
+    /// the arguments (Discount(10, "SUMMER")); its public static members are read through it
+    /// (Discount.none); and 'value is Discount' and the match pattern 'Discount d' test for it.
+    /// </summary>
+    public void AddType<T>(string? name = null) => AddType(typeof(T), name);
+
+    /// <inheritdoc cref="AddType{T}(string?)"/>
+    /// <param name="type">The type.</param>
+    /// <param name="name">The name scripts use; the type's own name when null.</param>
+    public void AddType(Type type, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (type.IsGenericTypeDefinition || type.IsPointer || type.IsByRef)
+            throw new ArgumentException($"{type.Name} can't be used by scripts: give a type with no open type parameters.", nameof(type));
+
+        name ??= type.IsGenericType ? throw new ArgumentException($"Give a name for the generic type {type.Name}.", nameof(name)) : type.Name;
+        CheckName(name);
+        interpreter.AddNative(Builtin.ForType(new HostType(type, name)));
+    }
+
+    /// <summary>
     /// Keeps only the named standard built-ins, such as <see cref="Runtime.Builtins.Safe"/>; what the host
     /// added stays. A script that uses one left out is told it isn't available.
     /// </summary>

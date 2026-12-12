@@ -15,6 +15,8 @@ public static class NativeModules
     private static readonly ConcurrentDictionary<Type, NativeType> Modules = new();
     private static readonly ConcurrentDictionary<Type, NativeType> Objects = new();
     private static readonly ConcurrentDictionary<(Type, string), NativeType> InstanceModules = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeType> StaticMembers = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeMethod?> Constructors = new();
 
     public static bool IsModule(Type type) => type.GetCustomAttribute<SmoltModuleAttribute>() != null;
 
@@ -32,6 +34,30 @@ public static class NativeModules
     /// <summary>A module made from an object a host gave: its public instance members, under the module's name.</summary>
     public static NativeType TypeOfModuleInstance(Type type, string name) =>
         InstanceModules.GetOrAdd((type, name), key => Build(key.Item1, key.Item2, instance: true));
+
+    /// <summary>The public static members of a type the host added, reached through its name: Discount.none.</summary>
+    public static NativeType TypeOfStatics(Type type, string name) =>
+        StaticMembers.GetOrAdd((type, name), key => Build(key.Item1, key.Item2, instance: false));
+
+    /// <summary>
+    /// A type's public constructors as one function named after it, picking the overload by the
+    /// arguments as a module function does; null when it has none.
+    /// </summary>
+    public static NativeMethod? ConstructorOf(Type type, string name) =>
+        Constructors.GetOrAdd((type, name), key =>
+        {
+            List<MethodBase> constructors = [.. key.Item1.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .Where(c => c.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer))];
+            if (key.Item1.IsAbstract || constructors.Count == 0)
+                return null;
+
+            NativeMethod method = Method("", key.Item2, constructors);
+            string documentation = method.Documentation.Length > 0 ? method.Documentation : DocOf(key.Item1);
+            return new NativeMethod(method.Name, documentation, ResultKind.Unknown, method.Invoke, method.Signatures.ToArray())
+            {
+                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(key.Item1))
+            };
+        });
 
     /// <summary>A function made from a delegate: its parameters are converted as a module function's are.</summary>
     public static NativeMethod FunctionOf(string name, Delegate function, string? documentation = null)
@@ -125,7 +151,7 @@ public static class NativeModules
 
     /// <summary>One function, from the overloads that share its name.</summary>
     /// <param name="target">For a delegate: the object its method is called on.</param>
-    private static NativeMethod Method(string owner, string name, List<MethodInfo> overloads, object? target = null)
+    private static NativeMethod Method(string owner, string name, IReadOnlyList<MethodBase> overloads, object? target = null)
     {
         List<Overload> candidates = overloads.Select(m => new Overload(m, target)).ToList();
 
@@ -137,11 +163,11 @@ public static class NativeModules
             .Select(s => s.text)
             .ToArray();
 
-        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(Awaited(o.Method.ReturnType))).Distinct().ToArray();
+        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(Awaited(o.ReturnType))).Distinct().ToArray();
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
         string qualified = owner == "" ? name : $"{owner}.{name}";
 
-        Type[] results = candidates.Select(o => Awaited(o.Method.ReturnType)).Distinct().ToArray();
+        Type[] results = candidates.Select(o => Awaited(o.ReturnType)).Distinct().ToArray();
         bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
 
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
@@ -179,9 +205,8 @@ public static class NativeModules
                 continue;
             }
 
-            object? target = overload.Method.IsStatic ? null : overload.Target ?? self.AsNative()!.Value;
-            return Guarded(function, interpreter, () =>
-                overload.Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture));
+            object? target = overload.Method.IsStatic || overload.Method is ConstructorInfo ? null : overload.Target ?? self.AsNative()!.Value;
+            return Guarded(function, interpreter, () => overload.Invoke(target, values));
         }
 
         throw firstError ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
@@ -261,7 +286,7 @@ public static class NativeModules
     {
         private readonly bool takesContext;
 
-        public Overload(MethodInfo method, object? target)
+        public Overload(MethodBase method, object? target)
         {
             Method = method;
             Target = target;
@@ -271,7 +296,14 @@ public static class NativeModules
             Required = Parameters.Count(p => !p.IsOptional);
         }
 
-        public MethodInfo Method { get; }
+        public MethodBase Method { get; }
+
+        /// <summary>What it gives: the method's return type, or for a constructor the type it makes.</summary>
+        public Type ReturnType => Method is MethodInfo info ? info.ReturnType : Method.DeclaringType!;
+
+        public object? Invoke(object? target, object?[] values) => Method is ConstructorInfo constructor
+            ? constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture)
+            : Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture);
 
         /// <summary>For a delegate: the object its method belongs to.</summary>
         public object? Target { get; }
