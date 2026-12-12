@@ -2,12 +2,14 @@
 // result should be: number, string, boolean, list, set, map, function, any,
 // or a class (module.Class for one from an import).
 //
-// Hints are for the editor and for readers. Open this file in the editor:
+// Hints are checked. Open this file in the editor:
 //   - hover 'order' or 'total' to see their types
 //   - type 'order.' inside describe() to have its fields and methods offered
 //   - change 'Order' in a hint to 'Ordr' to see it listed under Problems
-// The script runs the same with or without hints, and passing a value of
-// another type isn't an error.
+//   - add describe("order 3") to see a warning: a string isn't an Order
+// When it runs, a function checks its hinted parameters as it starts, so a
+// value of another type stops it there, naming the parameter. Nil fits
+// every hint.
 
 class Order {
     init(id: number, lines: list) {
@@ -35,3 +37,15 @@ let total: number = orders.map((o: Order) => o.total()).reduce((a, b) => a + b, 
 print "all orders: £${total.fixed(2)}"
 
 help(describe)
+
+// The editor can't tell what lookup returns, so only running it finds the mistake.
+fun lookup(id) {
+    return id == 1 ? orders[0] : "no order ${id}"
+}
+
+print describe(lookup(1))
+try {
+    describe(lookup(3))
+} catch (e) {
+    print e
+}

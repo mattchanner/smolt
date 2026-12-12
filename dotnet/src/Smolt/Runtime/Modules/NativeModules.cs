@@ -50,14 +50,22 @@ public static class NativeModules
         {
             List<MethodBase> constructors = [.. key.Item1.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
                 .Where(c => c.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer))];
-            if (key.Item1.IsAbstract || constructors.Count == 0)
+            Type type = key.Item1;
+            // A struct can always be made with no arguments, though it declares no such constructor.
+            bool byDefault = type.IsValueType && !type.IsEnum && constructors.All(c => c.GetParameters().Length > 0);
+            if (type.IsAbstract || type.IsEnum || constructors.Count == 0 && !byDefault)
                 return null;
 
-            NativeMethod method = Method("", key.Item2, constructors);
-            string documentation = method.Documentation.Length > 0 ? method.Documentation : DocOf(key.Item1);
-            return new NativeMethod(method.Name, documentation, ResultKind.Unknown, method.Invoke, method.Signatures.ToArray())
+            NativeMethod? method = constructors.Count == 0 ? null : Method("", key.Item2, constructors);
+            string documentation = method?.Documentation is { Length: > 0 } text ? text : DocOf(type);
+            string[] signatures = [.. byDefault ? [$"{key.Item2}()"] : Array.Empty<string>(), .. method?.Signatures ?? []];
+            return new NativeMethod(key.Item2, documentation, ResultKind.Unknown,
+                (interpreter, self, arguments) => byDefault && arguments.Length == 0
+                    ? Interop.FromClr(Activator.CreateInstance(type))
+                    : method!.Invoke(interpreter, self, arguments),
+                signatures)
             {
-                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(key.Item1))
+                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(type))
             };
         });
 
@@ -130,7 +138,7 @@ public static class NativeModules
             }
         }
 
-        return new NativeType(name, DocOf(type), methods, properties);
+        return new NativeType(name, DocOf(type), methods, properties) { ClrType = instance ? type : null };
     }
 
     private static bool IsCallable(MethodInfo method) =>

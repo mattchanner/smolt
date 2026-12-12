@@ -127,6 +127,23 @@ nothing else in their namespace is reachable. A generic type needs a name
 `help(Discount)` describes it, and the editor completes its constructors, static members and,
 after `Discount(...)`, an instance's members.
 
+### Type hints
+
+A script's hints can name a type the host added with `AddType`, by the name scripts use, or the
+type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. The
+editor tooling then completes `order.` inside the function and warns where a call passes
+something else (an object of a derived type fits). A function checks its hinted parameters as it
+starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
+"discount(order: Order) was given a string." Hosts that run scripts written before hints were
+checked can turn that off:
+
+```csharp
+smolt.CheckHints = false;   // hints are for the editor only
+```
+
+At run time a hint is checked against a type the host added with `AddType`; a hint naming only
+the class of an object the host gives (with no `AddType`) is checked by the editor alone.
+
 ## Collections
 
 A list or dictionary the host gives a script, or a .NET method or property returns, is used in
@@ -386,6 +403,14 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   time as anything else there: called on the thread that is running the script, it runs straight
   away; called on any other thread, it waits until the `SmoltLang` is free. While it runs, the
   `SmoltLang` is busy like any other call.
+- Scripts run on threads with a 512 MB stack, so deep recursion stops with "Stack overflow."
+  rather than ending the process. The threads are shared by every `SmoltLang` and kept between
+  runs, so a short run costs about a microsecond rather than the hundred it takes to start a
+  thread. Each run gets one of its own (a run that waits, in `input()`, a debugger pause or a
+  host function, never holds up another), and it sees the culture and `AsyncLocal` values of the
+  code that started it, as a new thread would, and leaves none behind for the next run. They are
+  background threads, so they never keep a process from ending, and one left idle for ten
+  seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
 
 A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
 the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:
@@ -459,7 +484,7 @@ SignatureHelp? help = tooling.GetSignatureHelp(line, column);
 
 `Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
 `GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
-line runs. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
+line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
 Lines and columns count from 1.
 
 ## The sample host
