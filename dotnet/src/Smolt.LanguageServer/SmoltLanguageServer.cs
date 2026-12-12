@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Smolt.Ast;
+using Smolt.Parser;
 using Smolt.Tooling;
 
 namespace Smolt.LanguageServer;
@@ -89,6 +90,10 @@ public sealed partial class SmoltLanguageServer
             shuttingDown = true;
             return Task.FromResult<JsonNode?>(null);
         }
+
+        // A file's tests, for an editor's test explorer: open or not, as tests are found in every file.
+        if (method == "smolt/tests")
+            return Task.FromResult<JsonNode?>(Tests(parameters));
 
         return Task.FromResult(Answer(method, parameters));
     }
@@ -204,6 +209,37 @@ public sealed partial class SmoltLanguageServer
         {
             return null;
         }
+    }
+
+    // ---- Tests ----
+
+    /// <summary>
+    /// The test functions <c>smolt test</c> would run in a document, open or on disk: each one's
+    /// name, and a range from its name to its closing brace. Empty when the file can't be read.
+    /// </summary>
+    private JsonArray Tests(JsonNode? parameters)
+    {
+        string uri = Lsp.Text(parameters?["textDocument"], "uri");
+        string? text = documents.TryGetValue(uri, out OpenDocument? open) ? open.Text
+            : Lsp.PathOf(uri) is { } path ? ReadFile(path) : null;
+        if (text == null)
+            return [];
+
+        JsonArray tests = [];
+        foreach (FunctionStmt test in TestRunner.Find(SmoltLang.Analyze(text)))
+        {
+            Token name = test.Name;
+            SourceSpan body = test.Span;
+            tests.Add(new JsonObject
+            {
+                ["name"] = name.Lexeme,
+                ["range"] = body.EndLine >= name.Line
+                    ? Lsp.Range(name.Line, name.Column, body.EndLine, body.EndColumn + 1)
+                    : Lsp.Range(name.Line, name.Column, name.Lexeme.Length)
+            });
+        }
+
+        return tests;
     }
 
     // ---- Problems ----
