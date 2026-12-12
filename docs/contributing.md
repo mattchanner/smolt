@@ -43,6 +43,7 @@ the extension, not for building it.
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | This documentation, and `plans/`, the plans features were built from. |
+| `site/` | The website, which publishes this documentation with a home page. See [The website](#the-website). |
 
 ## Releasing
 
@@ -79,6 +80,24 @@ workflow by hand from the Actions tab builds and packs without publishing, to tr
 
 A version on nuget.org can be unlisted but never replaced, so a mistake is fixed by releasing
 the next version.
+
+## The website
+
+[smolt-lang.org](https://smolt-lang.org/) is built from `docs/` by
+`site/build.mjs`, and the `Website` workflow publishes it whenever `main` changes it. The home
+page is `site/home.html`, and its examples, which turn by themselves, are the scripts in
+`site/examples/`; the tests run them, so they stay correct. Docs pages take their sidebar from
+the sections of `docs/README.md`, and code is coloured with the VS Code extension's grammar.
+Links between docs pages become links between the site's pages, and links to anything else in
+the repository go to GitHub.
+
+To build it and look at it locally (Node 22 or later):
+
+```bash
+cd site
+npm install
+npm run serve        # builds into site/_site and serves it on http://127.0.0.1:8321/
+```
 
 ## The logo
 
