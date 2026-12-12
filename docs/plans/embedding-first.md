@@ -52,6 +52,9 @@ Checked against the code when this plan was written:
 
 ## 1. Exact decimal numbers
 
+Status: done. Whole numbers below 2^53 stay on a double fast path, and `object` results give
+exact numbers as `decimal`; see CLAUDE.md and `docs/reference/values.md#numbers`.
+
 Numbers written in a script, and `decimal`s from the host, are exact: `0.1 + 0.2 == 0.3`, and
 `19.99 * 3` is `59.97`. A number becomes a double only when something inexact touches it:
 `Math.sqrt`, `Math.PI`, a `double` from .NET, or a result too large or too small for a decimal.

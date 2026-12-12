@@ -44,14 +44,14 @@ public class AsyncHostingTests
         SmoltLang smolt = Create();
         await smolt.RunAsync("fun total(a, b) { return a + b }\nfun fail() { throw \"no\" }");
 
-        Assert.Equal(5.0, await smolt.CallAsync("total", 2, 3));
+        Assert.Equal(5m, await smolt.CallAsync("total", 2, 3));
         Assert.Equal(7, await smolt.CallAsync<int>("total", 3, 4));
         Assert.Equal("hi", await smolt.EvaluateAsync<string>("\"h\" + \"i\""));
         Assert.Equal("no", (await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync("fail"))).Diagnostics.Single().Message);
 
         // Each finishes before the next starts, so they can follow one another straight away.
         for (int i = 0; i < 20; i++)
-            Assert.Equal(i * 2.0, await smolt.EvaluateAsync($"{i} * 2"));
+            Assert.Equal(i * 2m, await smolt.EvaluateAsync($"{i} * 2"));
     }
 
     [Fact]
