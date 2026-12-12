@@ -15,6 +15,12 @@ together under one version. The heading of each release is what its GitHub Relea
   type, `Discount(10, "SUMMER")`, picking the constructor by the arguments; read its public static
   members, `Discount.none`; and test for it with `d is Discount` or the `match` pattern
   `Discount d`. The editor completes its constructors and members.
+- Hosting: a .NET enum value is now a value of its own instead of a string. It prints as its name
+  and `str` gives the name, but `==` is true only for the same value of the same enum, so
+  **`order.status == "Shipped"` is now false**: compare with `Status.Shipped` (after
+  `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
+  lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
+  converts to an enum parameter, in any case.
 
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
