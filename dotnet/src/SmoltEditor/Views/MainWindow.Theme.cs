@@ -53,6 +53,7 @@ public partial class MainWindow
         bracketRenderer.Fill = new SolidColorBrush(palette.BracketFill);
         bracketRenderer.Outline = new Pen(new SolidColorBrush(palette.BracketBorder), 1);
         diagnosticRenderer.ErrorPen = new Pen(new SolidColorBrush(palette.Error), 1.4);
+        diagnosticRenderer.WarningPen = new Pen(new SolidColorBrush(palette.Warning), 1.4);
         breakpointMargin.BreakpointBrush = new SolidColorBrush(palette.Breakpoint);
         breakpointMargin.ArrowBrush = new SolidColorBrush(palette.PausedArrow);
         pausedLineRenderer.Shade = new SolidColorBrush(palette.PausedLine);

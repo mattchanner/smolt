@@ -28,6 +28,7 @@ public static class ThemeApplier
         Set(app, "ErrorBrush", palette.Error);
         Set(app, "ErrorBorderBrush", palette.ErrorBorder);
         Set(app, "ErrorWashBrush", palette.ErrorWash);
+        Set(app, "WarningBrush", palette.Warning);
         Set(app, "RunBrush", palette.RunBackground);
         Set(app, "RunTextBrush", palette.RunForeground);
         Set(app, "RunHoverBrush", palette.RunHover);

@@ -281,6 +281,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     public string ProblemsHeader => Problems.Count == 0 ? "Problems" : $"Problems ({Problems.Count})";
 
+    /// <summary>Whether any problem is an error; the status bar's count is then in the error colour.</summary>
+    public bool HasErrors => Problems.Any(p => !p.IsWarning);
+
+    /// <summary>Whether there are problems and all of them are warnings; the count is then in the warning colour.</summary>
+    public bool HasOnlyWarnings => Problems.Count > 0 && !HasErrors;
+
     /// <summary>False when the selected document is plain text rather than a script.</summary>
     public bool SelectedIsScript => SelectedDocument?.IsScript != false;
 
@@ -771,6 +777,8 @@ public partial class MainWindowViewModel : ObservableObject
         // Errors in imported files are listed, but only this file's are underlined.
         EditorDiagnostics = all.Where(d => d.File == null).ToList();
         OnPropertyChanged(nameof(ProblemsHeader));
+        OnPropertyChanged(nameof(HasErrors));
+        OnPropertyChanged(nameof(HasOnlyWarnings));
     }
 
     // ---- Running ----
