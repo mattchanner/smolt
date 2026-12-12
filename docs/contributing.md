@@ -31,6 +31,32 @@ dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   #
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | This documentation, and `plans/`, the plans features were built from. |
 
+## Releasing
+
+The `Smolt`, `Smolt.Modules` and `Smolt.Cli` packages and the VS Code extension are released
+together, under the one version in `dotnet/Directory.Build.props`, which
+`editors/vscode/package.json` repeats (CI fails if they differ). To release:
+
+1. Set both to the new version, and in `CHANGELOG.md` move what is under **Unreleased** to a
+   section headed with the version alone, such as `## 0.2.0`.
+2. Merge that to `main`, then tag the merge and push the tag:
+
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+The Release workflow (`.github/workflows/release.yml`) builds and tests the tagged commit, packs
+everything, and publishes it: the packages and their symbols to nuget.org, the extension to the
+VS Code Marketplace and Open VSX, and a GitHub Release with the files and the changelog's
+section. It reads its keys from the repository's secrets `NUGET_API_KEY`, `VSCE_PAT` and
+`OVSX_PAT`, skipping (with a warning) whatever has none. Its publishing job runs in the
+`release` environment, so a required reviewer there makes it wait for approval. Running the
+workflow by hand from the Actions tab builds and packs without publishing, to try it.
+
+A version on nuget.org can be unlisted but never replaced, so a mistake is fixed by releasing
+the next version.
+
 ## The logo
 
 A smolt is a young salmon at the stage where it leaves the river for the sea; lox is smoked

@@ -1,0 +1,141 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds, tests and packs everything at that commit, then publishes
+# the packages to nuget.org, the extension to the VS Code Marketplace and Open VSX, and a GitHub
+# Release with the files and the tag's section of CHANGELOG.md. The tag must match the version in
+# dotnet/Directory.Build.props and editors/vscode/package.json.
+#
+# Running the workflow by hand builds and packs without publishing, to try it.
+#
+# Secrets: NUGET_API_KEY (nuget.org), VSCE_PAT (Marketplace), OVSX_PAT (Open VSX). A missing one
+# skips its step with a warning. Publishing runs in the "release" environment, which can be set
+# to wait for approval.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build and pack
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      - name: Version
+        id: version
+        run: echo "version=$(.github/scripts/version.sh '${{ github.ref_type == 'tag' && github.ref_name || '' }}')" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        run: |
+          mkdir -p release
+          awk -v heading="## ${{ steps.version.outputs.version }}" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release/notes.md
+          if ! grep -q '[^[:space:]]' release/notes.md; then
+            echo "::error::CHANGELOG.md has no section headed '## ${{ steps.version.outputs.version }}'."
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build dotnet/Smolt.slnx -c Release
+
+      - name: Test
+        run: dotnet test dotnet/Smolt.slnx -c Release --no-build
+
+      - name: Pack
+        run: |
+          for project in Smolt Smolt.Modules Smolt.Cli; do
+            dotnet pack "dotnet/src/$project" -c Release --no-build -o release/packages
+          done
+
+      - name: Package the extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm test
+          npm run package -- -o "../../release/smolt-${{ steps.version.outputs.version }}.vsix"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ needs.build.outputs.version }}
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Each step skips what is already published, so a failed run can be run again.
+      - name: nuget.org
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then echo "::warning::No NUGET_API_KEY secret: the packages weren't published."; exit 0; fi
+          # The .snupkg symbol packages beside them are pushed too.
+          dotnet nuget push "release/packages/*.nupkg" --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: VS Code Marketplace
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "::warning::No VSCE_PAT secret: the extension wasn't published to the Marketplace."; exit 0; fi
+          npx --yes @vscode/vsce@3 publish --packagePath "release/smolt-$VERSION.vsix" --pat "$VSCE_PAT" --skip-duplicate
+
+      - name: Open VSX
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "::warning::No OVSX_PAT secret: the extension wasn't published to Open VSX."; exit 0; fi
+          npx --yes ovsx@0 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
+
+      - name: GitHub Release
+        run: |
+          files=(release/packages/* "release/smolt-$VERSION.vsix")
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
+              --title "Smolt $VERSION" --notes-file release/notes.md --verify-tag
+          fi
