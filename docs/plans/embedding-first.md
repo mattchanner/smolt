@@ -212,6 +212,31 @@ Decision: last, and off by default, because it undoes sandboxing for any host th
 Generic types are reached only with their type arguments fixed by the host (`AddType<List<int>>`);
 scripts don't write generics.
 
+## 11. `print` as a function
+
+`print(value, ...)` is a built-in function: it prints its arguments separated by spaces,
+followed by a new line, and returns `nil`. As a function it works in an arrow lambda
+(`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into
+(`total |> print`), has `help(print)`, and a host can withhold or replace it like any other
+built-in (`UseBuiltins`, `AddNative`).
+
+Decision: replace the statement, as Python 3 did, but without breaking every script at once.
+For one minor release the parser still accepts `print x`, reports it as a warning with a quick
+fix that rewrites it to `print(x)`, and runs it as before; the release after makes it an error.
+`print` stops being a keyword, so it is an ordinary name (a script may shadow it, as any
+built-in).
+
+- Parser: the `PRINT` token and `PrintStmt` go; at the start of a statement, `print` followed on
+  the same line by anything but `(` (or `(` that doesn't close before the end of the statement's
+  first expression) is the old form, parsed as a call with the warning. `print (a) + 1` is the
+  one case whose meaning changes, and the old-form warning catches it while both exist.
+- `Synchronize`'s list of statement starters, `KeywordDocs`, the VS Code grammar and
+  `Smolt.xshd` lose `print` as a keyword; `help()` documents the built-in.
+- The repository's own scripts (samples, site examples, benchmarks, the editor's welcome script,
+  docs examples and test sources) are rewritten with a one-off tool that uses the parser, so only
+  real `print` statements change, never strings or comments.
+- The changelog lists it as a breaking change, with the quick fix and the timeline.
+
 ## Not planned
 
 - Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These
