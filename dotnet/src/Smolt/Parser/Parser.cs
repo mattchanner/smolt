@@ -1020,7 +1020,7 @@ public class Parser
     }
 
     private Expr Equality() =>
-        LeftAssociative(Comparison, TokenType.BANG_EQUAL, TokenType.EQUAL_EQUAL, TokenType.IN);
+        LeftAssociative(Comparison, TokenType.BANG_EQUAL, TokenType.EQUAL_EQUAL, TokenType.IN, TokenType.IS);
 
     private Expr Comparison() =>
         LeftAssociative(Term, TokenType.GREATER, TokenType.GREATER_EQUAL, TokenType.LESS, TokenType.LESS_EQUAL);

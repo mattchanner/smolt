@@ -1,0 +1,30 @@
+// .NET enums, as a host application gives them. This one needs a host that
+// adds the enums Status and Access (smolt.AddType<Status>() and so on) and
+// sets the global order: the tests do (FeatureSampleTests), and
+// docs/embedding.md#enums shows how. The smolt command can't run it alone.
+//
+// An enum value prints as its name and is equal only to the same value of
+// the same enum, never to a string. Flags enums have has.
+
+print order.status                          // Shipped
+print order.status == Status.Shipped        // true
+print order.status == "Shipped"             // false: compare values, or str()
+print str(order.status) == "Shipped"        // true
+print type(order.status)                    // enum
+
+for (let status in Status.values()) {
+    let mark = status == order.status ? "*" : " "
+    print "${mark} ${status}"
+}
+
+print Status.parse("delivered")             // Delivered
+print order.access                          // Read, Write
+print order.access.has(Access.Write)        // true
+print order.status is Status                // true
+
+let next = match (order.status) {
+    s if s == Status.Pending => Status.Shipped,
+    s if s == Status.Shipped => Status.Delivered,
+    _ => order.status
+}
+print next                                  // Delivered

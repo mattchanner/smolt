@@ -37,6 +37,8 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(SmoltInstance instance) : this(SmoltType.Instance, 0, instance) { }
     public SmoltObject(NativeObject native) : this(SmoltType.Native, 0, native) { }
     public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
+    public SmoltObject(HostType type) : this(SmoltType.Class, 0, type) { }
+    public SmoltObject(Enum value) : this(SmoltType.Enum, 0, value) { }
     public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
 
     public static SmoltObject FromBool(bool value) => value ? True : False;
@@ -70,6 +72,12 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public SmoltClass? AsClass() => reference as SmoltClass;
     public SmoltClass GetClass() => AsClass() ?? throw TypeError("a class");
 
+    /// <summary>A .NET type the host added, which is a class to scripts.</summary>
+    public HostType? AsHostType() => reference as HostType;
+
+    /// <summary>A value of a .NET enum.</summary>
+    public Enum? AsEnum() => reference as Enum;
+
     public SmoltList? AsList() => reference as SmoltList;
     public SmoltList GetList() => AsList() ?? throw TypeError("a list");
 
@@ -96,6 +104,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Callable => "function",
         SmoltType.Module => "module",
         SmoltType.Native => "object",
+        SmoltType.Enum => "enum",
         _ => SmoltType.ToString().ToLowerInvariant()
     };
 
@@ -221,6 +230,9 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
             SmoltType.List => left.GetList().ContentEquals(right.GetList()),
             SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
             SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
+            SmoltType.Enum => left.reference!.Equals(right.reference),
+            // The same .NET object, though each read of it from .NET wraps it anew.
+            SmoltType.Native => Equals(((NativeObject)left.reference!).Value, ((NativeObject)right.reference!).Value),
             _ => ReferenceEquals(left.reference, right.reference)
         };
     }
@@ -244,6 +256,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.List => GetList().Items.Aggregate((int)SmoltType, HashCode.Combine),
         SmoltType.Set => GetSet().Items.Aggregate((int)SmoltType, (hash, item) => hash ^ item.GetHashCode()),
         SmoltType.Map => GetMap().Entries.Aggregate((int)SmoltType, (hash, e) => hash ^ HashCode.Combine(e.Key, e.Value)),
+        SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
         _ => HashCode.Combine(SmoltType, reference)
     };
 
@@ -258,7 +271,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Bool => number != 0 ? "true" : "false",
         SmoltType.Num => NumberText(),
         SmoltType.Str => (string)reference!,
-        SmoltType.Class => $"<class {GetClass().Name}>",
+        SmoltType.Class => reference is HostType type ? type.ToString() : $"<class {GetClass().Name}>",
         SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,
         _ => reference?.ToString() ?? "nil"
     };

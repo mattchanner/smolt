@@ -101,6 +101,11 @@ key).
 
 ## 3. Host types scripts can create
 
+Done. `is` is a keyword at equality's precedence and also works with Smolt classes (subclasses
+included); it doesn't take built-in kinds (`x is number`), since those aren't values: scripts use
+`type(x)`. A struct can be made with no arguments; a type with no public constructor is still
+usable for its statics and `is`. A generic type must be given a name.
+
 `smolt.AddType<Discount>()` lets a script write `Discount(10, "SUMMER")`, picking the
 constructor by the arguments as module functions pick overloads. The type's public static
 members are reached through it (`Discount.none`), its instances are objects as today, and `is`
@@ -117,6 +122,11 @@ by namespace. `AddType<T>(name)` renames.
 
 ## 4. Enums as values
 
+Done. `type()` of an enum value is `"enum"` (like `"object"` for host objects); `Status.parse(name)`
+was added beside `values()`. An enum value is never equal to a string, so a script that compared
+`order.status == "Shipped"` must now use `Status.Shipped` or `str(...)` (in the changelog). A match
+arm can't name an enum value as a pattern; a guard does it.
+
 A .NET enum becomes a value of its own: `order.status == Status.Shipped`, printed `Shipped`,
 with `Status.values()` listing them. Adding an enum type (`smolt.AddType<Status>()`) makes its
 names reachable; an enum value from the host is usable whether or not the type was added.
@@ -128,6 +138,11 @@ passing a string to a .NET enum parameter still converts by name, so existing sc
 working.
 
 ## 5. Collections that stay the host's
+
+Done. `SmoltList.Items` became an `IList<SmoltObject>`, with a converting view over the host's
+list, rather than a second list class; `SmoltMap` holds either its own entries or the host's
+dictionary. Read-only lists and dictionaries are copied like arrays. `Json.parse` now builds
+Smolt values directly, so its maps and lists stay the script's own. Benchmarks unchanged.
 
 A `List<T>`, `IList<T>` or `Dictionary<string, T>` the host gives a script, or a .NET method
 returns, is used in place: `order.lines.add(line)` changes the host's list. Arrays and other
@@ -141,6 +156,12 @@ they are added (a number added to a `List<int>` must be whole, or the error says
   indexing and printing need no changes.
 
 ## 6. Events and callbacks
+
+Done. A callback called on the thread running the script runs inline; on any other thread it waits
+for the `SmoltLang` to be free (only callbacks wait; `Run` and `Call` still throw when busy). A
+handler of the usual `(sender, e)` shape gets `e` first, and a function taking fewer parameters
+than the delegate gets the first ones. Event names match in any case. Delegates are built with a
+compiled expression tree per delegate type.
 
 A script handles a .NET event with `on`: `order.on("shipped", (e) => log("shipped ${e.id}"))`,
 and `off` removes it. A .NET parameter of a delegate type (`Func<Order, bool>`, `Action<string>`)

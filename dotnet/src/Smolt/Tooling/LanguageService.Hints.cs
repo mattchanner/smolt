@@ -205,8 +205,13 @@ public sealed partial class LanguageService
                 : false;
         }
 
-        // A host type is matched by its .NET type's name.
-        return type is { Kind: TypeKind.Module, Module: { } module } ? module.Name == expected.Host!.Name : false;
+        // A host type is matched by its .NET type, a derived type fitting; by name when either has none.
+        if (type is not { Kind: TypeKind.Module, Module: { } module })
+            return false;
+
+        return module.ClrType != null && expected.Host!.ClrType != null
+            ? expected.Host.ClrType.IsAssignableFrom(module.ClrType)
+            : module.Name == expected.Host!.Name;
     }
 
     private static string Describe(InferredType type) => type.Kind switch
@@ -235,9 +240,8 @@ public sealed partial class LanguageService
     /// globals, and those that functions and module functions return.
     /// </summary>
     /// <remarks>
-    /// The hook for host types a script constructs (embedding-first step 3): a built-in that
-    /// stands for a type should add its instances' <see cref="NativeType"/> here under the name
-    /// scripts use, and the hint then checks as these do.
+    /// A type the host added with AddType is here under the name scripts use, as its instances'
+    /// <see cref="NativeType"/>.
     /// </remarks>
     private Dictionary<string, NativeType> HostTypes()
     {
@@ -261,6 +265,12 @@ public sealed partial class LanguageService
         // Names the script's built-ins already use, such as a module's, aren't types.
         foreach (Builtin builtin in natives)
             found.Remove(builtin.Name);
+
+        foreach (Builtin builtin in natives)
+        {
+            if (builtin.Type is { ClrType.IsEnum: false } added)
+                found[builtin.Name] = added.Instances;
+        }
 
         return hostTypes = found;
     }
