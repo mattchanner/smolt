@@ -11,9 +11,10 @@ name: Release
 # this file in this repository (nuget.org's policy also names the "release" environment), and the
 # run's GitHub identity token is exchanged for a short-lived key, so no key is stored here.
 #
-# Secrets: NUGET_USER (the nuget.org account name, not its email); without it the packages are
-# skipped with a warning. OVSX_PAT, an Open VSX access token, is only for publishing there before
-# the namespace is owned and has a trusted publisher; when it is set, it is used instead. Publishing runs in the
+# Secret: NUGET_USER (the nuget.org account name, not its email); without it the packages are
+# skipped with a warning. Open VSX publishes only to a namespace that is owned and lists this
+# workflow as a trusted publisher, so its step comes last: until then it fails, and once the
+# namespace is set up, running the job again publishes there and skips what is already out. Publishing runs in the
 # "release" environment, which can be set to wait for approval.
 
 on:
@@ -101,7 +102,6 @@ jobs:
     env:
       VERSION: ${{ needs.build.outputs.version }}
       NUGET_USER: ${{ secrets.NUGET_USER }}
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
@@ -149,12 +149,7 @@ jobs:
               --title "Smolt $VERSION" --notes-file release/notes.md --verify-tag
           fi
 
-      # The smolt namespace must list this repository and workflow as a trusted publisher on
-      # open-vsx.org, unless the OVSX_PAT secret is set.
+      # The smolt namespace must be owned and list this repository and workflow as a trusted
+      # publisher on open-vsx.org.
       - name: Open VSX
-        run: |
-          if [ -n "$OVSX_PAT" ]; then
-            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --pat "$OVSX_PAT" --skip-duplicate
-          else
-            npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate
-          fi
+        run: npx --yes ovsx@1 publish "release/smolt-$VERSION.vsix" --trusted-publishing --skip-duplicate
