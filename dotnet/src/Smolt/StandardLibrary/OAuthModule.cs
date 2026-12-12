@@ -57,6 +57,7 @@ public static class OAuthModule
         double timeout = settings.GetValueOrDefault("timeout") switch
         {
             null => 300,
+            decimal seconds when seconds > 0 => (double)seconds,
             double seconds when seconds > 0 => seconds,
             var other => throw new ScriptError($"The timeout must be a number of seconds above 0, not {FileModule.Printed(other)}.")
         };

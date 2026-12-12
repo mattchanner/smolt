@@ -50,9 +50,9 @@ public class LimitTests
         smolt.Run("fun spin() { while (true) {} }\nfun quick() { return 1 }");
 
         Assert.False(smolt.HasRuntimeError);
-        Assert.Equal(1.0, smolt.Call("quick"));
+        Assert.Equal(1m, smolt.Call("quick"));
         Assert.Equal("The script took longer than 300 ms.", Assert.Throws<ScriptException>(() => smolt.Call("spin")).Message);
-        Assert.Equal(1.0, smolt.Call("quick"));
+        Assert.Equal(1m, smolt.Call("quick"));
     }
 
     [Fact]

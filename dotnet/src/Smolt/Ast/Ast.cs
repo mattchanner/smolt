@@ -50,11 +50,14 @@ public readonly record struct SourceSpan(int StartLine, int StartColumn, int End
 public abstract class VariableReference : Expr
 {
     public int Depth { get; internal set; } = -1;
-    public int Slot { get; internal set; } = -1;
-    public bool IsGlobal => Depth < 0;
 
-    /// <summary>Cached global cell, set by the interpreter on first global access.</summary>
-    internal GlobalCell? GlobalCell { get; set; }
+    /// <summary>
+    /// A local's slot in its environment; for a global, the number the Resolver gave its name in
+    /// this file, which indexes the interpreter's <see cref="Runtime.GlobalBinding"/> cells.
+    /// </summary>
+    public int Slot { get; internal set; } = -1;
+
+    public bool IsGlobal => Depth < 0;
 
     internal void Resolve(int depth, int slot)
     {
@@ -81,7 +84,8 @@ public sealed record ParameterDefault(Expr Value, string Text);
 
 /// <summary>
 /// A type hint, as in "r: number" or "c: shapes.Circle": a built-in type's name or a class. The
-/// editor uses it; the runtime ignores it.
+/// editor completes and checks with it; at run time a parameter's hint is checked as the function
+/// is entered (see Runtime.HintChecks).
 /// </summary>
 /// <param name="Type">The name as an expression: a variable, or a module's member for "shapes.Circle".</param>
 public sealed record TypeHint(Expr Type, string Text)
@@ -104,6 +108,12 @@ public interface IFunctionNode
 
     /// <summary>The hint after the parameters, for what it returns.</summary>
     TypeHint? ReturnHint { get; }
+
+    /// <summary>
+    /// The positions of the parameters whose hints are checked when the function is called:
+    /// hinted, other than 'any' and a "..." parameter. Set by the Resolver.
+    /// </summary>
+    int[] HintedParameters { get; set; }
 }
 
 public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
@@ -126,6 +136,8 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     public List<TypeHint?> ParameterHints { get; init; } = [];
 
     public TypeHint? ReturnHint { get; init; }
+
+    public int[] HintedParameters { get; set; } = [];
 
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
@@ -328,6 +340,8 @@ public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> 
 
     public TypeHint? ReturnHint { get; init; }
 
+    public int[] HintedParameters { get; set; } = [];
+
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }
 
@@ -427,7 +441,8 @@ public class SpreadExpr(Token dots, Expr value) : Expr
 /// <summary>One "key: value" of a map literal.</summary>
 /// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
 /// <param name="Key">The key; for "...map", the <see cref="SpreadExpr"/> itself, as is the value.</param>
-public sealed record MapEntry(Expr Key, Expr Value, Token? Name)
+/// <param name="KeyToken">The name, string or number the key was written as; null for a computed key or a spread.</param>
+public sealed record MapEntry(Expr Key, Expr Value, Token? Name, Token? KeyToken = null)
 {
     public bool IsSpread => Key is SpreadExpr;
 }

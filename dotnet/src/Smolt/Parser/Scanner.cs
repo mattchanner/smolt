@@ -30,6 +30,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "break", TokenType.BREAK },
         { "continue", TokenType.CONTINUE },
         { "in", TokenType.IN },
+        { "is", TokenType.IS },
         { "try", TokenType.TRY },
         { "catch", TokenType.CATCH },
         { "finally", TokenType.FINALLY },
@@ -221,7 +222,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
         AddToken(
             TokenType.NUMBER,
-            new SmoltObject(double.Parse(source.AsSpan(start, current - start), CultureInfo.InvariantCulture)));
+            SmoltObject.ParseNumber(source.AsSpan(start, current - start))!);
     }
 
     private bool IsAlphanumeric(char c) => IsAlpha(c) || IsDigit(c);

@@ -22,7 +22,19 @@ ages["ada"]++
 print ages["nobody"]              // nil: a missing key isn't an error
 print ages.get("nobody", 0)       // or give a default
 print { [1 + 1]: "two", "a b": 3 } // other keys: computed in square brackets, or quoted
+
+let user = { name: "Ada", visits: 1 }
+print user.name                   // Ada: '.' reads a key that is a name
+user.email = "ada@example.com"    // and sets one
+user.visits++
+print user.phone ?? "none"        // none: a missing key is nil here too
 ```
+
+### Keys with `.`
+
+`map.name` is `map["name"]` for any key that is a name, so maps from `Json.parse` read as they do in JavaScript: `data.user.address?.city`. Setting (`user.email = ...`), compound assignment (`user.visits += 1`), `++` and `--`, and `?.` work the same way.
+
+A map's methods come first: `m.keys` is always the `keys` method, and so are `get`, `set`, `has`, `remove`, `count`, `isEmpty`, `clear`, `values`, `entries` and `forEach`. A key with one of those names is read and set with square brackets, `m["count"]`; setting it with `.` (`m.count = 1`) is an error, and the editor warns about a map literal or `m["count"] = ...` that gives a map such a key. Keys that aren't names, such as `"content-type"` or `3`, also need square brackets.
 
 `{}` is an empty map. A `{` at the start of a statement begins a block, as in JavaScript, so a map can't start a statement; `Map()` and `Map(pairs)` make maps too.
 

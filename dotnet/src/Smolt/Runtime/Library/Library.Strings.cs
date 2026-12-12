@@ -29,6 +29,8 @@ public static partial class Library
             (_, s, a) => Bool(Text(s).StartsWith(a[0].GetString(), StringComparison.Ordinal)), "startsWith(text)"),
         Method("endsWith", "Returns true if the string ends with the text.", ResultKind.Bool,
             (_, s, a) => Bool(Text(s).EndsWith(a[0].GetString(), StringComparison.Ordinal)), "endsWith(text)"),
+        Method("matches", "Returns true if the regular expression matches anywhere in the string, as Regex.test does, with the same flags: \"2024-01-31\".matches(\"^\\\\d{4}-\") is true.", ResultKind.Bool,
+            (_, s, a) => Bool(Matches(Text(s), a)), "matches(pattern)", "matches(pattern, flags)"),
         Method("indexOf", "Returns the position where the text first appears, or -1.", ResultKind.Number,
             (_, s, a) => new SmoltObject(Text(s).IndexOf(a[0].GetString(), StringComparison.Ordinal)), "indexOf(text)"),
         Method("substring", "Returns the characters from start up to, but not including, end (or to the end of the string). A negative position counts from the end, and positions past either end stop there: \"hello\".substring(-3) is \"llo\".", ResultKind.String,
@@ -46,6 +48,18 @@ public static partial class Library
         Method("padEnd", "Returns the string made up to at least width characters by adding fill (a space if not given) at the end.", ResultKind.String,
             (_, s, a) => new SmoltObject(Pad(Text(s), a, atStart: false)), "padEnd(width)", "padEnd(width, fill)")
     ]);
+
+    private static bool Matches(string text, SmoltObject[] arguments)
+    {
+        try
+        {
+            return StandardLibrary.RegexModule.Test(arguments[0].GetString(), text, arguments.Length > 1 ? arguments[1].GetString() : null);
+        }
+        catch (Modules.ScriptError e)
+        {
+            throw new RuntimeError(e.Message);
+        }
+    }
 
     private static string Pad(string text, SmoltObject[] arguments, bool atStart)
     {
@@ -66,7 +80,7 @@ public static partial class Library
     {
         double value = index.GetNumber();
         double from = value < 0 ? value + text.Length : value;
-        if (from < 0 || from >= text.Length || value != Math.Floor(value))
+        if (from < 0 || from >= text.Length || !index.IsWhole)
             throw new RuntimeError($"String index {index} is out of range (length {text.Length}).");
 
         return new SmoltObject(text[(int)from].ToString());

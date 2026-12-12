@@ -18,6 +18,7 @@ public sealed partial class LanguageService
     private static readonly Regex Undeclared = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' isn't declared anywhere\\.$");
     private static readonly Regex MissingMember = new("^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
     private static readonly Regex MissingCloser = new("^Expect '(?<closer>[;)\\]])'");
+    private static readonly Regex MethodNamedKey = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map method; set the key with ");
 
     // ---- Names that aren't declared ----
 
@@ -31,11 +32,14 @@ public sealed partial class LanguageService
             return [];
 
         List<Diagnostic> found = [];
+        HashSet<Token> hostTypeHints = new(symbols.ClassHints.Where(h => HostTypeOfHint(h) != null)
+            .Select(h => ((VariableExpr)h.Type).Name), ReferenceEqualityComparer.Instance);
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
             if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
-                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null)
+                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null
+                || hostTypeHints.Contains(token))
                 continue;
 
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
@@ -60,7 +64,7 @@ public sealed partial class LanguageService
         foreach (TypeHint hint in symbols.ClassHints)
         {
             InferredType type = TypeOf(hint.Type);
-            if (type.Kind is TypeKind.Unknown or TypeKind.Class)
+            if (type.Kind is TypeKind.Unknown or TypeKind.Class || HostTypeOfHint(hint) != null)
                 continue;
 
             Token last = hint.Type is GetExpr get ? get.Name : ((VariableExpr)hint.Type).Name;
@@ -68,8 +72,49 @@ public sealed partial class LanguageService
                 $"'{hint.Text}' isn't a type: use {string.Join(", ", TypeHint.BuiltinNames)} or a class."));
         }
 
+        found.AddRange(MethodNamedKeys());
+        found.AddRange(HintDiagnostics());
+
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
     }
+
+    /// <summary>
+    /// Map keys named like a Map method, which '.' can't read because the method wins: keys a map
+    /// literal writes, and keys set on a map with '[...]' (a warning), or with '.' (an error when it runs).
+    /// </summary>
+    private IEnumerable<Diagnostic> MethodNamedKeys()
+    {
+        foreach (MapExpr map in symbols.MapLiterals)
+        {
+            foreach (MapEntry entry in map.Entries)
+            {
+                if (entry is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } } && Library.Map.Find(key.GetString()) != null)
+                    yield return new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length, MethodNamedKeyMessage(key.GetString())) { IsWarning = true };
+            }
+        }
+
+        foreach (IndexSetExpr write in symbols.IndexWrites)
+        {
+            if (write.Index is not LiteralExpr { Value: { IsStr: true } key } || Library.Map.Find(key.GetString()) == null
+                || TypeOf(write.Object).Kind != TypeKind.Map)
+                continue;
+
+            int at = IndexOf(write.Bracket) + 1;
+            if (at > 0 && at < tokens.Count && tokens[at].Type == TokenType.STRING)
+                yield return new Diagnostic(DiagnosticKind.Semantic, tokens[at].Line, tokens[at].Column, tokens[at].Lexeme.Length, MethodNamedKeyMessage(key.GetString())) { IsWarning = true };
+        }
+
+        foreach (MemberAccess access in symbols.MemberAccesses)
+        {
+            string name = access.Name.Lexeme;
+            if (access.IsWrite && Library.Map.Find(name) != null && TypeOf(access.Object).Kind == TypeKind.Map)
+                yield return new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, name.Length,
+                    $"'{name}' is a Map method; set the key with [\"{name}\"].");
+        }
+    }
+
+    private static string MethodNamedKeyMessage(string key) =>
+        $"The key \"{key}\" is named like a Map method, so m.{key} is the method: read the key with m[\"{key}\"].";
 
     /// <summary>The 'as' in 'import "file" as name', which is a plain identifier to the scanner.</summary>
     private bool IsImportAs(int index) =>
@@ -104,6 +149,16 @@ public sealed partial class LanguageService
         {
             string text = closer.Groups["closer"].Value;
             return [new CodeFix($"Add '{text}'", [edit with { NewText = text }])];
+        }
+
+        // "m.keys = 1" sets the key "keys" with an index instead.
+        if (MethodNamedKey.Match(message) is { Success: true } method && TokenAt(diagnostic.Line, diagnostic.Column) is { } nameToken
+            && IndexOf(nameToken) is var nameIndex && nameIndex > 0 && tokens[nameIndex - 1].Type == TokenType.DOT)
+        {
+            Token dot = tokens[nameIndex - 1];
+            string name = method.Groups["name"].Value;
+            int length = nameToken.Column + nameToken.Lexeme.Length - dot.Column;
+            return [new CodeFix($"Use [\"{name}\"]", [new TextEdit(dot.Line, dot.Column, length, $"[\"{name}\"]")])];
         }
 
         if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))

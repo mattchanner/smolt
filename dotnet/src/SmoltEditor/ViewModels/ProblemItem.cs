@@ -12,7 +12,7 @@ public record ProblemItem(Diagnostic Diagnostic, IReadOnlyList<CodeFix>? Fixes =
 
     public string Message => Diagnostic.Message;
 
-    public string Source => Diagnostic.Kind switch
+    public string Source => Diagnostic.IsWarning ? "Warning" : Diagnostic.Kind switch
     {
         DiagnosticKind.Syntax => "Syntax",
         DiagnosticKind.Semantic => "Scope",
@@ -31,4 +31,7 @@ public record ProblemItem(Diagnostic Diagnostic, IReadOnlyList<CodeFix>? Fixes =
     }
 
     public bool IsRuntime => Diagnostic.Kind == DiagnosticKind.Runtime;
+
+    /// <summary>A warning: the script runs, but probably not as meant. Shown in the warning colour.</summary>
+    public bool IsWarning => Diagnostic.IsWarning;
 }

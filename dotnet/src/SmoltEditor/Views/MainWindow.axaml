@@ -457,8 +457,8 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProblemItem">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{DynamicResource ErrorBrush}"
-                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                      <Ellipse Grid.Column="0" Classes="severity" Classes.warning="{Binding IsWarning}"
+                               Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,10,0" />
                       <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
                         <Button Classes="fix" Content="Fix" IsVisible="{Binding HasFixes}"
@@ -577,7 +577,8 @@
         </StackPanel>
         <Rectangle Grid.Column="1" Classes="statusSeparator" />
         <Button Grid.Column="2" x:Name="ProblemsStatusButton" Classes="status problemCount"
-                Classes.hasProblems="{Binding !!Problems.Count}"
+                Classes.hasProblems="{Binding HasErrors}"
+                Classes.hasWarnings="{Binding HasOnlyWarnings}"
                 Command="{Binding ShowProblemsCommand}" Margin="-6,0,10,0"
                 ToolTip.Tip="Problems in this script. Click to list them.">
           <StackPanel Orientation="Horizontal" Spacing="5">

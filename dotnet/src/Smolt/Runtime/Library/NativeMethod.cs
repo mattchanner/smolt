@@ -123,6 +123,9 @@ public sealed class NativeType
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
 
+    /// <summary>For the members of a .NET object's type: that type, which type hints match on; null otherwise.</summary>
+    public Type? ClrType { get; init; }
+
     /// <summary>As used in messages: "List", "String", "Random".</summary>
     public string Name { get; }
 
@@ -158,7 +161,7 @@ internal static class Native
     public static int Whole(SmoltObject value, string what)
     {
         double number = value.GetNumber();
-        if (number != Math.Floor(number) || number < int.MinValue || number > int.MaxValue)
+        if (!value.IsWhole || number < int.MinValue || number > int.MaxValue)
             throw new RuntimeError($"The {what} must be a whole number, not {value}.");
 
         return (int)number;

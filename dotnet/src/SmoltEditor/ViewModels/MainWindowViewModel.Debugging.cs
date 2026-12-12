@@ -223,7 +223,7 @@ public partial class MainWindowViewModel
         }
 
         for (int i = 1; node != null && i < reference.Path.Count; i++)
-            node = node.Children.FirstOrDefault(c => c.Name == reference.Path[i]);
+            node = node.Field(reference.Path[i]);
 
         return node == null ? null : node with { Name = reference.Text };
     }

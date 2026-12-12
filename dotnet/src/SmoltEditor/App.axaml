@@ -20,6 +20,7 @@
     <SolidColorBrush x:Key="ErrorBrush" Color="#F0716A" />
     <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7A3E3E" />
     <SolidColorBrush x:Key="ErrorWashBrush" Color="#33F0716A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#CCA700" />
     <SolidColorBrush x:Key="RunBrush" Color="#6FD3C1" />
     <SolidColorBrush x:Key="RunTextBrush" Color="#0E2A26" />
     <SolidColorBrush x:Key="RunHoverBrush" Color="#8FE0D1" />

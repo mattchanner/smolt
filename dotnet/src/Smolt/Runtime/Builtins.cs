@@ -24,6 +24,22 @@ public sealed record Builtin(string Name, string Signature, string Documentation
             Module = module
         };
 
+    /// <summary>
+    /// A .NET type the host added: its static members complete like a module's, and its
+    /// constructors are its function, whose result completes as an instance.
+    /// </summary>
+    public static Builtin ForType(HostType type) =>
+        new(type.Name, type.Constructor?.Signatures[0] ?? type.Name, type.Constructor?.Documentation ?? type.Statics.Documentation,
+            new SmoltObject(type))
+        {
+            Function = type.Constructor,
+            Module = type.Statics,
+            Type = type
+        };
+
+    /// <summary>For a .NET type the host added with AddType.</summary>
+    public HostType? Type { get; init; }
+
     /// <summary>A module made from an object: its instance members, called on it.</summary>
     public static Builtin ForInstance(NativeType module, object instance) =>
         new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))
@@ -55,6 +71,7 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(DirModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(PathModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(RegexModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
@@ -64,12 +81,12 @@ public static class Builtins
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
 
     /// <summary>
-    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json
-    /// and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
+    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json,
+    /// Regex and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
-        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Date"];
+        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Regex", "Date"];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>

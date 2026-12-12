@@ -97,13 +97,15 @@ SmoltLang smolt = new(output, Console.Error);
 smolt.SetGlobal("order", order);                       // order.total, order.discounted(10)
 smolt.SetGlobal("log", (string text) => logger.Info(text));
 smolt.AddModule(typeof(TaxModule));                    // a [SmoltModule] class, as Tax.add(100)
+smolt.AddType<Discount>();                             // Discount(10, "SUMMER"), d is Discount
 
 smolt.Run(File.ReadAllText("discounts.smolt"));
 double off = smolt.Call<double>("discount", order);
 ```
 
-Your objects are used through their properties and methods, in camelCase, and lists and maps
-cross over both ways. There are async forms of every call for ASP.NET and UI threads, and the
+Your objects are used through their properties and methods, in camelCase; your lists and
+dictionaries are changed in place, your enums are values of their own, and a script function can
+handle your events or go wherever you take a delegate. There are async forms of every call for ASP.NET and UI threads, and the
 editor tooling is in the library too, so your application can check its users' scripts and offer
 completion that knows about its own objects. `samples/host/` is a working example: a shop whose
 discount rules are a script. [Embedding Smolt in an application](docs/embedding.md)

@@ -41,12 +41,13 @@
 
     <section class="embed">
       <h2>Inside your application</h2>
-      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase, and lists and maps cross over both ways.</p>
+      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
 <!--code:csharp-->
 SmoltLang smolt = new(output, Console.Error);
 smolt.SetGlobal("order", order);         // order.total, order.discounted(10)
 smolt.SetGlobal("log", (string text) => logger.Info(text));
 smolt.AddModule(typeof(TaxModule));      // a [SmoltModule] class: Tax.add(100)
+smolt.AddType<Discount>();               // Discount(10, "SUMMER"), d is Discount
 
 smolt.Run(File.ReadAllText("discounts.smolt"));
 double off = smolt.Call<double>("discount", order);

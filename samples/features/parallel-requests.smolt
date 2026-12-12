@@ -31,7 +31,7 @@ for (let i in range(cities.count())) {
     let response = responses[i]
     let name = cities[i][0]
     if (response.ok) {
-        print "${name.padEnd(8)} ${response.json()["current"]["temperature_2m"].fixed(1).padStart(5)} °C"
+        print "${name.padEnd(8)} ${response.json().current.temperature_2m.fixed(1).padStart(5)} °C"
     } else {
         print "${name.padEnd(8)} failed with ${response.status}"
     }

@@ -335,6 +335,12 @@
   <Style Selector="ListBox.problems ListBoxItem">
     <Setter Property="Padding" Value="14,6" />
   </Style>
+  <Style Selector="Ellipse.severity">
+    <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="Ellipse.severity.warning">
+    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+  </Style>
 
   <!-- Modules: a coloured badge per kind (same hues as the highlighting), then name and detail. -->
   <Style Selector="TreeView.modules TreeViewItem, TreeView.variables TreeViewItem">
@@ -513,6 +519,9 @@
   </Style>
   <Style Selector="Button.status.problemCount.hasProblems">
     <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="Button.status.problemCount.hasWarnings">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
   </Style>
 
   <!-- Signature help. -->

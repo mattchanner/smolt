@@ -34,7 +34,7 @@ public static partial class Library
         Method("join", "Joins the items' printed forms into one string, with the separator between them.", ResultKind.String,
             (_, l, a) => new SmoltObject(string.Join(a.Length > 0 ? a[0].GetString() : "", L(l).Items)), "join()", "join(separator)"),
         Method("reverse", "Reverses the list in place and returns it.", ResultKind.Same,
-            (_, l, _) => { L(l).Items.Reverse(); return l; }, "reverse()"),
+            (_, l, _) => { Replace(L(l).Items, L(l).Items.Reverse().ToArray()); return l; }, "reverse()"),
         Method("sort", "Sorts the list in place and returns it. compare(a, b) returns a negative number if a comes first, 0 if equal, positive if b comes first.", ResultKind.Same,
             (i, l, a) => { Sort(i, L(l).Items, a); return l; }, "sort()", "sort(compare)"),
         Method("map", "Returns a new list of f(item) for each item.", ResultKind.List,
@@ -90,7 +90,7 @@ public static partial class Library
             "forEach(f)")
     ]);
 
-    public static NativeType Map { get; } = new("Map", "Keys and their values. Make one with Map(); read and write with map[key].",
+    public static NativeType Map { get; } = new("Map", "Keys and their values. Make one with Map() or { name: value }; read and write with map[key], or map.name for a key that is a name and not a method's.",
     [
         Method("get", "Returns the value for a key, or missing (nil if not given) if there is none.", ResultKind.Unknown,
             (_, m, a) => M(m).Get(a[0], a.Length > 1 ? a[1] : null), "get(key)", "get(key, missing)"),
@@ -117,22 +117,27 @@ public static partial class Library
             "forEach(f)")
     ]);
 
-    private static IEnumerable<SmoltObject> Slice(List<SmoltObject> items, SmoltObject[] arguments)
+    private static IEnumerable<SmoltObject> Slice(IList<SmoltObject> items, SmoltObject[] arguments)
     {
         (int start, int end) = Native.Range(arguments, items.Count);
-        return items.GetRange(start, end - start);
+        return items is List<SmoltObject> own ? own.GetRange(start, end - start) : items.Skip(start).Take(end - start).ToList();
     }
 
-    private static void Sort(Interpreter interpreter, List<SmoltObject> items, SmoltObject[] arguments)
+    /// <summary>Puts new items in a list's place, item by item, so a host's list is changed in place too.</summary>
+    private static void Replace(IList<SmoltObject> items, SmoltObject[] replacement)
+    {
+        for (int i = 0; i < replacement.Length; i++)
+            items[i] = replacement[i];
+    }
+
+    private static void Sort(Interpreter interpreter, IList<SmoltObject> items, SmoltObject[] arguments)
     {
         Comparison<SmoltObject> compare = arguments.Length == 0
             ? (a, b) => a < b ? -1 : b < a ? 1 : 0
             : (a, b) => Math.Sign(Native.Callback(interpreter, arguments[0], "sort", a, b).GetNumber());
 
         // A merge sort: stable, unlike List.Sort, and errors from compare pass through unwrapped.
-        SmoltObject[] sorted = MergeSort(items.ToArray(), compare);
-        items.Clear();
-        items.AddRange(sorted);
+        Replace(items, MergeSort(items.ToArray(), compare));
     }
 
     private static SmoltObject[] MergeSort(SmoltObject[] items, Comparison<SmoltObject> compare)
@@ -155,7 +160,7 @@ public static partial class Library
         return items;
     }
 
-    private static SmoltObject Reduce(Interpreter interpreter, List<SmoltObject> items, SmoltObject[] arguments)
+    private static SmoltObject Reduce(Interpreter interpreter, IList<SmoltObject> items, SmoltObject[] arguments)
     {
         List<SmoltObject> snapshot = items.ToList();
         int first = 0;
