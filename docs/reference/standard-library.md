@@ -24,6 +24,17 @@
 | `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
 | `assert(condition)`, `assert(condition, message)` | Stop with "Assertion failed" and the message when the condition is false or `nil`. |
 
+The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
+
+```
+// Adds two numbers, the second 1 if not given.
+fun add(a, b = 1) { return a + b; }
+
+help(add)   // add(a, b = 1)
+            //     Adds two numbers, the second 1 if not given.
+dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
+```
+
 ## What a host gives
 
 An application that embeds Smolt can add its own globals, modules and types (see
@@ -35,17 +46,6 @@ An application that embeds Smolt can add its own globals, modules and types (see
 | An enum the host added, as `Status` | `Status.Shipped` and the other values, `Status.values()`, and `Status.parse(name)` (`nil` for a name it doesn't have). A flags enum's value has `has(flag)`: `access.has(Access.Write)`. |
 | An object with .NET events | `obj.on(event, handler)` calls the handler each time the event happens; `obj.off(event, handler)` stops it and returns whether it was there. |
 | A list or dictionary from the host | The host's own, so changes reach it; each item must fit its type. |
-
-The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
-
-```
-// Adds two numbers, the second 1 if not given.
-fun add(a, b = 1) { return a + b; }
-
-help(add)   // add(a, b = 1)
-            //     Adds two numbers, the second 1 if not given.
-dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
-```
 
 ## Regular expressions
 
