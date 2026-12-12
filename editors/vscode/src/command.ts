@@ -14,7 +14,7 @@ export type Missing = "not-installed" | "blocked";
 
 /**
  * How to start the smolt command the settings name. A setting other than the default `smolt` is
- * used as it is. The default is tried first; if it can't be started, because it isn't on the PATH
+ * used as it is; an empty one means the default. The default is tried first; if it can't be started, because it isn't on the PATH
  * or because a policy stops editors starting programs they don't know (`spawn EPERM`), the newest
  * `Smolt.Cli` .NET tool installed is run through `dotnet`, which is signed.
  */
@@ -23,6 +23,9 @@ export async function resolveSmolt(
     probe: (command: string, args: string[]) => Promise<string | undefined> = start,
     toolsFolder: string = globalToolsFolder()
 ): Promise<Command | Missing> {
+    if (!configured.command.trim()) {
+        configured = { ...configured, command: "smolt" };
+    }
     if (configured.command !== "smolt") {
         return configured;
     }

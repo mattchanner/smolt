@@ -44,6 +44,13 @@ test("smolt is used when it starts", async () => {
     assert.deepStrictEqual(await resolveSmolt(configured, failing({}), toolsWith("0.1.0")), configured);
 });
 
+test("an empty server path means the default", async () => {
+    assert.deepStrictEqual(await resolveSmolt({ command: "", args: ["lsp"] }, failing({}), toolsWith()), configured);
+    const tools = toolsWith("0.1.0");
+    assert.deepStrictEqual(await resolveSmolt({ command: " ", args: ["lsp"] }, failing({ smolt: "EPERM" }), tools),
+        { command: "dotnet", args: [newestToolDll(tools)!, "lsp"] });
+});
+
 test("when smolt can't start, the installed tool runs through dotnet", async () => {
     const tools = toolsWith("0.1.0");
     const dll = newestToolDll(tools)!;
