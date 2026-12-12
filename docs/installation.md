@@ -2,45 +2,23 @@
 
 [Documentation](README.md)
 
-Smolt is built from source. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download),
-and [Node.js](https://nodejs.org/) as well to build the VS Code extension.
-
-```bash
-git clone https://github.com/mattchanner/smolt
-cd smolt
-```
+Smolt needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) (or a later one).
 
 ## The smolt command
 
 The `smolt` command runs scripts, their tests and the REPL, formats scripts, and runs the
-language server and debug adapter that editors use. To try it without installing anything, run
-it through `dotnet`:
+language server and debug adapter that editors use. It is a
+[.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools), which puts `smolt` on
+your `PATH` on every system:
 
 ```bash
-dotnet run --project dotnet/src/Smolt.Cli -- script.smolt
+dotnet tool install -g Smolt.Cli
 ```
 
-To install it, make it a [.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools)
-package and install that, which puts `smolt` on your `PATH` on every system:
+Check it with `smolt --help`, which lists what it can do, and update it with
+`dotnet tool update -g Smolt.Cli`.
 
-```bash
-dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
-dotnet tool install -g Smolt.Cli --add-source packages
-```
-
-Check it with `smolt --help`, which lists what it can do. After pulling newer source, pack it
-again and run `dotnet tool update -g Smolt.Cli --add-source packages`. It needs .NET 10 or
-later.
-
-If you'd rather not use a tool, publish it to a folder of your own and run `Smolt.Cli` (or
-`Smolt.Cli.exe`) from there, putting the folder on your `PATH` under the name `smolt`:
-
-```bash
-dotnet publish dotnet/src/Smolt.Cli -c Release -o ~/.local/share/smolt
-ln -s ~/.local/share/smolt/Smolt.Cli ~/.local/bin/smolt
-```
-
-### When running smolt is refused
+## When running smolt is refused
 
 On some Windows machines, a security policy stops programs it doesn't know from running, and
 `smolt` fails with "Access is denied". The tool's `smolt.exe` is one of those, but the tool
@@ -63,8 +41,62 @@ VS Code does the same by itself; see [When VS Code can't start the server](tools
 
 ## VS Code
 
-The extension in `editors/vscode/` adds colouring, checks as you type, completion, rename,
-formatting and debugging. Build and install it:
+Install **Smolt** from the Extensions view (its id is `smolt.smolt`), or from the command line:
+
+```bash
+code --install-extension smolt.smolt
+```
+
+It is also on [Open VSX](https://open-vsx.org/), for VSCodium and other editors built on VS
+Code. It adds colouring, checks as you type, completion, rename, formatting, debugging and the
+Test Explorer, using the `smolt` command: install that first. See [VS Code](tools/vscode.md) for
+its settings and for machines that block programs.
+
+## The library
+
+To run scripts from your own .NET application, add the `Smolt` package:
+
+```bash
+dotnet add package Smolt
+```
+
+It brings `Smolt.Modules`, the attributes for modules written in .NET; a module on its own needs
+only `dotnet add package Smolt.Modules`. See [Embedding Smolt in an application](embedding.md).
+
+## The Smolt editor
+
+The desktop editor isn't released yet; run it from the source (below):
+
+```bash
+dotnet run --project dotnet/src/SmoltEditor
+```
+
+See [The Smolt editor](tools/smolt-editor.md).
+
+## From the source
+
+To use the latest changes, clone the repository. You need [Node.js](https://nodejs.org/) as well
+to build the VS Code extension.
+
+```bash
+git clone https://github.com/mattchanner/smolt
+cd smolt
+```
+
+Run the command line without installing anything:
+
+```bash
+dotnet run --project dotnet/src/Smolt.Cli -- script.smolt
+```
+
+or install it as a tool from a package you make:
+
+```bash
+dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
+dotnet tool install -g Smolt.Cli --add-source packages
+```
+
+Build and install the extension:
 
 ```bash
 cd editors/vscode
@@ -73,34 +105,8 @@ npm run package
 code --install-extension smolt-*.vsix
 ```
 
-The extension starts `smolt lsp` for editing and `smolt dap` for debugging, which works as it
-is once the tool is installed. If `smolt` isn't on your `PATH`, set **Smolt: Server Path**
-(`smolt.server.path`) to the full path of `Smolt.Cli.exe` in the folder you published to. See
-[VS Code](tools/vscode.md) for the other settings and for machines that block it.
-
-## The library
-
-To run scripts from your own .NET application, reference the `Smolt` project:
+Reference the library from a project of your own:
 
 ```xml
 <ProjectReference Include="..\smolt\dotnet\src\Smolt\Smolt.csproj" />
 ```
-
-or make a package of it and add that to your feed:
-
-```bash
-dotnet pack dotnet/src/Smolt -c Release -o packages
-```
-
-It brings `Smolt.Modules`, the attributes for modules written in .NET. See
-[Embedding Smolt in an application](embedding.md).
-
-## The Smolt editor
-
-The desktop editor runs from the source:
-
-```bash
-dotnet run --project dotnet/src/SmoltEditor
-```
-
-See [The Smolt editor](tools/smolt-editor.md).
