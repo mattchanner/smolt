@@ -94,6 +94,37 @@ What the host adds is a built-in of that `SmoltLang`: files the script imports s
 `Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
 `ArgumentException`.
 
+## Types scripts can create
+
+`AddType` lets scripts use one of the host's types by name, as they would a class of their own:
+
+```csharp
+smolt.AddType<Discount>();                 // Discount(10, "SUMMER")
+smolt.AddType<SeasonalDiscount>("Seasonal");  // under another name
+smolt.AddType(typeof(Discount));           // the same, for a Type known at run time
+```
+
+```js
+let d = Discount(10, "SUMMER")   // calls a public constructor
+print d.apply(order.total)       // an object, as any the host gives
+print Discount.none              // a public static member, in camelCase
+if (d is Discount) { ... }       // also true for a type derived from Discount
+match (offer) {
+    Seasonal s => print "seasonal ${s.code}"
+    Discount d => print "${d.percent}% off"
+    _ => print "none"
+}
+```
+
+The constructor is picked by the arguments, as a module function's overloads are: those that
+take that many arguments, and the first whose parameters the arguments convert to. A type with
+no public constructor (an abstract or static class) can still be used for its static members and
+with `is`, and a struct can always be made with no arguments. Types are added one at a time;
+nothing else in their namespace is reachable. A generic type needs a name
+(`AddType<List<int>>("Numbers")`). The type is a built-in like a module: imported files see it,
+`help(Discount)` describes it, and the editor completes its constructors, static members and,
+after `Discount(...)`, an instance's members.
+
 ## Calling into scripts
 
 After a run, the host can read the script's globals, call its functions and evaluate

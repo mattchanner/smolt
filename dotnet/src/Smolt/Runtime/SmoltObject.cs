@@ -37,6 +37,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(SmoltInstance instance) : this(SmoltType.Instance, 0, instance) { }
     public SmoltObject(NativeObject native) : this(SmoltType.Native, 0, native) { }
     public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
+    public SmoltObject(HostType type) : this(SmoltType.Class, 0, type) { }
     public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
 
     public static SmoltObject FromBool(bool value) => value ? True : False;
@@ -69,6 +70,9 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
 
     public SmoltClass? AsClass() => reference as SmoltClass;
     public SmoltClass GetClass() => AsClass() ?? throw TypeError("a class");
+
+    /// <summary>A .NET type the host added, which is a class to scripts.</summary>
+    public HostType? AsHostType() => reference as HostType;
 
     public SmoltList? AsList() => reference as SmoltList;
     public SmoltList GetList() => AsList() ?? throw TypeError("a list");
@@ -258,7 +262,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Bool => number != 0 ? "true" : "false",
         SmoltType.Num => NumberText(),
         SmoltType.Str => (string)reference!,
-        SmoltType.Class => $"<class {GetClass().Name}>",
+        SmoltType.Class => reference is HostType type ? type.ToString() : $"<class {GetClass().Name}>",
         SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,
         _ => reference?.ToString() ?? "nil"
     };
