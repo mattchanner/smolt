@@ -1036,14 +1036,23 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
                 return map.Rest == null || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
             case ClassPattern @class:
-                SmoltClass type = Evaluate(@class.Type).AsClass()
-                    ?? throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
-                return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type)
-                    && Matches(@class.Inner, value);
+                SmoltObject type = Evaluate(@class.Type);
+                if (!type.IsClass)
+                    throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
+                return IsA(value, type) && Matches(@class.Inner, value);
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
     }
+
+    /// <summary>
+    /// 'value is type': an instance of a Smolt class or of one that inherits from it, or for a
+    /// type the host added, a .NET value of that type.
+    /// </summary>
+    private static bool IsA(SmoltObject value, SmoltObject type) =>
+        type.AsHostType() is { } host
+            ? host.Has(value)
+            : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
     private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
@@ -1246,6 +1255,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.EQUAL_EQUAL => SmoltObject.FromBool(left == right),
                 TokenType.BANG_EQUAL => SmoltObject.FromBool(left != right),
                 TokenType.IN => SmoltObject.FromBool(Contains(right, left)),
+                TokenType.IS => right.IsClass
+                    ? SmoltObject.FromBool(IsA(left, right))
+                    : throw new RuntimeError($"The right side of 'is' must be a class, not {right.TypeName}."),
                 _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
             };
         }
@@ -1519,7 +1531,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private SmoltObject GetMember(SmoltObject obj, Token name) => obj.SmoltType switch
     {
         SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
-        SmoltType.Class => StaticMember(obj.GetClass(), name),
+        SmoltType.Class => obj.AsHostType() is { } type ? type.Statics.Get(SmoltObject.Nil, name, this) : StaticMember(obj.GetClass(), name),
         SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
         SmoltType.List => Library.List.Get(obj, name),
         SmoltType.Str => Library.String.Get(obj, name),
