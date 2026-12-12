@@ -25,7 +25,10 @@ public sealed class HostType : ISmoltCallable
     /// <summary>The public static methods, properties and fields, read as Name.member.</summary>
     public NativeType Statics { get; }
 
-    /// <summary>The public constructors as one function; null when there are none (an abstract or static class).</summary>
+    /// <summary>
+    /// The public constructors as one function, with a struct's no-argument one; null when there
+    /// are none (an abstract or static class, an enum).
+    /// </summary>
     public NativeMethod? Constructor { get; }
 
     /// <summary>The members of an instance, which the editor completes after a constructor call.</summary>
@@ -40,10 +43,6 @@ public sealed class HostType : ISmoltCallable
 
         if (ClrType.IsEnum)
             throw new RuntimeError($"{Name} is an enum: use one of its values, as {Name}.{Enum.GetNames(ClrType).FirstOrDefault() ?? "value"}.");
-
-        // A struct can always be made with no arguments, though it declares no such constructor.
-        if (ClrType.IsValueType && arguments.Length == 0)
-            return Interop.FromClr(Activator.CreateInstance(ClrType));
 
         throw new RuntimeError($"{Name} can't be created by a script: it has no public constructor.");
     }

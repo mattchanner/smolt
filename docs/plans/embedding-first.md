@@ -176,6 +176,20 @@ idle, or the call waits. This keeps one thread in an interpreter at a time.
 
 ## 7. Type hints checked against host types
 
+Done, as far as it goes without step 3. The editor warns (`GetNameDiagnostics`, `IsWarning`)
+where a call's argument, a `return` or a hinted `let` certainly doesn't fit its hint, using a
+stricter inference than completion's so it never warns on a guess. At run time every hinted
+parameter is checked on entry, not only host types: a built-in name or a class, with "discount(order:
+Order) was given a string." `nil` fits every hint, as there is no way to write "or nil", and a
+subclass fits its superclass. The run-time check is on by default (`SmoltLang.CheckHints`), since
+a hint is a promise the editor already holds scripts to, unhinted scripts are unchanged, and the
+cost is a length test per call plus one type test per hinted parameter (the benchmarks, which have
+no hints, measured within noise); a host running scripts whose hints were never true can turn it
+off. Hints can name a host object's type by its .NET name (objects given with `SetGlobal`, and
+results of functions that return objects), which the editor checks and completes; the run-time
+check for host types waits for `AddType`, through `HintChecks.HostType` and
+`LanguageService.HostTypes`.
+
 A hint can name a host type (`fun discount(order: Order)`), and the editor checks calls against
 hints where types are known: passing a string where `Order` is expected is a problem shown as
 you type. At run time, a hinted parameter of a host type is checked on entry, with an error that
@@ -209,6 +223,28 @@ Imported files are compiled once per text in the same way.
 - `benchmarks/` gains a host benchmark: the same rule run 100,000 times, compiled once versus
   parsed each time.
 
+## 8a. Reusing script threads
+
+Done. Every run, call and evaluation started a new thread with a 512 MB stack, and the host
+benchmark showed that was nearly all of a run's cost: about 100 us of a 10-line rule's 101.
+Scripts now run on `ScriptThreads`, a pool of large-stack threads shared by every `SmoltLang`.
+On 100,000 runs, compiled once: 99.2 us a run before, 1.2 us after for the 10-line rule, and
+94.9 us before, 2.5 us after for the 250-line one (parsed each time: 112.8 to 24.4 us, and 366.8
+to 253.7 us). `fib`, `loops` and `objects` are unchanged.
+
+Decision: one shared pool rather than a thread per `SmoltLang`. A host may make thousands of
+`SmoltLang`s and drop them without disposing (`SmoltLang` isn't `IDisposable`), so a thread each
+would mean an idle timer each and as many threads as live `SmoltLang`s; a pool's size follows
+how many runs are in progress instead. The pool has no upper limit, because a run may block for
+as long as it likes (a debugger pause, `input()`, a host callback, a nested run of another
+`SmoltLang`) and must never wait behind one. Work goes to the most recently idle thread, whose
+stack is warm, and a thread goes back on the idle list before the caller is told the work is
+done, so a caller's next run finds it there. Threads are background threads and end after ten
+idle seconds, which also gives back stack that deep recursion committed. Each piece of work runs
+in the caller's captured `ExecutionContext` and culture, as a new thread inherited them, and the
+context is restored afterwards, so an `AsyncLocal` or culture a run sets doesn't reach the next.
+Exclusivity (`busy`) is unchanged, and async runs still clear it before completing their task.
+
 ## 9. Regular expressions
 
 Done. The functions are `find` and `findAll` rather than `match` and `matchAll`, since `match` is
@@ -232,6 +268,31 @@ opts in, so command-line scripts can use .NET.
 Decision: last, and off by default, because it undoes sandboxing for any host that turns it on.
 Generic types are reached only with their type arguments fixed by the host (`AddType<List<int>>`);
 scripts don't write generics.
+
+## 11. `print` as a function
+
+`print(value, ...)` is a built-in function: it prints its arguments separated by spaces,
+followed by a new line, and returns `nil`. As a function it works in an arrow lambda
+(`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into
+(`total |> print`), has `help(print)`, and a host can withhold or replace it like any other
+built-in (`UseBuiltins`, `AddNative`).
+
+Decision: replace the statement, as Python 3 did, but without breaking every script at once.
+For one minor release the parser still accepts `print x`, reports it as a warning with a quick
+fix that rewrites it to `print(x)`, and runs it as before; the release after makes it an error.
+`print` stops being a keyword, so it is an ordinary name (a script may shadow it, as any
+built-in).
+
+- Parser: the `PRINT` token and `PrintStmt` go; at the start of a statement, `print` followed on
+  the same line by anything but `(` (or `(` that doesn't close before the end of the statement's
+  first expression) is the old form, parsed as a call with the warning. `print (a) + 1` is the
+  one case whose meaning changes, and the old-form warning catches it while both exist.
+- `Synchronize`'s list of statement starters, `KeywordDocs`, the VS Code grammar and
+  `Smolt.xshd` lose `print` as a keyword; `help()` documents the built-in.
+- The repository's own scripts (samples, site examples, benchmarks, the editor's welcome script,
+  docs examples and test sources) are rewritten with a one-off tool that uses the parser, so only
+  real `print` statements change, never strings or comments.
+- The changelog lists it as a breaking change, with the quick fix and the timeline.
 
 ## Not planned
 

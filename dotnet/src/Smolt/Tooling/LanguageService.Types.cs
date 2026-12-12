@@ -124,7 +124,9 @@ public sealed partial class LanguageService
         if (symbol != null)
             return TypeOfSymbol(symbol);
 
-        return FindBuiltin(name.Lexeme)?.Module is { } module
+        // A module, or an object the host set as a global.
+        Builtin? builtin = FindBuiltin(name.Lexeme);
+        return (builtin?.Module ?? builtin?.Value.AsNative()?.Type) is { } module
             ? new InferredType(TypeKind.Module, Module: module)
             : InferredType.Unknown;
     }
@@ -277,7 +279,7 @@ public sealed partial class LanguageService
         }
     }
 
-    /// <summary>The type a hint names: a kind of value, or an instance of a class. "any" and "function" say nothing more.</summary>
+    /// <summary>The type a hint names: a kind of value, an instance of a class, or a host object. "any" and "function" say nothing more.</summary>
     private InferredType TypeOfHint(TypeHint? hint)
     {
         if (hint == null)
@@ -296,6 +298,9 @@ public sealed partial class LanguageService
                 _ => InferredType.Unknown
             };
         }
+
+        if (HostTypeOfHint(hint) is { } host)
+            return new InferredType(TypeKind.Module, Module: host);
 
         return TypeOf(hint.Type) is { Kind: TypeKind.Class } type
             ? new InferredType(TypeKind.Instance, type.Symbol)

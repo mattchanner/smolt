@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Runtime.ExceptionServices;
-
 using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
@@ -55,9 +52,6 @@ public record AnalysisResult(
 /// </summary>
 public sealed partial class SmoltLang
 {
-    // Deep Smolt recursion needs a deep native stack; work runs on a dedicated thread.
-    private const int StackSize = 512 * 1024 * 1024;
-
     private readonly Interpreter interpreter = new();
     private readonly TextWriter? output;
     private readonly TextWriter? errors;
@@ -378,11 +372,11 @@ public sealed partial class SmoltLang
             throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
 
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Exception? failure = null;
         try
         {
             StartScriptThread(() =>
             {
-                Exception? failure = null;
                 try
                 {
                     action();
@@ -391,8 +385,10 @@ public sealed partial class SmoltLang
                 {
                     failure = e;
                 }
-
-                // Free before completing, so what awaits this can start the next thing straight away.
+            }, () =>
+            {
+                // Free before completing, so what awaits this can start the next thing straight
+                // away, on the same thread: by now it is waiting for work again.
                 Release();
                 if (failure == null)
                     done.SetResult();
@@ -409,43 +405,11 @@ public sealed partial class SmoltLang
         return done.Task;
     }
 
-    private static Thread StartScriptThread(Action action)
-    {
-        CultureInfo culture = CultureInfo.CurrentCulture;
-        CultureInfo uiCulture = CultureInfo.CurrentUICulture;
-        Thread thread = new(() =>
-        {
-            CultureInfo.CurrentCulture = culture;
-            CultureInfo.CurrentUICulture = uiCulture;
-            action();
-        }, StackSize)
-        {
-            Name = "Smolt",
-            IsBackground = true
-        };
+    // Deep Smolt recursion needs a deep native stack, so work runs on one of the shared
+    // large-stack threads, which are kept for the next run rather than started each time.
+    private static void StartScriptThread(Action action, Action then) => ScriptThreads.Start(action, then);
 
-        thread.Start();
-        return thread;
-    }
-
-    private static void RunWithLargeStack(Action action)
-    {
-        ExceptionDispatchInfo? failure = null;
-        Thread thread = StartScriptThread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception e)
-            {
-                failure = ExceptionDispatchInfo.Capture(e);
-            }
-        });
-
-        thread.Join();
-        failure?.Throw();
-    }
+    private static void RunWithLargeStack(Action action) => ScriptThreads.Run(action);
 
     internal sealed class DiagnosticCollector : IReporter
     {

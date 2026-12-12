@@ -123,6 +123,9 @@ public sealed class NativeType
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
 
+    /// <summary>For the members of a .NET object's type: that type, which type hints match on; null otherwise.</summary>
+    public Type? ClrType { get; init; }
+
     /// <summary>As used in messages: "List", "String", "Random".</summary>
     public string Name { get; }
 
