@@ -216,6 +216,44 @@ public class HostTypeTests
         Assert.Throws<ArgumentException>(() => smolt.AddType(typeof(List<>), "List"));
     }
 
+    [Fact]
+    public void A_hint_naming_a_host_type_is_checked_on_entry()
+    {
+        SmoltRunner runner = Host();
+        Assert.Equal(["90", "95", "nil"], Output(runner, """
+            fun price(total, d: Discount) { return d == nil ? nil : d.apply(total) }
+            print price(100, Discount(10))
+            print price(100, Seasonal(5, "winter"))
+            print price(100, nil)
+            """));
+
+        RunResult wrong = runner.Run("price(100, \"ten\")");
+        Assert.Contains("price(d: Discount) was given a string.", wrong.Errors);
+
+        runner.Smolt.AddType<Point>();
+        RunResult other = runner.Run("price(100, Point())");
+        Assert.Contains("price(d: Discount) was given a Point.", other.Errors);
+    }
+
+    [Fact]
+    public void The_editor_checks_a_hint_naming_a_host_type()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.AddType<Discount>();
+        smolt.AddType<SeasonalDiscount>("Seasonal");
+        smolt.AddType<Point>();
+        LanguageService service = smolt.LanguageServiceFor("""
+            fun price(total, d: Discount) { return d.apply(total) }
+            price(100, Discount(10))
+            price(100, Seasonal(5, "winter"))
+            price(100, "ten")
+            price(100, Point())
+            """);
+
+        Assert.Equal(["price(d: Discount) is given a string.", "price(d: Discount) is given a Point."],
+            service.GetNameDiagnostics().Select(d => d.Message));
+    }
+
     // ---- Tooling ----
 
     private static (LanguageService Service, int Line, int Column) At(string marked)
