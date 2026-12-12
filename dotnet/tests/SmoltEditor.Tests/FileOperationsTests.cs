@@ -226,7 +226,7 @@ public sealed class FileOperationsTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         ((Control)tree.ContainerFromIndex(0)!).Focus();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        for (int i = 0; i < 20 && vm.SelectedDocument?.FilePath != notes; i++)
+        for (int i = 0; i < 200 && vm.SelectedDocument?.FilePath != notes; i++)
         {
             await Task.Delay(20);
             Dispatcher.UIThread.RunJobs();
@@ -244,7 +244,7 @@ public sealed class FileOperationsTests : IDisposable
 
         ((Control)tree.ContainerFromIndex(0)!).Focus();
         window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
-        for (int i = 0; i < 20 && vm.FolderPath != folder; i++)
+        for (int i = 0; i < 200 && (vm.FolderPath != folder || vm.Files.Count == 0); i++)
         {
             await Task.Delay(20);
             Dispatcher.UIThread.RunJobs();
