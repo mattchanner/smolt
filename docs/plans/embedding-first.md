@@ -77,6 +77,9 @@ module (every script would have to remember it).
 
 ## 2. Reading map keys with `.`
 
+Done. Setting a key named like a Map method with `.` (`m.count = 1`) is a runtime error, since
+`.` could never read it back; `++` and `--` work on instance fields as well as map keys.
+
 `user.name` reads the key `"name"` of a map, and `user.name = "Ada"` sets it, so JSON reads as
 it does in JavaScript. A key that isn't there reads as `nil`, as `user["name"]` does.
 
