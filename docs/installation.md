@@ -70,7 +70,7 @@ formatting and debugging. Build and install it:
 cd editors/vscode
 npm install
 npm run package
-code --install-extension smolt-0.2.0.vsix
+code --install-extension smolt-*.vsix
 ```
 
 The extension starts `smolt lsp` for editing and `smolt dap` for debugging, which works as it
