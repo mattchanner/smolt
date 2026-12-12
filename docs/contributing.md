@@ -14,6 +14,19 @@ dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   #
 
 `CLAUDE.md` describes the architecture in depth.
 
+The VS Code extension needs [Node.js](https://nodejs.org/) too. From `editors/vscode`:
+
+```bash
+npm install
+npm run compile   # TypeScript to out/
+npm test          # the tests of finding the smolt command
+npm run package   # bundles with esbuild and makes smolt-<version>.vsix
+code --install-extension smolt-<version>.vsix --force
+```
+
+Its `README.md` is the extension's page on the Marketplace, so write it for people installing
+the extension, not for building it.
+
 ## Layout
 
 | Folder | |
