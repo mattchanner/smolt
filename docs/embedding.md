@@ -61,8 +61,10 @@ smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the applic
 | `string`, `char` | a string |
 | `bool` | `true` or `false` |
 | `null` | `nil` |
-| a list or array | a list, copied |
-| a dictionary with string keys | a map, copied |
+| a `List<T>` or other `IList<T>` | a list, the host's own: changes reach it (see [Collections](#collections)) |
+| a `Dictionary<string, T>` or other `IDictionary<string, T>` | a map, the host's own |
+| an array, a read-only list or dictionary, any other collection | a list or map, copied |
+| an enum value | an [enum value](#enums) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
 | any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)` |
 
@@ -124,6 +126,22 @@ nothing else in their namespace is reachable. A generic type needs a name
 (`AddType<List<int>>("Numbers")`). The type is a built-in like a module: imported files see it,
 `help(Discount)` describes it, and the editor completes its constructors, static members and,
 after `Discount(...)`, an instance's members.
+
+## Collections
+
+A list or dictionary the host gives a script, or a .NET method or property returns, is used in
+place when it can be changed: `order.lines.add(line)` adds to the order's own `List<Line>`, and
+`stock.tea += 1` changes the `Dictionary<string, int>`. That covers `List<T>` and any `IList<T>`
+that isn't read-only, and `Dictionary<string, T>` and any `IDictionary<string, T>` that isn't.
+Arrays (which can't change size), read-only collections and other `IEnumerable`s are copied, as
+before, so changing one in a script changes only the script's copy.
+
+Everything a list or map does works on the host's: indexing, `for`, `in`, `forEach` and the other
+methods, `==`, `+` (which makes a new list of the script's own), spreading and printing. A value
+put into the host's collection is converted to its item type, and one that doesn't fit is an
+error that says so: adding `1.5` to a `List<int>` is "The item must be a whole number, not 1.5.",
+an exact number goes into a `List<decimal>` without loss, and a map key must be a string. Passed
+back to a .NET parameter of its own type, such a list or dictionary is the host's object itself.
 
 ## Enums
 

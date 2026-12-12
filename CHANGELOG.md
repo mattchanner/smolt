@@ -21,6 +21,11 @@ together under one version. The heading of each release is what its GitHub Relea
   `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
   lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
   converts to an enum parameter, in any case.
+- Hosting: a `List<T>` (or other writable `IList<T>`) or `Dictionary<string, T>` (or other writable
+  `IDictionary<string, T>`) that the host gives a script, or a .NET method returns, is now used in
+  place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
+  converted to the item type, with an error that says what fits. Arrays and read-only
+  collections are still copied. Two reads of the same .NET object are now `==`.
 
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
