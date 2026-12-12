@@ -5,6 +5,13 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://www.nuget.org/packages/Smolt.Cli"><img src="https://img.shields.io/nuget/v/Smolt.Cli?label=smolt%20command" alt="Smolt.Cli on NuGet"></a>
+  <a href="https://www.nuget.org/packages/Smolt"><img src="https://img.shields.io/nuget/v/Smolt?label=Smolt%20library" alt="Smolt on NuGet"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=smolt.smolt"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007ACC" alt="Smolt in the VS Code Marketplace"></a>
+  <a href="https://github.com/mattchanner/smolt/actions/workflows/ci.yml"><img src="https://github.com/mattchanner/smolt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 # Smolt
 
 **A small scripting language for .NET.** Write scripts in VS Code with checks, completion and a
@@ -124,16 +131,19 @@ Memory isn't limited, so run code you don't trust at all in a separate process.
 
 ## Getting started
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Install the `smolt` command
-and the VS Code extension:
+Smolt is released on NuGet and the VS Code Marketplace. You need the
+[.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-```bash
-dotnet tool install -g Smolt.Cli
-code --install-extension smolt.smolt
-```
+| To | Install |
+|---|---|
+| run scripts, tests and the REPL | `dotnet tool install -g Smolt.Cli` ([Smolt.Cli](https://www.nuget.org/packages/Smolt.Cli)) |
+| edit and debug them in VS Code | `code --install-extension smolt.smolt` ([Marketplace](https://marketplace.visualstudio.com/items?itemName=smolt.smolt)) |
+| run scripts in your own application | `dotnet add package Smolt` ([Smolt](https://www.nuget.org/packages/Smolt)) |
+| write a module for scripts in .NET | `dotnet add package Smolt.Modules` ([Smolt.Modules](https://www.nuget.org/packages/Smolt.Modules)) |
 
 Then follow [Getting started](docs/getting-started.md). [Installation](docs/installation.md)
-covers the library and building from the source.
+covers updating, locked-down machines and building from the source, and
+[the changelog](CHANGELOG.md) what each release brought.
 
 ## Documentation
 
