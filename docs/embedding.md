@@ -226,6 +226,49 @@ smolt.SetGlobal("each", (IScriptContext context, IList<object?> items, ScriptVal
 });
 ```
 
+## Events and callbacks
+
+A script function can go wherever .NET expects a delegate: a parameter of type `Func<Order, bool>`,
+`Action<string>` or a delegate type of the host's own takes it directly, and so does
+`GetGlobal<Func<decimal, decimal>>("discount")`.
+
+```js
+let large = orders.where((o) => o.total > 100)   // List<Order> Where(Func<Order, bool> keep)
+```
+
+Arguments convert as they do for `Call`, and the result converts to the delegate's return type,
+with an error if it can't ("The function's result must be a boolean, not string."). A function
+that takes fewer parameters than the delegate gives gets the first ones.
+
+A script handles a .NET event of an object with `on`, and stops with `off`; both take the event's
+name, in any case:
+
+```js
+let onShipped = (e) => log("shipped ${e.id}")
+order.on("shipped", onShipped)
+...
+order.off("shipped", onShipped)   // true if it was handling the event
+```
+
+For an event of the usual shape, `(object sender, TEventArgs e)`, the handler is given `e` first
+and the sender second, so `(e) => ...` is enough. `on` and `off` are offered on any object with
+public events, unless the type has members of those names.
+
+**Threads.** A handler or delegate runs on the script's interpreter, under the script's limits,
+and never at the same time as the script itself:
+
+- Called on the thread that is running the script, as when a .NET method the script called raises
+  the event or calls the delegate, it runs straight away, inside that call.
+- Called on any other thread, it waits until the `SmoltLang` is free, then runs as a host's `Call`
+  would, with the `Timeout` and `MaxSteps` limits of its own. The thread that raised the event
+  waits for it, and a script error reaches that thread as a `ScriptException`.
+
+So raise events from the host when the script is idle, or from work the script is calling. Don't
+make the script wait (in a module function) for other work that raises an event handled by the
+same script: the handler would wait for the script, and the script for the handler. A `Run` or
+`Call` started while a handler from another thread runs throws `InvalidOperationException`, as for
+any call while the `SmoltLang` is busy.
+
 ## Choosing what scripts may use
 
 A script can use every built-in and import any file unless the host says otherwise. For scripts
@@ -338,6 +381,11 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   starts each one.
 - `SmoltLang`s share nothing with each other, so any number can run at once.
 - A `SmoltScript` is shared freely: compile it once and give it to every `SmoltLang`.
+- A script function the host holds as a delegate or event handler (see
+  [Events and callbacks](#events-and-callbacks)) runs on its `SmoltLang`, and never at the same
+  time as anything else there: called on the thread that is running the script, it runs straight
+  away; called on any other thread, it waits until the `SmoltLang` is free. While it runs, the
+  `SmoltLang` is busy like any other call.
 
 A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
 the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:

@@ -291,8 +291,25 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Where a call made by the host or a module stands in the script: nowhere.</summary>
     private static readonly Token HostCall = new(TokenType.RIGHT_PAREN, ")", null, 0);
 
+    // The thread a run, call or evaluation is on, while it is on it.
+    private Thread? scriptThread;
+
+    /// <summary>Whether the script is running on this thread now, so a callback from .NET can run straight away.</summary>
+    internal bool IsRunningOnCurrentThread => scriptThread == Thread.CurrentThread;
+
+    /// <summary>
+    /// Runs a function when the interpreter isn't running on this thread: waits for it to be free,
+    /// then calls the function as the host would. Set by SmoltLang.
+    /// </summary>
+    internal Func<SmoltObject, SmoltObject[], SmoltObject>? CallWhenIdle { get; set; }
+
+    /// <summary>Calls a function from .NET code the running script called, on the script's thread.</summary>
+    internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
+        Invoke(function, HostCall, arguments.ToList());
+
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
+        scriptThread = Thread.CurrentThread;
         this.output = output;
         StartLimits(cancellationToken);
         environment = null;
@@ -308,6 +325,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private void End()
     {
+        scriptThread = null;
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;
