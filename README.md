@@ -144,6 +144,8 @@ covers updating, locked-down machines and building from the source, and
 
 ## Documentation
 
+The documentation is also a website: [smolt-lang.org](https://smolt-lang.org/).
+
 - [Getting started](docs/getting-started.md) and [a tour of the language](docs/tour.md)
 - [The language reference](docs/README.md#language-reference)
 - [The command line](docs/tools/command-line.md), [VS Code](docs/tools/vscode.md) and
