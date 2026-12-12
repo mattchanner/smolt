@@ -26,6 +26,11 @@ together under one version. The heading of each release is what its GitHub Relea
   place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
   converted to the item type, with an error that says what fits. Arrays and read-only
   collections are still copied. Two reads of the same .NET object are now `==`.
+- Hosting: a script function can be passed wherever .NET expects a delegate (`Func<Order, bool>`,
+  `Action<string>`, the host's own delegate types), and `GetGlobal<Func<...>>` gives one. Objects
+  with .NET events have `on(event, handler)` and `off(event, handler)`. A handler runs on the
+  script's interpreter and never alongside the script: at once when raised on the script's own
+  thread, otherwise once the `SmoltLang` is free.
 
 - The Smolt editor shows warnings in the warning colour: their underlines, their dots in
   Problems, and the problem count when every problem is a warning.
