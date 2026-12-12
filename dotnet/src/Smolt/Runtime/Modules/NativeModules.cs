@@ -154,7 +154,8 @@ public static class NativeModules
 
     /// <summary>
     /// Calls the first overload that takes this many arguments of these types. Overloads with
-    /// exactly that many parameters come first, then those whose numbers are doubles, as Smolt's are.
+    /// exactly that many parameters come first, then those without int or long parameters, then
+    /// those whose number types fit the arguments: decimal for an exact number, double for a double.
     /// </summary>
     private static SmoltObject Call(string function, List<Overload> candidates, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
     {
@@ -162,7 +163,8 @@ public static class NativeModules
         IEnumerable<Overload> fitting = candidates
             .Where(o => arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length)
             .OrderBy(o => o.Parameters.Length == arguments.Length ? 0 : 1)
-            .ThenBy(o => o.Parameters.All(p => p.ParameterType != typeof(int) && p.ParameterType != typeof(long)) ? 0 : 1);
+            .ThenBy(o => o.Parameters.All(p => p.ParameterType != typeof(int) && p.ParameterType != typeof(long)) ? 0 : 1)
+            .ThenBy(o => NumberMismatches(o.Parameters, arguments));
 
         foreach (Overload overload in fitting)
         {
@@ -183,6 +185,23 @@ public static class NativeModules
         }
 
         throw firstError ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
+    }
+
+    /// <summary>How many number arguments go to a parameter of the other form: an exact number to a double, a double to a decimal.</summary>
+    private static int NumberMismatches(ParameterInfo[] parameters, SmoltObject[] arguments)
+    {
+        int mismatches = 0;
+        for (int i = 0; i < arguments.Length && i < parameters.Length; i++)
+        {
+            if (!arguments[i].IsNumber)
+                continue;
+
+            Type type = Nullable.GetUnderlyingType(parameters[i].ParameterType) ?? parameters[i].ParameterType;
+            if (arguments[i].IsExact ? type == typeof(double) || type == typeof(float) : type == typeof(decimal))
+                mismatches++;
+        }
+
+        return mismatches;
     }
 
     /// <summary>Runs module code, turning what it throws into errors the script can catch.</summary>

@@ -104,6 +104,7 @@ public static class HttpModule
         return Option(options, "limit") switch
         {
             null => DefaultLimit,
+            decimal count when count >= 1 && count == decimal.Truncate(count) => (int)Math.Min(count, int.MaxValue),
             double count when count >= 1 && count == Math.Floor(count) => (int)Math.Min(count, int.MaxValue),
             var other => throw new ScriptError($"The limit must be a whole number from 1 up, not {FileModule.Printed(other)}.")
         };
@@ -144,6 +145,7 @@ public static class HttpModule
         double timeout = Option(options, "timeout") switch
         {
             null => DefaultTimeout,
+            decimal seconds when seconds > 0 => (double)seconds,
             double seconds when seconds > 0 => seconds,
             var other => throw new ScriptError($"The timeout must be a number of seconds above 0, not {FileModule.Printed(other)}.")
         };

@@ -36,7 +36,7 @@ print [
 // Values
 // ---------------------------------------------------------------
 print "--- Values ---"
-print 42               // numbers are all double precision
+print 42               // numbers are exact decimals
 print 3.75
 print "text"           // strings use double quotes
 print "say \"hi\"\tand\\or"   // escapes: \" \\ \n \t \$
@@ -79,7 +79,7 @@ print 2 ^ 3 ^ 2        // 512: '^' groups right to left, so 2 ^ 9
 print -2 ^ 2           // -4: the power applies before the minus
 print 3 < 5 and 5 <= 5
 print 1 != 2
-print 0.1 + 0.2 == 0.3  // false: numbers compare exactly
+print 0.1 + 0.2 == 0.3  // true: numbers are exact
 
 // 'and' and 'or' stop early and return one of their operands.
 // Only nil and false count as false; 0 and "" are true.
