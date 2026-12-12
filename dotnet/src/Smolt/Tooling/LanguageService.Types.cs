@@ -34,9 +34,13 @@ internal enum TypeKind
 }
 
 /// <summary>What a value statically appears to be. Only a best guess: Smolt is dynamically typed.</summary>
-/// <remarks>For a list made by a literal, <see cref="Literal"/> is that literal, so an item's type can be guessed from its items.</remarks>
+/// <remarks>
+/// For a list made by a literal, <see cref="Literal"/> is that literal, so an item's type can be guessed from its items;
+/// for a map made by one, <see cref="MapLiteral"/> is, so its keys and their values' types are known.
+/// </remarks>
 internal readonly record struct InferredType(
-    TypeKind Kind, Symbol? Symbol = null, LambdaExpression? Lambda = null, ListExpr? Literal = null, NativeType? Module = null)
+    TypeKind Kind, Symbol? Symbol = null, LambdaExpression? Lambda = null, ListExpr? Literal = null, NativeType? Module = null,
+    MapExpr? MapLiteral = null)
 {
     public static readonly InferredType Unknown = new(TypeKind.Unknown);
 
@@ -67,7 +71,7 @@ public sealed partial class LanguageService
     private InferredType TypeOf(Expr? expr) => expr switch
     {
         ListExpr list => new InferredType(TypeKind.List, Literal: list),
-        MapExpr => new InferredType(TypeKind.Map),
+        MapExpr map => new InferredType(TypeKind.Map, MapLiteral: map),
         LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
         LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
         LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
@@ -82,6 +86,8 @@ public sealed partial class LanguageService
         {
             { Literal: { } literal } => FirstKnown(literal.Items),
             { Kind: TypeKind.String } => new InferredType(TypeKind.String),
+            { MapLiteral: { } map } when index.Index is LiteralExpr { Value: { IsStr: true } key }
+                => LiteralEntry(map, key.GetString()) is { } entry ? TypeOf(entry.Value) : InferredType.Unknown,
             _ => InferredType.Unknown
         },
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
@@ -168,8 +174,22 @@ public sealed partial class LanguageService
                 : TypeOfResult(property.Returns, receiver);
         }
 
+        if (IsMapKeyAccess(receiver, name))
+            return LiteralEntry(receiver.MapLiteral, name) is { } entry ? TypeOf(entry.Value) : InferredType.Unknown;
+
         return MemberOf(receiver, name) is { } member ? TypeOfSymbol(member) : InferredType.Unknown;
     }
+
+    /// <summary>True when 'receiver.name' reads a map's key: the receiver is a map and no Map method has the name.</summary>
+    private static bool IsMapKeyAccess(InferredType receiver, string name) =>
+        receiver.Kind == TypeKind.Map && Library.Map.Find(name) == null;
+
+    /// <summary>
+    /// The entry a map literal gives a key written as a name or a string, or null. The last one
+    /// wins, as when the literal runs.
+    /// </summary>
+    private static MapEntry? LiteralEntry(MapExpr? map, string key) =>
+        map?.Entries.LastOrDefault(e => !e.IsSpread && e.Key is LiteralExpr { Value: { IsStr: true } value } && value.GetString() == key);
 
     private InferredType CallResult(CallExpr call)
     {
