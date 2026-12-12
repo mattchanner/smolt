@@ -1,6 +1,6 @@
 # smolt
 
-The command for [Smolt](https://github.com/mattchanner/smolt), a small scripting language for
+The command for [Smolt](https://smolt-lang.org/), a small scripting language for
 .NET.
 
 ```bash
@@ -16,6 +16,6 @@ smolt lsp                  the language server, for editors
 smolt dap                  the debug adapter, for editors
 ```
 
-The [VS Code extension](https://github.com/mattchanner/smolt/blob/main/docs/tools/vscode.md)
+The [VS Code extension](https://smolt-lang.org/docs/tools/vscode.html)
 uses `smolt lsp` and `smolt dap`, so installing this tool is all it needs. See the
-[documentation](https://github.com/mattchanner/smolt/blob/main/docs/README.md) for the language.
+[documentation](https://smolt-lang.org/docs/) for the language.

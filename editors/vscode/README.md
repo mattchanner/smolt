@@ -1,6 +1,6 @@
 # Smolt for VS Code
 
-[Smolt](https://github.com/mattchanner/smolt) is a small scripting language for .NET. This
+[Smolt](https://smolt-lang.org/) is a small scripting language for .NET. This
 extension makes VS Code a home for `.smolt` scripts: problems as you type, completion,
 navigation and formatting, a debugger, and your scripts' tests in the Test Explorer.
 
@@ -31,8 +31,8 @@ print total([{ qty: 3, price: 2 }])
    its tests.
 
 New to the language? Start with
-[Getting started](https://github.com/mattchanner/smolt/blob/main/docs/getting-started.md) and
-[a tour of Smolt](https://github.com/mattchanner/smolt/blob/main/docs/tour.md).
+[Getting started](https://smolt-lang.org/docs/getting-started.html) and
+[a tour of Smolt](https://smolt-lang.org/docs/tour.html).
 
 ## Features
 
@@ -85,14 +85,14 @@ Command Palette.
   know, VS Code can't start the `smolt.exe` that the tool installs. The extension notices and
   runs the tool through `dotnet` instead, which is signed, with no settings needed. For `smolt`
   in a terminal on such a machine, see
-  [When running smolt is refused](https://github.com/mattchanner/smolt/blob/main/docs/installation.md#when-running-smolt-is-refused).
+  [When running smolt is refused](https://smolt-lang.org/docs/installation.html#when-running-smolt-is-refused).
 - **Anything else**: the **Smolt** channel in the Output panel shows what the language server
   said. Problems and ideas are welcome as [issues](https://github.com/mattchanner/smolt/issues).
 
 ## More
 
-- [Documentation](https://github.com/mattchanner/smolt/blob/main/docs/README.md): the language
+- [Documentation](https://smolt-lang.org/docs/): the language
   reference, the standard library and the tools.
-- [VS Code](https://github.com/mattchanner/smolt/blob/main/docs/tools/vscode.md): this
+- [VS Code](https://smolt-lang.org/docs/tools/vscode.html): this
   extension in more detail.
 - [Changelog](https://github.com/mattchanner/smolt/blob/main/CHANGELOG.md).
