@@ -180,6 +180,9 @@ Imported files are compiled once per text in the same way.
 
 ## 9. Regular expressions
 
+Done. The functions are `find` and `findAll` rather than `match` and `matchAll`, since `match` is
+a keyword.
+
 `Regex` in the standard library: `Regex.test(pattern, text)`, `match` (the match and its groups,
 or `nil`), `matchAll`, `replace(pattern, text, replacement)` and `split`, plus `s.matches(pattern)`
 on strings. A timeout of one second per match, so a pattern can't hang a script past its limits.

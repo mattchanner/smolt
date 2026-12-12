@@ -55,6 +55,7 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(DirModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(PathModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(RegexModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
@@ -64,12 +65,12 @@ public static class Builtins
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
 
     /// <summary>
-    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json
-    /// and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
+    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json,
+    /// Regex and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
-        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Date"];
+        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Regex", "Date"];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>
