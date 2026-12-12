@@ -4,6 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <!-- Keep the build free of warnings. A newly published advisory for a package (NU1901-NU1904)
+         stays a warning, so it can't break a build of code that hasn't changed. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!-- For the packages dotnet pack makes of Smolt and Smolt.Modules; other projects aren't packable. -->
