@@ -158,6 +158,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         Resolve(indexSet.Value);
         Resolve(indexSet.Object);
         Resolve(indexSet.Index);
+        symbols?.AddIndexWrite(indexSet);
         return null;
     }
 
@@ -171,7 +172,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod)
                 RecordField(currentClassSymbol, setExpr);
 
-            symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false));
+            symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false, IsWrite: true));
         }
 
         return null;
@@ -221,6 +222,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitMap(MapExpr mapExpr)
     {
+        symbols?.AddMapLiteral(mapExpr);
         foreach (MapEntry entry in mapExpr.Entries)
         {
             if (entry.Name != null)

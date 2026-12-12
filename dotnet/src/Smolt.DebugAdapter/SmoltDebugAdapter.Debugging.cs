@@ -324,7 +324,7 @@ public sealed partial class SmoltDebugAdapter
             foreach (Match step in PathStep().Matches(match.Groups["path"].Value))
             {
                 string child = step.Value.StartsWith('[') ? "[" + step.Value.Trim('[', ']', ' ') + "]" : step.Value;
-                variable = variable.Children.FirstOrDefault(c => c.Name == child)
+                variable = (child.StartsWith('[') ? variable.Children.FirstOrDefault(c => c.Name == child) : variable.Field(child))
                     ?? throw new DebugAdapterException($"'{expression.Trim()}' has no {(child.StartsWith('[') ? "item " + child : "field '" + child + "'")}.");
             }
 
