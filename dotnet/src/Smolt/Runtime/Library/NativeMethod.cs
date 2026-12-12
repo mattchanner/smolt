@@ -97,10 +97,10 @@ public sealed class NativeMethod
 /// </summary>
 /// <param name="Signature">How the editor shows it: "PI = 3.14159…" for a constant, otherwise the name.</param>
 /// <param name="Get">Reads the value from the receiver (nil for a module).</param>
-/// <param name="Module">For a value that is itself a module, its members, so the editor can follow it.</param>
 public sealed record NativeProperty(
     string Name, string Signature, string Documentation, ResultKind Returns, Func<Interpreter, SmoltObject, SmoltObject> Get)
 {
+    /// <summary>For a value that is itself a module, its members, so the editor can follow it.</summary>
     public NativeType? Module { get; init; }
 }
 

@@ -6,6 +6,9 @@
     <PackageId>Smolt</PackageId>
     <Description>Smolt, a small scripting language for .NET: run scripts in your application, give them your objects and call the functions they define.</Description>
     <PackageTags>scripting;language;interpreter;embedding</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member has a comment yet. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

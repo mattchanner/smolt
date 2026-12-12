@@ -12,11 +12,11 @@ public record SignatureInfo(string Label, IReadOnlyList<string> Parameters, stri
 /// <param name="ActiveParameter">The 0-based argument the caret is in.</param>
 public record SignatureHelp(IReadOnlyList<SignatureInfo> Signatures, int ActiveSignature, int ActiveParameter);
 
-/// <param name="Locations">Every occurrence to replace; empty when there is an error.</param>
-/// <param name="Error">Why the rename can't be done, or null.</param>
 /// <summary>A region the editor can fold: from a '{' to its '}', 1-based.</summary>
 public record FoldingRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
 
+/// <param name="Locations">Every occurrence to replace; empty when there is an error.</param>
+/// <param name="Error">Why the rename can't be done, or null.</param>
 public record RenameResult(IReadOnlyList<SourceLocation> Locations, string? Error)
 {
     public static RenameResult Failed(string error) => new([], error);
