@@ -17,7 +17,8 @@ internal static class Interop
     private static readonly NullabilityInfoContext Nullability = new();
 
     /// <summary>A Smolt value as a .NET value of a parameter's type; a RuntimeError if it can't be.</summary>
-    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function)
+    /// <param name="interpreter">The script's, so a function can become a delegate; none when null.</param>
+    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function, Interpreter? interpreter = null)
     {
         Type type = parameter.ParameterType;
         string what = parameter.Name ?? "argument";
@@ -30,14 +31,14 @@ internal static class Interop
         }
 
         Type target = Nullable.GetUnderlyingType(type) ?? type;
-        object? converted = Convert(value, target, what);
+        object? converted = Convert(value, target, what, interpreter);
         return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
     }
 
     /// <summary>A Smolt value as a .NET value of a type the host asked for.</summary>
     /// <param name="what">How a message names the value: "'total'".</param>
     /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
-    public static object? To(SmoltObject value, Type type, string what)
+    public static object? To(SmoltObject value, Type type, string what, Interpreter? interpreter = null)
     {
         if (value.IsNil)
         {
@@ -48,7 +49,7 @@ internal static class Interop
 
         try
         {
-            return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what)
+            return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what, interpreter)
                    ?? throw new InvalidCastException($"{what} is {(value.IsCallable ? "a function" : "a " + value.TypeName)}, not {Describe(type)}.");
         }
         catch (RuntimeError e)
@@ -58,8 +59,11 @@ internal static class Interop
     }
 
     /// <summary>Null when the value isn't of the type.</summary>
-    private static object? Convert(SmoltObject value, Type target, string what)
+    private static object? Convert(SmoltObject value, Type target, string what, Interpreter? interpreter = null)
     {
+        if (interpreter != null && value.IsCallable && ScriptCallback.IsDelegate(target))
+            return ScriptCallback.For(target, interpreter, value);
+
         if (target == typeof(object))
             return ToObject(value);
 

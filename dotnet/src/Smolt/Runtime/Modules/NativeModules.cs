@@ -84,6 +84,12 @@ public static class NativeModules
             .ToList();
 
         HashSet<string> taken = methods.Select(m => m.Name).ToHashSet();
+        if (instance)
+        {
+            methods.AddRange(ScriptEvents.MethodsFor(type, taken));
+            taken.UnionWith(methods.Select(m => m.Name));
+        }
+
         List<NativeProperty> properties = [];
 
         foreach (PropertyInfo property in type.GetProperties(flags))
@@ -321,7 +327,7 @@ public static class NativeModules
             for (int i = 0; i < Parameters.Length; i++)
             {
                 values.Add(i < arguments.Length
-                    ? Interop.ToClr(arguments[i], Parameters[i], function)
+                    ? Interop.ToClr(arguments[i], Parameters[i], function, interpreter)
                     : Type.Missing);
             }
 

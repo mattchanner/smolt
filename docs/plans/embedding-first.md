@@ -157,6 +157,12 @@ they are added (a number added to a `List<int>` must be whole, or the error says
 
 ## 6. Events and callbacks
 
+Done. A callback called on the thread running the script runs inline; on any other thread it waits
+for the `SmoltLang` to be free (only callbacks wait; `Run` and `Call` still throw when busy). A
+handler of the usual `(sender, e)` shape gets `e` first, and a function taking fewer parameters
+than the delegate gets the first ones. Event names match in any case. Delegates are built with a
+compiled expression tree per delegate type.
+
 A script handles a .NET event with `on`: `order.on("shipped", (e) => log("shipped ${e.id}"))`,
 and `off` removes it. A .NET parameter of a delegate type (`Func<Order, bool>`, `Action<string>`)
 accepts a Smolt function directly: `orders.where((o) => o.total > 100)`.
