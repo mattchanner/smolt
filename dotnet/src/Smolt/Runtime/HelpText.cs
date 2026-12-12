@@ -43,6 +43,9 @@ public static class HelpText
             case SmoltType.Module:
                 DescribeModule(value.AsModule()!, lines);
                 break;
+            case SmoltType.Class when value.AsHostType() is { } host:
+                DescribeHostType(host, lines);
+                break;
             case SmoltType.Class:
                 DescribeClass(value.GetClass(), lines);
                 break;
@@ -68,6 +71,10 @@ public static class HelpText
                 Documentation(type.Documentation, Indent, lines);
                 Members(type, value.TypeName + ".", "Methods", lines);
                 break;
+            case SmoltType.Enum:
+                lines.Add($"A {value.AsEnum()!.GetType().Name} value: {value}");
+                Documentation(Library.Enum.Documentation, Indent, lines);
+                break;
             case SmoltType.Bool:
                 lines.Add($"A boolean: {value}");
                 break;
@@ -90,8 +97,11 @@ public static class HelpText
             SmoltType.Instance => value.GetSmoltInstance() is var instance
                 ? instance.Fields.Select(f => f.Key).Concat(Chain(instance.Class).SelectMany(c => c.Methods.Keys))
                 : [],
-            SmoltType.Class => Chain(value.GetClass()).SelectMany(c => c.Statics.Keys),
+            SmoltType.Class => value.AsHostType() is { } host
+                ? NamesOf(host.Statics)
+                : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
+            SmoltType.Enum => NamesOf(Library.Enum),
             _ => TypeOf(value) is { } type ? NamesOf(type) : []
         };
 
@@ -154,7 +164,7 @@ public static class HelpText
         Documentation($"From {module.Path}", Indent, lines);
         List<(string Name, SmoltObject Value)> members = module.Members.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
-        Section("Classes", members.Where(m => m.Value.IsClass),
+        Section("Classes", members.Where(m => m.Value.AsClass() != null),
             m => ClassHeading(m.Value.GetClass()), m => m.Value.GetClass().Documentation, lines);
         Section("Functions", members.Where(m => m.Value.SmoltType == SmoltType.Callable),
             m => Signature(m.Value.GetCallable(), m.Name), m => DocumentationOf(m.Value.GetCallable()), lines);
@@ -196,6 +206,22 @@ public static class HelpText
         lines.Add(ClassHeading(@class));
         Documentation(@class.Documentation, Indent, lines);
         ClassMembers(@class, lines);
+    }
+
+    /// <summary>A type the host added: how to make one, its static members, and what an instance has.</summary>
+    private static void DescribeHostType(HostType type, List<string> lines)
+    {
+        lines.Add(type.ClrType.IsEnum ? $"enum {type.Name} (.NET {type.ClrType.Name})" : $"class {type.Name} (.NET {type.ClrType.Name})");
+        Documentation(type.Constructor?.Documentation ?? type.Statics.Documentation, Indent, lines);
+        if (type.Constructor != null)
+            Section("Constructors", type.Constructor.Signatures, s => s, _ => null, lines);
+
+        Members(type.Statics, type.Name + ".", type.ClrType.IsEnum ? "Functions" : "Static methods", lines);
+        if (!type.ClrType.IsEnum && type.Instances is { } instances && (instances.Methods.Count > 0 || instances.Properties.Count > 0))
+        {
+            Section("Instance values", instances.Properties, p => p.Signature, p => p.Documentation, lines);
+            Section("Instance methods", instances.Methods.SelectMany(m => m.Signatures), s => s, _ => null, lines);
+        }
     }
 
     private static void DescribeInstance(SmoltInstance instance, List<string> lines)

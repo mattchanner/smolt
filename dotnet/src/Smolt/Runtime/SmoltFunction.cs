@@ -2,9 +2,22 @@ using Smolt.Ast;
 
 namespace Smolt.Runtime;
 
-/// <param name="globals">The globals of the file the function was declared in, which its body reads.</param>
-public class SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer, Globals? globals = null) : ISmoltCallable
+public class SmoltFunction : ISmoltCallable
 {
+    private readonly FunctionStmt function;
+    private readonly Environment? closure;
+    private readonly bool isInitializer;
+    private readonly GlobalBinding? globals;
+
+    /// <param name="globals">The globals of the file the function was declared in, which its body reads.</param>
+    internal SmoltFunction(FunctionStmt function, Environment? closure, bool isInitializer, GlobalBinding? globals = null)
+    {
+        this.function = function;
+        this.closure = closure;
+        this.isInitializer = isInitializer;
+        this.globals = globals;
+    }
+
     // With a "..." parameter any number above the minimum fits, and Call checks the minimum.
     public int Arity => function.HasRest ? ISmoltCallable.Variadic : function.Parameters.Count;
 
@@ -33,7 +46,9 @@ public class SmoltFunction(FunctionStmt function, Environment? closure, bool isI
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
         Environment env = new(closure, function.SlotCount, function.SlotNames);
-        Parameters.Bind(interpreter, arguments, function.Parameters.Count, function.Defaults, function.HasRest, env);
+        Parameters.Bind(interpreter, arguments, function.Parameters.Count, function.Defaults, function.HasRest, env, globals);
+        if (function.HintedParameters.Length > 0 && interpreter.CheckHints)
+            HintChecks.Check(interpreter, function, function.Name.Lexeme, env, closure, globals);
 
         SmoltObject result = interpreter.ExecuteFunctionBody(function.Body, env, globals, Name, function.Name.Line);
 

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Smolt.Runtime;
 
 public static partial class Library
@@ -13,7 +11,7 @@ public static partial class Library
         (_, _, a) => ToNumber(a[0]), "num(value)");
 
     public static NativeMethod Type { get; } = Method("type",
-        "Returns the kind of value as a string: \"number\", \"string\", \"boolean\", \"nil\", \"list\", \"set\", \"map\", \"function\", \"class\", \"instance\" or \"module\".",
+        "Returns the kind of value as a string: \"number\", \"string\", \"boolean\", \"nil\", \"list\", \"set\", \"map\", \"function\", \"class\", \"instance\", \"module\", \"object\" (a .NET object the host gave) or \"enum\" (a value of a .NET enum).",
         ResultKind.String, (_, _, a) => new SmoltObject(a[0].TypeName), "type(value)");
 
     public static NativeMethod Input { get; } = Method("input", "Reads a line typed by the user, after showing the prompt. Returns nil if there is no more input.", ResultKind.String,
@@ -57,27 +55,33 @@ public static partial class Library
 
     private static SmoltObject NumberRange(SmoltObject[] arguments)
     {
-        double start = arguments.Length > 1 ? arguments[0].GetNumber() : 0;
-        double end = arguments[arguments.Length > 1 ? 1 : 0].GetNumber();
-        double step = arguments.Length > 2 ? arguments[2].GetNumber() : 1;
-        if (step == 0)
+        SmoltObject start = arguments.Length > 1 ? NumberArgument(arguments[0]) : Zero;
+        SmoltObject end = NumberArgument(arguments[arguments.Length > 1 ? 1 : 0]);
+        SmoltObject step = arguments.Length > 2 ? NumberArgument(arguments[2]) : One;
+        if (step == Zero)
             throw new RuntimeError("The step of a range can't be 0.");
 
+        bool up = step > Zero;
         List<SmoltObject> numbers = [];
-        for (double n = start; step > 0 ? n < end : n > end; n += step)
-            numbers.Add(new SmoltObject(n));
+        for (SmoltObject n = start; up ? n < end : n > end; n = SmoltObject.Add(n, step))
+            numbers.Add(n);
 
         return new SmoltObject(new SmoltList(numbers));
     }
+
+    private static readonly SmoltObject Zero = new(0);
+    private static readonly SmoltObject One = new(1);
+
+    private static SmoltObject NumberArgument(SmoltObject value) =>
+        value.IsNumber ? value : throw new RuntimeError($"Expected a number but got {value.SmoltType}.");
 
     private static SmoltObject ToNumber(SmoltObject value)
     {
         if (value.IsNumber)
             return value;
 
-        return value.AsString() is { } text
-               && double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
-            ? new SmoltObject(number)
+        return value.AsString() is { } text && SmoltObject.ParseNumber(text.Trim()) is { } number
+            ? number
             : SmoltObject.Nil;
     }
 

@@ -11,7 +11,7 @@ From loosest to tightest:
 | `??` | `a ?? b` is `b` only when `a` is `nil` |
 | `\|>` | pipeline (left to right) |
 | `or`, `and` | logical, stopping early |
-| `==` `!=` `in` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x` |
+| `==` `!=` `in` `is` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x`; `x is Shape` is true when `x` is an instance of the class `Shape` or of a class that inherits from it ([Classes](classes.md)) |
 | `<` `<=` `>` `>=` | comparison of numbers, or of strings |
 | `+` `-` | |
 | `*` `/` `%` | `%` is the remainder |
@@ -22,7 +22,7 @@ From loosest to tightest:
 
 `^` binds tighter than a minus sign in front of it, so `-2 ^ 2` is `-4`, as in maths.
 
-`??` differs from `or` in treating `false`, `0` and `""` as values: `settings["volume"] ?? 5` keeps a volume of `0`. `?.` goes with it for values that may be missing: `response.json()?.["user"]?.["name"] ?? "anonymous"` gives the name, or "anonymous" if the user or the name is missing. When the value left of a `?.` is `nil`, nothing more of the chain runs, not even the arguments of a call in it. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once.
+`??` differs from `or` in treating `false`, `0` and `""` as values: `settings.volume ?? 5` keeps a volume of `0`. `?.` goes with it for values that may be missing: `response.json()?.user?.name ?? "anonymous"` gives the name, or "anonymous" if the user or the name is missing. When the value left of a `?.` is `nil`, nothing more of the chain runs, not even the arguments of a call in it. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once.
 
 ## The pipeline operator
 

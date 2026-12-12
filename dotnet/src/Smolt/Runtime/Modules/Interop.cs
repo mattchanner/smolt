@@ -9,13 +9,16 @@ namespace Smolt.Runtime;
 /// Lists and maps go in as live views of the script's own (<see cref="ScriptList"/>,
 /// <see cref="ScriptMap"/>), and come back out as the same value; other values the module
 /// can't use, such as a function or an instance, go in as a <see cref="ScriptValue"/> handle.
+/// A writable .NET list or string-keyed dictionary comes in used in place (<see cref="HostCollections"/>),
+/// and goes back to a parameter of its own type as itself.
 /// </summary>
 internal static class Interop
 {
     private static readonly NullabilityInfoContext Nullability = new();
 
     /// <summary>A Smolt value as a .NET value of a parameter's type; a RuntimeError if it can't be.</summary>
-    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function)
+    /// <param name="interpreter">The script's, so a function can become a delegate; none when null.</param>
+    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function, Interpreter? interpreter = null)
     {
         Type type = parameter.ParameterType;
         string what = parameter.Name ?? "argument";
@@ -28,14 +31,14 @@ internal static class Interop
         }
 
         Type target = Nullable.GetUnderlyingType(type) ?? type;
-        object? converted = Convert(value, target, what);
+        object? converted = Convert(value, target, what, interpreter);
         return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
     }
 
     /// <summary>A Smolt value as a .NET value of a type the host asked for.</summary>
     /// <param name="what">How a message names the value: "'total'".</param>
     /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
-    public static object? To(SmoltObject value, Type type, string what)
+    public static object? To(SmoltObject value, Type type, string what, Interpreter? interpreter = null)
     {
         if (value.IsNil)
         {
@@ -46,7 +49,7 @@ internal static class Interop
 
         try
         {
-            return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what)
+            return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what, interpreter)
                    ?? throw new InvalidCastException($"{what} is {(value.IsCallable ? "a function" : "a " + value.TypeName)}, not {Describe(type)}.");
         }
         catch (RuntimeError e)
@@ -56,34 +59,45 @@ internal static class Interop
     }
 
     /// <summary>Null when the value isn't of the type.</summary>
-    private static object? Convert(SmoltObject value, Type target, string what)
+    private static object? Convert(SmoltObject value, Type target, string what, Interpreter? interpreter = null)
     {
+        if (interpreter != null && value.IsCallable && ScriptCallback.IsDelegate(target))
+            return ScriptCallback.For(target, interpreter, value);
+
         if (target == typeof(object))
             return ToObject(value);
 
-        if (value.AsNumber() is { } number)
-        {
-            if (target == typeof(double)) return number;
-            if (target == typeof(float)) return (float)number;
-            if (target == typeof(decimal)) return (decimal)number;
-            if (target == typeof(int)) return (int)Whole(value, number, int.MinValue, int.MaxValue, what);
-            if (target == typeof(long)) return (long)Whole(value, number, long.MinValue, long.MaxValue, what);
-            if (target == typeof(short)) return (short)Whole(value, number, short.MinValue, short.MaxValue, what);
-            if (target == typeof(byte)) return (byte)Whole(value, number, byte.MinValue, byte.MaxValue, what);
-            return null;
-        }
+        if (value.IsNumber)
+            return Number(value, target, what);
 
         if (value.AsString() is { } text)
+        {
+            if (target.IsEnum)
+                return EnumByName(target, text)
+                       ?? throw new RuntimeError($"'{text}' isn't a {target.Name}: it is one of {string.Join(", ", Enum.GetNames(target))}.");
+
             return target == typeof(string) ? text : null;
+        }
+
+        if (value.AsEnum() is { } member)
+            return target.IsInstanceOfType(member) ? member : null;
 
         if (value.AsBool() is { } flag)
             return target == typeof(bool) ? flag : null;
 
         if (value.AsList() is { } list)
+        {
+            if (list.Host != null && target.IsInstanceOfType(list.Host))
+                return list.Host;
             return target.IsAssignableFrom(typeof(ScriptList)) ? new ScriptList(value, list) : null;
+        }
 
         if (value.AsMap() is { } map)
+        {
+            if (map.Host != null && target.IsInstanceOfType(map.Host))
+                return map.Host;
             return target.IsAssignableFrom(typeof(ScriptMap)) ? new ScriptMap(value, map) : null;
+        }
 
         if (value.AsNative() is { } native)
             return target.IsInstanceOfType(native.Value) ? native.Value : null;
@@ -91,10 +105,30 @@ internal static class Interop
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
     }
 
+    /// <summary>
+    /// A value going into a host's collection of items of a type: converted as an argument is, or
+    /// a RuntimeError saying what the collection takes.
+    /// </summary>
+    /// <param name="what">"item" for a list, "value" for a dictionary.</param>
+    public static object? Item(SmoltObject value, Type type, string what)
+    {
+        Type target = Nullable.GetUnderlyingType(type) ?? type;
+        if (value.IsNil)
+        {
+            return !type.IsValueType || target != type
+                ? null
+                : throw new RuntimeError($"The {what} must be {Describe(type)}, not nil.");
+        }
+
+        return Convert(value, target, what)
+               ?? throw new RuntimeError($"The {what} must be {Describe(type)}, not {value.TypeName}.");
+    }
+
     /// <summary>A value as a module sees it when it asks for object.</summary>
     public static object? ToObject(SmoltObject value)
     {
         if (value.IsNil) return null;
+        if (value.AsDecimal() is { } exact) return exact;
         if (value.AsNumber() is { } number) return number;
         if (value.AsString() is { } text) return text;
         if (value.AsBool() is { } flag) return flag;
@@ -102,6 +136,7 @@ internal static class Interop
         if (value.AsMap() is { } map) return new ScriptMap(value, map);
         if (value.AsSet() is { } set) return set.Items.Select(ToObject).ToHashSet();
         if (value.AsNative() is { } native) return native.Value;
+        if (value.AsEnum() is { } member) return member;
         return new ScriptValue(value);
     }
 
@@ -117,9 +152,14 @@ internal static class Interop
         char c => new SmoltObject(c.ToString()),
         bool flag => SmoltObject.FromBool(flag),
         double number => new SmoltObject(number),
-        float or decimal or int or long or short or byte or sbyte or ushort or uint or ulong =>
-            new SmoltObject(System.Convert.ToDouble(value, CultureInfo.InvariantCulture)),
-        Enum e => new SmoltObject(e.ToString()),
+        float number => new SmoltObject((double)number),
+        decimal number => new SmoltObject(number),
+        int number => new SmoltObject(number),
+        long number => new SmoltObject(number),
+        short or byte or sbyte or ushort or uint or ulong =>
+            new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
+        Enum e => new SmoltObject(e),
+        _ when HostCollections.Wrap(value) is { } wrapped => wrapped,
         IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
         IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
         IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),
@@ -144,13 +184,58 @@ internal static class Interop
         return map;
     }
 
+    /// <summary>
+    /// The value of an enum a name gives, ignoring case, or for a flags enum names joined by commas
+    /// ("Read, Write"); null when it gives none. A number written as text isn't a name.
+    /// </summary>
+    public static Enum? EnumByName(Type type, string name) =>
+        name.Length > 0 && !char.IsDigit(name.TrimStart()[0]) && name.TrimStart()[0] != '-'
+        && Enum.TryParse(type, name, ignoreCase: true, out object? value)
+            ? (Enum)value!
+            : null;
+
     private static bool IsSet(Type type) =>
         type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>));
 
-    private static double Whole(SmoltObject value, double number, double min, double max, string what) =>
-        number == Math.Floor(number) && number >= min && number <= max
-            ? number
+    /// <summary>
+    /// A number as a .NET number type: a double or float rounds an exact number, a decimal takes it
+    /// as it is (and a double as near as a decimal can), and the whole types need a whole number in
+    /// their range. Null for a type that isn't a number.
+    /// </summary>
+    private static object? Number(SmoltObject value, Type target, string what)
+    {
+        if (target == typeof(double)) return value.GetNumber();
+        if (target == typeof(float)) return (float)value.GetNumber();
+        if (target == typeof(decimal))
+        {
+            if (value.AsDecimal() is { } exact) return exact;
+            return AsDecimal(value.GetNumber())
+                   ?? throw new RuntimeError($"The {what} must be a number a decimal can hold, not {value}.");
+        }
+
+        if (target == typeof(int)) return (int)Whole(value, int.MinValue, int.MaxValue, what);
+        if (target == typeof(long)) return (long)Whole(value, long.MinValue, long.MaxValue, what);
+        if (target == typeof(short)) return (short)Whole(value, short.MinValue, short.MaxValue, what);
+        if (target == typeof(byte)) return (byte)Whole(value, byte.MinValue, byte.MaxValue, what);
+        return null;
+    }
+
+    private static decimal Whole(SmoltObject value, decimal min, decimal max, string what)
+    {
+        decimal? whole = value.IsWhole ? value.AsDecimal() ?? AsDecimal(value.GetNumber()) : null;
+        return whole >= min && whole <= max
+            ? whole.Value
             : throw new RuntimeError($"The {what} must be a whole number, not {value}.");
+    }
+
+    /// <summary>
+    /// A double as a decimal, or null if it is outside a decimal's range (or NaN). Through its
+    /// shortest text, since a plain conversion keeps only 15 significant digits.
+    /// </summary>
+    private static decimal? AsDecimal(double number) =>
+        Math.Abs(number) < 7.9e28
+            ? decimal.Parse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture)
+            : null;
 
     private static bool AcceptsNull(ParameterInfo parameter)
     {
@@ -179,7 +264,8 @@ internal static class Interop
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(void)) return ResultKind.Nil;
-        if (type == typeof(string) || type == typeof(char) || type.IsEnum) return ResultKind.String;
+        if (type == typeof(string) || type == typeof(char)) return ResultKind.String;
+        if (type.IsEnum) return ResultKind.Unknown;
         if (type == typeof(bool)) return ResultKind.Bool;
         if (type.IsPrimitive || type == typeof(decimal)) return ResultKind.Number;
         if (type == typeof(object)) return ResultKind.Unknown;

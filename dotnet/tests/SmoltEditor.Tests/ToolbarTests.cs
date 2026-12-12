@@ -206,6 +206,31 @@ public class ToolbarTests
     }
 
     [AvaloniaFact]
+    public async Task Warnings_are_shown_in_the_warning_colour_and_errors_take_over_the_count()
+    {
+        MainWindow window = Show();
+        // A map key named like a Map method is a warning, not an error.
+        window.ViewModel.SelectedDocument!.Document.Text = "let m = { count: 1 }\nprint m";
+        await window.ViewModel.AnalyzeAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        ProblemItem warning = Assert.Single(window.ViewModel.Problems);
+        Assert.True(warning.IsWarning);
+        Assert.Equal("Warning", warning.Source);
+        Button problems = Named<Button>(window, "ProblemsStatusButton");
+        Assert.Contains("hasWarnings", problems.Classes);
+        Assert.DoesNotContain("hasProblems", problems.Classes);
+
+        window.ViewModel.SelectedDocument.Document.Text = "let m = { count: 1 }\nlet = 2";
+        await window.ViewModel.AnalyzeAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("hasProblems", problems.Classes);
+        Assert.DoesNotContain("hasWarnings", problems.Classes);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_status_bar_is_coloured_while_a_script_runs()
     {
         MainWindow window = Show();

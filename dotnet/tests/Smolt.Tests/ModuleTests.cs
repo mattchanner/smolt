@@ -114,7 +114,7 @@ public sealed class ModuleTests : IDisposable
             print shapes.kind(() => 1);
             """);
 
-        Assert.Equal(["Double", "null", "ScriptList", "ScriptValue"], result.Output);
+        Assert.Equal(["Decimal", "null", "ScriptList", "ScriptValue"], result.Output);
     }
 
     [Fact]

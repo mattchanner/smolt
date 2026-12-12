@@ -40,6 +40,9 @@ public sealed class ThemePalette
                        ?? (dark ? Rgb(0xF0716A) : Rgb(0xE51400)), Ground);
         ErrorBorder = Mix(Error, Chrome, 0.5);
         ErrorWash = WithAlpha(Error, 0x33);
+        // VS Code's own warning colours when the theme sets none.
+        Warning = Opaque(Pick("editorWarning.foreground", "list.warningForeground")
+                         ?? (dark ? Rgb(0xCCA700) : Rgb(0xBF8803)), Ground);
 
         Running = Opaque(Pick("statusBar.debuggingBackground") ?? Mix(Accent, Ground, 0.55), Chrome);
         RunningText = Opaque(Pick("statusBar.debuggingForeground") ?? Contrast(Running), Running);
@@ -102,6 +105,7 @@ public sealed class ThemePalette
     public Color Error { get; }
     public Color ErrorBorder { get; }
     public Color ErrorWash { get; }
+    public Color Warning { get; }
     public Color Running { get; }
     public Color RunningText { get; }
     public Color RunningLine { get; }

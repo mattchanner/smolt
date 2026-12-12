@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -45,16 +46,18 @@ public static class JsonModule
         return Encoding.UTF8.GetString(stream.ToArray()).ReplaceLineEndings("\n");
     }
 
-    private static object? ToValue(JsonElement element) => element.ValueKind switch
+    // Smolt values made directly, so objects and arrays are the script's own maps and lists.
+    private static SmoltObject ToValue(JsonElement element) => element.ValueKind switch
     {
-        JsonValueKind.Object => element.EnumerateObject()
-            .Aggregate(new Dictionary<string, object?>(), (map, p) => { map[p.Name] = ToValue(p.Value); return map; }),
-        JsonValueKind.Array => element.EnumerateArray().Select(ToValue).ToList(),
-        JsonValueKind.String => element.GetString(),
-        JsonValueKind.Number => element.GetDouble(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => null
+        JsonValueKind.Object => new SmoltObject(element.EnumerateObject()
+            .Aggregate(new SmoltMap(), (map, p) => { map.Set(new SmoltObject(p.Name), ToValue(p.Value)); return map; })),
+        JsonValueKind.Array => new SmoltObject(element.EnumerateArray().Select(ToValue).ToList()),
+        JsonValueKind.String => new SmoltObject(element.GetString()!),
+        // Exact where a decimal holds the number, as a number in a script is.
+        JsonValueKind.Number => SmoltObject.ParseNumber(element.GetRawText()) ?? SmoltObject.Nil,
+        JsonValueKind.True => SmoltObject.True,
+        JsonValueKind.False => SmoltObject.False,
+        _ => SmoltObject.Nil
     };
 
     /// <param name="open">The lists and maps being written now, to catch one that holds itself.</param>
@@ -75,6 +78,13 @@ public static class JsonModule
                 if (!double.IsFinite(number))
                     throw new ScriptError($"JSON has no way to write {number}.");
                 writer.WriteNumberValue(number);
+                return;
+            case Enum member:
+                writer.WriteStringValue(member.ToString());
+                return;
+            case decimal exact:
+                // As Smolt prints it: 2.50 is written 2.5.
+                writer.WriteNumberValue(decimal.Parse(exact.ToString("G29", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture));
                 return;
         }
 
