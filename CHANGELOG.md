@@ -17,8 +17,8 @@ The first release.
 
 - Classes with getters, static methods and `base`; functions with default values, rest
   parameters and type hints; arrow lambdas and pipelines (`|>`).
-- Lists, maps and sets, with spread, destructuring, `in`, negative indexes and string
-  interpolation.
+- Lists, maps and sets, with spread, destructuring (with `...rest` in list and map patterns),
+  `in`, negative indexes and string interpolation.
 - `match` on literals, lists and classes, as a statement or an expression; `try`, `catch`,
   `finally` and `throw`; optional chaining and `??`.
 - Imports of other scripts and of modules written in .NET.
