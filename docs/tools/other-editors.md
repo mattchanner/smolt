@@ -9,7 +9,7 @@
 - Go to definition (into imported files), find references, and rename, which says why when a name can't be renamed.
 - The outline (document symbols), folding, formatting as `smolt fmt` does, and the quick fixes as code actions.
 
-Imported files that are open with unsaved changes are read as they are in the editor.
+Imported files that are open with unsaved changes are read as they are in the editor. When an imported file changes, in the editor or on disk, the problems of the open scripts that import it are published again; for changes on disk, the client must send `workspace/didChangeWatchedFiles` for `.smolt` files.
 
 `smolt dap` is a debug adapter: it speaks the Debug Adapter Protocol over standard input and output, so an editor that supports DAP can debug Smolt scripts with the same debugger as the Smolt editor. It runs one script (`program`, with `args` it reads as `Env.args`), sends its output to the editor, and gives the same exit code as `smolt script.smolt`. It offers:
 

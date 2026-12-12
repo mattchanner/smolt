@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
 
 let client: LanguageClient | undefined;
+let watcher: vscode.FileSystemWatcher | undefined;
 
 /** Starts the Smolt language server, `smolt lsp` unless the settings name another command. */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -33,11 +34,14 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
     const args = settings.get<string[]>("args", ["lsp"]);
 
     const serverOptions: ServerOptions = { command, args };
+    watcher = vscode.workspace.createFileSystemWatcher("**/*.{smolt,lox}");
     const clientOptions: LanguageClientOptions = {
         documentSelector: [
             { scheme: "file", language: "smolt" },
             { scheme: "untitled", language: "smolt" }
-        ]
+        ],
+        // Scripts changed on disk can change the problems of open scripts that import them.
+        synchronize: { fileEvents: watcher }
     };
 
     client = new LanguageClient("smolt", "Smolt", serverOptions, clientOptions);
@@ -54,6 +58,8 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 async function stop(): Promise<void> {
     const running = client;
     client = undefined;
+    watcher?.dispose();
+    watcher = undefined;
     if (running) {
         await running.stop();
     }

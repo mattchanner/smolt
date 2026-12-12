@@ -180,6 +180,92 @@ public class LanguageServerTests
         }
     }
 
+    [Fact]
+    public async Task Changing_an_open_import_publishes_the_importers_problems_again()
+    {
+        await InFolder(async folder =>
+        {
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            Client client = await new Client().Initialized();
+            await client.Open("fun helper() {}\n", lib);
+            await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
+            Assert.Empty(client.LastDiagnostics(main));
+
+            await client.Change("fun renamed() {}\n", version: 2, lib);
+
+            Assert.Contains("helper", Assert.Single(client.LastDiagnostics(main))["message"]!.GetValue<string>());
+        });
+    }
+
+    [Fact]
+    public async Task Closing_an_open_import_publishes_the_importers_problems_from_the_saved_file()
+    {
+        await InFolder(async folder =>
+        {
+            File.WriteAllText(Path.Combine(folder, "lib.smolt"), "fun helper() {}\n");
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            Client client = await new Client().Initialized();
+            await client.Open("fun unsaved() {}\n", lib);
+            await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
+            Assert.Single(client.LastDiagnostics(main));
+
+            await client.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = lib } });
+
+            Assert.Empty(client.LastDiagnostics(main));
+        });
+    }
+
+    [Fact]
+    public async Task A_change_on_disk_publishes_the_problems_of_open_scripts_again()
+    {
+        await InFolder(async folder =>
+        {
+            string path = Path.Combine(folder, "lib.smolt"), main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            Client client = await new Client().Initialized();
+            await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
+            Assert.Equal("Can't find 'lib'.", Assert.Single(client.LastDiagnostics(main))["message"]!.GetValue<string>());
+
+            File.WriteAllText(path, "fun helper() {}\n");
+            await client.Notify("workspace/didChangeWatchedFiles", new JsonObject
+            {
+                ["changes"] = new JsonArray(new JsonObject { ["uri"] = new Uri(path).AbsoluteUri, ["type"] = 1 })
+            });
+
+            Assert.Empty(client.LastDiagnostics(main));
+        });
+    }
+
+    [Fact]
+    public async Task Problems_that_havent_changed_are_not_published_again()
+    {
+        await InFolder(async folder =>
+        {
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            Client client = await new Client().Initialized();
+            await client.Open("fun helper() {}\n", lib);
+            await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
+            int before = client.Sent.Count;
+
+            await client.Change("fun helper() {}\nfun more() {}\n", version: 2, lib);
+
+            Assert.Equal(lib, Assert.Single(client.Sent.Skip(before))["params"]!["uri"]!.GetValue<string>());
+        });
+    }
+
+    private static async Task InFolder(Func<string, Task> test)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            await test(folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     // ---- Over streams ----
 
     private static byte[] Framed(params JsonObject[] messages)
