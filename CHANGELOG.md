@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- A new logo: Smolt's mascot, a cheerful young salmon, on the editor, the `smolt` command, the
+  packages and the VS Code extension.
+- The REPL greets you with the mascot drawn in colour, in terminals that can show it.
+
 ## 0.1.1
 
 - The VS Code extension's page on the Marketplace is written for people installing it: what

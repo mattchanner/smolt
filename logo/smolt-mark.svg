@@ -1,22 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Smolt">
-  <rect width="128" height="128" rx="28" fill="#121A24" />
-  <g transform="translate(0 2)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Smolt">
   <defs>
-    <!-- A smolt is a young salmon turning silver as it leaves for the sea:
-         teal at the tail, silver at the head, its parr marks fading. -->
-    <linearGradient id="mbody" x1="44" y1="0" x2="116" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#36AE9C" />
-      <stop offset="0.5" stop-color="#6FD3C1" />
-      <stop offset="1" stop-color="#E8F7F3" />
+    <linearGradient id="body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5FC6B4" />
+      <stop offset="55%" stop-color="#BDEBE2" />
+      <stop offset="100%" stop-color="#F2FBF9" />
+    </linearGradient>
+    <linearGradient id="tailbody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5FC6B4" />
+      <stop offset="65%" stop-color="#BDEBE2" />
+      <stop offset="100%" stop-color="#F2FBF9" />
+    </linearGradient>
+    <linearGradient id="fin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF977D" />
+      <stop offset="100%" stop-color="#F47A60" />
     </linearGradient>
   </defs>
-  <path d="M47 56 L21.4 39.4 Q13 34 16.1 43.5 Q20.9 62 16.1 80.5 Q13 90 21.4 84.6 L47 68 Z" fill="#36AE9C" />
-  <path d="M44 55 C70 33 104 38 114 56 Q117.5 62 114 68 C104 86 70 91 44 69 Z" fill="url(#mbody)" />
-  <g fill="#1B6B62">
-    <ellipse cx="58" cy="62" rx="4.2" ry="9" opacity="0.6" />
-    <ellipse cx="72" cy="62" rx="4.2" ry="9.5" opacity="0.38" />
-    <ellipse cx="86" cy="62" rx="4.2" ry="9" opacity="0.18" />
-  </g>
-  <circle cx="101" cy="57" r="3.8" fill="#121A24" />
+  <rect width="512" height="512" rx="112" fill="#1A2633" />
+  <!-- The mascot (smolt-mascot.svg) made for small sizes: larger in its tile, a bolder
+       outline, and without the side fins, the head spots and the bubbles. -->
+  <g transform="translate(256 262) scale(1.3) translate(-274 -244)">
+    <g stroke="#1B6B62" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Tail, the narrow part of the body before it, and the top fin -->
+      <path d="M382 232 C405 202 434 182 448 184 C456 186 452 215 438 242 C430 256 430 268 438 282 C452 309 456 334 446 336 C432 338 405 318 382 288 Z" fill="url(#fin)" />
+      <path d="M346 218 C368 220 386 228 396 236 C402 250 402 270 396 284 C386 292 368 298 346 298 Z" fill="url(#tailbody)" />
+      <path d="M242 162 C252 126 272 102 282 104 C292 106 294 128 300 144 C304 154 306 164 302 172 Z" fill="url(#fin)" />
+      <ellipse cx="250" cy="268" rx="112" ry="110" fill="url(#body)" />
+    </g>
+    <!-- Shine and cheeks -->
+    <ellipse cx="216" cy="186" rx="22" ry="9" transform="rotate(-22 216 186)" fill="#FFFFFF" opacity="0.55" />
+    <ellipse cx="176" cy="296" rx="17" ry="11" fill="#F49A84" opacity="0.75" />
+    <ellipse cx="324" cy="296" rx="17" ry="11" fill="#F49A84" opacity="0.75" />
+    <!-- Eyes and smile -->
+    <circle cx="194" cy="256" r="22" fill="#173847" />
+    <circle cx="187" cy="249" r="7.5" fill="#FFFFFF" />
+    <circle cx="306" cy="256" r="22" fill="#173847" />
+    <circle cx="299" cy="249" r="7.5" fill="#FFFFFF" />
+    <path d="M214 300 Q250 334 286 300" fill="none" stroke="#173847" stroke-width="13" stroke-linecap="round" />
   </g>
 </svg>

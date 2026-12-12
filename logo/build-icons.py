@@ -1,6 +1,8 @@
 """
-Builds the raster icons from smolt-mark.svg: smolt.ico (used for the editor's window,
-taskbar and .exe, and for the CLI's .exe) and smolt-256.png.
+Builds the raster icons: smolt.ico (used for the editor's window, taskbar and .exe, and for
+the CLI's .exe) and smolt-256.png. Sizes from 128 up are the full mascot on its tile
+(smolt-mascot.svg); smaller ones are the simplified mark (smolt-mark.svg), which stays
+readable where the side fins and bubbles would blur.
 
 Needs Microsoft Edge or Google Chrome (to render the SVG) and Pillow (pip install pillow).
 Run it from anywhere after changing the SVG:  python logo/build-icons.py
@@ -22,6 +24,7 @@ BROWSERS = [
 ]
 SIZE = 512
 ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+FULL_FROM = 128
 
 
 def browser() -> str:
@@ -48,12 +51,19 @@ def render(svg: pathlib.Path, out: pathlib.Path) -> None:
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
-        master = pathlib.Path(folder) / "mark.png"
-        render(HERE / "smolt-mark.svg", master)
-        image = Image.open(master).convert("RGBA")
+        images = {}
+        for name in ("smolt-mark", "smolt-mascot"):
+            png = pathlib.Path(folder) / f"{name}.png"
+            render(HERE / f"{name}.svg", png)
+            images[name] = Image.open(png).convert("RGBA")
 
-    image.resize((256, 256), Image.LANCZOS).save(HERE / "smolt-256.png")
-    image.save(HERE / "smolt.ico", sizes=[(s, s) for s in ICON_SIZES])
+    def sized(size: int) -> Image.Image:
+        source = images["smolt-mascot" if size >= FULL_FROM else "smolt-mark"]
+        return source.resize((size, size), Image.LANCZOS)
+
+    sized(256).save(HERE / "smolt-256.png")
+    icons = [sized(s) for s in ICON_SIZES]
+    icons[-1].save(HERE / "smolt.ico", sizes=[(s, s) for s in ICON_SIZES], append_images=icons[:-1])
     print("Wrote smolt.ico and smolt-256.png")
 
 
