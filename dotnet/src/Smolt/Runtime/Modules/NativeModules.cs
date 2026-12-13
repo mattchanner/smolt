@@ -113,8 +113,7 @@ public static class NativeModules
 
             string propertyName = CamelCase(property.Name);
             properties.Add(new NativeProperty(propertyName, propertyName, DocOf(property),
-                Interop.KindOf(Awaited(property.PropertyType)),
-                (interpreter, self) => Guarded($"{name}.{propertyName}", interpreter, () => property.GetValue(Target(self, instance))))
+                Interop.KindOf(Awaited(property.PropertyType)), Getter(property, $"{name}.{propertyName}", instance))
             {
                 Set = settable && IsSettable(property) ? Setter(property, name, propertyName) : null,
                 ReturnsObject = ObjectTypeOf(Awaited(property.PropertyType))
@@ -127,7 +126,8 @@ public static class NativeModules
             if (taken.Add(valueName))
             {
                 properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(Awaited(value.ReturnType)),
-                    (interpreter, _) => Guarded($"{name}.{valueName}", interpreter, () => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [interpreter], CultureInfo.InvariantCulture))));
+                    (interpreter, _) => Guarded($"{name}.{valueName}", interpreter,
+                        context => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [context], CultureInfo.InvariantCulture), interpreter)));
             }
         }
 
@@ -160,18 +160,32 @@ public static class NativeModules
         && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit))
         && !property.PropertyType.IsByRefLike;
 
+    /// <summary>
+    /// Reads a property of a .NET object (or a static one), through a delegate compiled once it is
+    /// used (<see cref="Invokers.Getter"/>), made when first read so a type's other properties cost nothing.
+    /// </summary>
+    /// <param name="qualified">How an error names it: "Order.total".</param>
+    private static Func<Interpreter, SmoltObject, SmoltObject> Getter(PropertyInfo property, string qualified, bool instance)
+    {
+        Tiered<Func<object?, object?>>? getter = null;
+        return (interpreter, self) => Guarded(qualified, interpreter, (getter ??= Invokers.Getter(property)).Current, Target(self, instance));
+    }
+
     /// <summary>Sets a .NET object's property, converting the value as an argument is: "Order expects a Decision for decision".</summary>
     private static Action<Interpreter, SmoltObject, SmoltObject> Setter(PropertyInfo property, string owner, string propertyName)
     {
         bool acceptsNull = Interop.AcceptsNull(property);
+        string qualified = $"{owner}.{propertyName}";
+        Tiered<Action<object, object?>>? setter = null;
         return (interpreter, self, value) =>
         {
             object? converted = Interop.ToClr(value, property.PropertyType, acceptsNull, owner, propertyName, interpreter);
-            Guarded($"{owner}.{propertyName}", interpreter, () =>
+            Action<object, object?> set = (setter ??= Invokers.Setter(property)).Current;
+            Guarded(qualified, interpreter, target =>
             {
-                property.SetValue(self.AsNative()!.Value, converted);
+                set(target!, converted);
                 return null;
-            });
+            }, self.AsNative()!.Value);
         };
     }
 
@@ -269,6 +283,14 @@ public static class NativeModules
     /// </summary>
     private static SmoltObject Call(string function, List<Overload> candidates, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
     {
+        // One overload needs no choosing, which is most methods.
+        if (candidates is [{ } only])
+        {
+            return arguments.Length >= only.Required && arguments.Length <= only.Parameters.Length
+                ? only.Call(function, interpreter, self, arguments)
+                : throw new RuntimeError($"{function} can't take {arguments.Length} arguments.");
+        }
+
         RuntimeError? firstError = null;
         IEnumerable<Overload> fitting = candidates
             .Where(o => arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length)
@@ -289,8 +311,7 @@ public static class NativeModules
                 continue;
             }
 
-            object? target = overload.Method.IsStatic || overload.Method is ConstructorInfo ? null : overload.Target ?? self.AsNative()!.Value;
-            return Guarded(function, interpreter, () => overload.Invoke(target, values));
+            return overload.Invoke(function, interpreter, self, values);
         }
 
         throw firstError ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
@@ -313,13 +334,13 @@ public static class NativeModules
         return mismatches;
     }
 
-    /// <summary>Runs module code, turning what it throws into errors the script can catch.</summary>
-    private static SmoltObject Guarded(string function, Interpreter interpreter, Func<object?> run)
+    /// <summary>Runs module code on a target, turning what it throws into errors the script can catch.</summary>
+    private static SmoltObject Guarded(string function, Interpreter interpreter, Func<object?, object?> run, object? target)
     {
         object? result;
         try
         {
-            result = run();
+            result = run(target);
             if (result is Task task)
                 result = Await(task, interpreter.Cancellation);
         }
@@ -370,6 +391,9 @@ public static class NativeModules
     {
         private readonly bool takesContext;
 
+        // Made when first called, so a type's other overloads cost nothing.
+        private Prepared? prepared;
+
         public Overload(MethodBase method, object? target)
         {
             Method = method;
@@ -385,10 +409,6 @@ public static class NativeModules
         /// <summary>What it gives: the method's return type, or for a constructor the type it makes.</summary>
         public Type ReturnType => Method is MethodInfo info ? info.ReturnType : Method.DeclaringType!;
 
-        public object? Invoke(object? target, object?[] values) => Method is ConstructorInfo constructor
-            ? constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture)
-            : Method.Invoke(target, BindingFlags.DoNotWrapExceptions, null, values, CultureInfo.InvariantCulture);
-
         /// <summary>For a delegate: the object its method belongs to.</summary>
         public object? Target { get; }
 
@@ -397,17 +417,84 @@ public static class NativeModules
 
         public int Required { get; }
 
+        private Prepared Ready => prepared ??= new Prepared(Method, Parameters);
+
+        /// <summary>Converts the arguments and calls it.</summary>
+        public SmoltObject Call(string function, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments) =>
+            Invoke(function, interpreter, self, Convert(arguments, interpreter, function));
+
+        /// <summary>Calls it with arguments already converted, on the object the script called it on unless it has its own.</summary>
+        public SmoltObject Invoke(string function, Interpreter interpreter, SmoltObject self, object?[] values)
+        {
+            object? target = Method.IsStatic || Method is ConstructorInfo ? null : Target ?? self.AsNative()!.Value;
+            Prepared ready = Ready;
+            Func<object?, object?[], object?> invoke = ready.Fits(values) ? ready.Invoker.Current : ready.Invoker.Reflected;
+            return Guarded(function, interpreter, CallWith, (invoke, target, values));
+        }
+
+        private static readonly Func<object?, object?> CallWith = state =>
+        {
+            var (invoke, target, values) = ((Func<object?, object?[], object?>, object?, object?[]))state!;
+            return invoke(target, values);
+        };
+
         public object?[] Convert(SmoltObject[] arguments, Interpreter interpreter, string function)
         {
-            List<object?> values = takesContext ? [interpreter] : [];
+            Prepared ready = Ready;
+            int offset = takesContext ? 1 : 0;
+            object?[] values = new object?[Parameters.Length + offset];
+            if (takesContext)
+                values[0] = interpreter;
+
             for (int i = 0; i < Parameters.Length; i++)
             {
-                values.Add(i < arguments.Length
-                    ? Interop.ToClr(arguments[i], Parameters[i], function, interpreter)
-                    : Type.Missing);
+                values[i + offset] = i < arguments.Length
+                    ? Interop.ToClr(arguments[i], Parameters[i].ParameterType, ready.AcceptsNull[i], function, ready.Names[i], interpreter)
+                    : Type.Missing;
             }
 
-            return values.ToArray();
+            return values;
+        }
+
+        /// <summary>What calling an overload needs, worked out once: its invoker and its parameters' checks.</summary>
+        private sealed class Prepared
+        {
+            // Each argument's type must be exactly this for the compiled call (null: anything goes);
+            // reflection converts the rest as it always has.
+            private readonly Type?[] types;
+            private readonly bool[] valueTypes;
+
+            public Prepared(MethodBase method, ParameterInfo[] parameters)
+            {
+                Invoker = Invokers.Method(method);
+                AcceptsNull = parameters.Select(Interop.AcceptsNull).ToArray();
+                Names = parameters.Select(p => p.Name ?? "argument").ToArray();
+                ParameterInfo[] all = method.GetParameters();
+                types = all.Select(p => p.ParameterType == typeof(object) ? null : Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType).ToArray();
+                valueTypes = all.Select(p => p.ParameterType.IsValueType && Nullable.GetUnderlyingType(p.ParameterType) == null).ToArray();
+            }
+
+            public Tiered<Func<object?, object?[], object?>> Invoker { get; }
+
+            public bool[] AcceptsNull { get; }
+
+            public string[] Names { get; }
+
+            /// <summary>
+            /// Whether the compiled call takes these values as reflection would: each of its
+            /// parameter's type, none left out and no null for a value type.
+            /// </summary>
+            public bool Fits(object?[] values)
+            {
+                for (int i = 0; i < values.Length; i++)
+                {
+                    object? value = values[i];
+                    if (value == null ? valueTypes[i] : ReferenceEquals(value, Type.Missing) || types[i] is { } type && !type.IsInstanceOfType(value))
+                        return false;
+                }
+
+                return true;
+            }
         }
     }
 }
