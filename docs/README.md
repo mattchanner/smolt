@@ -2,7 +2,8 @@
 
 Smolt is a small, dynamically typed scripting language for .NET. These pages cover installing
 it, writing scripts, the tools that come with it, and running scripts inside your own
-application.
+application. To try it first, with nothing to install,
+[write and run Smolt in your browser](https://smolt-lang.org/play/).
 
 ## Start here
 

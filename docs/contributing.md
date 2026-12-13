@@ -71,7 +71,7 @@ the extension, not for building it.
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | This documentation, and `plans/`, the plans features were built from. |
-| `site/` | The website, which publishes this documentation with a home page. See [The website](#the-website). |
+| `site/` | The website, which publishes this documentation with a home page and the playground. See [The website](#the-website). |
 
 ## Releasing
 
@@ -122,12 +122,27 @@ the sections of `docs/README.md`, and code is coloured with the VS Code extensio
 Links between docs pages become links between the site's pages, and links to anything else in
 the repository go to GitHub.
 
+The playground, [smolt-lang.org/play/](https://smolt-lang.org/play/), runs Smolt in the
+browser on .NET's WebAssembly runtime, so the site stays static files. Its page is
+`site/play/index.html` (the body; `build.mjs` puts it in the site's page with the import map
+for CodeMirror, from esm.sh), `play.js` (toolbar, output, problems, examples and share links)
+and `editor.js` (CodeMirror, adapted from the shop sample's editor). Scripts run in
+`site/play/worker.js`, a Web Worker that starts .NET and calls `Smolt.Playground`
+(`dotnet/src/Smolt.Playground/`), so Stop, and the 10-second limit, end the worker and start
+another. `npm run playground` publishes that project into `site/.playground/` (not committed),
+and the build copies its `_framework` folder to `_site/play/_framework/`; without it the page
+is still built, but says Smolt couldn't start. The `Website` workflow publishes the playground
+before building the site. Its examples are the home page's that can run there (`play` in
+`build.mjs`'s `examples`: not files, the web or .NET namespaces) and the scripts in
+`site/play/examples/`, embedded in the page, at most 44 columns like the docs' code.
+
 To build it and look at it locally (Node 22 or later):
 
 ```bash
 cd site
 npm install
-# builds into site/_site and serves it on
+# publishes the playground, builds into
+# site/_site and serves it on
 # http://127.0.0.1:8321/
 npm run serve
 ```
