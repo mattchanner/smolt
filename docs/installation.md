@@ -26,13 +26,28 @@ itself runs through `dotnet`, which is signed. Add this to your PowerShell profi
 (`notepad $PROFILE`) and `smolt` runs the newest installed version that way:
 
 ```powershell
-# Runs the Smolt.Cli .NET tool through dotnet, because policy here blocks the smolt.exe it installs.
+# Runs the Smolt.Cli .NET tool through
+# dotnet, because policy here blocks the
+# smolt.exe it installs.
 function smolt {
-    $store = Join-Path $HOME '.dotnet\tools\.store\smolt.cli'
-    $dll = Get-ChildItem $store -Recurse -Filter Smolt.Cli.dll -ErrorAction SilentlyContinue |
-        Sort-Object { [version](($_.FullName.Substring($store.Length + 1) -split '\\')[0] -replace '-.*$', '') } |
+    $store = Join-Path $HOME `
+        '.dotnet\tools\.store\smolt.cli'
+    $n = $store.Length + 1
+    $dll = Get-ChildItem $store -Recurse `
+        -Filter Smolt.Cli.dll `
+        -ErrorAction SilentlyContinue |
+        Sort-Object {
+            $v = $_.FullName.Substring($n)
+            $v = ($v -split '\\')[0]
+            [version]($v -replace '-.*', '')
+        } |
         Select-Object -Last 1
-    if (-not $dll) { Write-Error 'Smolt.Cli is not installed: dotnet tool install -g Smolt.Cli'; return }
+    if (-not $dll) {
+        Write-Error ('Smolt.Cli is not ' +
+            'installed: dotnet tool ' +
+            'install -g Smolt.Cli')
+        return
+    }
     & dotnet $dll.FullName @args
 }
 ```
@@ -79,21 +94,25 @@ To use the latest changes, clone the repository. You need [Node.js](https://node
 to build the VS Code extension.
 
 ```bash
-git clone https://github.com/mattchanner/smolt
+git clone \
+    https://github.com/mattchanner/smolt
 cd smolt
 ```
 
 Run the command line without installing anything:
 
 ```bash
-dotnet run --project dotnet/src/Smolt.Cli -- script.smolt
+dotnet run --project dotnet/src/Smolt.Cli \
+    -- script.smolt
 ```
 
 or install it as a tool from a package you make:
 
 ```bash
-dotnet pack dotnet/src/Smolt.Cli -c Release -o packages
-dotnet tool install -g Smolt.Cli --add-source packages
+dotnet pack dotnet/src/Smolt.Cli \
+    -c Release -o packages
+dotnet tool install -g Smolt.Cli \
+    --add-source packages
 ```
 
 Build and install the extension:
@@ -107,6 +126,7 @@ code --install-extension smolt-*.vsix
 
 Reference the library from a project of your own:
 
-```xml
-<ProjectReference Include="..\smolt\dotnet\src\Smolt\Smolt.csproj" />
+```bash
+dotnet add reference \
+    ../smolt/dotnet/src/Smolt/Smolt.csproj
 ```
