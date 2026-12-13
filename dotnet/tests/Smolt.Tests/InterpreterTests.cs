@@ -5,7 +5,7 @@ public class InterpreterTests
     [Fact]
     public void Print_writes_value_to_stdout()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1 + 2;");
+        RunResult result = SmoltRunner.RunOnce("print(1 + 2);");
 
         Assert.Equal(["3"], result.Output);
         Assert.False(result.HasError);
@@ -16,8 +16,8 @@ public class InterpreterTests
     public void Base_calls_superclass_method()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            class A { hi() { print "A"; } }
-            class B < A { hi() { base.hi(); print "B"; } }
+            class A { hi() { print("A"); } }
+            class B < A { hi() { base.hi(); print("B"); } }
             B().hi();
             """);
 
@@ -28,7 +28,7 @@ public class InterpreterTests
     [Fact]
     public void Clock_is_available_as_a_global()
     {
-        RunResult result = SmoltRunner.RunOnce("print clock() > 0;");
+        RunResult result = SmoltRunner.RunOnce("print(clock() > 0);");
 
         Assert.Equal(["true"], result.Output);
         Assert.False(result.HasRuntimeError);
@@ -37,7 +37,7 @@ public class InterpreterTests
     [Fact]
     public void Math_native_functions_are_available()
     {
-        RunResult result = SmoltRunner.RunOnce("print Math.sqrt(16);");
+        RunResult result = SmoltRunner.RunOnce("print(Math.sqrt(16));");
 
         Assert.Equal(["4"], result.Output);
     }
@@ -48,7 +48,7 @@ public class InterpreterTests
         SmoltRunner runner = new();
         runner.Smolt.Reset();
 
-        RunResult result = runner.Run("print Math.sqrt(9);");
+        RunResult result = runner.Run("print(Math.sqrt(9));");
 
         Assert.Equal(["3"], result.Output);
     }
@@ -56,7 +56,7 @@ public class InterpreterTests
     [Fact]
     public void Overloaded_native_functions_use_the_double_overload()
     {
-        RunResult result = SmoltRunner.RunOnce("print Math.abs(-2.5);");
+        RunResult result = SmoltRunner.RunOnce("print(Math.abs(-2.5));");
 
         Assert.Equal(["2.5"], result.Output);
         Assert.False(result.HasRuntimeError);
@@ -68,7 +68,7 @@ public class InterpreterTests
         SmoltRunner runner = new();
         runner.Run("let a = 41;");
 
-        RunResult result = runner.Run("print a + 1;");
+        RunResult result = runner.Run("print(a + 1);");
 
         Assert.Equal(["42"], result.Output);
         Assert.False(result.HasRuntimeError);
@@ -78,9 +78,9 @@ public class InterpreterTests
     public void Successive_runs_clear_previous_errors()
     {
         SmoltRunner runner = new();
-        runner.Run("print undefinedThing;");
+        runner.Run("print(undefinedThing);");
 
-        RunResult result = runner.Run("print 1;");
+        RunResult result = runner.Run("print(1);");
 
         Assert.Equal(["1"], result.Output);
         Assert.False(result.HasRuntimeError);
@@ -93,7 +93,7 @@ public class InterpreterTests
         runner.Run("let a = 1;");
         runner.Smolt.Reset();
 
-        RunResult result = runner.Run("print a;");
+        RunResult result = runner.Run("print(a);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("Undefined variable 'a'", result.Errors);
@@ -108,7 +108,7 @@ public class InterpreterTests
     [InlineData("2 > 2", "false")]
     public void Numeric_comparisons(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
     }
@@ -120,8 +120,8 @@ public class InterpreterTests
             let a = 1;
             let b = a;
             a++;
-            print a;
-            print b;
+            print(a);
+            print(b);
             """);
 
         Assert.Equal(["2", "1"], result.Output);
@@ -134,8 +134,8 @@ public class InterpreterTests
             let a = 5;
             let b = a;
             --a;
-            print a;
-            print b;
+            print(a);
+            print(b);
             """);
 
         Assert.Equal(["4", "5"], result.Output);
@@ -146,8 +146,8 @@ public class InterpreterTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun f() { let x = 1; x++; return x; }
-            print f();
-            print f();
+            print(f());
+            print(f());
             """);
 
         Assert.Equal(["2", "2"], result.Output);
@@ -161,7 +161,7 @@ public class InterpreterTests
                 let i = 0;
                 ++i;
                 i++;
-                print i;
+                print(i);
             }
             """);
 
@@ -173,7 +173,7 @@ public class InterpreterTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let x = 1;
-            print x - "a";
+            print(x - "a");
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -200,8 +200,8 @@ public class InterpreterTests
         RunResult result = SmoltRunner.RunOnce("""
             let l = [1, 2];
             l.add(3);
-            print l.count();
-            print l.at(2);
+            print(l.count());
+            print(l.at(2));
             """);
 
         Assert.Equal(["3", "3"], result.Output);
@@ -221,7 +221,7 @@ public class InterpreterTests
     [Fact]
     public void Native_constants_are_available()
     {
-        RunResult result = SmoltRunner.RunOnce("print Math.PI > 3.14 and Math.PI < 3.15;");
+        RunResult result = SmoltRunner.RunOnce("print(Math.PI > 3.14 and Math.PI < 3.15);");
 
         Assert.Equal(["true"], result.Output);
         Assert.False(result.HasRuntimeError, result.Errors);
@@ -231,8 +231,8 @@ public class InterpreterTests
     public void Native_overloads_are_chosen_by_argument_count()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            print Math.round(2.567);
-            print Math.round(2.567, 2);
+            print(Math.round(2.567));
+            print(Math.round(2.567, 2));
             """);
 
         Assert.Equal(["3", "2.57"], result.Output);

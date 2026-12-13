@@ -7,10 +7,10 @@ namespace Smolt.Tests;
 public sealed class DebugAdapterTestingTests : IDisposable
 {
     private const string Tests = """
-        print "setting up"
+        print("setting up")
         fun add(a, b) { return a + b }
         fun testAdds() {
-            print "adding"
+            print("adding")
             assert(add(1, 2) == 3)
         }
         fun testFails() {

@@ -17,10 +17,10 @@ public class RestPatternTests
     {
         Assert.Equal(["1", "[2, 3]", "[]"], Run("""
             let [first, ...rest] = [1, 2, 3]
-            print first
-            print rest
+            print(first)
+            print(rest)
             let [only, ...none] = [1]
-            print none
+            print(none)
             """));
     }
 
@@ -37,7 +37,7 @@ public class RestPatternTests
     {
         Assert.Equal(["1"], Run("""
             let [first, ..._] = [1, 2, 3]
-            print first
+            print(first)
             """));
     }
 
@@ -46,10 +46,10 @@ public class RestPatternTests
     {
         Assert.Equal(["Ada", "Map {\"email\": \"ada@example.com\", \"age\": 36}", "Map {}"], Run("""
             let { name, ...others } = { name: "Ada", email: "ada@example.com", age: 36 }
-            print name
-            print others
+            print(name)
+            print(others)
             let { id: key, ...nothing } = { id: 1 }
-            print nothing
+            print(nothing)
             """));
     }
 
@@ -59,8 +59,8 @@ public class RestPatternTests
         Assert.Equal(["1", "Map {\"y\": 2, \"z\": 3}"], Run("""
             class Point { init(x, y, z) { self.x = x; self.y = y; self.z = z } }
             let { x, ...others } = Point(1, 2, 3)
-            print x
-            print others
+            print(x)
+            print(others)
             """));
     }
 
@@ -75,10 +75,10 @@ public class RestPatternTests
                     [x, ...more] => "${x} then ${more.count()} more"
                 }
             }
-            print describe([])
-            print describe([1])
-            print describe([1, 2, 3])
-            for (let [name, ...values] in [["a", 1, 2], ["b"]]) print "${name} ${values}"
+            print(describe([]))
+            print(describe([1]))
+            print(describe([1, 2, 3]))
+            for (let [name, ...values] in [["a", 1, 2], ["b"]]) print("${name} ${values}")
             """));
     }
 

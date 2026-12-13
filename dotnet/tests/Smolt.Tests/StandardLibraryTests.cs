@@ -14,7 +14,7 @@ public class StandardLibraryTests
     }
 
     /// <summary>Prints one expression and returns what it printed.</summary>
-    private static string Print(string expression) => Assert.Single(Run($"print {expression};"));
+    private static string Print(string expression) => Assert.Single(Run($"print({expression});"));
 
     private static string Error(string source)
     {
@@ -54,19 +54,19 @@ public class StandardLibraryTests
     public void Strings_support_escapes()
     {
         Assert.Equal(["say \"hi\"", "a\\b", "x", "y", "tab\there"],
-            Run(@"print ""say \""hi\"""" ; print ""a\\b""; print ""x\ny""; print ""tab\there"";"));
+            Run(@"print(""say \""hi\"""") ; print(""a\\b""); print(""x\ny""); print(""tab\there"");"));
     }
 
     [Fact]
     public void Escaped_quote_does_not_end_a_string()
     {
-        Assert.Equal(["5"], Run(@"print ""a\""bc"".length() + 1;"));
+        Assert.Equal(["5"], Run(@"print(""a\""bc"".length() + 1);"));
     }
 
     [Fact]
     public void Unknown_escape_is_a_syntax_error()
     {
-        RunResult result = SmoltRunner.RunOnce(@"print ""a\qb"";");
+        RunResult result = SmoltRunner.RunOnce(@"print(""a\qb"");");
         Assert.True(result.HasError);
         Assert.Contains("Unknown escape sequence", result.Errors);
     }
@@ -74,7 +74,7 @@ public class StandardLibraryTests
     [Fact]
     public void String_methods_work_on_variables()
     {
-        Assert.Equal(["HI"], Run("let s = \"hi\"; print s.upper();"));
+        Assert.Equal(["HI"], Run("let s = \"hi\"; print(s.upper());"));
     }
 
     [Theory]
@@ -101,13 +101,13 @@ public class StandardLibraryTests
     [Fact]
     public void A_slice_is_a_copy()
     {
-        Assert.Equal(["[1, 2]", "[1, 2, 3]"], Run("let a = [1, 2]; let b = a.slice(); b.add(3); print a; print b;"));
+        Assert.Equal(["[1, 2]", "[1, 2, 3]"], Run("let a = [1, 2]; let b = a.slice(); b.add(3); print(a); print(b);"));
     }
 
     [Fact]
     public void Negative_indexes_write_and_remove_from_the_end()
     {
-        Assert.Equal(["[1, 9]", "9", "[1]"], Run("let a = [1, 2]; a[-1] = 9; print a; print a.remove(-1); print a;"));
+        Assert.Equal(["[1, 9]", "9", "[1]"], Run("let a = [1, 2]; a[-1] = 9; print(a); print(a.remove(-1)); print(a);"));
     }
 
     [Theory]
@@ -116,13 +116,13 @@ public class StandardLibraryTests
     [InlineData("[1, 2].slice(0.5)")]
     public void An_index_past_the_start_is_still_an_error(string expression)
     {
-        Assert.Contains(expression.Contains("slice") ? "whole number" : "out of range", Error($"print {expression};"));
+        Assert.Contains(expression.Contains("slice") ? "whole number" : "out of range", Error($"print({expression});"));
     }
 
     [Fact]
     public void String_index_out_of_range_is_a_runtime_error()
     {
-        Assert.Contains("out of range", Error("print \"abc\"[3];"));
+        Assert.Contains("out of range", Error("print(\"abc\"[3]);"));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class StandardLibraryTests
     [Fact]
     public void Type_of_classes_and_instances()
     {
-        Assert.Equal(["class", "instance"], Run("class A {} print type(A); print type(A());"));
+        Assert.Equal(["class", "instance"], Run("class A {} print(type(A)); print(type(A()));"));
     }
 
     // ---- Numbers and padding ----
@@ -207,7 +207,7 @@ public class StandardLibraryTests
     [InlineData("1.nope()", "Number does not contain a method named 'nope'.")]
     public void Bad_number_and_padding_arguments_are_errors(string expression, string message)
     {
-        Assert.Contains(message, Error($"print {expression};"));
+        Assert.Contains(message, Error($"print({expression});"));
     }
 
     // ---- Lists ----
@@ -243,32 +243,32 @@ public class StandardLibraryTests
     [Fact]
     public void Sort_and_reverse_change_the_list()
     {
-        Assert.Equal(["[1, 2, 3]", "[3, 2, 1]"], Run("let a = [2, 3, 1]; a.sort(); print a; a.reverse(); print a;"));
+        Assert.Equal(["[1, 2, 3]", "[3, 2, 1]"], Run("let a = [2, 3, 1]; a.sort(); print(a); a.reverse(); print(a);"));
     }
 
     [Fact]
     public void Sort_is_stable()
     {
         Assert.Equal(["[\"a1\", \"b1\", \"b2\", \"a2\"]"],
-            Run("print [\"b2\", \"a1\", \"b1\", \"a2\"].sort((x, y) => num(x[1]) - num(y[1]));"));
+            Run("print([\"b2\", \"a1\", \"b1\", \"a2\"].sort((x, y) => num(x[1]) - num(y[1])));"));
     }
 
     [Fact]
     public void Insert_and_clear()
     {
-        Assert.Equal(["[0, 1, 2, 3, 4]", "[]"], Run("let a = [1, 3]; a.insert(0, 0); a.insert(2, 2); a.insert(4, 4); print a; a.clear(); print a;"));
+        Assert.Equal(["[0, 1, 2, 3, 4]", "[]"], Run("let a = [1, 3]; a.insert(0, 0); a.insert(2, 2); a.insert(4, 4); print(a); a.clear(); print(a);"));
     }
 
     [Fact]
     public void For_each_calls_the_function_for_each_item()
     {
-        Assert.Equal(["a", "b"], Run("[\"a\", \"b\"].forEach((x) => { print x; });"));
+        Assert.Equal(["a", "b"], Run("[\"a\", \"b\"].forEach((x) => { print(x); });"));
     }
 
     [Fact]
     public void Map_does_not_change_the_list()
     {
-        Assert.Equal(["[1, 2]"], Run("let a = [1, 2]; a.map((x) => x + 1); print a;"));
+        Assert.Equal(["[1, 2]"], Run("let a = [1, 2]; a.map((x) => x + 1); print(a);"));
     }
 
     [Fact]
@@ -337,19 +337,19 @@ public class StandardLibraryTests
     public void Add_and_remove_report_whether_the_set_changed()
     {
         Assert.Equal(["true", "false", "true", "false", "Set {}"],
-            Run("let s = Set(); print s.add(1); print s.add(1); print s.remove(1); print s.remove(1); print s;"));
+            Run("let s = Set(); print(s.add(1)); print(s.add(1)); print(s.remove(1)); print(s.remove(1)); print(s);"));
     }
 
     [Fact]
     public void Set_operations_return_new_sets()
     {
-        Assert.Equal(["Set {1}"], Run("let a = Set([1]); a.union(Set([2])); print a;"));
+        Assert.Equal(["Set {1}"], Run("let a = Set([1]); a.union(Set([2])); print(a);"));
     }
 
     [Fact]
     public void For_each_over_a_set()
     {
-        Assert.Equal(["1", "2"], Run("Set([1, 2]).forEach((x) => { print x; });"));
+        Assert.Equal(["1", "2"], Run("Set([1, 2]).forEach((x) => { print(x); });"));
     }
 
     // ---- Maps ----
@@ -358,7 +358,7 @@ public class StandardLibraryTests
     public void Map_reads_and_writes_with_indexes()
     {
         Assert.Equal(["1", "nil", "Map {\"a\": 1, \"b\": 2}", "2"],
-            Run("let m = Map(); m[\"a\"] = 1; m[\"b\"] = 2; print m[\"a\"]; print m[\"z\"]; print m; print m.count();"));
+            Run("let m = Map(); m[\"a\"] = 1; m[\"b\"] = 2; print(m[\"a\"]); print(m[\"z\"]); print(m); print(m.count());"));
     }
 
     [Fact]
@@ -368,18 +368,18 @@ public class StandardLibraryTests
             let m = Map();
             m.set("x", 10);
             m.set(1, "one");
-            print m.get("x");
-            print m.get("y", 0);
-            print m.get("y");
-            print m.has(1);
-            print m.keys();
-            print m.values();
-            print m.entries();
-            print m.remove("x");
-            print m.remove("x");
-            print m;
+            print(m.get("x"));
+            print(m.get("y", 0));
+            print(m.get("y"));
+            print(m.has(1));
+            print(m.keys());
+            print(m.values());
+            print(m.entries());
+            print(m.remove("x"));
+            print(m.remove("x"));
+            print(m);
             m.clear();
-            print m.isEmpty();
+            print(m.isEmpty());
             """);
 
         Assert.Equal(["10", "0", "nil", "true", "[\"x\", 1]", "[10, \"one\"]", "[[\"x\", 10], [1, \"one\"]]", "10", "nil", "Map {1: \"one\"}", "true"], output);
@@ -388,27 +388,27 @@ public class StandardLibraryTests
     [Fact]
     public void Map_items_can_be_incremented()
     {
-        Assert.Equal(["2"], Run("let m = Map(); m[\"n\"] = 0; m[\"n\"]++; ++m[\"n\"]; print m[\"n\"];"));
+        Assert.Equal(["2"], Run("let m = Map(); m[\"n\"] = 0; m[\"n\"]++; ++m[\"n\"]; print(m[\"n\"]);"));
     }
 
     [Fact]
     public void Map_from_pairs_and_for_each()
     {
-        Assert.Equal(["a=1", "b=2"], Run("Map([[\"a\", 1], [\"b\", 2]]).forEach((k, v) => { print k + \"=\" + v; });"));
+        Assert.Equal(["a=1", "b=2"], Run("Map([[\"a\", 1], [\"b\", 2]]).forEach((k, v) => { print(k + \"=\" + v); });"));
     }
 
     [Fact]
     public void Counting_words_with_a_map()
     {
         Assert.Equal(["Map {\"a\": 2, \"b\": 1}"],
-            Run("let counts = Map(); \"a b a\".split(\" \").forEach((w) => { counts[w] = counts.get(w, 0) + 1; }); print counts;"));
+            Run("let counts = Map(); \"a b a\".split(\" \").forEach((w) => { counts[w] = counts.get(w, 0) + 1; }); print(counts);"));
     }
 
     [Fact]
     public void Maps_compare_by_contents()
     {
         Assert.Equal(["true", "false"],
-            Run("print Map([[1, 2]]) == Map([[1, 2]]); print Map([[1, 2]]) == Map([[1, 3]]);"));
+            Run("print(Map([[1, 2]]) == Map([[1, 2]])); print(Map([[1, 2]]) == Map([[1, 3]]));"));
     }
 
     [Fact]
@@ -420,7 +420,7 @@ public class StandardLibraryTests
     [Fact]
     public void Indexing_a_number_is_a_runtime_error()
     {
-        Assert.Contains("Only lists, maps and strings can be indexed.", Error("let n = 1; print n[0];"));
+        Assert.Contains("Only lists, maps and strings can be indexed.", Error("let n = 1; print(n[0]);"));
     }
 
     // ---- Random ----
@@ -433,7 +433,7 @@ public class StandardLibraryTests
             let a = [Random.next(), Random.between(1, 6), Random.choice(["x", "y", "z"])];
             Random.seed(42);
             let b = [Random.next(), Random.between(1, 6), Random.choice(["x", "y", "z"])];
-            print a == b;
+            print(a == b);
             """);
 
         Assert.Equal(["true"], output);
@@ -449,7 +449,7 @@ public class StandardLibraryTests
               let d = Random.between(1, 6);
               if (n < 0 or n >= 1 or d < 1 or d > 6 or d != Math.floor(d)) ok = false;
             }
-            print ok;
+            print(ok);
             """);
 
         Assert.Equal(["true"], output);
@@ -458,7 +458,7 @@ public class StandardLibraryTests
     [Fact]
     public void Shuffle_keeps_the_items()
     {
-        Assert.Equal(["[1, 2, 3, 4, 5]"], Run("let a = [1, 2, 3, 4, 5]; Random.shuffle(a); print a.sort();"));
+        Assert.Equal(["[1, 2, 3, 4, 5]"], Run("let a = [1, 2, 3, 4, 5]; Random.shuffle(a); print(a.sort());"));
     }
 
     [Fact]
@@ -480,12 +480,12 @@ public class StandardLibraryTests
         {
             string[] output = Run($$"""
                 let path = "{{path}}";
-                print File.exists(path);
+                print(File.exists(path));
                 File.write(path, "one\ntwo");
                 File.append(path, "\nthree");
-                print File.exists(path);
-                print File.read(path).length();
-                print File.lines(path);
+                print(File.exists(path));
+                print(File.read(path).length());
+                print(File.lines(path));
                 """);
 
             Assert.Equal(["false", "true", "13", "[\"one\", \"two\", \"three\"]"], output);
@@ -508,12 +508,12 @@ public class StandardLibraryTests
     public void Input_reads_lines()
     {
         Assert.Equal(["Name? Hello, Ada", "nil"],
-            Run("let name = input(\"Name? \"); print \"Hello, \" + name; print input();", "Ada\n"));
+            Run("let name = input(\"Name? \"); print(\"Hello, \" + name); print(input());", "Ada\n"));
     }
 
     [Fact]
     public void Input_without_a_prompt()
     {
-        Assert.Equal(["3"], Run("print num(input()) + num(input());", "1\n2\n"));
+        Assert.Equal(["3"], Run("print(num(input()) + num(input()));", "1\n2\n"));
     }
 }

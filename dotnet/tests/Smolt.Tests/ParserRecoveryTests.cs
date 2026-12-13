@@ -26,7 +26,7 @@ public class ParserRecoveryTests
         AnalysisResult analysis = Analyze("""
             let a = 1
             let b = a
-            print b
+            print(b)
             fun f() { return 1 }
             """);
 
@@ -63,9 +63,9 @@ public class ParserRecoveryTests
     [Fact]
     public void Two_expressions_on_one_line_are_still_an_error_at_the_second()
     {
-        AnalysisResult analysis = Analyze("print 1 2;");
+        AnalysisResult analysis = Analyze("let x = 1 2;");
 
-        Assert.Equal(["[line 1] Error at '2': Expect ';' after value."], Errors(analysis));
+        Assert.Equal(["[line 1] Error at '2': Expect ';' after variable declaration."], Errors(analysis));
     }
 
     // ---- Unclosed braces ----
@@ -81,7 +81,7 @@ public class ParserRecoveryTests
               }
 
             fun later() { return 1; }
-            print later();
+            print(later());
             """);
 
         Assert.Equal(["[line 1] Error at '{': Expect a matching '}' for this class body."], Errors(analysis));
@@ -95,10 +95,10 @@ public class ParserRecoveryTests
     {
         AnalysisResult analysis = Analyze("""
             fun first() {
-              print 1;
+              print(1);
 
             fun second() {
-              print 2;
+              print(2);
             }
             """);
 
@@ -112,7 +112,7 @@ public class ParserRecoveryTests
         AnalysisResult analysis = Analyze("""
             fun f() {
               let a = 1;
-              print a;
+              print(a);
             """);
 
         Assert.Equal(["[line 1] Error at '{': Expect a matching '}' for this block."], Errors(analysis));
@@ -126,7 +126,7 @@ public class ParserRecoveryTests
         AnalysisResult analysis = Analyze("""
             fun outer() {
             fun inner() {}
-            print 1;
+            print(1);
             }
             """);
 
@@ -157,12 +157,12 @@ public class ParserRecoveryTests
               area( { return 1; }
               size() { return 2; }
             }
-            print Box;
+            print(Box);
             """);
 
         ClassStmt box = Assert.IsType<ClassStmt>(analysis.Statements[0]);
         Assert.Contains("size", box.Methods.Select(m => m.Name.Lexeme));
-        Assert.IsType<PrintStmt>(analysis.Statements[1]);
+        Assert.IsType<ExpressionStmt>(analysis.Statements[1]);
     }
 
     // ---- Incomplete expressions ----
@@ -172,7 +172,7 @@ public class ParserRecoveryTests
     {
         AnalysisResult analysis = Analyze("""
             let a = 1;
-            print a +;
+            let b = a +;
             """);
 
         Assert.Equal(["[line 2] Error at ';': Expect expression."], Errors(analysis));
@@ -187,7 +187,7 @@ public class ParserRecoveryTests
         AnalysisResult analysis = Analyze("""
             fun f(a, b) { return a; }
             let x = f(1, 2;
-            print x;
+            print(x);
             """);
 
         Assert.Equal(["[line 2] Error at ';': Expect ')' after arguments."], Errors(analysis));
@@ -200,7 +200,7 @@ public class ParserRecoveryTests
         AnalysisResult analysis = Analyze("""
             let items = [1, 2
             let total = (1 + 2
-            print items;
+            print(items);
             """);
 
         Assert.Equal(["items", "total"], Globals(analysis));
@@ -212,12 +212,12 @@ public class ParserRecoveryTests
     {
         AnalysisResult analysis = Analyze("""
             let total =
-            print 1;
+            while (false) {}
             """);
 
-        Assert.Equal(["[line 2] Error at 'print': Expect expression."], Errors(analysis));
+        Assert.Equal(["[line 2] Error at 'while': Expect expression."], Errors(analysis));
         Assert.Equal(["total"], Globals(analysis));
-        Assert.IsType<PrintStmt>(analysis.Statements[1]);
+        Assert.IsType<WhileStmt>(analysis.Statements[1]);
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public class ParserRecoveryTests
     [Fact]
     public void Error_nodes_are_never_run()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1 +;");
+        RunResult result = SmoltRunner.RunOnce("print(1 +);");
 
         Assert.True(result.HasError);
         Assert.False(result.HasRuntimeError);
@@ -250,13 +250,13 @@ public class ParserRecoveryTests
     {
         AnalysisResult analysis = Analyze("""
             fun area(width, height
-            print 1;
+            while (false) {}
             """);
 
         Assert.Equal(["area"], Globals(analysis));
         FunctionStmt area = Assert.IsType<FunctionStmt>(analysis.Statements[0]);
         Assert.Equal(["width", "height"], area.Parameters.Select(p => p.Lexeme));
-        Assert.IsType<PrintStmt>(analysis.Statements[1]);
+        Assert.IsType<WhileStmt>(analysis.Statements[1]);
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public class ParserRecoveryTests
         for (let i = 0; i < 3; i++) {
           counter.add(i);
         }
-        print counter.count;
+        print(counter.count);
         """;
 
     [Fact]

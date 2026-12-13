@@ -106,7 +106,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Completion_offers_names_in_scope_replacing_the_word_typed()
     {
-        Client client = await Opened("let counter = 1\nprint cou");
+        Client client = await Opened("let counter = 1\nprint(cou)");
 
         JsonNode? result = await client.Request("textDocument/completion", At(1, 9));
 
@@ -119,7 +119,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Completion_after_a_dot_offers_members()
     {
-        Client client = await Opened("let s = \"abc\"\nprint s.");
+        Client client = await Opened("let s = \"abc\"\nprint(s.");
 
         JsonNode? result = await client.Request("textDocument/completion", At(1, 8));
 
@@ -129,7 +129,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Hover_shows_the_declaration_and_its_documentation_as_markdown()
     {
-        Client client = await Opened("// Adds two numbers.\nfun add(a, b) { return a + b }\nprint add(1, 2)");
+        Client client = await Opened("// Adds two numbers.\nfun add(a, b) { return a + b }\nprint(add(1, 2))");
 
         JsonNode? result = await client.Request("textDocument/hover", At(2, 7));
 
@@ -141,7 +141,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Hover_finds_a_name_with_the_caret_just_after_it()
     {
-        Client client = await Opened("let total = 1\nprint total");
+        Client client = await Opened("let total = 1\nprint(total)");
 
         Assert.NotNull(await client.Request("textDocument/hover", At(1, 11)));
     }
@@ -160,7 +160,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Definition_and_references_find_the_declaration_and_every_use()
     {
-        Client client = await Opened("let total = 1\nprint total\ntotal = 2");
+        Client client = await Opened("let total = 1\nprint(total)\ntotal = 2");
 
         JsonNode? definition = await client.Request("textDocument/definition", At(2, 1));
         JsonNode? references = await client.Request("textDocument/references",
@@ -199,7 +199,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Rename_changes_every_use_and_prepare_rename_gives_the_names_range()
     {
-        Client client = await Opened("let total = 1\nprint total");
+        Client client = await Opened("let total = 1\nprint(total)");
 
         JsonNode? prepared = await client.Request("textDocument/prepareRename", At(1, 8));
         JsonNode? edit = await client.Request("textDocument/rename", At(1, 8, new JsonObject { ["newName"] = "sum" }));
@@ -214,7 +214,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Renaming_a_built_in_is_refused_with_the_reason()
     {
-        Client client = await Opened("print clock()");
+        Client client = await Opened("print(clock())");
 
         LspException e = await Assert.ThrowsAsync<LspException>(() => client.Request("textDocument/prepareRename", At(0, 7)));
 
@@ -237,7 +237,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Folding_ranges_cover_blocks()
     {
-        Client client = await Opened("fun f() {\n    print 1\n    print 2\n}\n");
+        Client client = await Opened("fun f() {\n    print(1)\n    print(2)\n}\n");
 
         JsonArray ranges = (await client.Request("textDocument/foldingRange", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } }))!.AsArray();
 
@@ -249,14 +249,14 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Formatting_replaces_the_document_with_the_formatted_text()
     {
-        Client client = await Opened("let x=1\nprint x");
+        Client client = await Opened("let x=1\nprint(x)");
 
         JsonArray edits = (await client.Request("textDocument/formatting", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } }))!.AsArray();
 
         JsonNode edit = Assert.Single(edits)!;
-        Assert.Equal("let x = 1\nprint x\n", edit["newText"]!.GetValue<string>());
+        Assert.Equal("let x = 1\nprint(x)\n", edit["newText"]!.GetValue<string>());
         Assert.Equal(1, edit["range"]!["end"]!["line"]!.GetValue<int>());
-        Assert.Equal(7, edit["range"]!["end"]!["character"]!.GetValue<int>());
+        Assert.Equal(8, edit["range"]!["end"]!["character"]!.GetValue<int>());
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class LanguageServerFeatureTests
     [Fact]
     public async Task Code_actions_offer_the_quick_fixes_for_a_problem()
     {
-        Client client = await Opened("let count = 1\nprint cuont");
+        Client client = await Opened("let count = 1\nprint(cuont)");
         JsonNode problem = client.LastDiagnostics()[0]!;
 
         JsonArray actions = (await client.Request("textDocument/codeAction", new JsonObject

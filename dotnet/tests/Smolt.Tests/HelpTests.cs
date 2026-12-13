@@ -175,7 +175,7 @@ public class HelpTests
     [Fact]
     public void Help_returns_nil_so_the_repl_shows_nothing_more()
     {
-        Assert.Equal("nil", Run("print help(5) ?? \"nil\";")[^1]);
+        Assert.Equal("nil", Run("print(help(5) ?? \"nil\");")[^1]);
     }
 
     [Theory]
@@ -188,19 +188,19 @@ public class HelpTests
     [InlineData("add", "[]")]
     public void Dir_lists_the_names_that_can_follow_a_dot(string value, string names)
     {
-        Assert.Equal(names, Run(Shapes + $"print dir({value});")[^1]);
+        Assert.Equal(names, Run(Shapes + $"print(dir({value}));")[^1]);
     }
 
     [Fact]
     public void Dir_on_a_module_value_includes_it()
     {
-        Assert.Contains("\"PI\"", Run($"print dir(Math);")[^1]);
+        Assert.Contains("\"PI\"", Run($"print(dir(Math));")[^1]);
     }
 
     [Fact]
     public void Dir_with_no_value_lists_the_globals_including_the_built_ins()
     {
-        string names = Run("let mine = 1;\nprint dir();")[^1];
+        string names = Run("let mine = 1;\nprint(dir());")[^1];
 
         Assert.Contains("\"mine\"", names);
         Assert.Contains("\"Http\"", names);

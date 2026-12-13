@@ -53,7 +53,7 @@ public class ModulesPanelTests
         ModuleItem script = Modules("""
             // Greets someone.
             fun greet(name) {
-              print "hi " + name;
+              print("hi " + name);
             }
 
             class Box {

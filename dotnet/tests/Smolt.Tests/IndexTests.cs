@@ -22,82 +22,82 @@ public class IndexTests
     [Fact]
     public void Reads_an_item()
     {
-        Assert.Equal(["3"], Run("let arr = [1, 2, 3]; print arr[2];"));
+        Assert.Equal(["3"], Run("let arr = [1, 2, 3]; print(arr[2]);"));
     }
 
     [Fact]
     public void Index_can_be_any_expression()
     {
-        Assert.Equal(["30"], Run("let arr = [10, 20, 30]; let i = 1; print arr[i + 1];"));
+        Assert.Equal(["30"], Run("let arr = [10, 20, 30]; let i = 1; print(arr[i + 1]);"));
     }
 
     [Fact]
     public void Indexes_chain()
     {
-        Assert.Equal(["3"], Run("let grid = [[1, 2], [3, 4]]; print grid[1][0];"));
+        Assert.Equal(["3"], Run("let grid = [[1, 2], [3, 4]]; print(grid[1][0]);"));
     }
 
     [Fact]
     public void A_list_literal_can_be_indexed()
     {
-        Assert.Equal(["b"], Run("print [\"a\", \"b\"][1];"));
+        Assert.Equal(["b"], Run("print([\"a\", \"b\"][1]);"));
     }
 
     [Fact]
     public void A_call_result_can_be_indexed()
     {
-        Assert.Equal(["2"], Run("fun pair() { return [1, 2]; } print pair()[1];"));
+        Assert.Equal(["2"], Run("fun pair() { return [1, 2]; } print(pair()[1]);"));
     }
 
     [Fact]
     public void Members_of_an_item_can_be_used()
     {
-        Assert.Equal(["2"], Run("class P { init(x) { self.x = x; } } let ps = [P(1), P(2)]; print ps[1].x;"));
+        Assert.Equal(["2"], Run("class P { init(x) { self.x = x; } } let ps = [P(1), P(2)]; print(ps[1].x);"));
     }
 
     [Fact]
     public void Assigns_an_item()
     {
-        Assert.Equal(["[1, 10, 3]", "10"], Run("let arr = [1, 2, 3]; let v = arr[1] = 10; print arr; print v;"));
+        Assert.Equal(["[1, 10, 3]", "10"], Run("let arr = [1, 2, 3]; let v = arr[1] = 10; print(arr); print(v);"));
     }
 
     [Fact]
     public void Assigns_a_nested_item()
     {
-        Assert.Equal(["[[1, 2], [9, 4]]"], Run("let grid = [[1, 2], [3, 4]]; grid[1][0] = 9; print grid;"));
+        Assert.Equal(["[[1, 2], [9, 4]]"], Run("let grid = [[1, 2], [3, 4]]; grid[1][0] = 9; print(grid);"));
     }
 
     [Fact]
     public void Assignment_is_seen_through_other_variables()
     {
-        Assert.Equal(["[0, 5]"], Run("let a = [0, 0]; let b = a; b[1] = 5; print a;"));
+        Assert.Equal(["[0, 5]"], Run("let a = [0, 0]; let b = a; b[1] = 5; print(a);"));
     }
 
     [Fact]
     public void Increments_an_item()
     {
         Assert.Equal(["1", "[2, 0]", "3", "[3, 0]", "[3, -1]"],
-            Run("let c = [1, 0]; print c[0]++; print c; print ++c[0]; print c; c[1]--; print c;"));
+            Run("let c = [1, 0]; print(c[0]++); print(c); print(++c[0]); print(c); c[1]--; print(c);"));
     }
 
     [Fact]
     public void Not_and_minus_read_an_item_without_changing_it()
     {
         Assert.Equal(["true", "-5", "[false, 5]"],
-            Run("let c = [false, 5]; print !c[0]; print -c[1]; print c;"));
+            Run("let c = [false, 5]; print(!c[0]); print(-c[1]); print(c);"));
     }
 
     [Fact]
     public void Index_is_evaluated_once_when_incrementing()
     {
         Assert.Equal(["[1, 0]", "1"],
-            Run("let n = 0; fun next() { n = n + 1; return n - 1; } let c = [0, 0]; c[next()]++; print c; print n;"));
+            Run("let n = 0; fun next() { n = n + 1; return n - 1; } let c = [0, 0]; c[next()]++; print(c); print(n);"));
     }
 
     [Fact]
     public void Out_of_range_is_a_runtime_error()
     {
-        RunResult result = Fail("let arr = [1, 2];\nprint arr[2];");
+        RunResult result = Fail("let arr = [1, 2];\nprint(arr[2]);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 2]", result.Errors);
@@ -117,7 +117,7 @@ public class IndexTests
     [Fact]
     public void Indexing_something_that_is_not_a_list_is_a_runtime_error()
     {
-        RunResult result = Fail("let n = 12;\nprint n[0];");
+        RunResult result = Fail("let n = 12;\nprint(n[0]);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 2]", result.Errors);
@@ -127,7 +127,7 @@ public class IndexTests
     [Fact]
     public void Index_must_be_a_number()
     {
-        RunResult result = Fail("let arr = [1];\nprint arr[\"0\"];");
+        RunResult result = Fail("let arr = [1];\nprint(arr[\"0\"]);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 2]", result.Errors);
@@ -136,13 +136,13 @@ public class IndexTests
     [Fact]
     public void At_still_works()
     {
-        Assert.Equal(["2"], Run("let arr = [1, 2]; print arr.at(1);"));
+        Assert.Equal(["2"], Run("let arr = [1, 2]; print(arr.at(1));"));
     }
 
     [Fact]
     public void Missing_close_bracket_is_a_syntax_error()
     {
-        RunResult result = Fail("let arr = [1];\nprint arr[0;");
+        RunResult result = Fail("let arr = [1];\nprint(arr[0);");
 
         Assert.False(result.HasRuntimeError);
         Assert.Contains("Expect ']' after index.", result.Errors);
@@ -151,7 +151,7 @@ public class IndexTests
     [Fact]
     public void Index_target_resolves_local_variables()
     {
-        Assert.Equal(["[7]"], Run("{ let arr = [0]; let i = 0; arr[i] = 7; print arr; }"));
+        Assert.Equal(["[7]"], Run("{ let arr = [0]; let i = 0; arr[i] = 7; print(arr); }"));
     }
 
     [Fact]

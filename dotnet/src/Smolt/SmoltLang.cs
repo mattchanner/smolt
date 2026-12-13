@@ -36,7 +36,11 @@ public record AnalysisResult(
         return null;
     }
 
-    public bool HasErrors => Diagnostics.Count > 0;
+    /// <summary>Whether there are errors, as opposed to warnings only, which don't stop a script running.</summary>
+    public bool HasErrors => Diagnostics.Any(d => !d.IsWarning);
+
+    /// <summary>Each "print x" written the old way, which the quick fix rewrites as "print(x)".</summary>
+    public IReadOnlyList<OldFormPrint> OldFormPrints { get; init; } = [];
 
     /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
     internal int GlobalCount { get; init; }
@@ -109,10 +113,13 @@ public sealed partial class SmoltLang
     private TextWriter Output => output ?? Console.Out;
     private TextWriter Errors => errors ?? Console.Error;
 
-    /// <summary>Errors from the most recent <see cref="Run(string, CancellationToken)"/>.</summary>
+    /// <summary>
+    /// Errors from the most recent <see cref="Run(string, CancellationToken)"/>, and warnings
+    /// (<see cref="Diagnostic.IsWarning"/>), which didn't stop it running.
+    /// </summary>
     public IReadOnlyList<Diagnostic> Diagnostics => diagnostics;
 
-    public bool HasError => diagnostics.Any(d => d.Kind != DiagnosticKind.Runtime);
+    public bool HasError => diagnostics.Any(d => d.Kind != DiagnosticKind.Runtime && !d.IsWarning);
 
     public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
 
@@ -165,6 +172,7 @@ public sealed partial class SmoltLang
         if (script.HasErrors)
             return;
 
+        // Warnings were reported above, and the script runs anyway.
         try
         {
             interpreter.Input = input ?? Console.In;
@@ -271,7 +279,7 @@ public sealed partial class SmoltLang
         List<Stmt> statements = parser.Parse();
         DocComments.Attach(statements, scanner.Comments);
 
-        bool syntaxErrors = collector.Diagnostics.Count > 0;
+        bool syntaxErrors = collector.Diagnostics.Any(d => !d.IsWarning);
         SymbolTable? symbols = collectSymbols ? new SymbolTable() : null;
         int globalCount = 0;
 
@@ -289,6 +297,7 @@ public sealed partial class SmoltLang
         {
             Comments = scanner.Comments,
             StatementLines = parser.StatementLines,
+            OldFormPrints = parser.OldFormPrints,
             GlobalCount = globalCount
         };
     }

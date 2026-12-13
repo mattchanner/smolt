@@ -859,9 +859,8 @@ public partial class MainWindowViewModel : ObservableObject
             Status = $"Stopped after {elapsed}";
             AppendOutput([new OutputLine($"Stopped after {elapsed}", OutputKind.Info)]);
         }
-        else if (smolt.Diagnostics.Count > 0)
+        else if (smolt.Diagnostics.Count(d => !d.IsWarning) is var count and > 0)
         {
-            int count = smolt.Diagnostics.Count;
             Status = count == 1 ? "Finished with 1 error" : $"Finished with {count} errors";
             AppendOutput([new OutputLine($"Finished with errors in {elapsed}", OutputKind.Info)]);
         }

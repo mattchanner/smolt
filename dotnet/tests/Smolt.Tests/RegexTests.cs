@@ -25,9 +25,9 @@ public class RegexTests
     public void Test_says_whether_the_pattern_matches_anywhere()
     {
         Assert.Equal(["true", "false", "true"], Output("""
-            print Regex.test("^\\d+$", "123")
-            print Regex.test("^\\d+$", "12a")
-            print Regex.test("b", "abc")
+            print(Regex.test("^\\d+$", "123"))
+            print(Regex.test("^\\d+$", "12a"))
+            print(Regex.test("b", "abc"))
             """));
     }
 
@@ -36,11 +36,11 @@ public class RegexTests
     {
         Assert.Equal(["<Match \"22\" at 3>", "22", "3", "nil", "object"], Output("""
             let m = Regex.find("\\d+", "ab 22 and 333")
-            print m
-            print m.value
-            print m.index
-            print Regex.find("\\d", "none")
-            print type(m)
+            print(m)
+            print(m.value)
+            print(m.index)
+            print(Regex.find("\\d", "none"))
+            print(type(m))
             """));
     }
 
@@ -49,9 +49,9 @@ public class RegexTests
     {
         Assert.Equal(["[\"2024\", \"05\", nil]", "2024"], Output("""
             let m = Regex.find("(\\d{4})-(\\d\\d)(-\\d\\d)?", "on 2024-05")
-            print m.groups
+            print(m.groups)
             let [year, month, day] = m.groups
-            print year
+            print(year)
             """));
     }
 
@@ -60,9 +60,9 @@ public class RegexTests
     {
         Assert.Equal(["Map {\"user\": \"ada\", \"tag\": nil}", "ada", "[\"ada\", nil]"], Output("""
             let m = Regex.find("(?<user>\\w+)@\\w+(?<tag>#\\w+)?", "mail ada@home")
-            print m.named
-            print m.named["user"]
-            print m.groups
+            print(m.named)
+            print(m.named["user"])
+            print(m.groups)
             """));
     }
 
@@ -71,9 +71,9 @@ public class RegexTests
     {
         Assert.Equal(["[\"1\", \"22\", \"333\"]", "[1, 3, 6]", "0"], Output("""
             let all = Regex.findAll("\\d+", "a1b22c333")
-            print all.map((m) => m.value)
-            print all.map((m) => m.index)
-            print Regex.findAll("x", "abc").count()
+            print(all.map((m) => m.value))
+            print(all.map((m) => m.index))
+            print(Regex.findAll("x", "abc").count())
             """));
     }
 
@@ -81,9 +81,9 @@ public class RegexTests
     public void Replace_takes_dollar_references()
     {
         Assert.Equal(["home at ada", "a<1>b<2>", "[a1]"], Output("""
-            print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2 at $1")
-            print Regex.replace("(?<n>\\d+)", "a1b2", "<\${n}>")
-            print Regex.replace("\\w+", "a1", "[$0]")
+            print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2 at $1"))
+            print(Regex.replace("(?<n>\\d+)", "a1b2", "<\${n}>"))
+            print(Regex.replace("\\w+", "a1", "[$0]"))
             """));
     }
 
@@ -91,8 +91,8 @@ public class RegexTests
     public void Replace_takes_a_function_of_the_match()
     {
         Assert.Equal(["a2b44c", "A-B"], Output("""
-            print Regex.replace("\\d+", "a1b22c", (m) => num(m.value) * 2)
-            print Regex.replace("(\\w)", "a-b", (m) => m.groups[0].upper())
+            print(Regex.replace("\\d+", "a1b22c", (m) => num(m.value) * 2))
+            print(Regex.replace("(\\w)", "a-b", (m) => m.groups[0].upper()))
             """));
     }
 
@@ -112,8 +112,8 @@ public class RegexTests
     public void Split_cuts_at_each_match()
     {
         Assert.Equal(["[\"a\", \"b\", \"c\"]", "[\"1\", \"+\", \"2\"]"], Output("""
-            print Regex.split("\\s*,\\s*", "a , b,c")
-            print Regex.split("(\\+)", "1+2")
+            print(Regex.split("\\s*,\\s*", "a , b,c"))
+            print(Regex.split("(\\+)", "1+2"))
             """));
     }
 
@@ -121,9 +121,9 @@ public class RegexTests
     public void Escape_makes_text_match_only_itself()
     {
         Assert.Equal(["1\\+1\\?", "true", "false"], Output("""
-            print Regex.escape("1+1?")
-            print Regex.test(Regex.escape("1+1"), "is 1+1")
-            print Regex.test(Regex.escape("1+1"), "is 11")
+            print(Regex.escape("1+1?"))
+            print(Regex.test(Regex.escape("1+1"), "is 1+1"))
+            print(Regex.test(Regex.escape("1+1"), "is 11"))
             """));
     }
 
@@ -131,12 +131,12 @@ public class RegexTests
     public void Flags_change_how_the_pattern_matches()
     {
         Assert.Equal(["false", "true", "[\"a\", \"b\"]", "true", "true", "true"], Output("""
-            print Regex.test("abc", "ABC")
-            print Regex.test("abc", "ABC", "i")
-            print Regex.findAll("^\\w", "a\nb", "m").map((m) => m.value)
-            print Regex.test("a.b", "a\nb", "s")
-            print Regex.test("a b # spaces are ignored", "ab", "x")
-            print Regex.test("^A.B$", "a\nb", "is")
+            print(Regex.test("abc", "ABC"))
+            print(Regex.test("abc", "ABC", "i"))
+            print(Regex.findAll("^\\w", "a\nb", "m").map((m) => m.value))
+            print(Regex.test("a.b", "a\nb", "s"))
+            print(Regex.test("a b # spaces are ignored", "ab", "x"))
+            print(Regex.test("^A.B$", "a\nb", "is"))
             """));
     }
 
@@ -157,7 +157,7 @@ public class RegexTests
     [Fact]
     public void An_invalid_pattern_can_be_caught()
     {
-        Assert.Equal(["caught"], Output("""try { Regex.find("[", "x") } catch (e) { print "caught" }"""));
+        Assert.Equal(["caught"], Output("""try { Regex.find("[", "x") } catch (e) { print("caught") }"""));
     }
 
     [Fact]
@@ -174,16 +174,16 @@ public class RegexTests
     public void Strings_have_matches()
     {
         Assert.Equal(["true", "false", "true"], Output("""
-            print "2024-01-31".matches("^\\d{4}-")
-            print "abc".matches("^A")
-            print "abc".matches("^A", "i")
+            print("2024-01-31".matches("^\\d{4}-"))
+            print("abc".matches("^A"))
+            print("abc".matches("^A", "i"))
             """));
     }
 
     [Fact]
     public void Matches_reports_a_bad_pattern()
     {
-        Assert.Contains("isn't a valid regular expression", Error("""print "abc".matches(")")"""));
+        Assert.Contains("isn't a valid regular expression", Error("""print("abc".matches(")"))"""));
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class RegexTests
         StringWriter output = new(), errors = new();
         SmoltLang smolt = new(output, errors);
         smolt.UseBuiltins(Builtins.Safe);
-        smolt.Run("print Regex.test(\"a\", \"cat\")");
+        smolt.Run("print(Regex.test(\"a\", \"cat\"))");
 
         Assert.Empty(smolt.Diagnostics);
         Assert.Equal("true", output.ToString().Trim());

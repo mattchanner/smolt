@@ -19,7 +19,7 @@ public class LimitTests
         smolt.Run("""
             let n = 0
             while (true) {
-              try { n++ } catch (e) { print "caught" } finally { print "finally" }
+              try { n++ } catch (e) { print("caught") } finally { print("finally") }
             }
             """);
 
@@ -73,13 +73,13 @@ public class LimitTests
         SmoltLang smolt = Create();
         smolt.MaxSteps = 1000;
 
-        smolt.Run("for (let i in range(500)) {}\nprint \"fits\"");
+        smolt.Run("for (let i in range(500)) {}\nprint(\"fits\")");
         Assert.False(smolt.HasRuntimeError, errors.ToString());
 
         smolt.Run("fun f(n) { return n == 0 ? 0 : f(n - 1) }\nf(5000)");
         Assert.Equal("The script took more than 1,000 steps.", smolt.Diagnostics.Single().Message);
 
-        smolt.Run("try { while (true) {} } catch (e) { print \"caught\" }");
+        smolt.Run("try { while (true) {} } catch (e) { print(\"caught\") }");
         Assert.Equal("The script took more than 1,000 steps.", smolt.Diagnostics.Single().Message);
         Assert.DoesNotContain("caught", output.ToString());
     }
@@ -91,9 +91,9 @@ public class LimitTests
         smolt.MaxOutput = 20;
 
         smolt.Run("""
-            print "0123456789"
-            print "0123456789"
-            print "never"
+            print("0123456789")
+            print("0123456789")
+            print("never")
             """);
 
         Assert.StartsWith("0123456789", output.ToString());
@@ -106,7 +106,7 @@ public class LimitTests
     public void Limits_are_off_unless_set()
     {
         SmoltLang smolt = Create();
-        smolt.Run("for (let i in range(100000)) {}\nprint \"x\".repeat(100000).length()");
+        smolt.Run("for (let i in range(100000)) {}\nprint(\"x\".repeat(100000).length())");
 
         Assert.False(smolt.HasRuntimeError, errors.ToString());
     }

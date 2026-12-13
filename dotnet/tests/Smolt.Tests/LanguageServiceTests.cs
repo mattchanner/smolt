@@ -135,7 +135,7 @@ public class LanguageServiceTests
     [Fact]
     public void Partially_typed_word_sets_the_replace_start()
     {
-        var (service, line, column) = At("let counter = 1;\nprint cou|");
+        var (service, line, column) = At("let counter = 1;\nprint(cou|)");
 
         CompletionResult result = service.GetCompletions(line, column);
 
@@ -163,7 +163,7 @@ public class LanguageServiceTests
     [Fact]
     public void Completes_math_members_after_a_dot()
     {
-        var (service, line, column) = At("print Math.|");
+        var (service, line, column) = At("print(Math.|");
 
         CompletionResult result = service.GetCompletions(line, column);
 
@@ -176,7 +176,7 @@ public class LanguageServiceTests
     [Fact]
     public void Completes_math_members_while_typing_the_member_name()
     {
-        var (service, line, column) = At("print Math.sq|");
+        var (service, line, column) = At("print(Math.sq|)");
 
         CompletionResult result = service.GetCompletions(line, column);
 
@@ -207,9 +207,9 @@ public class LanguageServiceTests
     [Fact]
     public void Offers_nothing_inside_strings_and_comments()
     {
-        Assert.Empty(Labels("print \"hel|lo\";"));
+        Assert.Empty(Labels("print(\"hel|lo\");"));
         Assert.Empty(Labels("// a com|ment"));
-        Assert.Empty(Labels("print 1; // le|"));
+        Assert.Empty(Labels("print(1); // le|"));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public class LanguageServiceTests
     {
         string[] labels = Labels("""
             fun f(alpha) {
-                print Math.|
+                print(Math.|)
             }
             """);
 
@@ -245,7 +245,7 @@ public class LanguageServiceTests
     {
         HoverInfo? hover = Hover("""
             fun fib(n) { return n; }
-            print fi|b(3);
+            print(fi|b(3));
             """);
 
         Assert.NotNull(hover);
@@ -265,7 +265,7 @@ public class LanguageServiceTests
     public void Hover_on_a_local_and_a_global_variable()
     {
         HoverInfo? local = Hover("fun f() { let total = 1; return to|tal; }");
-        HoverInfo? global = Hover("let shapes = [];\nprint sha|pes;");
+        HoverInfo? global = Hover("let shapes = [];\nprint(sha|pes);");
 
         Assert.Equal("let total: number", local?.Title);
         Assert.Equal("let shapes: list", global?.Title);
@@ -275,7 +275,7 @@ public class LanguageServiceTests
     [Fact]
     public void Hover_on_a_class_shows_its_superclass()
     {
-        HoverInfo? hover = Hover("class A {}\nclass B < A {}\nprint |B;");
+        HoverInfo? hover = Hover("class A {}\nclass B < A {}\nprint(|B);");
 
         Assert.Equal("class B < A", hover?.Title);
     }
@@ -299,11 +299,11 @@ public class LanguageServiceTests
     [Fact]
     public void Hover_on_builtins_and_math_members()
     {
-        Assert.Equal("clock()", Hover("print cl|ock();")?.Title);
-        Assert.Equal("Math", Hover("print Ma|th.PI;")?.Title);
-        Assert.Equal("sqrt(x)", Hover("print Math.sq|rt(4);")?.Title);
-        Assert.Equal("Returns the square root.", Hover("print Math.sq|rt(4);")?.Documentation);
-        Assert.StartsWith("PI = 3.14159", Hover("print Math.P|I;")?.Title);
+        Assert.Equal("clock()", Hover("print(cl|ock());")?.Title);
+        Assert.Equal("Math", Hover("print(Ma|th.PI);")?.Title);
+        Assert.Equal("sqrt(x)", Hover("print(Math.sq|rt(4));")?.Title);
+        Assert.Equal("Returns the square root.", Hover("print(Math.sq|rt(4));")?.Documentation);
+        Assert.StartsWith("PI = 3.14159", Hover("print(Math.P|I);")?.Title);
     }
 
     [Fact]
@@ -319,14 +319,14 @@ public class LanguageServiceTests
     {
         Assert.Equal("let", Hover("le|t x = 1;")?.Title);
         Assert.NotNull(Hover("le|t x = 1;")?.Documentation);
-        Assert.Equal("number 42", Hover("print 4|2;")?.Title);
-        Assert.Equal("string, 5 characters", Hover("print \"he|llo\";")?.Title);
+        Assert.Equal("number 42", Hover("print(4|2);")?.Title);
+        Assert.Equal("string, 5 characters", Hover("print(\"he|llo\");")?.Title);
     }
 
     [Fact]
     public void Hover_on_an_undeclared_name()
     {
-        HoverInfo? hover = Hover("print miss|ing;");
+        HoverInfo? hover = Hover("print(miss|ing);");
 
         Assert.Equal("missing", hover?.Title);
         Assert.Contains("not declared", hover?.Documentation);
@@ -335,8 +335,8 @@ public class LanguageServiceTests
     [Fact]
     public void Hover_on_whitespace_or_punctuation_returns_nothing()
     {
-        Assert.Null(Hover("print 1;  |  "));
-        Assert.Null(Hover("print 1|;"));
+        Assert.Null(Hover("print(1);  |  "));
+        Assert.Null(Hover("print(1|);"));
     }
 
     // ---- Definition ----
@@ -370,7 +370,7 @@ public class LanguageServiceTests
     [Fact]
     public void Definition_of_a_builtin_is_unknown()
     {
-        var (service, line, column) = At("print cl|ock();");
+        var (service, line, column) = At("print(cl|ock());");
 
         Assert.Null(service.GetDefinition(line, column));
     }

@@ -216,13 +216,6 @@ public class ContinueStmt(Token keyword) : Stmt
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitContinue(this);
 }
 
-public class PrintStmt(Expr expression) : Stmt
-{
-    public Expr Expression { get; } = expression;
-
-    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitPrint(this);
-}
-
 public class VarStmt(Token name, Expr? initializer) : Declaration
 {
     public Token Name { get; } = name;

@@ -7,7 +7,7 @@ public class ControlFlowTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun f() {
-                for (let i = 0; i < 3; i++) { print i; }
+                for (let i = 0; i < 3; i++) { print(i); }
             }
             f();
             """);
@@ -20,8 +20,8 @@ public class ControlFlowTests
     public void For_loop_checks_condition_before_first_iteration()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            for (let i = 0; i < 0; i++) print i;
-            print "done";
+            for (let i = 0; i < 0; i++) print(i);
+            print("done");
             """);
 
         Assert.Equal(["done"], result.Output);
@@ -32,7 +32,7 @@ public class ControlFlowTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             for (let i = 0; i < 1; i++) {}
-            print i;
+            print(i);
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -44,7 +44,7 @@ public class ControlFlowTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let n = 2;
-            for (; n; ) { print n; n = nil; }
+            for (; n; ) { print(n); n = nil; }
             """);
 
         Assert.Equal(["2"], result.Output);
@@ -57,7 +57,7 @@ public class ControlFlowTests
         RunResult result = SmoltRunner.RunOnce("""
             for (let i = 0; i < 5; i++) {
                 if (i % 2 == 0) continue;
-                print i;
+                print(i);
             }
             """);
 
@@ -70,9 +70,9 @@ public class ControlFlowTests
         RunResult result = SmoltRunner.RunOnce("""
             for (let i = 0; i < 10; i++) {
                 if (i == 2) break;
-                print i;
+                print(i);
             }
-            print "after";
+            print("after");
             """);
 
         Assert.Equal(["0", "1", "after"], result.Output);
@@ -84,7 +84,7 @@ public class ControlFlowTests
         RunResult result = SmoltRunner.RunOnce("""
             let i = 0;
             for (;;) { i++; if (i == 3) break; }
-            print i;
+            print(i);
             """);
 
         Assert.Equal(["3"], result.Output);
@@ -99,8 +99,8 @@ public class ControlFlowTests
                 let j = i;
                 fns.add(lambda () { return j; });
             }
-            print fns.at(0)();
-            print fns.at(2)();
+            print(fns.at(0)());
+            print(fns.at(2)());
             """);
 
         Assert.Equal(["0", "2"], result.Output);
@@ -115,7 +115,7 @@ public class ControlFlowTests
                 i++;
                 if (i == 2) continue;
                 if (i > 4) break;
-                print i;
+                print(i);
             }
             """);
 
@@ -130,7 +130,7 @@ public class ControlFlowTests
                 while (true) { break; }
                 break;
             }
-            print "ok";
+            print("ok");
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -146,7 +146,7 @@ public class ControlFlowTests
                 for (let i = 0; i < 10; i++) { if (i == 1) break; n++; }
                 n++;
             }
-            print n;
+            print(n);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -179,7 +179,7 @@ public class ControlFlowTests
     [Fact]
     public void Break_inside_for_loop_body_is_allowed_at_top_level()
     {
-        RunResult result = SmoltRunner.RunOnce("for (;;) break; print 1;");
+        RunResult result = SmoltRunner.RunOnce("for (;;) break; print(1);");
 
         Assert.False(result.HasError, result.Errors);
         Assert.Equal(["1"], result.Output);
@@ -199,7 +199,7 @@ public class ControlFlowTests
                 }
                 return -1;
             }
-            print find();
+            print(find());
             """);
 
         Assert.Equal(["8"], result.Output);
@@ -210,7 +210,7 @@ public class ControlFlowTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun fib(n) { if (n < 2) return n; return fib(n - 1) + fib(n - 2); }
-            print fib(15);
+            print(fib(15));
             """);
 
         Assert.Equal(["610"], result.Output);

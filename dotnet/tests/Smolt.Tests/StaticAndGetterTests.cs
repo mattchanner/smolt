@@ -12,8 +12,8 @@ public class StaticAndGetterTests
               static add(a, b = 1) { return a + b; }
             }
             let p = Point.origin();
-            print p.x + p.y;
-            print Point.add(2);
+            print(p.x + p.y);
+            print(Point.add(2));
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -29,8 +29,8 @@ public class StaticAndGetterTests
               static describe() { return "the class " + self; }
             }
             class Circle < Shape {}
-            print Circle.create();
-            print Circle.describe();
+            print(Circle.create());
+            print(Circle.describe());
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -44,7 +44,7 @@ public class StaticAndGetterTests
             class Shape { static label() { return "shape"; } }
             class Circle < Shape { static label() { return "circle, a " + base.label(); } }
             class Ring < Circle {}
-            print Ring.label();
+            print(Ring.label());
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -56,11 +56,11 @@ public class StaticAndGetterTests
     {
         RunResult onInstance = SmoltRunner.RunOnce("""
             class Point { static origin() { return 0; } }
-            print Point().origin();
+            print(Point().origin());
             """);
         RunResult onClass = SmoltRunner.RunOnce("""
             class Point { describe() { return 0; } }
-            print Point.describe();
+            print(Point.describe());
             """);
 
         Assert.Contains("'origin' is a static method; call it on the class, as Point.origin.", onInstance.Errors);
@@ -85,9 +85,9 @@ public class StaticAndGetterTests
               diameter { return self.radius * 2; }
             }
             let c = Circle(2);
-            print c.area;
+            print(c.area);
             c.radius = 3;
-            print c.area + c.diameter;
+            print(c.area + c.diameter);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -101,7 +101,7 @@ public class StaticAndGetterTests
             class Shape { name { return "shape"; } }
             class Square < Shape { name { return "square, a " + base.name; } }
             class Tile < Square {}
-            print Tile().name;
+            print(Tile().name);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -114,11 +114,11 @@ public class StaticAndGetterTests
         RunResult result = SmoltRunner.RunOnce("""
             class Box { size { return 1; } }
             let b = Box();
-            print b.size;
+            print(b.size);
             b.size = 5;
-            print b.size;
+            print(b.size);
             b.size += 1;
-            print b.size;
+            print(b.size);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -132,7 +132,7 @@ public class StaticAndGetterTests
             class Counter { start { return 10; } }
             let c = Counter();
             c.start += 5;
-            print c.start;
+            print(c.start);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -144,7 +144,7 @@ public class StaticAndGetterTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             class Config { static version { return "1.2"; } }
-            print Config.version;
+            print(Config.version);
             """);
 
         Assert.False(result.HasError, result.Errors);

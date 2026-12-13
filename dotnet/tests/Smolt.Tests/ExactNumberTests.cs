@@ -12,7 +12,7 @@ public class ExactNumberTests
         return result.Output;
     }
 
-    private static string Print(string expression) => Assert.Single(Run($"print {expression};"));
+    private static string Print(string expression) => Assert.Single(Run($"print({expression});"));
 
     private static SmoltLang Loaded(string source)
     {
@@ -67,8 +67,8 @@ public class ExactNumberTests
         Assert.Equal(["100", "true"], Run("""
             let sum = 0
             for (let i = 0; i < 1000; i++) { sum += 0.1 }
-            print sum
-            print sum == 100
+            print(sum)
+            print(sum == 100)
             """));
     }
 
@@ -112,11 +112,11 @@ public class ExactNumberTests
         Assert.Equal(["1", "true", "two", "true"], Run("""
             let s = Set([2])
             s.add(Math.sqrt(4))
-            print s.count()
-            print Math.sqrt(0.25) in Set([0.5])
+            print(s.count())
+            print(Math.sqrt(0.25) in Set([0.5]))
             let m = { [2]: "two" }
-            print m[Math.sqrt(4)]
-            print 2.0 in Set([Math.sqrt(4)])
+            print(m[Math.sqrt(4)])
+            print(2.0 in Set([Math.sqrt(4)]))
             """));
     }
 
@@ -148,8 +148,8 @@ public class ExactNumberTests
     {
         Assert.Equal(["[0, 0.1, 0.2, 0.3, 0.4]", "true"], Run("""
             let steps = range(0, 0.5, 0.1)
-            print steps
-            print steps[3] == 0.3
+            print(steps)
+            print(steps[3] == 0.3)
             """));
     }
 
@@ -163,7 +163,7 @@ public class ExactNumberTests
     [Fact]
     public void An_index_that_is_nearly_whole_is_not_whole()
     {
-        RunResult result = SmoltRunner.RunOnce("print [1, 2][1.0000000000000000001];");
+        RunResult result = SmoltRunner.RunOnce("print([1, 2][1.0000000000000000001]);");
 
         Assert.Contains("out of range", result.Errors);
     }
@@ -173,8 +173,8 @@ public class ExactNumberTests
     {
         Assert.Equal(["0.3", "{\"price\":19.99,\"total\":59.97,\"half\":2.5}"], Run("""
             let data = Json.parse("{\"a\": 0.1, \"b\": 0.2}")
-            print data["a"] + data["b"]
-            print Json.stringify({ price: 19.99, total: 19.99 * 3, half: 2.50 })
+            print(data["a"] + data["b"])
+            print(Json.stringify({ price: 19.99, total: 19.99 * 3, half: 2.50 }))
             """));
     }
 

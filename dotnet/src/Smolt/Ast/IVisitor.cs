@@ -37,7 +37,6 @@ public interface IStmtVisitor<R>
     R VisitWhile(WhileStmt whileStatement);
     R VisitBlock(BlockStmt block);
     R VisitVar(VarStmt var);
-    R VisitPrint(PrintStmt print);
     R VisitExpression(ExpressionStmt expression);
     R VisitClass(ClassStmt @class);
     R VisitFor(ForStatement forStatement);

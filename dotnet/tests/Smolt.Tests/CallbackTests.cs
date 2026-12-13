@@ -54,11 +54,11 @@ public class CallbackTests
         var (runner, _) = Host();
 
         Assert.Equal(["[150, 300]", "50", "150", "300", "90", "2"], Output(runner, """
-            print shop.where((t) => t > 100)
-            shop.each((t) => { print t })
-            print shop.apply((price, code) => code == "VIP" ? price * 0.9 : price)
+            print(shop.where((t) => t > 100))
+            shop.each((t) => { print(t) })
+            print(shop.apply((price, code) => code == "VIP" ? price * 0.9 : price))
             fun big(t) { return t >= 150 }
-            print shop.count(big)
+            print(shop.count(big))
             """));
     }
 
@@ -67,7 +67,7 @@ public class CallbackTests
     {
         var (runner, _) = Host();
 
-        Assert.Equal(["7"], Output(runner, "print shop.apply((price) => 7)"));
+        Assert.Equal(["7"], Output(runner, "print(shop.apply((price) => 7))"));
     }
 
     [Fact]
@@ -93,14 +93,14 @@ public class CallbackTests
         var (runner, _) = Host();
 
         Assert.Equal(["shipped 7", "shipped 8 by the shop", "log: hello"], Output(runner, """
-            shop.on("shipped", (e) => { print "shipped ${e.id}" })
+            shop.on("shipped", (e) => { print("shipped ${e.id}") })
             shop.ship(7)
             shop.off("shipped", nil)
             """).Concat(Output(Host().Runner, """
-            shop.on("Shipped", (e, sender) => { print "shipped ${e.id} by ${sender == shop ? "the shop" : "?"}" })
+            shop.on("Shipped", (e, sender) => { print("shipped ${e.id} by ${sender == shop ? "the shop" : "?"}") })
             shop.ship(8)
             """)).Concat(Output(Host().Runner, """
-            shop.on("logged", (text) => { print "log: ${text}" })
+            shop.on("logged", (text) => { print("log: ${text}") })
             shop.log("hello")
             """)));
     }
@@ -111,12 +111,12 @@ public class CallbackTests
         var (runner, shop) = Host();
 
         Assert.Equal(["shipped 1", "true", "false"], Output(runner, """
-            let handler = (e) => { print "shipped ${e.id}" }
+            let handler = (e) => { print("shipped ${e.id}") }
             shop.on("shipped", handler)
             shop.ship(1)
-            print shop.off("shipped", handler)
+            print(shop.off("shipped", handler))
             shop.ship(2)
-            print shop.off("shipped", handler)
+            print(shop.off("shipped", handler))
             """));
         Assert.False(shop.HasHandlers);
     }
@@ -141,7 +141,7 @@ public class CallbackTests
         shop.Ship(3);
         await Task.Run(() => shop.Ship(4));
 
-        Assert.Equal(["[3, 4]"], Output(runner, "print shipped"));
+        Assert.Equal(["[3, 4]"], Output(runner, "print(shipped)"));
     }
 
     [Fact]

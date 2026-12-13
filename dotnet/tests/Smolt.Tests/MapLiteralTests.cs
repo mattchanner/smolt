@@ -17,7 +17,7 @@ public class MapLiteralTests
     {
         Assert.Equal(["Map {\"name\": \"Ada\", \"content-type\": \"json\", 3: \"three\", \"ab\": true}"], Output("""
             let a = "a";
-            print { name: "Ada", "content-type": "json", 3: "three", [a + "b"]: true };
+            print({ name: "Ada", "content-type": "json", 3: "three", [a + "b"]: true });
             """));
     }
 
@@ -26,11 +26,11 @@ public class MapLiteralTests
     {
         Assert.Equal(["Map {}", "0", "2", "Ada"], Output("""
             let empty = {};
-            print empty;
-            print empty.count();
+            print(empty);
+            print(empty.count());
             let person = { name: "Ada", tags: ["x", "y"], address: { city: "London" } };
-            print person["tags"].count();
-            print person.get("name");
+            print(person["tags"].count());
+            print(person.get("name"));
             """));
     }
 
@@ -43,27 +43,27 @@ public class MapLiteralTests
               b: n + 1,
               a: (() => 3)()
             };
-            print m.keys();
-            print m["a"];
+            print(m.keys());
+            print(m["a"]);
             """));
     }
 
     [Fact]
     public void A_later_key_replaces_an_earlier_one()
     {
-        Assert.Equal(["Map {\"a\": 2}"], Output("print { a: 1, a: 2 };"));
+        Assert.Equal(["Map {\"a\": 2}"], Output("print({ a: 1, a: 2 });"));
     }
 
     [Fact]
     public void A_brace_starting_a_statement_is_still_a_block()
     {
-        Assert.Equal(["1"], Output("{ let x = 1; print x; }"));
+        Assert.Equal(["1"], Output("{ let x = 1; print(x); }"));
     }
 
     [Fact]
     public void Map_literals_go_to_modules()
     {
-        Assert.Equal(["{\"name\":\"Ada\",\"tags\":[1,2]}"], Output("""print Json.stringify({ name: "Ada", tags: [1, 2] });"""));
+        Assert.Equal(["{\"name\":\"Ada\",\"tags\":[1,2]}"], Output("""print(Json.stringify({ name: "Ada", tags: [1, 2] }));"""));
     }
 
     [Fact]

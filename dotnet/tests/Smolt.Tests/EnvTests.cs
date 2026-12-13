@@ -13,9 +13,9 @@ public sealed class EnvTests : IDisposable
         System.Environment.SetEnvironmentVariable(name, "secret");
 
         RunResult result = SmoltRunner.RunOnce($"""
-            print Env.get("{name}");
-            print Env.get("{name}_MISSING");
-            print Env.get("{name}_MISSING", "fallback");
+            print(Env.get("{name}"));
+            print(Env.get("{name}_MISSING"));
+            print(Env.get("{name}_MISSING", "fallback"));
             """);
 
         Assert.Equal(["secret", "nil", "fallback"], result.Output);
@@ -28,9 +28,9 @@ public sealed class EnvTests : IDisposable
         runner.Smolt.Arguments = ["staging", "--verbose"];
 
         RunResult result = runner.Run("""
-            print Env.args;
-            print Env.args.count();
-            print type(Env.args);
+            print(Env.args);
+            print(Env.args.count());
+            print(type(Env.args));
             """);
 
         Assert.Equal(["[\"staging\", \"--verbose\"]", "2", "list"], result.Output);
@@ -39,6 +39,6 @@ public sealed class EnvTests : IDisposable
     [Fact]
     public void Args_are_empty_without_any()
     {
-        Assert.Equal(["[]"], SmoltRunner.RunOnce("print Env.args;").Output);
+        Assert.Equal(["[]"], SmoltRunner.RunOnce("print(Env.args);").Output);
     }
 }

@@ -42,18 +42,18 @@ public class OptionalChainingTests
 
         if (expected.Length == 0)
         {
-            RunResult result = SmoltRunner.RunOnce(source + $"\nprint {expression};");
+            RunResult result = SmoltRunner.RunOnce(source + $"\nprint({expression});");
             Assert.True(result.HasRuntimeError, "a ?. inside brackets ends its chain at the bracket");
             return;
         }
 
-        Assert.Equal(expected, Run(source + $"\nprint {expression};")[^1]);
+        Assert.Equal(expected, Run(source + $"\nprint({expression});")[^1]);
     }
 
     [Fact]
     public void A_value_that_isnt_nil_is_used_as_it_is()
     {
-        RunResult result = SmoltRunner.RunOnce("let n = 5; print n?.nope;");
+        RunResult result = SmoltRunner.RunOnce("let n = 5; print(n?.nope);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("Number does not contain a method named 'nope'", result.Errors);

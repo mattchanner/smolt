@@ -34,7 +34,7 @@ public sealed class ShowExpressionValuesTests : IDisposable
         SmoltRunner repl = Repl();
 
         Assert.Empty(repl.Run("let x = 1").Output);
-        Assert.Equal(["printed"], repl.Run("print \"printed\"").Output);
+        Assert.Equal(["printed"], repl.Run("print(\"printed\")").Output);
         Assert.Empty(repl.Run("fun nothing() { }\nnothing()").Output);
         Assert.Empty(repl.Run("nil").Output);
         Assert.Equal(["5"], repl.Run("x = 5").Output);

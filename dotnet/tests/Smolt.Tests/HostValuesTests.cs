@@ -63,13 +63,13 @@ public class HostValuesTests
         smolt.SetGlobal("nothing", null);
 
         Assert.Equal(["4", "NORTH", "false", "[\"a\", \"b\", \"c\"]", "1.5", "nil"], Run(smolt, output, errors, """
-            print limit + 1
-            print region.upper()
-            print !enabled
+            print(limit + 1)
+            print(region.upper())
+            print(!enabled)
             tags.add("c")
-            print tags
-            print prices["tea"]
-            print nothing
+            print(tags)
+            print(prices["tea"])
+            print(nothing)
             """));
     }
 
@@ -81,10 +81,10 @@ public class HostValuesTests
         smolt.SetGlobal("order", order);
 
         Assert.Equal(["7 200", "180", "object"], Run(smolt, output, errors, """
-            print "${order.id} ${order.total}"
-            print order.discounted(10)
+            print("${order.id} ${order.total}")
+            print(order.discounted(10))
             order.note("checked")
-            print type(order)
+            print(type(order))
             """));
         Assert.Equal(["checked"], order.Notes);
     }
@@ -100,8 +100,8 @@ public class HostValuesTests
 
         Assert.Equal(["5", "0"], Run(smolt, output, errors, """
             log("started")
-            print add(2, 3)
-            print where()
+            print(add(2, 3))
+            print(where())
             """));
         Assert.Equal(["started"], logged);
 
@@ -119,7 +119,7 @@ public class HostValuesTests
         string[] lines = Run(smolt, output, errors, """
             help(log)
             help()
-            print dir(Tax)
+            print(dir(Tax))
             """);
 
         Assert.Equal("log(text)", lines[0]);
@@ -136,8 +136,8 @@ public class HostValuesTests
         smolt.AddModule(typeof(TaxModule));
 
         Assert.Equal(["0.2", "120"], Run(smolt, output, errors, """
-            print Tax.rate
-            print Tax.add(100).round()
+            print(Tax.rate)
+            print(Tax.add(100).round())
             """));
     }
 
@@ -151,11 +151,11 @@ public class HostValuesTests
         second.AddModule(new CounterModule(0), "Tally");
 
         Assert.Equal(["11", "12", "12"], Run(first, firstOutput, firstErrors, """
-            print Counter.next()
-            print Counter.next()
-            print Counter.count
+            print(Counter.next())
+            print(Counter.next())
+            print(Counter.count)
             """));
-        Assert.Equal(["1"], Run(second, secondOutput, secondErrors, "print Tally.next()"));
+        Assert.Equal(["1"], Run(second, secondOutput, secondErrors, "print(Tally.next())"));
         Assert.Equal(12, counter.Count);
     }
 
@@ -174,7 +174,7 @@ public class HostValuesTests
 
             Assert.Equal(["5"], Run(smolt, output, errors, """
                 import "rules.smolt" as rules
-                print rules.limited(9)
+                print(rules.limited(9))
                 """));
         }
         finally

@@ -41,7 +41,7 @@ public sealed class ImportEditorTests : IDisposable
     public async Task Go_to_definition_opens_the_imported_file()
     {
         Write("shapes.smolt", "let sides = 4;\nfun square(n) { return n * n; }");
-        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"shapes.smolt\" as shapes;\nprint shapes.square(2);");
+        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"shapes.smolt\" as shapes;\nprint(shapes.square(2));");
         (int Line, int Column)? target = null;
         vm.NavigateRequested += (line, column) => target = (line, column);
         vm.CaretLine = 2;
@@ -71,7 +71,7 @@ public sealed class ImportEditorTests : IDisposable
     public async Task An_error_in_imported_code_is_listed_with_its_file_and_opens_it()
     {
         Write("maths.smolt", "fun half(n) {\n  return n / 2;\n}");
-        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"maths.smolt\" as maths;\nprint maths.half(\"ten\");");
+        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"maths.smolt\" as maths;\nprint(maths.half(\"ten\"));");
 
         await vm.RunCommand.ExecuteAsync(null);
 

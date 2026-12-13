@@ -208,7 +208,7 @@ public class CheckedHintTests
         SmoltLang smolt = new(output, new StringWriter());
         smolt.SetGlobal("order", new Order(10));
 
-        smolt.Run("fun discount(o: Order) { return o.total * 0.1 }\nprint discount(order)");
+        smolt.Run("fun discount(o: Order) { return o.total * 0.1 }\nprint(discount(order))");
 
         Assert.False(smolt.HasError, string.Join("\n", smolt.Diagnostics.Select(d => d.Message)));
         Assert.Equal("1", output.ToString().Trim());
@@ -220,9 +220,9 @@ public class CheckedHintTests
     public void A_parameter_that_doesnt_fit_its_hint_is_an_error_on_entry()
     {
         RunResult result = SmoltRunner.RunOnce(Shapes + """
-            fun discount(order: Circle, rate: number) { print "ran"; return rate }
-            print discount(Circle(1), 0.5)
-            print discount(nil, nil)
+            fun discount(order: Circle, rate: number) { print("ran"); return rate }
+            print(discount(Circle(1), 0.5))
+            print(discount(nil, nil))
             discount("order", 1)
             """);
 
@@ -258,8 +258,8 @@ public class CheckedHintTests
     {
         RunResult result = SmoltRunner.RunOnce(Shapes + """
             fun f(a: number, b: string, c: boolean, d: list, e: set, g: map, h: function, i: any, j: Shape, ...rest: number) { return "ok" }
-            print f(1.5, "a", false, [], Set(), {}, str, "anything", Circle(1), "rest isn't checked")
-            print f(1, "a", true, [1], Set([1]), { a: 1 }, Circle, nil, Rect())
+            print(f(1.5, "a", false, [], Set(), {}, str, "anything", Circle(1), "rest isn't checked"))
+            print(f(1, "a", true, [1], Set([1]), { a: 1 }, Circle, nil, Rect()))
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
@@ -269,7 +269,7 @@ public class CheckedHintTests
     [Fact]
     public void A_hint_that_names_nothing_or_no_type_is_not_checked()
     {
-        RunResult result = SmoltRunner.RunOnce("let size = 1\nfun f(a: Missing, b: size) { return a + b }\nprint f(1, 2)");
+        RunResult result = SmoltRunner.RunOnce("let size = 1\nfun f(a: Missing, b: size) { return a + b }\nprint(f(1, 2))");
 
         Assert.False(result.HasRuntimeError, result.Errors);
         Assert.Equal(["3"], result.Output);
@@ -283,7 +283,7 @@ public class CheckedHintTests
         {
             File.WriteAllText(Path.Combine(folder, "shapes.smolt"), Shapes);
             File.WriteAllText(Path.Combine(folder, "main.smolt"),
-                "import \"shapes.smolt\" as shapes\nfun f(c: shapes.Circle) { return 1 }\nprint f(shapes.Circle(1))\nf(shapes.Rect())");
+                "import \"shapes.smolt\" as shapes\nfun f(c: shapes.Circle) { return 1 }\nprint(f(shapes.Circle(1)))\nf(shapes.Rect())");
             SmoltRunner runner = new();
             runner.Smolt.BaseDirectory = folder;
 
@@ -304,7 +304,7 @@ public class CheckedHintTests
         SmoltRunner runner = new();
         runner.Smolt.CheckHints = false;
 
-        RunResult result = runner.Run("fun same(n: number) { return n }\nprint same(\"not a number\")");
+        RunResult result = runner.Run("fun same(n: number) { return n }\nprint(same(\"not a number\"))");
 
         Assert.False(result.HasRuntimeError, result.Errors);
         Assert.Equal(["not a number"], result.Output);
@@ -315,7 +315,7 @@ public class CheckedHintTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun f(n: number) { return n }
-            try { f("a") } catch (e) { print e }
+            try { f("a") } catch (e) { print(e) }
             """);
 
         Assert.Equal(["f(n: number) was given a string."], result.Output);

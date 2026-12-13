@@ -12,7 +12,7 @@ public class ScopeTests
             }
             let c = counter();
             c();
-            print c();
+            print(c());
             """);
 
         Assert.Equal(["2"], result.Output);
@@ -24,7 +24,7 @@ public class ScopeTests
         RunResult result = SmoltRunner.RunOnce("""
             let a = "global";
             {
-                fun show() { print a; }
+                fun show() { print(a); }
                 show();
                 let a = "block";
                 show();
@@ -43,11 +43,11 @@ public class ScopeTests
                 let a = 2;
                 {
                     let a = 3;
-                    print a;
+                    print(a);
                 }
-                print a;
+                print(a);
             }
-            print a;
+            print(a);
             """);
 
         Assert.Equal(["3", "2", "1"], result.Output);
@@ -62,7 +62,7 @@ public class ScopeTests
                 { let b = 2; { a = a + b; } }
                 return a;
             }
-            print f();
+            print(f());
             """);
 
         Assert.Equal(["3"], result.Output);
@@ -88,7 +88,7 @@ public class ScopeTests
     [Fact]
     public void Redeclaring_a_global_is_allowed()
     {
-        RunResult result = SmoltRunner.RunOnce("let a = 1; let a = 2; print a;");
+        RunResult result = SmoltRunner.RunOnce("let a = 1; let a = 2; print(a);");
 
         Assert.Equal(["2"], result.Output);
     }
@@ -101,7 +101,7 @@ public class ScopeTests
                 let d = 4; let e = 5; let g = 6; let h = 7; let i = 8;
                 return a + b + c + d + e + g + h + i;
             }
-            print f(1, 2, 3);
+            print(f(1, 2, 3));
             """);
 
         Assert.Equal(["36"], result.Output);
@@ -113,8 +113,8 @@ public class ScopeTests
         RunResult result = SmoltRunner.RunOnce("""
             let x = 10;
             let f = lambda (x) { return x * 2; };
-            print f(3);
-            print x;
+            print(f(3));
+            print(x);
             """);
 
         Assert.Equal(["6", "10"], result.Output);
@@ -126,9 +126,9 @@ public class ScopeTests
         RunResult result = SmoltRunner.RunOnce("""
             let a = 1;
             fun f() { return a; }
-            print f();
+            print(f());
             let a = 2;
-            print f();
+            print(f());
             """);
 
         Assert.Equal(["1", "2"], result.Output);
@@ -141,7 +141,7 @@ public class ScopeTests
         runner.Run("fun f() { return later; }");
         runner.Run("let later = 5;");
 
-        RunResult result = runner.Run("print f();");
+        RunResult result = runner.Run("print(f());");
 
         Assert.Equal(["5"], result.Output);
     }
@@ -151,10 +151,10 @@ public class ScopeTests
     {
         SmoltRunner runner = new();
         runner.Run("fun f() { return g; }");
-        RunResult before = runner.Run("print f();");
+        RunResult before = runner.Run("print(f());");
         runner.Run("let g = 1;");
 
-        RunResult after = runner.Run("print f();");
+        RunResult after = runner.Run("print(f());");
 
         Assert.True(before.HasRuntimeError);
         Assert.Equal(["1"], after.Output);

@@ -24,7 +24,7 @@ public class RestAndSpreadTests
     {
         Assert.Equal(["info: [\"a\", \"b\"]", "warn: []"], Run("""
             fun log(level, ...parts) {
-                print "${level}: ${parts}"
+                print("${level}: ${parts}")
             }
             log("info", "a", "b")
             log("warn")
@@ -36,7 +36,7 @@ public class RestAndSpreadTests
     {
         Assert.Equal(["1 10 []", "1 2 [3, 4]"], Run("""
             fun f(a, b = 10, ...more) {
-                print "${a} ${b} ${more}"
+                print("${a} ${b} ${more}")
             }
             f(1)
             f(1, 2, 3, 4)
@@ -47,7 +47,7 @@ public class RestAndSpreadTests
     public void Too_few_arguments_before_the_rest_is_an_error()
     {
         string errors = Fails("""
-            fun log(level, ...parts) { print level }
+            fun log(level, ...parts) { print(level) }
             log()
             """);
         Assert.Contains("Expected at least 1 argument but got 0.", errors);
@@ -59,12 +59,12 @@ public class RestAndSpreadTests
     {
         Assert.Equal(["3", "6", "[1, 1]"], Run("""
             let count = (...xs) => xs.count()
-            print count(1, 2, 3)
+            print(count(1, 2, 3))
             class Sum {
                 total(...xs) { return xs.reduce((a, b) => a + b, 0) }
             }
-            print Sum().total(1, 2, 3)
-            print [1, 2].map((...xs) => xs.count())
+            print(Sum().total(1, 2, 3))
+            print([1, 2].map((...xs) => xs.count()))
             """));
     }
 
@@ -73,12 +73,12 @@ public class RestAndSpreadTests
     {
         Assert.Equal(["3", "1 [2, 3]", "2"], Run("""
             fun add(a, b) { return a + b }
-            print add(...[1, 2])
-            fun show(a, ...rest) { print "${a} ${rest}" }
+            print(add(...[1, 2]))
+            fun show(a, ...rest) { print("${a} ${rest}") }
             let args = [2]
             show(1, ...args, 3)
             fun one(a) { return a }
-            print one(...Set([2]))
+            print(one(...Set([2])))
             """));
     }
 
@@ -97,8 +97,8 @@ public class RestAndSpreadTests
         Assert.Equal(["[1, 2, 3, 4, 5]", "[]"], Run("""
             let a = [1, 2]
             let b = [3, 4]
-            print [...a, ...b, 5]
-            print [...[]]
+            print([...a, ...b, 5])
+            print([...[]])
             """));
     }
 
@@ -109,16 +109,16 @@ public class RestAndSpreadTests
             let defaults = { theme: "light", size: 12 }
             let options = { size: 14, wrap: true }
             let merged = { ...defaults, ...options, theme: "dark" }
-            print "${merged["theme"]} ${merged["size"]} ${merged["wrap"]}"
-            print { theme: "dark", ...defaults }["theme"]
+            print("${merged["theme"]} ${merged["size"]} ${merged["wrap"]}")
+            print({ theme: "dark", ...defaults }["theme"])
             """));
     }
 
     [Fact]
     public void Spreading_something_else_is_an_error()
     {
-        Assert.Contains("Only a list or a set can be spread here, not number.", Fails("print [...5]"));
-        Assert.Contains("Only a map can be spread into a map", Fails("print { ...[1] }"));
+        Assert.Contains("Only a list or a set can be spread here, not number.", Fails("print([...5])"));
+        Assert.Contains("Only a map can be spread into a map", Fails("print({ ...[1] })"));
     }
 
     [Theory]

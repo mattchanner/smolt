@@ -21,8 +21,8 @@ public sealed class CapabilityTests : IDisposable
         smolt.UseBuiltins(Builtins.Safe);
 
         smolt.Run("""
-            print Math.sqrt(16)
-            print Json.stringify([1])
+            print(Math.sqrt(16))
+            print(Json.stringify([1]))
             File.read("secrets.txt")
             """);
 
@@ -43,10 +43,10 @@ public sealed class CapabilityTests : IDisposable
     {
         SmoltLang smolt = Create();
         smolt.SetGlobal("limit", 3);
-        smolt.UseBuiltins(["str"]);
+        smolt.UseBuiltins(["print", "str"]);
         smolt.Reset();
 
-        smolt.Run("print str(limit)\nprint Math.PI");
+        smolt.Run("print(str(limit))\nprint(Math.PI)");
 
         Assert.Equal("3\n", output.ToString().Replace("\r\n", "\n"));
         Assert.Equal("'Math' isn't available to this script.", smolt.Diagnostics.Single().Message);
@@ -56,10 +56,10 @@ public sealed class CapabilityTests : IDisposable
     public void A_built_in_can_be_given_back()
     {
         SmoltLang smolt = Create();
-        smolt.UseBuiltins(["str"]);
-        smolt.UseBuiltins(["str", "Math"]);
+        smolt.UseBuiltins(["print", "str"]);
+        smolt.UseBuiltins(["print", "str", "Math"]);
 
-        smolt.Run("print Math.abs(-2)");
+        smolt.Run("print(Math.abs(-2))");
 
         Assert.False(smolt.HasRuntimeError, errors.ToString());
     }
@@ -91,7 +91,7 @@ public sealed class CapabilityTests : IDisposable
 
         SmoltLang scripts = Create();
         scripts.Imports = ImportPolicy.Scripts;
-        scripts.Run("import \"shapes.smolt\" as shapes\nprint shapes.sides");
+        scripts.Run("import \"shapes.smolt\" as shapes\nprint(shapes.sides)");
         Assert.False(scripts.HasRuntimeError, errors.ToString());
         scripts.Run("import \"Geometry.dll\" as geo");
         Assert.Equal("This script can't import .NET assemblies such as 'Geometry.dll'.", scripts.Diagnostics.Single().Message);

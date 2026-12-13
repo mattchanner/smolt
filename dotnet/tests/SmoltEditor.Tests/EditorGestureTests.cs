@@ -39,7 +39,7 @@ public class EditorGestureTests
     [AvaloniaFact]
     public void Ctrl_F_opens_find_and_Ctrl_H_opens_replace()
     {
-        var (window, editor) = Open("let a = 1;\nprint a;");
+        var (window, editor) = Open("let a = 1;\nprint(a);");
 
         window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
         SearchPanel search = window.SearchPanel;
@@ -52,7 +52,7 @@ public class EditorGestureTests
         search.SearchPattern = "a";
         search.ReplacePattern = "b";
         search.ReplaceAll();
-        Assert.Equal("let b = 1;\nprint b;", editor.Text);
+        Assert.Equal("let b = 1;\nprint(b);", editor.Text);
 
         window.SaveScreenshotForReview("find-replace.png");
         window.Close();
@@ -117,14 +117,14 @@ public class EditorGestureTests
     {
         var (window, editor) = Open("");
 
-        Type(window, editor, "print f(");
-        Assert.Equal("print f()", editor.Text);
-        Assert.Equal(8, editor.CaretOffset);
+        Type(window, editor, "echo f(");
+        Assert.Equal("echo f()", editor.Text);
+        Assert.Equal(7, editor.CaretOffset);
 
         Type(window, editor, "\"hi");
         Type(window, editor, "\"");
         Type(window, editor, ")");
-        Assert.Equal("print f(\"hi\")", editor.Text);
+        Assert.Equal("echo f(\"hi\")", editor.Text);
         Assert.Equal(editor.Text.Length, editor.CaretOffset);
         window.Close();
     }
@@ -149,27 +149,27 @@ public class EditorGestureTests
         Assert.Equal("fun f() {}", editor.Text);
 
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Type(window, editor, "print 1;");
+        Type(window, editor, "print(1);");
 
-        Assert.Equal("fun f() {\n    print 1;\n}", editor.Text.Replace("\r\n", "\n"));
+        Assert.Equal("fun f() {\n    print(1);\n}", editor.Text.Replace("\r\n", "\n"));
         window.Close();
     }
 
     [AvaloniaFact]
     public void Typing_a_closing_brace_on_its_own_line_dedents_it()
     {
-        var (window, editor) = Open("fun f() {\n  print 1;\n  ");
+        var (window, editor) = Open("fun f() {\n  print(1);\n  ");
 
         Type(window, editor, "}");
 
-        Assert.Equal("fun f() {\n  print 1;\n}", editor.Text);
+        Assert.Equal("fun f() {\n  print(1);\n}", editor.Text);
         window.Close();
     }
 
     [AvaloniaFact]
     public async Task Functions_and_blocks_can_be_folded()
     {
-        var (window, editor) = Open("fun f() {\n  print 1;\n}\nclass C {\n  m() {\n    return 1;\n  }\n}");
+        var (window, editor) = Open("fun f() {\n  print(1);\n}\nclass C {\n  m() {\n    return 1;\n  }\n}");
 
         await window.ViewModel.AnalyzeAsync();
         Dispatcher.UIThread.RunJobs();
