@@ -21,13 +21,15 @@ dotnet add package Smolt
 Make a `SmoltLang`, giving it where `print` writes and where errors go, and run the source:
 
 ```csharp
-SmoltLang smolt = new(Console.Out, Console.Error);
+SmoltLang smolt = new(
+    Console.Out, Console.Error);
 smolt.Run(File.ReadAllText("rules.smolt"));
 
 if (smolt.HasError || smolt.HasRuntimeError)
 {
-    foreach (Diagnostic problem in smolt.Diagnostics)
-        Console.WriteLine($"{problem.Line}:{problem.Column} {problem.Message}");
+    foreach (var d in smolt.Diagnostics)
+        Console.WriteLine("{0}:{1} {2}",
+            d.Line, d.Column, d.Message);
 }
 ```
 
@@ -51,7 +53,9 @@ describes.
 ```csharp
 smolt.SetGlobal("order", order);
 smolt.SetGlobal("taxRate", 0.2m);
-smolt.SetGlobal("log", (string text) => logger.Info(text), "Writes to the application's log.");
+smolt.SetGlobal("log",
+    (string text) => logger.Info(text),
+    "Writes to the application's log.");
 ```
 
 | The host gives | The script sees |
@@ -77,19 +81,26 @@ its instance members are, so each script can have its own state:
 public static class TaxModule
 {
     [Doc("Adds tax to an amount.")]
-    public static double Add(double amount) => amount * 1.2;
+    public static double Add(double amount)
+        => amount * 1.2;
 }
 
 [SmoltModule("Shop")]
-public sealed class ShopModule(IReadOnlySet<string> codes)
+public sealed class ShopModule(
+    IReadOnlySet<string> codes)
 {
-    [Doc("Whether a promotion code is live today.")]
-    public bool CodeIsLive(string code) => codes.Contains(code);
+    [Doc("Whether a code is live today.")]
+    public bool CodeIsLive(string code)
+        => codes.Contains(code);
 }
 
-smolt.AddModule(typeof(TaxModule));            // Tax.add(100)
-smolt.AddModule(new ShopModule(liveCodes));    // Shop.codeIsLive("SPRING10")
-smolt.AddModule(new ShopModule(liveCodes), "Store");  // the same, named Store
+// Tax.add(100)
+smolt.AddModule(typeof(TaxModule));
+// Shop.codeIsLive("SPRING10")
+smolt.AddModule(new ShopModule(liveCodes));
+// the same, named Store
+smolt.AddModule(
+    new ShopModule(liveCodes), "Store");
 ```
 
 What the host adds is a built-in of that `SmoltLang`: files the script imports see it too,
@@ -101,21 +112,28 @@ What the host adds is a built-in of that `SmoltLang`: files the script imports s
 `AddType` lets scripts use one of the host's types by name, as they would a class of their own:
 
 ```csharp
-smolt.AddType<Discount>();                 // Discount(10, "SUMMER")
-smolt.AddType<SeasonalDiscount>("Seasonal");  // under another name
-smolt.AddType(typeof(Discount));           // the same, for a Type known at run time
+// Discount(10, "SUMMER")
+smolt.AddType<Discount>();
+// under another name
+smolt.AddType<SeasonalDiscount>("Seasonal");
+// the same, for a Type known at run time
+smolt.AddType(typeof(Discount));
 ```
 
 ```js
-let d = Discount(10, "SUMMER")   // calls a public constructor
-print(d.apply(order.total))      // an object, as any the host gives
-print(Discount.none)             // a public static member, in camelCase
-if (d is Discount) { ... }       // also true for a type derived from Discount
-match (offer) {
-    Seasonal s => print("seasonal ${s.code}")
-    Discount d => print("${d.percent}% off")
-    _ => print("none")
-}
+// calls a public constructor
+let d = Discount(10, "SUMMER")
+// an object, as any the host gives
+print(d.apply(order.total))
+// a public static member, in camelCase
+print(Discount.none)
+// also true for a type derived from it
+if (d is Discount) { ... }
+print(match (offer) {
+    Seasonal s => "seasonal ${s.code}"
+    Discount d => "${d.percent}% off"
+    _ => "none"
+})
 ```
 
 The constructor is picked by the arguments, as a module function's overloads are: those that
@@ -139,7 +157,8 @@ starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
 checked can turn that off:
 
 ```csharp
-smolt.CheckHints = false;   // hints are for the editor only
+// hints are for the editor only
+smolt.CheckHints = false;
 ```
 
 At run time a hint is checked against a type the host added with `AddType`; a hint naming only
@@ -174,9 +193,12 @@ smolt.AddType<Access>();   // [Flags]
 
 ```js
 if (order.status == Status.Shipped) { ... }
-print(Status.values())           // [Pending, Shipped, Delivered]
-print(Status.parse("shipped"))   // Shipped, or nil for a name it doesn't have
-print(order.access.has(Access.Write))  // flags enums only
+// [Pending, Shipped, Delivered]
+print(Status.values())
+// Shipped; nil for a name it doesn't have
+print(Status.parse("shipped"))
+// flags enums only
+print(order.access.has(Access.Write))
 ```
 
 An enum value the host gives works whether or not its type was added. Going back to .NET, a
@@ -199,12 +221,19 @@ expressions:
 ```csharp
 smolt.Run("""
     let threshold = 100
-    fun discount(order) { return order.total > threshold ? 10 : 0 }
+    fun discount(order) {
+        return order.total > threshold
+            ? 10
+            : 0
+    }
     """);
 
-int threshold = smolt.GetGlobal<int>("threshold");
-double percent = smolt.Call<double>("discount", order);
-bool large = smolt.Evaluate<bool>("order.total > threshold");
+int threshold = smolt.GetGlobal<int>(
+    "threshold");
+double percent = smolt.Call<double>(
+    "discount", order);
+bool large = smolt.Evaluate<bool>(
+    "order.total > threshold");
 ```
 
 The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `object?`: an
@@ -234,7 +263,8 @@ where, as `Run` would have reported them. So does asking for a global the script
 A script can hand the host a function, as a callback or a rule to keep:
 
 ```csharp
-ScriptValue onLate = smolt.GetGlobal<ScriptValue>("onLate");
+ScriptValue onLate =
+    smolt.GetGlobal<ScriptValue>("onLate");
 smolt.Call(onLate, order);
 ```
 
@@ -242,7 +272,10 @@ A module function or delegate that is called while the script runs can call back
 `IScriptContext.Invoke`; take an `IScriptContext` parameter to get it:
 
 ```csharp
-smolt.SetGlobal("each", (IScriptContext context, IList<object?> items, ScriptValue action) =>
+smolt.SetGlobal("each", (
+    IScriptContext context,
+    IList<object?> items,
+    ScriptValue action) =>
 {
     foreach (object? item in items)
         context.Invoke(action, item);
@@ -256,7 +289,8 @@ A script function can go wherever .NET expects a delegate: a parameter of type `
 `GetGlobal<Func<decimal, decimal>>("discount")`.
 
 ```js
-let large = orders.where((o) => o.total > 100)   // List<Order> Where(Func<Order, bool> keep)
+// List<Order> Where(Func<Order, bool> keep)
+let large = orders.where(o => o.total > 100)
 ```
 
 Arguments convert as they do for `Call`, and the result converts to the delegate's return type,
@@ -267,10 +301,11 @@ A script handles a .NET event of an object with `on`, and stops with `off`; both
 name, in any case:
 
 ```js
-let onShipped = (e) => log("shipped ${e.id}")
+let onShipped = e => log("shipped ${e.id}")
 order.on("shipped", onShipped)
 ...
-order.off("shipped", onShipped)   // true if it was handling the event
+// true if it was handling the event
+order.off("shipped", onShipped)
 ```
 
 For an event of the usual shape, `(object sender, TEventArgs e)`, the handler is given `e` first
@@ -353,10 +388,14 @@ Limits stop a script that runs away. Each applies to every run, call and evaluat
 until set:
 
 ```csharp
-smolt.Timeout = TimeSpan.FromSeconds(2);   // "The script took longer than 2 seconds."
-smolt.MaxSteps = 1_000_000;                // "The script took more than 1,000,000 steps."
-smolt.MaxOutput = 100_000;                 // "The script wrote more than 100,000 characters."
+smolt.Timeout = TimeSpan.FromSeconds(2);
+smolt.MaxSteps = 1_000_000;
+smolt.MaxOutput = 100_000;
 ```
+
+A script that goes past one stops with an error saying which: "The script took longer than 2
+seconds.", "The script took more than 1,000,000 steps." or "The script wrote more than 100,000
+characters."
 
 A step is a pass of a loop or a call of a function, so `MaxSteps` stops the same script at the
 same place on any machine, where a timeout depends on how fast the machine is. `MaxOutput`
@@ -376,8 +415,12 @@ thread can wait for it without blocking:
 
 ```csharp
 await smolt.RunAsync(source);
-double percent = await smolt.CallAsync<double>("discount", order);
-bool large = await smolt.EvaluateAsync<bool>("order.total > 100");
+double percent =
+    await smolt.CallAsync<double>(
+        "discount", order);
+bool large =
+    await smolt.EvaluateAsync<bool>(
+        "order.total > 100");
 ```
 
 They behave as their synchronous forms do, throwing the same exceptions.
@@ -387,7 +430,9 @@ thread, so the script sees its result and needs no `await` of its own. The timeo
 cancellation stop the wait even if the task ignores its token:
 
 ```csharp
-smolt.SetGlobal("price", async (string sku) => await catalogue.PriceAsync(sku));
+smolt.SetGlobal("price",
+    async (string sku) =>
+        await catalogue.PriceAsync(sku));
 ```
 
 ```smolt
@@ -401,16 +446,20 @@ over and over, such as a rule for each order, can do that once with `SmoltLang.C
 the result as often as it likes:
 
 ```csharp
-SmoltScript rules = SmoltLang.Compile(File.ReadAllText("rules.smolt"));
+SmoltScript rules = SmoltLang.Compile(
+    File.ReadAllText("rules.smolt"));
 if (rules.HasErrors)
 {
-    foreach (Diagnostic problem in rules.Diagnostics)
-        Console.WriteLine($"{problem.Line}:{problem.Column} {problem.Message}");
+    foreach (var d in rules.Diagnostics)
+        Console.WriteLine("{0}:{1} {2}",
+            d.Line, d.Column, d.Message);
     return;
 }
 
-smolt.Run(rules);                      // or await smolt.RunAsync(rules)
-double percent = smolt.Call<double>("discount", order);
+// or await smolt.RunAsync(rules)
+smolt.Run(rules);
+double percent = smolt.Call<double>(
+    "discount", order);
 ```
 
 `Compile` doesn't throw for a mistake in the script: the `SmoltScript`'s `Diagnostics` are the
@@ -451,24 +500,39 @@ the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:
 ```csharp
 using Microsoft.Extensions.ObjectPool;
 
-SmoltScript rules = SmoltLang.Compile(File.ReadAllText("rules.smolt"));
+SmoltScript rules = SmoltLang.Compile(
+    File.ReadAllText("rules.smolt"));
 if (rules.HasErrors)
-    throw new InvalidOperationException(string.Join("\n", rules.Diagnostics));
+{
+    var problems = rules.Diagnostics;
+    throw new InvalidOperationException(
+        string.Join("\n", problems));
+}
 
 builder.Services.AddSingleton(rules);
-builder.Services.AddSingleton<ObjectPool<SmoltLang>>(
-    new DefaultObjectPool<SmoltLang>(new SmoltLangPolicy(), maximumRetained: 32));
+builder.Services
+    .AddSingleton<ObjectPool<SmoltLang>>(
+        new DefaultObjectPool<SmoltLang>(
+            new SmoltLangPolicy(),
+            maximumRetained: 32));
 
-app.MapPost("/discount", async (Order order, SmoltScript rules, ObjectPool<SmoltLang> pool) =>
+app.MapPost("/discount", async (
+    Order order,
+    SmoltScript rules,
+    ObjectPool<SmoltLang> pool) =>
 {
     SmoltLang smolt = pool.Get();
     try
     {
         await smolt.RunAsync(rules);
         if (smolt.HasRuntimeError)
-            return Results.Problem(smolt.Diagnostics[0].Message);
+            return Results.Problem(smolt
+                .Diagnostics[0].Message);
 
-        return Results.Ok(await smolt.CallAsync<double>("discount", order));
+        double percent =
+            await smolt.CallAsync<double>(
+                "discount", order);
+        return Results.Ok(percent);
     }
     finally
     {
@@ -476,17 +540,26 @@ app.MapPost("/discount", async (Order order, SmoltScript rules, ObjectPool<Smolt
     }
 });
 
-sealed class SmoltLangPolicy : IPooledObjectPolicy<SmoltLang>
+sealed class SmoltLangPolicy
+    : IPooledObjectPolicy<SmoltLang>
 {
     public SmoltLang Create()
     {
-        SmoltLang smolt = new(TextWriter.Null, TextWriter.Null) { Timeout = TimeSpan.FromSeconds(1), Imports = ImportPolicy.None };
+        SmoltLang smolt = new(
+            TextWriter.Null,
+            TextWriter.Null);
+        smolt.Timeout =
+            TimeSpan.FromSeconds(1);
+        smolt.Imports = ImportPolicy.None;
         smolt.UseBuiltins(Builtins.Safe);
-        smolt.AddModule(typeof(PricingModule));
+        smolt.AddModule(
+            typeof(PricingModule));
         return smolt;
     }
 
-    // Reset clears what the last request's run left, and keeps the host's modules and globals.
+    // Reset clears what the last request
+    // left, and keeps the host's modules
+    // and globals.
     public bool Return(SmoltLang smolt)
     {
         smolt.Reset();
@@ -507,12 +580,17 @@ script this `SmoltLang` will run, knowing the host's globals and modules and lea
 built-ins it withheld:
 
 ```csharp
-LanguageService tooling = smolt.LanguageServiceFor(source, path);
+LanguageService tooling =
+    smolt.LanguageServiceFor(source, path);
 
-IEnumerable<Diagnostic> problems = tooling.Analysis.Diagnostics.Concat(tooling.GetNameDiagnostics());
-CompletionResult completions = tooling.GetCompletions(line, column);
-HoverInfo? hover = tooling.GetHover(line, column);
-SignatureHelp? help = tooling.GetSignatureHelp(line, column);
+var problems = tooling.Analysis.Diagnostics
+    .Concat(tooling.GetNameDiagnostics());
+CompletionResult completions =
+    tooling.GetCompletions(line, column);
+HoverInfo? hover =
+    tooling.GetHover(line, column);
+SignatureHelp? help =
+    tooling.GetSignatureHelp(line, column);
 ```
 
 `Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
