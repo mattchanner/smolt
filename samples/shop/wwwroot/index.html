@@ -5,6 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shop rules</title>
   <link rel="stylesheet" href="site.css">
+  <!-- CodeMirror 6 as ES modules from esm.sh, so the sample needs no front-end build. The '*'
+       leaves each package's own imports bare, for this map to resolve, so there is one copy of
+       each package (two copies of @codemirror/state break CodeMirror). -->
+  <script type="importmap">
+  {
+    "imports": {
+      "@codemirror/state": "https://esm.sh/*@codemirror/state@6.7.6",
+      "@codemirror/view": "https://esm.sh/*@codemirror/view@6.44.3",
+      "@codemirror/language": "https://esm.sh/*@codemirror/language@6.13.1",
+      "@codemirror/commands": "https://esm.sh/*@codemirror/commands@6.11.2",
+      "@codemirror/autocomplete": "https://esm.sh/*@codemirror/autocomplete@6.20.4",
+      "@codemirror/lint": "https://esm.sh/*@codemirror/lint@6.9.8",
+      "@codemirror/streamparser": "https://esm.sh/*@codemirror/streamparser@6.0.0",
+      "@lezer/common": "https://esm.sh/*@lezer/common@1.5.7",
+      "@lezer/highlight": "https://esm.sh/*@lezer/highlight@1.2.5",
+      "@marijn/find-cluster-break": "https://esm.sh/@marijn/find-cluster-break@1.0.4",
+      "style-mod": "https://esm.sh/style-mod@4.1.5",
+      "w3c-keyname": "https://esm.sh/w3c-keyname@2.2.8",
+      "crelt": "https://esm.sh/crelt@1.0.7"
+    }
+  }
+  </script>
 </head>
 <body>
   <header>
@@ -36,14 +58,30 @@
       <ul id="problems"></ul>
     </section>
 
-    <!-- The shop's rules files. Shown read-only for now; the rules editor goes here. -->
+    <!-- The shop's rules files, in an editor whose problems, completion, hover and signature help
+         come from the service. Saving checks the file and makes it live only if it passes. -->
     <section id="rules-panel">
-      <h2>Rules</h2>
-      <nav id="rules-files"></nav>
-      <div id="rules-view"><pre id="rules-text"></pre></div>
+      <div class="rules-head">
+        <h2>Rules</h2>
+        <nav id="rules-files"></nav>
+        <div class="buttons">
+          <button type="button" id="revert" disabled>Revert</button>
+          <button type="button" id="save" class="primary" disabled>Save</button>
+        </div>
+      </div>
+      <div class="rules-body">
+        <div id="editor"></div>
+        <aside id="check">
+          <p id="check-status" class="quiet">Checking...</p>
+          <h3>Tests</h3>
+          <ul id="check-tests"></ul>
+          <h3>Problems</h3>
+          <ul id="check-problems"></ul>
+        </aside>
+      </div>
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

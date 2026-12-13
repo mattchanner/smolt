@@ -62,18 +62,47 @@ button {
   cursor: pointer;
 }
 
-button.selected, button[value=place] { background: var(--accent); color: white; }
+button.selected, button.primary, button[value=place] { background: var(--accent); color: white; }
+
+button:disabled { opacity: 0.45; cursor: default; }
 
 #rules-files { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
-#rules-text {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 0.75rem;
-  overflow: auto;
-  max-height: 30rem;
+.rules-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
+.rules-head .buttons { margin: 0 0 0 auto; }
+
+.rules-body {
+  display: grid;
+  grid-template-columns: 1fr 20rem;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+#editor {
+  height: 32rem;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #1A2633;
+}
+
+#check { font-size: 0.9rem; }
+
+#check h3 { font-size: 0.9rem; margin: 0.75rem 0 0.25rem; }
+
+#check ul { margin: 0; padding-left: 1.1rem; }
+
+#check-status { margin: 0.25rem 0; font-weight: 600; }
+
 .error { color: var(--error); }
+
+.warning { color: #8a5a00; }
+
+.ok { color: var(--accent); }
 
 .quiet { color: #777; }
