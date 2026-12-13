@@ -324,8 +324,8 @@ function buildHome() {
   html = html.replaceAll("{{version}}", version).replaceAll("{{repo}}", repo);
   write("index.html", document({
     page: "index.html",
-    title: "Smolt: a small scripting language for .NET",
-    description: "Smolt is a small scripting language for .NET: write scripts in VS Code with checks, completion and a debugger, run them from the command line, or embed them in your application.",
+    title: "Smolt: the scripting language for your .NET application",
+    description: "Smolt is the scripting language for your .NET application: scripts work with your own objects and run inside limits you set, with checks, completion and a debugger in VS Code.",
     body: html,
     current: "home",
     bodyClass: "home",

@@ -12,9 +12,10 @@
 
 # Smolt
 
-**A small scripting language for .NET.** Write scripts in VS Code with checks, completion and a
-debugger. Run them from the command line. Or put Smolt inside your own application, so your
-users can write rules and automations, and keep each script inside limits you set.
+**The scripting language for your .NET application.** Let your users write the rules,
+automations and reports your application runs: scripts work with your own objects, lists, enums
+and events, and run inside limits you set. Writing them is a pleasure too, in VS Code with
+checks, completion and a debugger, or from the command line.
 
 ```js
 class Order {
