@@ -25,11 +25,12 @@ public sealed partial class LanguageService
 
     /// <summary>
     /// Names used but never declared, which would fail when they run, and members an imported
-    /// file doesn't have. Only for a script that parses, since skipped code would look undeclared.
+    /// file doesn't have. Only for a script that parses, since skipped code would look undeclared;
+    /// an old "print x" counts as parsing, as the parser reads it as a call and skips nothing.
     /// </summary>
     public IReadOnlyList<Diagnostic> GetNameDiagnostics()
     {
-        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax && !d.IsWarning))
+        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax && !d.IsWarning && d.Message != OldFormPrint.Message))
             return [];
 
         List<Diagnostic> found = [];

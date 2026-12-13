@@ -115,30 +115,39 @@ public class PrintFunctionTests
     // ---- The old statement ----
 
     [Theory]
-    [InlineData("print 1 + 2", "3")]
-    [InlineData("print \"a ${1} b\"", "a 1 b")]
-    [InlineData("print [1, 2]", "[1, 2]")]
-    [InlineData("print -1", "-1")]
-    [InlineData("print !true", "false")]
-    [InlineData("print nil", "nil")]
-    [InlineData("print (1 + 2) * 3", "9")]
-    [InlineData("print (2).fixed(1)", "2.0")]
-    [InlineData("let x = 1; print ++x", "2")]
-    [InlineData("if (true) print \"yes\"; else print \"no\"", "yes")]
-    public void The_old_statement_still_runs_with_a_warning(string source, string printed)
+    [InlineData("print 1 + 2")]
+    [InlineData("print \"a ${1} b\"")]
+    [InlineData("print [1, 2]")]
+    [InlineData("print -1")]
+    [InlineData("print !true")]
+    [InlineData("print nil")]
+    [InlineData("print (1 + 2) * 3")]
+    [InlineData("print (2).fixed(1)")]
+    [InlineData("let x = 1; print ++x")]
+    [InlineData("if (true) print \"yes\"; else print \"no\"")]
+    public void The_old_statement_is_an_error_and_nothing_runs(string source)
     {
         StringWriter output = new(), errors = new();
         SmoltLang smolt = new(output, errors, TextReader.Null);
 
         smolt.Run(source);
 
-        Assert.Equal(printed + "\n", output.ToString().Replace("\r\n", "\n"));
-        Assert.False(smolt.HasError);
-        Assert.False(smolt.HasRuntimeError);
-        Diagnostic warning = smolt.Diagnostics.First();
-        Assert.True(warning.IsWarning);
-        Assert.Equal(OldFormPrint.Message, warning.Message);
-        Assert.StartsWith("[line 1] Warning at 'print': ", errors.ToString());
+        Assert.Equal("", output.ToString());
+        Assert.True(smolt.HasError);
+        Diagnostic error = smolt.Diagnostics.First();
+        Assert.False(error.IsWarning);
+        Assert.Equal(DiagnosticKind.Syntax, error.Kind);
+        Assert.Equal(OldFormPrint.Message, error.Message);
+        Assert.StartsWith("[line 1] Error at 'print': ", errors.ToString());
+    }
+
+    [Fact]
+    public void Every_old_statement_is_reported_and_the_rest_still_parses()
+    {
+        AnalysisResult analysis = SmoltLang.Analyze("print 1\nlet x = 2\nprint x\nprint(x)");
+
+        Assert.Equal([1, 3], analysis.Diagnostics.Select(d => d.Line));
+        Assert.Equal(2, analysis.OldFormPrints.Count);
     }
 
     [Theory]
@@ -160,16 +169,16 @@ public class PrintFunctionTests
     }
 
     [Fact]
-    public void A_compiled_script_with_only_warnings_runs()
+    public void A_compiled_script_with_the_old_statement_has_errors()
     {
         SmoltScript script = SmoltLang.Compile("print 1");
 
-        Assert.False(script.HasErrors);
-        Assert.True(Assert.Single(script.Diagnostics).IsWarning);
+        Assert.True(script.HasErrors);
+        Assert.Equal(OldFormPrint.Message, Assert.Single(script.Diagnostics).Message);
     }
 
     [Fact]
-    public void An_imported_file_with_the_old_statement_still_imports()
+    public void An_imported_file_with_the_old_statement_doesnt_import()
     {
         string folder = Directory.CreateTempSubdirectory().FullName;
         try
@@ -180,8 +189,9 @@ public class PrintFunctionTests
 
             smolt.Run("import \"lib.smolt\" as lib\nprint(lib.n)");
 
-            Assert.Equal("loaded\n1\n", output.ToString().Replace("\r\n", "\n"));
-            Assert.Empty(smolt.Diagnostics);
+            Assert.Equal("", output.ToString());
+            Assert.True(smolt.HasRuntimeError);
+            Assert.Contains(OldFormPrint.Message, errors.ToString());
         }
         finally
         {

@@ -103,14 +103,14 @@ public class QuickFixTests
     [InlineData("print (a) + 1", "print((a) + 1)")]
     [InlineData("if (x) print [1,\n    2]", "if (x) print([1,\n    2])")]
     [InlineData("print \"one\n  two\"", "print(\"one\n  two\")")]
-    public void The_old_print_statement_is_a_warning_fixed_by_a_call(string source, string expected)
+    public void The_old_print_statement_is_an_error_fixed_by_a_call(string source, string expected)
     {
         LanguageService service = Service(source);
-        Diagnostic warning = Assert.Single(service.Analysis.Diagnostics);
+        Diagnostic error = Assert.Single(service.Analysis.Diagnostics);
 
-        Assert.True(warning.IsWarning);
-        Assert.Equal("'print x' is deprecated: write print(x).", warning.Message);
-        Assert.Equal(["Write print(...)"], service.GetFixes(warning).Select(f => f.Title));
+        Assert.False(error.IsWarning);
+        Assert.Equal("print is a function: write print(x).", error.Message);
+        Assert.Equal(["Write print(...)"], service.GetFixes(error).Select(f => f.Title));
         Assert.Equal(expected, Fixed(source));
     }
 

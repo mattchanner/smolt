@@ -32,7 +32,7 @@ public record Diagnostic(
 
     /// <summary>
     /// True for a problem that won't stop the script running, such as a map key named like a Map
-    /// method, or "print x" written the old way.
+    /// method, or a value that doesn't fit a type hint.
     /// </summary>
     public bool IsWarning { get; init; }
 
