@@ -248,6 +248,30 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitClass(this);
 }
 
+/// <summary>
+/// "enum Status { Pending, Shipped = 5, Delivered }": a set of named values. 'enum' is matched by
+/// its lexeme, so it isn't a reserved word.
+/// </summary>
+public class EnumStmt(Token keyword, Token name, List<EnumMemberNode> members) : Declaration
+{
+    public SourceSpan Span { get; internal set; }
+
+    /// <summary>The word 'enum', which the scanner sees as a plain name.</summary>
+    public Token Keyword { get; } = keyword;
+
+    public Token Name { get; } = name;
+    public List<EnumMemberNode> Members { get; } = members;
+
+    /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
+    public string? Documentation { get; set; }
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitEnum(this);
+}
+
+/// <summary>A member of an enum and its whole-number value, given ("Low = 1") or counted on from the one before.</summary>
+/// <param name="ValueToken">The number written after '=', or null when the value was counted.</param>
+public sealed record EnumMemberNode(Token Name, long Value, Token? ValueToken);
+
 public class CallExpr(Expr callee, Token paren, List<Expr> arguments) : Expr
 {
     public Expr Callee { get; } = callee;
@@ -702,4 +726,15 @@ public sealed class ClassPattern(Expr type, Token name, Pattern inner) : Pattern
 
     /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
     public Pattern Inner { get; } = inner;
+}
+
+/// <summary>
+/// "Status.Shipped" or "shapes.Status.Shipped": a dotted name with no binding name after it, which
+/// matches a value equal to the one it reads, such as an enum's member.
+/// </summary>
+/// <param name="value">The name as a <see cref="GetExpr"/> chain.</param>
+public sealed class ValuePattern(GetExpr value) : Pattern
+{
+    public override Token Token => Value.Name;
+    public GetExpr Value { get; } = value;
 }

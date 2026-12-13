@@ -52,12 +52,18 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
-    public void A_module_pattern_must_name_what_it_binds()
+    public void A_module_name_with_nothing_after_it_in_a_pattern_is_a_value()
     {
-        RunResult result = Run("match (1) { errors.ApiError => print(1) }");
+        Write("limits.smolt", "let max = 10");
 
-        Assert.True(result.HasError);
-        Assert.Contains("Expect a name or '_' after 'ApiError' in a pattern", result.Errors);
+        RunResult result = Run("""
+            import "limits.smolt" as limits;
+            print(match (10) { limits.max => "max", _ => "other" })
+            print(match (9) { limits.max => "max", _ => "other" })
+            """);
+
+        Assert.False(result.HasError, result.Errors);
+        Assert.Equal(["max", "other"], result.Output);
     }
 
     [Fact]

@@ -53,6 +53,31 @@ public class EnumTests
     }
 
     [Fact]
+    public void An_enum_value_has_a_name_and_a_value()
+    {
+        Assert.Equal(["Shipped 1", "Write 2"], Output(Host(), """
+            print(Status.Shipped.name, Status.Shipped.value)
+            print(Access.Write.name, Access.Write.value)
+            """));
+    }
+
+    [Fact]
+    public void A_match_arm_can_name_an_enum_value()
+    {
+        Assert.Equal(["on its way", "not yet"], Output(Host(), """
+            fun label(s) {
+                return match (s) {
+                    Status.Shipped => "on its way",
+                    Status.Delivered => "here",
+                    _ => "not yet"
+                }
+            }
+            print(label(Order().status))
+            print(label(Status.Pending))
+            """));
+    }
+
+    [Fact]
     public void Values_lists_an_enums_values_and_parse_finds_one_by_name()
     {
         Assert.Equal(["[Pending, Shipped, Delivered]", "Delivered", "nil", "3"], Output(Host(), """
