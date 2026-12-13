@@ -275,6 +275,77 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
         }
     }
 
+    public enum Tier { Standard, Gold }
+
+    public sealed record Customer(string Name, Tier Tier);
+
+    public sealed class HostOrder(Customer customer, decimal total)
+    {
+        public Customer Customer { get; } = customer;
+
+        public decimal Total { get; } = total;
+
+        public int Points { get; set; }
+
+        public decimal Share(decimal part) => Total * part;
+    }
+
+    /// <summary>
+    /// The host member benchmark: a loop reading a host object's members, setting one and calling
+    /// one of its methods, against the same loop doing nothing with it. Run it as Host_benchmark.
+    /// </summary>
+    [BenchmarkFact]
+    public void Host_member_benchmark()
+    {
+        const int rounds = 1_000_000;
+        const string source = """
+            fun empty(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = i }
+                return n
+            }
+            fun reads(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = order.customer.tier }
+                return n
+            }
+            fun calls(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = order.share(0.5) }
+                return n
+            }
+            fun sets(order, rounds) {
+                for (let i = 0; i < rounds; i++) { order.points = i }
+                return order.points
+            }
+            """;
+        SmoltLang smolt = Create();
+        smolt.Run(source);
+        AssertNoErrors(smolt);
+        HostOrder order = new(new Customer("Ada", Tier.Gold), 10m);
+
+        double Time(string function)
+        {
+            // The fastest of five, as other work on the machine only ever slows a round.
+            smolt.Call(function, order, rounds / 10);
+            double fastest = double.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                smolt.Call(function, order, rounds);
+                fastest = Math.Min(fastest, watch.Elapsed.TotalNanoseconds / rounds);
+            }
+
+            return fastest;
+        }
+
+        double empty = Time("empty");
+        log.WriteLine($"An empty pass: {empty:N0} ns");
+        log.WriteLine($"order.customer.tier: {Time("reads") - empty:N0} ns more a pass");
+        log.WriteLine($"order.share(0.5): {Time("calls") - empty:N0} ns more a pass");
+        log.WriteLine($"order.points = i: {Time("sets") - empty:N0} ns more a pass");
+    }
+
     /// <summary>A test that only runs when SMOLT_BENCHMARK is set, as it takes a while.</summary>
     private sealed class BenchmarkFactAttribute : FactAttribute
     {
