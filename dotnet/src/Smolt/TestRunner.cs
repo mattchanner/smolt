@@ -5,7 +5,7 @@ using Smolt.Runtime;
 
 namespace Smolt;
 
-/// <summary>What <c>smolt test</c> runs and how it reports.</summary>
+/// <summary>What <c>smolt test</c> and <see cref="TestRunner.RunAsync"/> run, how each test is set up, and how <c>smolt test</c> reports.</summary>
 public sealed record TestOptions
 {
     /// <summary>The tests to run, by name; empty for all of them. They run in the file's order.</summary>
@@ -16,6 +16,13 @@ public sealed record TestOptions
 
     /// <summary>What the script may import; the command line allows .NET namespaces.</summary>
     public ImportPolicy Imports { get; init; } = ImportPolicy.All;
+
+    /// <summary>
+    /// Called with each test's fresh <see cref="SmoltLang"/> before the script runs, after
+    /// <see cref="Imports"/> is applied: where a host adds its types, modules and globals and
+    /// sets its limits, as it does for a real run.
+    /// </summary>
+    public Action<SmoltLang>? Prepare { get; init; }
 }
 
 /// <summary>How one test went.</summary>
@@ -23,6 +30,21 @@ public sealed record TestOptions
 public sealed record TestOutcome(string Name, Diagnostic? Error, TimeSpan Duration)
 {
     public bool Passed => Error == null;
+
+    /// <summary>
+    /// What the test printed, the run of the script before it included; empty from
+    /// <see cref="TestRunner.RunTestAsync"/>, which writes it to the writer it is given.
+    /// </summary>
+    public string Output { get; init; } = "";
+}
+
+/// <summary>What <see cref="TestRunner.RunAsync"/> found.</summary>
+/// <param name="Diagnostics">The script's syntax and scope errors, and its warnings; no test runs when there is an error.</param>
+/// <param name="Tests">How each test went, in the script's order.</param>
+public sealed record TestResults(IReadOnlyList<Diagnostic> Diagnostics, IReadOnlyList<TestOutcome> Tests)
+{
+    /// <summary>True when the script compiled and every test passed (and so when it has no tests).</summary>
+    public bool Passed => !Diagnostics.Any(d => !d.IsWarning) && Tests.All(t => t.Passed);
 }
 
 /// <summary>
@@ -68,15 +90,12 @@ public static class TestRunner
             return 65;
         }
 
-        List<string> tests = Find(analysis).Select(f => f.Name.Lexeme).ToList();
-        if (options.Only.FirstOrDefault(name => !tests.Contains(name)) is { } missing)
+        List<string> tests = Selected(analysis, options.Only, out string? missing);
+        if (missing != null)
         {
             errors.WriteLine($"{Path.GetFileName(path)} has no test named '{missing}'.");
             return UsageError;
         }
-
-        if (options.Only.Count > 0)
-            tests = tests.Where(options.Only.Contains).ToList();
 
         if (tests.Count == 0)
         {
@@ -92,9 +111,7 @@ public static class TestRunner
                 output.WriteLine(new JsonObject { ["event"] = "started", ["test"] = test }.ToJsonString());
 
             // Output and errors are kept, and shown only for a test that fails.
-            StringWriter captured = new(), capturedErrors = new();
-            TestOutcome outcome = RunTestAsync(source, path, test, captured, options.Json ? capturedErrors : captured,
-                    smolt => smolt.Imports = options.Imports)
+            TestOutcome outcome = RunCapturedAsync(source, BaseDirectoryOf(path), test, options, withErrors: !options.Json, default)
                 .GetAwaiter().GetResult();
             if (!outcome.Passed)
                 failed++;
@@ -103,7 +120,7 @@ public static class TestRunner
             {
                 JsonObject report = Event(outcome.Passed ? "passed" : "failed", test, outcome.Error);
                 report["duration"] = outcome.Duration.TotalMilliseconds;
-                report["output"] = captured.ToString();
+                report["output"] = outcome.Output;
                 output.WriteLine(report.ToJsonString());
                 continue;
             }
@@ -112,7 +129,7 @@ public static class TestRunner
             if (outcome.Passed)
                 continue;
 
-            foreach (string line in captured.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string line in outcome.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                 output.WriteLine($"        {line.TrimEnd('\r')}");
         }
 
@@ -127,15 +144,45 @@ public static class TestRunner
     }
 
     /// <summary>
+    /// Runs a script's tests from its source, for a host checking a script before it uses it:
+    /// each test runs as <c>smolt test</c> runs it, in a fresh <see cref="SmoltLang"/> that
+    /// <see cref="TestOptions.Prepare"/> sets up, after a fresh run of the script.
+    /// </summary>
+    /// <param name="baseDirectory">The folder imports and <c>File</c> paths are relative to; null for the current directory.</param>
+    /// <param name="options">The tests to run and how to set each up; <see cref="TestOptions.Json"/> is ignored.</param>
+    /// <exception cref="ArgumentException">A test named in <see cref="TestOptions.Only"/> isn't in the script.</exception>
+    public static async Task<TestResults> RunAsync(string source, string? baseDirectory = null, TestOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        options ??= new TestOptions();
+        AnalysisResult analysis = SmoltLang.Analyze(source);
+        if (analysis.HasErrors)
+            return new TestResults(analysis.Diagnostics, []);
+
+        List<string> tests = Selected(analysis, options.Only, out string? missing);
+        if (missing != null)
+            throw new ArgumentException($"The script has no test named '{missing}'.", nameof(options));
+
+        List<TestOutcome> outcomes = [];
+        foreach (string test in tests)
+            outcomes.Add(await RunCapturedAsync(source, baseDirectory, test, options, withErrors: false, cancellationToken));
+        return new TestResults(analysis.Diagnostics, outcomes);
+    }
+
+    /// <summary>
     /// Runs the file in a fresh <see cref="SmoltLang"/>, then calls one test, writing what they print
     /// and the error that ends them.
     /// </summary>
     /// <param name="prepare">Called with the <see cref="SmoltLang"/> before it runs, to attach a debugger, say.</param>
-    public static async Task<TestOutcome> RunTestAsync(string source, string path, string test, TextWriter output, TextWriter errors,
-        Action<SmoltLang>? prepare = null, CancellationToken cancellationToken = default)
+    public static Task<TestOutcome> RunTestAsync(string source, string path, string test, TextWriter output, TextWriter errors,
+        Action<SmoltLang>? prepare = null, CancellationToken cancellationToken = default) =>
+        RunTestInAsync(source, BaseDirectoryOf(path), test, output, errors, prepare, cancellationToken);
+
+    private static async Task<TestOutcome> RunTestInAsync(string source, string? baseDirectory, string test, TextWriter output,
+        TextWriter errors, Action<SmoltLang>? prepare, CancellationToken cancellationToken)
     {
         Stopwatch clock = Stopwatch.StartNew();
-        SmoltLang smolt = new(output, errors, TextReader.Null) { BaseDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) };
+        SmoltLang smolt = new(output, errors, TextReader.Null) { BaseDirectory = baseDirectory };
         prepare?.Invoke(smolt);
 
         await smolt.RunAsync(source, cancellationToken);
@@ -158,6 +205,34 @@ public static class TestRunner
         errors.Flush();
         return new TestOutcome(test, error, clock.Elapsed);
     }
+
+    /// <summary>
+    /// Runs one test set up by <paramref name="options"/>, keeping what it prints in
+    /// <see cref="TestOutcome.Output"/>, with the error's report too when <paramref name="withErrors"/>.
+    /// </summary>
+    private static async Task<TestOutcome> RunCapturedAsync(string source, string? baseDirectory, string test, TestOptions options,
+        bool withErrors, CancellationToken cancellationToken)
+    {
+        StringWriter captured = new(), capturedErrors = new();
+        TestOutcome outcome = await RunTestInAsync(source, baseDirectory, test, captured, withErrors ? captured : capturedErrors,
+            smolt =>
+            {
+                smolt.Imports = options.Imports;
+                options.Prepare?.Invoke(smolt);
+            }, cancellationToken);
+        return outcome with { Output = captured.ToString() };
+    }
+
+    /// <summary>The tests to run, in the file's order: those named, or all of them when none are.</summary>
+    /// <param name="missing">The first name asked for that the file has no test for.</param>
+    private static List<string> Selected(AnalysisResult analysis, IReadOnlyCollection<string> only, out string? missing)
+    {
+        List<string> tests = Find(analysis).Select(f => f.Name.Lexeme).ToList();
+        missing = only.FirstOrDefault(name => !tests.Contains(name));
+        return only.Count == 0 ? tests : tests.Where(only.Contains).ToList();
+    }
+
+    private static string? BaseDirectoryOf(string path) => Path.GetDirectoryName(Path.GetFullPath(path));
 
     private static JsonObject Event(string name, string? test, Diagnostic? error)
     {

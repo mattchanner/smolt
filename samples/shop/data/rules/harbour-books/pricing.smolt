@@ -1,0 +1,54 @@
+// Harbour Books' pricing. The service calls discount(order) for each quote and
+// each order placed, and takes off the percentage it returns, up to the
+// shop's limit of 25. Each reason added to order.reasons is shown with the
+// price.
+
+import "lib/loyalty.smolt" as loyalty
+
+let bulkBooks = 5
+let bulkPercent = 5
+
+fun discount(order: Order): number {
+    let customer = order.customer
+    let percent = loyalty.tierPercent(customer.tier)
+    if (percent > 0) order.reasons.add("${customer.tier} member: ${percent}%")
+
+    let years = loyalty.yearsWithUs(customer)
+    if (years >= 5) {
+        percent += 5
+        order.reasons.add("${years} years with us")
+    }
+
+    // Gift cards don't count towards the bulk rate.
+    let books = order.lines.filter(line => line.product.category != "gift card")
+    let count = books.reduce((sum, line) => sum + line.quantity, 0)
+    if (count >= bulkBooks) {
+        percent += bulkPercent
+        order.reasons.add("${count} books")
+    }
+
+    if (order.code != "") {
+        if (shop.codeIsLive(order.code)) {
+            percent += 10
+            order.reasons.add("code ${order.code}")
+        } else {
+            order.reasons.add("code ${order.code} has ended")
+        }
+    }
+
+    return percent
+}
+
+// The service runs these tests before a new version of this file goes live,
+// against a copy of the shop, and refuses the version if one fails.
+
+fun testAnEndedCodeEarnsNothing() {
+    let order = shop.order("alan", { "BK-DUNE": 1 }, "SUMMER")
+    assert(discount(order) == 0, "an ended code gives no discount")
+    assert("code SUMMER has ended" in order.reasons, "the reason says the code has ended")
+}
+
+fun testGiftCardsDontCountAsBooks() {
+    let order = shop.order("alan", { "GIFT-25": 5 })
+    assert(discount(order) == 0, "five gift cards aren't five books")
+}

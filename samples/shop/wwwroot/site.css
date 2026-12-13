@@ -1,0 +1,108 @@
+:root {
+  --ink: #1f2a33;
+  --paper: #f7f5f0;
+  --panel: #ffffff;
+  --line: #d9d4c7;
+  --accent: #2b7a78;
+  --error: #b3261e;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+body { margin: 0; }
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 2rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: white;
+}
+
+header h1 { margin: 0; font-size: 1.25rem; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(22rem, 1fr) 2fr;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+}
+
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 1rem 1rem;
+}
+
+#rules-panel { grid-column: 1 / -1; }
+
+h2 { font-size: 1rem; margin: 0.75rem 0 0.5rem; }
+
+label { display: block; margin: 0.5rem 0; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+
+th, td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--line); }
+
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+
+input[type=number] { width: 4rem; }
+
+.buttons { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+button {
+  border: 1px solid var(--accent);
+  background: white;
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+button.selected, button.primary, button[value=place] { background: var(--accent); color: white; }
+
+button:disabled { opacity: 0.45; cursor: default; }
+
+#rules-files { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.rules-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.rules-head .buttons { margin: 0 0 0 auto; }
+
+.rules-body {
+  display: grid;
+  grid-template-columns: 1fr 20rem;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+#editor {
+  height: 32rem;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #1A2633;
+}
+
+#check { font-size: 0.9rem; }
+
+#check h3 { font-size: 0.9rem; margin: 0.75rem 0 0.25rem; }
+
+#check ul { margin: 0; padding-left: 1.1rem; }
+
+#check-status { margin: 0.25rem 0; font-weight: 600; }
+
+.error { color: var(--error); }
+
+.warning { color: #8a5a00; }
+
+.ok { color: var(--accent); }
+
+.quiet { color: #777; }
