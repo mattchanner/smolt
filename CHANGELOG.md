@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Breaking:** the old `print x` statement is now a syntax error, "print is a function: write
+  print(x).", as 0.2.0 announced, so a script that still has one doesn't run. Every one is
+  reported at once, and the quick fix in VS Code and the Smolt editor still rewrites it as
+  `print(x)`.
+
 ## 0.3.0
 
 Scripts can declare their own enums, and `match` can test a value against one of an enum's
