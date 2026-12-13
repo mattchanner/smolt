@@ -126,6 +126,9 @@ public sealed partial class LanguageService
         string alias = import.Alias.Lexeme;
         string written = import.Path.Literal?.AsString() ?? "";
         string key = $"import/{alias}";
+        if (import.DotNet != null)
+            return NamespaceItem(written, alias, key);
+
         string usage = $"import \"{written}\" as {alias}";
         string? path = ImportedPath(written);
 
@@ -160,6 +163,22 @@ public sealed partial class LanguageService
         };
     }
 
+    /// <summary>
+    /// An 'import dotnet': the namespace's types by name. Their constructors and statics aren't
+    /// listed, so a namespace as large as System costs no reflection until a type is used.
+    /// </summary>
+    private ModuleItem NamespaceItem(string written, string alias, string key)
+    {
+        (NativeType? module, string? problem) = imports.Namespace(written);
+        return new ModuleItem(key, alias, ModuleItemKind.Module, module == null ? $"{written}, not found" : written,
+            module == null ? [] : MemberItems(module, alias, key))
+        {
+            Signatures = [$"import dotnet \"{written}\" as {alias}"],
+            Documentation = problem ?? $"The .NET namespace {written}: {module!.Properties.Count} types.",
+            StartsExpanded = true
+        };
+    }
+
     private static IReadOnlyList<ModuleItem> BuiltinItems(IReadOnlyList<Builtin> natives)
     {
         IEnumerable<ModuleItem> modules = natives
@@ -188,7 +207,13 @@ public sealed partial class LanguageService
     /// <summary>A module's functions and values, written as the script uses them: prefix.name.</summary>
     private static List<ModuleItem> MemberItems(NativeType module, string prefix, string parent)
     {
-        IEnumerable<ModuleItem> values = module.Properties.Select(p => p.Module is { } inner
+        IEnumerable<ModuleItem> values = module.Properties.Select(p => p.HostType != null
+            ? new ModuleItem($"{parent}/{p.Name}", p.Name, ModuleItemKind.Class, "", [])
+            {
+                Signatures = [$"{prefix}.{p.Name}"],
+                Documentation = Blank(p.Documentation)
+            }
+            : p.Module is { } inner
             ? new ModuleItem($"{parent}/{p.Name}", p.Name, ModuleItemKind.Module, "",
                 MemberItems(inner, $"{prefix}.{p.Name}", $"{parent}/{p.Name}"))
             {

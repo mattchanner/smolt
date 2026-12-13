@@ -159,7 +159,7 @@ public sealed partial class LanguageService
         if (callee is GetExpr get)
         {
             receiver = TypeOf(get.Object);
-            return NativeTypeOf(receiver)?.Find(get.Name.Lexeme);
+            return NativeMember(NativeTypeOf(receiver), get.Name.Lexeme);
         }
 
         return callee is VariableExpr variable && SymbolFor(variable.Name) == null
@@ -167,11 +167,18 @@ public sealed partial class LanguageService
             : null;
     }
 
+    /// <summary>
+    /// What 'type.name(...)' calls: a method, or for a type in a .NET namespace (text.StringBuilder),
+    /// the type's constructor.
+    /// </summary>
+    private static NativeMethod? NativeMember(NativeType? type, string name) =>
+        type?.Find(name) ?? type?.FindProperty(name)?.HostType?.Value.Constructor;
+
     private InferredType TypeOfMember(InferredType receiver, string name)
     {
         if (NativeTypeOf(receiver)?.FindProperty(name) is { } property)
         {
-            return property.Module is { } module
+            return property.Members is { } module
                 ? new InferredType(TypeKind.Module, Module: module)
                 : TypeOfResult(property.Returns, receiver);
         }
@@ -228,6 +235,10 @@ public sealed partial class LanguageService
 
         switch (symbol.Kind)
         {
+            case SymbolKind.Module when symbol.DotNetNamespace != null:
+                return ImportedNamespace(symbol) is { } names
+                    ? new InferredType(TypeKind.Module, Module: names)
+                    : InferredType.Unknown;
             case SymbolKind.Module:
                 return ImportedAssembly(symbol) is { } assembly
                     ? new InferredType(TypeKind.Module, Module: assembly)

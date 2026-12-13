@@ -183,21 +183,29 @@ public class Parser
         }
     }
 
-    /// <summary>'import "path" as name;', after the 'import'.</summary>
+    /// <summary>
+    /// 'import "path" as name;' or 'import dotnet "Namespace" as name;', after the 'import'.
+    /// 'dotnet' is matched by its lexeme, as 'as' is, so it isn't a reserved word.
+    /// </summary>
     private Stmt ImportDeclaration()
     {
         Token keyword = Previous();
+        Token? dotNet = Check(TokenType.IDENTIFIER) && Peek().Lexeme == "dotnet" ? Advance() : null;
         if (!Check(TokenType.STRING))
-            throw Error(Peek(), "Expect a file name in quotes after 'import'.");
+        {
+            throw Error(Peek(), dotNet == null
+                ? "Expect a file name in quotes after 'import'."
+                : "Expect a .NET namespace in quotes after 'import dotnet'.");
+        }
 
         Token path = Advance();
         if (!(Check(TokenType.IDENTIFIER) && Peek().Lexeme == "as"))
-            throw Error(Peek(), "Expect 'as' and a name after the file name.");
+            throw Error(Peek(), dotNet == null ? "Expect 'as' and a name after the file name." : "Expect 'as' and a name after the namespace.");
 
         Advance();
         Token alias = Consume(TokenType.IDENTIFIER, "Expect a name for the module after 'as'.");
         ConsumeSemicolon("Expect ';' after the import.");
-        return new ImportStmt(keyword, path, alias);
+        return new ImportStmt(keyword, path, alias, dotNet);
     }
 
     private Stmt ClassDeclaration()

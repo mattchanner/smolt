@@ -37,6 +37,11 @@ A warning, such as the old `print x` statement (write `print(x)`), is written to
 
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
 
+Scripts run by `smolt` may import .NET namespaces (`import dotnet "System.Text" as text`; see
+[Imports and modules](../reference/modules.md#net-namespaces)): the command runs your own scripts,
+so it allows what an application embedding Smolt has to opt in to. So do `smolt test`, the REPL
+and the debug adapter.
+
 ## The REPL
 
 The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so

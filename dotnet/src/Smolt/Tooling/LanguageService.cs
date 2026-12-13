@@ -169,6 +169,10 @@ public sealed partial class LanguageService
     private NativeType? ImportedAssembly(Symbol module) =>
         ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path) ? imports.AssemblyModule(path).Module : null;
 
+    /// <summary>The .NET namespace a name was imported as with 'import dotnet', or null.</summary>
+    private NativeType? ImportedNamespace(Symbol module) =>
+        module.DotNetNamespace is { } name ? imports.Namespace(name).Module : null;
+
     /// <summary>The globals another file declares, as its module's members, leaving out private names.</summary>
     private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
         ImportedService(module)?.symbols.Global.Symbols.Where(s => !SmoltModule.IsPrivate(s.Name)).DistinctBy(s => s.Name) ?? [];
@@ -182,11 +186,13 @@ public sealed partial class LanguageService
         List<Diagnostic> found = [];
         foreach (ImportStmt import in Analysis.Statements.OfType<ImportStmt>())
         {
-            if (import.Path.Literal?.AsString() is not { } written || filePath == null)
+            if (import.Path.Literal?.AsString() is not { } written || filePath == null && import.DotNet == null)
                 continue;
 
             string? problem;
-            if (ImportedPath(written) is not { } path)
+            if (import.DotNet != null)
+                problem = imports.Namespace(written).Problem;
+            else if (ImportedPath(written) is not { } path)
                 problem = $"Can't find '{written}'.";
             else if (ModuleLocator.IsAssembly(path))
                 problem = imports.AssemblyModule(path).Problem;
@@ -318,10 +324,18 @@ public sealed partial class LanguageService
         }
     }
 
+    /// <summary>How hover shows a .NET type: its constructors, or its kind and name when it has none.</summary>
+    private static string TypeSignatures(HostType type) =>
+        type.Constructor is { } constructor
+            ? string.Join("\n", constructor.Signatures)
+            : $"{(type.ClrType.IsEnum ? "enum" : "class")} {type.Name}";
+
     private static List<CompletionItem> NativeCompletions(NativeType type) =>
         type.Methods
             .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
-            .Concat(type.Properties.Select(p => new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)))
+            .Concat(type.Properties.Select(p => p.HostType == null
+                ? new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)
+                : new CompletionItem(p.Name, CompletionKind.Class, p.Signature, p.Documentation)))
             .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -512,6 +526,12 @@ public sealed partial class LanguageService
         if (IsMemberName(index))
             return MemberHover(token, index);
 
+        if (Analysis.Statements.OfType<ImportStmt>().Any(i => i.DotNet == token))
+        {
+            return new HoverInfo("import dotnet",
+                "Names a .NET namespace's public types, when the host allows it: import dotnet \"System.Text\" as text; then text.StringBuilder().");
+        }
+
         Symbol? symbol = SymbolFor(token);
         if (symbol != null)
         {
@@ -540,7 +560,9 @@ public sealed partial class LanguageService
             return new HoverInfo(string.Join("\n", method.Signatures), method.Documentation);
 
         if (NativeTypeOf(receiver)?.FindProperty(member.Lexeme) is { } property)
-            return new HoverInfo(property.Signature, property.Documentation);
+            return property.HostType is { } type
+                ? new HoverInfo(TypeSignatures(type.Value), property.Documentation)
+                : new HoverInfo(property.Signature, property.Documentation);
 
         if (MemberOf(receiver, member.Lexeme) is { } symbol)
             return new HoverInfo(symbol.Signature, Describe(symbol));
