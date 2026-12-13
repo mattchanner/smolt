@@ -80,7 +80,8 @@ public sealed class Symbol
 /// <param name="Object">The receiver; for 'base.name', the class's superclass expression.</param>
 /// <param name="ViaBase">True for 'base.name'.</param>
 /// <param name="IsWrite">True for 'object.name = value'.</param>
-public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase, bool IsWrite = false);
+/// <param name="IsUpdate">True for 'object.name += value' and 'object.name++', which read and then write.</param>
+public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase, bool IsWrite = false, bool IsUpdate = false);
 
 public enum ScopeKind
 {
@@ -149,6 +150,13 @@ public sealed class SymbolTable
 
     internal void AddMapKey(Token token) => mapKeys.Add(token);
 
+    private readonly HashSet<Token> setKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the 'set' starting a setter, which the scanner sees as a plain name.</summary>
+    public bool IsSetKeyword(Token token) => setKeywords.Contains(token);
+
+    internal void AddSetKeyword(Token token) => setKeywords.Add(token);
+
     private readonly List<MapExpr> mapLiterals = [];
     private readonly List<IndexSetExpr> indexWrites = [];
 
@@ -196,6 +204,17 @@ public sealed class SymbolTable
     {
         memberAccesses.Add(access);
         memberAccessByName[access.Name] = access;
+    }
+
+    /// <summary>Marks the access a name token made as also writing, for compound assignment and '++'/'--'.</summary>
+    internal void MarkUpdate(Token name)
+    {
+        if (!memberAccessByName.TryGetValue(name, out MemberAccess? access))
+            return;
+
+        MemberAccess updated = access with { IsUpdate = true };
+        memberAccesses[memberAccesses.LastIndexOf(access)] = updated;
+        memberAccessByName[name] = updated;
     }
 
     /// <summary>The scope a symbol is declared in, or null for class members.</summary>

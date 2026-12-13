@@ -248,4 +248,33 @@ public class SetterTests
 
         Assert.Contains("Stack overflow.", result.Errors);
     }
+
+    [Fact]
+    public void Help_lists_a_property_once_and_dir_includes_setters()
+    {
+        RunResult result = SmoltRunner.RunOnce(Circle + """
+            class Log {
+              set line(text) { }
+              static set level(value) { }
+            }
+            help(Circle);
+            print(dir(Log()));
+            print(dir(Log));
+            """);
+
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        Assert.Equal(["class Circle", "Methods", "    area (getter and setter)", "    init(radius)",
+            "[\"line\"]", "[\"level\"]"], result.Output);
+    }
+
+    [Fact]
+    public void Help_marks_a_setter_without_a_getter()
+    {
+        RunResult result = SmoltRunner.RunOnce("""
+            class Log { set line(text) { } }
+            help(Log);
+            """);
+
+        Assert.Equal(["class Log", "Methods", "    line (setter)"], result.Output);
+    }
 }
