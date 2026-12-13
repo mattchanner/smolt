@@ -183,4 +183,44 @@ public class PlaygroundTests
 
         Assert.False(result.GetProperty("ok").GetBoolean());
     }
+
+    private static string SiteFolder()
+    {
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            string folder = Path.Combine(dir.FullName, "site");
+            if (File.Exists(Path.Combine(folder, "build.mjs")))
+                return folder;
+        }
+
+        throw new DirectoryNotFoundException("site");
+    }
+
+    /// <summary>The scripts the playground's examples menu offers: its own, and the home page's marked play.</summary>
+    public static TheoryData<string> MenuExamples()
+    {
+        string site = SiteFolder();
+        IEnumerable<string> home = System
+            .Text.RegularExpressions.Regex.Matches(
+                File.ReadAllText(Path.Combine(site, "build.mjs")),
+                "file: \"([^\"]+)\", play: true"
+            )
+            .Select(m => Path.Combine("examples", m.Groups[1].Value));
+        IEnumerable<string> own = Directory
+            .GetFiles(Path.Combine(site, "play", "examples"), "*.smolt")
+            .Select(f => Path.Combine("play", "examples", Path.GetFileName(f)));
+        return new(home.Concat(own).Order());
+    }
+
+    [Theory]
+    [MemberData(nameof(MenuExamples))]
+    public void Every_menu_example_checks_clean_and_runs_in_the_playground(string example)
+    {
+        string source = File.ReadAllText(Path.Combine(SiteFolder(), example));
+
+        Assert.Empty(Parse(playground.Check(source)).GetProperty("problems").EnumerateArray());
+        (JsonElement result, List<(string Text, bool Error)> lines) = Run(source);
+        Assert.True(result.GetProperty("ok").GetBoolean(), result.ToString());
+        Assert.NotEmpty(lines);
+    }
 }

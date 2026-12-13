@@ -152,7 +152,11 @@ async function run() {
   timer = setTimeout(() => stop(`Stopped after ${TIME_LIMIT_SECONDS} seconds. A script here can run for ${TIME_LIMIT_SECONDS} seconds at most.`), TIME_LIMIT_SECONDS * 1000);
 
   const source = editor.text;
-  const result = await ask('run', { source }, (text, error) => writeLine(text, error ? 'error' : null));
+  // The error writer's lines repeat the problems the reply brings, which are shown below as
+  // links to their lines, so only what the script prints is written as it comes.
+  const result = await ask('run', { source }, (text, error) => {
+    if (!error) writeLine(text, null);
+  });
   if (mine !== runCount || !running) return;
   finishRun();
   flush();
