@@ -9,6 +9,9 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- The Smolt editor's Smolt Dark (the default) and Smolt Light themes now use the website's
+  colours: navy, teal and coral, with code coloured as on smolt-lang.org.
+
 ## 0.2.0
 
 Smolt becomes the scripting language for your .NET application. Scripts use the host's own

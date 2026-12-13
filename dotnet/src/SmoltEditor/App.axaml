@@ -6,38 +6,38 @@
   <Application.Resources>
     <!-- The window's colours. These are Smolt Dark's; Theming/ThemeApplier.cs replaces them with
          the chosen theme's at start-up and whenever the theme changes, so use them through
-         DynamicResource. Smolt Dark: cold slate chrome, a mint accent for the one primary
-         action (Run), and salmon reserved for number literals. -->
-    <SolidColorBrush x:Key="GroundBrush" Color="#121A24" />
-    <SolidColorBrush x:Key="ChromeBrush" Color="#18212D" />
-    <SolidColorBrush x:Key="RaisedBrush" Color="#212C3A" />
-    <SolidColorBrush x:Key="LineBrush" Color="#283546" />
-    <SolidColorBrush x:Key="TextBrush" Color="#D9E1EB" />
-    <SolidColorBrush x:Key="EditorTextBrush" Color="#D9E1EB" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#8696AA" />
-    <SolidColorBrush x:Key="FaintBrush" Color="#58687C" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#6FD3C1" />
-    <SolidColorBrush x:Key="ErrorBrush" Color="#F0716A" />
-    <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7A3E3E" />
-    <SolidColorBrush x:Key="ErrorWashBrush" Color="#33F0716A" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#CCA700" />
-    <SolidColorBrush x:Key="RunBrush" Color="#6FD3C1" />
-    <SolidColorBrush x:Key="RunTextBrush" Color="#0E2A26" />
-    <SolidColorBrush x:Key="RunHoverBrush" Color="#8FE0D1" />
-    <SolidColorBrush x:Key="RunPressedBrush" Color="#5BBBAA" />
-    <SolidColorBrush x:Key="RunningBrush" Color="#1C5C53" />
-    <SolidColorBrush x:Key="RunningTextBrush" Color="#E8F7F3" />
+         DynamicResource. Smolt Dark is the website's palette: navy, with teal for the one primary
+         action (Run) and coral for errors. -->
+    <SolidColorBrush x:Key="GroundBrush" Color="#1A2633" />
+    <SolidColorBrush x:Key="ChromeBrush" Color="#15202B" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#24364A" />
+    <SolidColorBrush x:Key="LineBrush" Color="#2B3E52" />
+    <SolidColorBrush x:Key="TextBrush" Color="#E3ECF2" />
+    <SolidColorBrush x:Key="EditorTextBrush" Color="#E3ECF2" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#8FA5B8" />
+    <SolidColorBrush x:Key="FaintBrush" Color="#5E7689" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#5FC6B4" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#F47A60" />
+    <SolidColorBrush x:Key="ErrorBorderBrush" Color="#7A4438" />
+    <SolidColorBrush x:Key="ErrorWashBrush" Color="#33F47A60" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#F2C46D" />
+    <SolidColorBrush x:Key="RunBrush" Color="#5FC6B4" />
+    <SolidColorBrush x:Key="RunTextBrush" Color="#0F2C28" />
+    <SolidColorBrush x:Key="RunHoverBrush" Color="#7FD3C4" />
+    <SolidColorBrush x:Key="RunPressedBrush" Color="#4FB09F" />
+    <SolidColorBrush x:Key="RunningBrush" Color="#1B6B62" />
+    <SolidColorBrush x:Key="RunningTextBrush" Color="#F2FBF9" />
     <SolidColorBrush x:Key="RunningLineBrush" Color="#3F8C80" />
-    <SolidColorBrush x:Key="PopupBorderBrush" Color="#3A4A5E" />
-    <SolidColorBrush x:Key="ListSelectionTextBrush" Color="#D9E1EB" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#35495E" />
+    <SolidColorBrush x:Key="ListSelectionTextBrush" Color="#F2FBF9" />
     <SolidColorBrush x:Key="ListSelectionDetailBrush" Color="#A8B8C4" />
-    <SolidColorBrush x:Key="ClassSymbolBrush" Color="#B39DF5" />
-    <SolidColorBrush x:Key="ClassSymbolBorderBrush" Color="#5C4F8A" />
-    <SolidColorBrush x:Key="FunctionSymbolBrush" Color="#8DB4FF" />
-    <SolidColorBrush x:Key="FunctionSymbolBorderBrush" Color="#46608C" />
-    <SolidColorBrush x:Key="VariableSymbolBrush" Color="#E3C281" />
-    <SolidColorBrush x:Key="VariableSymbolBorderBrush" Color="#7A6A48" />
-    <SolidColorBrush x:Key="ModuleSymbolBrush" Color="#6FD3C1" />
+    <SolidColorBrush x:Key="ClassSymbolBrush" Color="#F49A84" />
+    <SolidColorBrush x:Key="ClassSymbolBorderBrush" Color="#7A4F45" />
+    <SolidColorBrush x:Key="FunctionSymbolBrush" Color="#BDEBE2" />
+    <SolidColorBrush x:Key="FunctionSymbolBorderBrush" Color="#4F6E69" />
+    <SolidColorBrush x:Key="VariableSymbolBrush" Color="#F6C9A0" />
+    <SolidColorBrush x:Key="VariableSymbolBorderBrush" Color="#7A644F" />
+    <SolidColorBrush x:Key="ModuleSymbolBrush" Color="#5FC6B4" />
     <SolidColorBrush x:Key="ModuleSymbolBorderBrush" Color="#3F7A70" />
 
     <!-- The code font, also replaced from the preferences. -->
@@ -48,14 +48,14 @@
     <FluentTheme>
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Dark"
-                               Accent="#6FD3C1"
-                               AltHigh="#121A24"
-                               RegionColor="#18212D"
-                               BaseHigh="#D9E1EB"
-                               ChromeMediumLow="#18212D"
-                               ChromeMedium="#212C3A"
-                               ChromeHigh="#283546"
-                               ErrorText="#F0716A" />
+                               Accent="#5FC6B4"
+                               AltHigh="#1A2633"
+                               RegionColor="#15202B"
+                               BaseHigh="#E3ECF2"
+                               ChromeMediumLow="#15202B"
+                               ChromeMedium="#24364A"
+                               ChromeHigh="#2B3E52"
+                               ErrorText="#F47A60" />
         <!-- Filled in from a light theme by ThemeApplier. -->
         <ColorPaletteResources x:Key="Light" />
       </FluentTheme.Palettes>
