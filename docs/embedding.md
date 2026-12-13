@@ -320,13 +320,48 @@ and never at the same time as the script itself:
   the event or calls the delegate, it runs straight away, inside that call.
 - Called on any other thread, it waits until the `SmoltLang` is free, then runs as a host's `Call`
   would, with the `Timeout` and `MaxSteps` limits of its own. The thread that raised the event
-  waits for it, and a script error reaches that thread as a `ScriptException`.
+  waits for it, and a script error reaches that thread as a `ScriptException`, unless the host
+  takes it with `HandlerFailed` (below).
 
 So raise events from the host when the script is idle, or from work the script is calling. Don't
 make the script wait (in a module function) for other work that raises an event handled by the
 same script: the handler would wait for the script, and the script for the handler. A `Run` or
 `Call` started while a handler from another thread runs throws `InvalidOperationException`, as for
 any call while the `SmoltLang` is busy.
+
+**Removing a script's handlers.** A `SmoltLang` remembers the handlers its scripts added with
+`on` (until `off` removes one). `Unsubscribe()` removes them all from their events and returns
+how many there were; `Reset()` does it too. Do it before running a new version of a script that
+handles the host's events, or its old handlers would run as well:
+
+```csharp
+// the old version's handlers go
+smolt.Unsubscribe();
+smolt.Run(File.ReadAllText("events.smolt"));
+```
+
+It only removes this `SmoltLang`'s handlers, may be called from any thread, and a handler that an
+event was already calling on another thread doesn't run.
+
+**Handler failures.** An event source the host doesn't control shouldn't be stopped by a script.
+Subscribe to `HandlerFailed`, and a handler that fails or hits a limit while called from outside
+the script's run reports there instead of throwing into the code that raised the event, so that
+code, and the event's other handlers, carry on:
+
+```csharp
+smolt.HandlerFailed += (_, e) =>
+    log.LogWarning(e.Error,
+        "Handler for {Event} failed",
+        e.EventName);
+```
+
+`e.Error` is the `ScriptException` a `Call` would have thrown, and `e.EventName` the event's
+.NET name (`"Shipped"`). It is raised on the thread that called the handler, once the `SmoltLang`
+is free again, so it may call into the script. It covers every script function standing in for a
+delegate that returns nothing, so an `Action<T>` a script passed to the host's code too (with
+`EventName` null). A function that returns a value always throws, since there is no result to
+give back, and so does a handler called while the script runs (a .NET method the script called
+raising the event), whose failure is the script's own error.
 
 ## Choosing what scripts may use
 

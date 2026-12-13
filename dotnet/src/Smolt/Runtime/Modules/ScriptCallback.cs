@@ -20,22 +20,38 @@ public sealed class ScriptCallback
     private readonly SmoltObject function;
     private readonly Type returns;
     private readonly bool senderLast;
+    private readonly string? eventName;
+
+    // Set when the subscription that made this callback is removed, so a raise already under way
+    // (the event source copied its handlers before the removal) doesn't run the function.
+    private volatile bool detached;
 
     /// <param name="senderLast">For an event handler (object sender, T e): pass e first, so a handler can take only e.</param>
-    internal ScriptCallback(Interpreter interpreter, SmoltObject function, Type returns, bool senderLast = false)
+    /// <param name="eventName">The .NET name of the event this handles, when on made it.</param>
+    private ScriptCallback(Interpreter interpreter, SmoltObject function, Type returns, bool senderLast, string? eventName)
     {
         this.interpreter = interpreter;
         this.function = function;
         this.returns = returns;
         this.senderLast = senderLast;
+        this.eventName = eventName;
     }
 
     /// <summary>A delegate of the type that calls a Smolt function.</summary>
-    internal static Delegate For(Type delegateType, Interpreter interpreter, SmoltObject function, bool senderLast = false)
+    internal static Delegate For(Type delegateType, Interpreter interpreter, SmoltObject function) =>
+        For(delegateType, interpreter, function, false, null, out _);
+
+    /// <summary>As <see cref="For(Type, Interpreter, SmoltObject)"/>, giving the callback behind the delegate too.</summary>
+    internal static Delegate For(Type delegateType, Interpreter interpreter, SmoltObject function, bool senderLast, string? eventName,
+        out ScriptCallback callback)
     {
         Type returns = delegateType.GetMethod("Invoke")!.ReturnType;
-        return Factories.GetOrAdd(delegateType, Factory)(new ScriptCallback(interpreter, function, returns, senderLast));
+        callback = new ScriptCallback(interpreter, function, returns, senderLast, eventName);
+        return Factories.GetOrAdd(delegateType, Factory)(callback);
     }
+
+    /// <summary>Stops the function running when the delegate is called from now on.</summary>
+    internal void Detach() => detached = true;
 
     /// <summary>Whether a parameter of the type can take a Smolt function: a delegate type other than Delegate itself.</summary>
     internal static bool IsDelegate(Type type) =>
@@ -51,6 +67,9 @@ public sealed class ScriptCallback
     /// <summary>Called by the delegate with its arguments; returns the function's result converted to the delegate's.</summary>
     public object? Invoke(object?[] arguments)
     {
+        if (detached)
+            return returns == typeof(void) || !returns.IsValueType ? null : Activator.CreateInstance(returns);
+
         if (senderLast && arguments.Length == 2)
             arguments = [arguments[1], arguments[0]];
 
@@ -64,9 +83,24 @@ public sealed class ScriptCallback
             return returns == typeof(void) ? null : Interop.Item(inline, returns, "function's result");
         }
 
-        SmoltObject result = interpreter.CallWhenIdle?.Invoke(function, values)
-                             ?? throw new InvalidOperationException("This script function can only be called while its script runs.");
-        return returns == typeof(void) ? null : Interop.To(result, returns, "What the function returned");
+        Func<SmoltObject, SmoltObject[], SmoltObject> callWhenIdle = interpreter.CallWhenIdle
+            ?? throw new InvalidOperationException("This script function can only be called while its script runs.");
+        if (returns != typeof(void))
+            return Interop.To(callWhenIdle(function, values), returns, "What the function returned");
+
+        // A handler gives nothing back, so the host may take its failure instead of the code that
+        // raised the event (SmoltLang.HandlerFailed); a function with a result always throws.
+        try
+        {
+            callWhenIdle(function, values);
+        }
+        catch (ScriptException failure)
+        {
+            if (interpreter.ReportHandlerFailure?.Invoke(failure, eventName) != true)
+                throw;
+        }
+
+        return null;
     }
 
     private static Func<ScriptCallback, Delegate> Factory(Type delegateType)
@@ -88,15 +122,12 @@ public sealed class ScriptCallback
 }
 
 /// <summary>
-/// on(event, handler) and off(event, handler) for .NET objects with events: subscriptions are
-/// kept per object, so off can find the delegate that on made for a handler.
+/// on(event, handler) and off(event, handler) for .NET objects with events. Each interpreter keeps
+/// the subscriptions its scripts made (<see cref="ScriptSubscriptions"/>), so off can find the
+/// delegate that on made for a handler, and the host can remove them all.
 /// </summary>
 internal static class ScriptEvents
 {
-    private sealed record Subscription(EventInfo Event, SmoltObject Handler, Delegate Delegate);
-
-    private static readonly ConditionalWeakTable<object, List<Subscription>> Subscriptions = new();
-
     /// <summary>The on and off methods for a type with public instance events; none if it has none.</summary>
     public static IEnumerable<NativeMethod> MethodsFor(Type type, ISet<string> taken)
     {
@@ -114,52 +145,101 @@ internal static class ScriptEvents
         if (!taken.Contains("off"))
         {
             yield return new NativeMethod("off", "Stops calling a handler that on gave the event. Returns true if it was there.",
-                ResultKind.Bool, (_, self, a) => SmoltObject.FromBool(Off(self, a[0], a[1])), "off(event, handler)");
+                ResultKind.Bool, (interpreter, self, a) => SmoltObject.FromBool(interpreter.Subscriptions.Remove(self.AsNative()!.Value, Find(self, a[0]), a[1])),
+                "off(event, handler)");
         }
     }
 
     private static SmoltObject On(Interpreter interpreter, SmoltObject self, SmoltObject name, SmoltObject handler)
     {
-        object target = self.AsNative()!.Value;
-        EventInfo info = Find(target, name);
+        EventInfo info = Find(self, name);
         if (handler.AsCallable() == null)
             throw new RuntimeError($"on expects a function for the handler but got {handler.TypeName}.");
 
-        Type type = info.EventHandlerType!;
-        Delegate handlerDelegate = ScriptCallback.For(type, interpreter, handler, senderLast: ScriptCallback.IsHandlerShaped(type));
-        info.AddEventHandler(target, handlerDelegate);
-        lock (Subscriptions)
-            Subscriptions.GetOrCreateValue(target).Add(new Subscription(info, handler, handlerDelegate));
-
+        interpreter.Subscriptions.Add(self.AsNative()!.Value, info, handler, interpreter);
         return SmoltObject.Nil;
     }
 
-    private static bool Off(SmoltObject self, SmoltObject name, SmoltObject handler)
+    private static EventInfo Find(SmoltObject self, SmoltObject name)
     {
         object target = self.AsNative()!.Value;
-        EventInfo info = Find(target, name);
-        Subscription? found;
-        lock (Subscriptions)
-        {
-            if (!Subscriptions.TryGetValue(target, out List<Subscription>? list))
-                return false;
-
-            found = list.FirstOrDefault(s => s.Event == info && s.Handler == handler);
-            if (found == null)
-                return false;
-
-            list.Remove(found);
-        }
-
-        info.RemoveEventHandler(target, found.Delegate);
-        return true;
-    }
-
-    private static EventInfo Find(object target, SmoltObject name)
-    {
         string text = name.AsString() ?? throw new RuntimeError($"Expected the event's name as a string but got {name.TypeName}.");
         EventInfo[] events = target.GetType().GetEvents(BindingFlags.Public | BindingFlags.Instance);
         return events.FirstOrDefault(e => string.Equals(e.Name, text, StringComparison.OrdinalIgnoreCase))
                ?? throw new RuntimeError($"{target.GetType().Name} has no event '{text}'; it has {string.Join(", ", events.Select(e => NativeModules.CamelCase(e.Name)))}.");
+    }
+}
+
+/// <summary>
+/// The event subscriptions one interpreter's scripts made with on, by the object whose event it
+/// is (held weakly, so a subscription doesn't keep a short-lived object alive). Safe to use from
+/// any thread: the script adds and removes on its own thread while the host may remove them all
+/// from another, and an event may be raised on any thread meanwhile.
+/// </summary>
+internal sealed class ScriptSubscriptions
+{
+    private sealed record Subscription(EventInfo Event, SmoltObject Handler, Delegate Delegate, ScriptCallback Callback);
+
+    private readonly ConditionalWeakTable<object, List<Subscription>> byTarget = new();
+
+    // Held while the event itself is changed too, so a subscription is never added to the event
+    // without being recorded, or recorded after RemoveAll has run.
+    private readonly Lock gate = new();
+
+    /// <summary>Makes a delegate calling the handler, adds it to the event and records it.</summary>
+    public void Add(object target, EventInfo info, SmoltObject handler, Interpreter interpreter)
+    {
+        Type type = info.EventHandlerType!;
+        Delegate handlerDelegate = ScriptCallback.For(type, interpreter, handler, ScriptCallback.IsHandlerShaped(type), info.Name,
+            out ScriptCallback callback);
+        lock (gate)
+        {
+            info.AddEventHandler(target, handlerDelegate);
+            byTarget.GetOrCreateValue(target).Add(new Subscription(info, handler, handlerDelegate, callback));
+        }
+    }
+
+    /// <summary>Removes the subscription on made for this handler of the event; false if there was none.</summary>
+    public bool Remove(object target, EventInfo info, SmoltObject handler)
+    {
+        lock (gate)
+        {
+            if (!byTarget.TryGetValue(target, out List<Subscription>? list))
+                return false;
+
+            Subscription? found = list.FirstOrDefault(s => s.Event == info && s.Handler == handler);
+            if (found == null)
+                return false;
+
+            list.Remove(found);
+            Unsubscribe(target, found);
+            return true;
+        }
+    }
+
+    /// <summary>Removes every subscription, returning how many there were.</summary>
+    public int RemoveAll()
+    {
+        lock (gate)
+        {
+            List<KeyValuePair<object, List<Subscription>>> all = [.. (IEnumerable<KeyValuePair<object, List<Subscription>>>)byTarget];
+            byTarget.Clear();
+            int count = 0;
+            foreach ((object target, List<Subscription> list) in all)
+            {
+                foreach (Subscription subscription in list)
+                    Unsubscribe(target, subscription);
+
+                count += list.Count;
+            }
+
+            return count;
+        }
+    }
+
+    private static void Unsubscribe(object target, Subscription subscription)
+    {
+        subscription.Callback.Detach();
+        subscription.Event.RemoveEventHandler(target, subscription.Delegate);
     }
 }
