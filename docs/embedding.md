@@ -712,6 +712,14 @@ can report a missing one as the user types.
   code that started it, as a new thread would, and leaves none behind for the next run. They are
   background threads, so they never keep a process from ending, and one left idle for ten
   seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
+- `RunInPlace` runs everything on the calling thread instead, which waits for it, and the async
+  methods have finished when they return. It is on in a browser, which has only the one thread
+  (the [playground](https://smolt-lang.org/play/) runs Smolt there). That thread's stack is far
+  smaller, so `MaxCallDepth`, how deep a script's calls may go before "Stack overflow.", is then
+  250 instead of 10,000. Set `MaxCallDepth` to choose another depth, but no deeper than the
+  thread's stack holds: overflowing it ends the process.
+- A `SmoltLang` given no input reads `Console.In`, or nothing where there is no console, as in a
+  browser.
 
 A web application keeps a pool of `SmoltLang`s per script: see [Pooling](#pooling).
 

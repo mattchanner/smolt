@@ -25,8 +25,11 @@ public sealed class Interpreter
         Return,
     }
 
+    /// <summary>The call depth a script may reach by default, on a script thread's large stack.</summary>
+    public const int DefaultMaxCallDepth = 10_000;
+
     /// <summary>Maximum Smolt call depth before a "Stack overflow." runtime error.</summary>
-    public const int MaxCallDepth = 10_000;
+    public int MaxCallDepth { get; set; } = DefaultMaxCallDepth;
 
     // The script's own globals, and those of the file whose code is running now: an imported
     // file's functions read its globals, wherever they are called from.

@@ -1,0 +1,16 @@
+enum Size { Small, Medium, Large }
+
+fun price(size) {
+    return match (size) {
+        Size.Small => 2.5
+        Size.Medium => 3
+        Size.Large => 3.5
+    }
+}
+
+for (let size in Size.values())
+    print("${size.name}: ${price(size)}")
+
+let big = Size.parse("Large")
+print(big == Size.Large)   // true
+print(big.value)           // 2

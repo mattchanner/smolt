@@ -1,5 +1,6 @@
 # Builds the website (site/, from docs/) on every change to it, and publishes it to GitHub Pages
-# from main. Pages must be set to deploy from GitHub Actions in the repository's settings.
+# from main. Pages must be set to deploy from GitHub Actions in the repository's settings. The
+# playground (smolt-lang.org/play/) runs the library in the browser, so a change to it publishes too.
 name: Website
 
 on:
@@ -11,6 +12,9 @@ on:
       - logo/**
       - editors/vscode/syntaxes/**
       - dotnet/Directory.Build.props
+      - dotnet/src/Smolt/**
+      - dotnet/src/Smolt.Modules/**
+      - dotnet/src/Smolt.Playground/**
       - .github/workflows/pages.yml
   pull_request:
     paths:
@@ -19,6 +23,9 @@ on:
       - logo/**
       - editors/vscode/syntaxes/**
       - dotnet/Directory.Build.props
+      - dotnet/src/Smolt/**
+      - dotnet/src/Smolt.Modules/**
+      - dotnet/src/Smolt.Playground/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -39,7 +46,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: site/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
       - run: npm ci
+        working-directory: site
+      # Smolt for the playground, into site/.playground, which the build copies to _site/play/.
+      - run: npm run playground
         working-directory: site
       - run: npm run build
         working-directory: site
