@@ -239,6 +239,36 @@ public sealed partial class SmoltLang
         return result;
     }
 
+    /// <summary>
+    /// Removes every event handler this SmoltLang's scripts added with <c>on</c> and haven't
+    /// removed with <c>off</c>, as before replacing the script that added them; <see cref="Reset"/>
+    /// does this too. Safe to call from any thread, while the script runs or not. A handler
+    /// already called on another thread when this runs doesn't run. Returns how many it removed.
+    /// </summary>
+    public int Unsubscribe() => interpreter.Subscriptions.RemoveAll();
+
+    /// <summary>
+    /// Raised when a script function handling an event (or standing in for any delegate that
+    /// returns nothing) fails or hits a limit while called from outside the script's run, such as
+    /// an event the host raises. With a handler here, the failure comes here instead of being
+    /// thrown as a <see cref="ScriptException"/> into the code that raised the event, so that
+    /// code, and the event's other handlers, carry on. Raised on the thread that called the
+    /// delegate, once this SmoltLang is free again, so a handler may call into it. A function
+    /// that returns a value, or one called while the script runs, still throws: there is no
+    /// result to give, or the failure is the script's own.
+    /// </summary>
+    public event EventHandler<HandlerFailedEventArgs>? HandlerFailed;
+
+    private bool ReportHandlerFailure(ScriptException error, string? eventName)
+    {
+        EventHandler<HandlerFailedEventArgs>? handlers = HandlerFailed;
+        if (handlers == null)
+            return false;
+
+        handlers(this, new HandlerFailedEventArgs(error, eventName));
+        return true;
+    }
+
     private SmoltObject EvaluateValue(string source)
     {
         SmoltObject result = SmoltObject.Nil;
@@ -300,6 +330,16 @@ public sealed partial class SmoltLang
         if (!valid || Scanner.Keywords.Contains(name))
             throw new ArgumentException($"'{name}' can't be used as a name in a script.", nameof(name));
     }
+}
+
+/// <summary>A script's event handler failed: see <see cref="SmoltLang.HandlerFailed"/>.</summary>
+public sealed class HandlerFailedEventArgs(ScriptException error, string? eventName) : EventArgs
+{
+    /// <summary>What went wrong, as a host's Call would have thrown it.</summary>
+    public ScriptException Error { get; } = error;
+
+    /// <summary>The .NET name of the event the handler was given with <c>on</c>, such as "OrderPlaced"; null for any other delegate.</summary>
+    public string? EventName { get; } = eventName;
 }
 
 /// <summary>A script failed, or had a mistake, when the host called into it.</summary>

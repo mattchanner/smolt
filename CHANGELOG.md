@@ -9,6 +9,19 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Hosting
+
+- **Hosts control their scripts' event handlers.** A `SmoltLang` remembers the handlers its
+  scripts added with `on`; `Unsubscribe()` removes them all (and returns how many), and `Reset()`
+  does too, so a new version of a script no longer runs beside the old one's handlers. A handler
+  an event was already calling on another thread doesn't run once removed. `off` now finds only
+  handlers its own `SmoltLang` added.
+- **`SmoltLang.HandlerFailed`.** With a handler here, a script's event handler (or any script
+  function standing in for a delegate that returns nothing) that fails or hits a limit while
+  called from outside the script's run reports there, with the `ScriptException` and the event's
+  name, instead of throwing into the code that raised the event, so the event's other handlers
+  run. Functions that return a value, and handlers called while the script runs, still throw.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:
