@@ -15,6 +15,8 @@ together under one version. The heading of each release is what its GitHub Relea
   `print(x)`.
 - On a phone, the website's docs pages no longer run off the right edge: a wide table scrolls
   sideways in its own box, and long inline code wraps.
+- Completion in VS Code and the Smolt editor offers `enum` with the other keywords, and `set`
+  where a member of a class can start.
 
 ## 0.3.0
 
