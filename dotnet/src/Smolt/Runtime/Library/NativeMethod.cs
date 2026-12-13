@@ -98,6 +98,9 @@ public sealed class NativeMethod
     {
         public NativeMethod Method => method;
 
+        /// <summary>The value the method is called on.</summary>
+        public SmoltObject Self => self;
+
         public int Arity => method.ArgumentCounts.Count == 1 && !method.IsVariadic ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
 
         public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) => method.Invoke(interpreter, self, arguments);

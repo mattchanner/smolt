@@ -178,7 +178,10 @@ internal static class ScriptEvents
 /// </summary>
 internal sealed class ScriptSubscriptions
 {
-    private sealed record Subscription(EventInfo Event, SmoltObject Handler, Delegate Delegate, ScriptCallback Callback);
+    private sealed record Subscription(EventInfo Event, SmoltObject Handler, Delegate Delegate, ScriptCallback Callback, long Number);
+
+    // Numbers the subscriptions in the order they were made, so a snapshot can tell which came after it.
+    private long made;
 
     private readonly ConditionalWeakTable<object, List<Subscription>> byTarget = new();
 
@@ -195,7 +198,7 @@ internal sealed class ScriptSubscriptions
         lock (gate)
         {
             info.AddEventHandler(target, handlerDelegate);
-            byTarget.GetOrCreateValue(target).Add(new Subscription(info, handler, handlerDelegate, callback));
+            byTarget.GetOrCreateValue(target).Add(new Subscription(info, handler, handlerDelegate, callback, ++made));
         }
     }
 
@@ -218,19 +221,40 @@ internal sealed class ScriptSubscriptions
     }
 
     /// <summary>Removes every subscription, returning how many there were.</summary>
-    public int RemoveAll()
+    public int RemoveAll() => RemoveAfter(0);
+
+    /// <summary>A mark for <see cref="RemoveAfter"/>, and how many subscriptions made up to it are still in place.</summary>
+    public (long Mark, int Kept) Mark()
+    {
+        lock (gate)
+            return (made, Counted(made));
+    }
+
+    /// <summary>How many subscriptions made up to the mark are still in place.</summary>
+    public int CountUpTo(long mark)
+    {
+        lock (gate)
+            return Counted(mark);
+    }
+
+    private int Counted(long mark) =>
+        ((IEnumerable<KeyValuePair<object, List<Subscription>>>)byTarget).Sum(entry => entry.Value.Count(s => s.Number <= mark));
+
+    /// <summary>Removes the subscriptions made after the mark (all of them after 0), returning how many there were.</summary>
+    public int RemoveAfter(long mark)
     {
         lock (gate)
         {
-            List<KeyValuePair<object, List<Subscription>>> all = [.. (IEnumerable<KeyValuePair<object, List<Subscription>>>)byTarget];
-            byTarget.Clear();
             int count = 0;
-            foreach ((object target, List<Subscription> list) in all)
+            foreach ((object target, List<Subscription> list) in (IEnumerable<KeyValuePair<object, List<Subscription>>>)byTarget)
             {
-                foreach (Subscription subscription in list)
+                foreach (Subscription subscription in list.Where(s => s.Number > mark))
+                {
                     Unsubscribe(target, subscription);
+                    count++;
+                }
 
-                count += list.Count;
+                list.RemoveAll(s => s.Number > mark);
             }
 
             return count;
