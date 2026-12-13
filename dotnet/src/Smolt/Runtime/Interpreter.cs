@@ -207,6 +207,22 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         DefineNatives(rootGlobals);
     }
 
+    /// <summary>The script's state now, for <see cref="RestoreState"/>: see <see cref="ScriptState"/>.</summary>
+    internal ScriptState TakeState() => ScriptState.Take(rootGlobals, modules, Subscriptions);
+
+    /// <summary>
+    /// Puts the script's state back as it was taken, and removes the event subscriptions made
+    /// since; false, changing nothing, when one made before has been removed.
+    /// </summary>
+    internal bool RestoreState(ScriptState state)
+    {
+        if (!state.CanRestore(Subscriptions))
+            return false;
+
+        state.Restore(modules, Subscriptions);
+        return true;
+    }
+
     private void DefineNatives(Globals target)
     {
         foreach (Builtin builtin in natives)

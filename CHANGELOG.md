@@ -57,6 +57,15 @@ together under one version. The heading of each release is what its GitHub Relea
   it imports do, and its imports are found from its own folder (`SmoltScript.Path`).
 - `CallAsync<T>(name, cancellationToken, ...)`, and `Call<T>`, `CallAsync` and `CallAsync<T>` for
   a `ScriptValue`, with or without a token.
+- **Snapshots.** `smolt.Snapshot()` takes a script's state after set-up and `smolt.Restore(snapshot)`
+  puts it back: the globals of the script and the files it imported, and the contents of the
+  lists, maps, sets, instances and closures they reach, so a call that changed them, failed part
+  way or hit a limit leaves nothing behind. Event handlers added with `on` since are removed. It
+  costs a few microseconds for a script of about 20 globals.
+- **`SmoltPool`**: `SmoltLang`s for one script, set up and with the script run once, for many
+  threads to rent (`RentAsync`, a `Lease` that gives it back on `Dispose`) and call into. Each is
+  restored as it comes back, one that can't be is dropped, at most `size` are kept idle, and a
+  script that fails to load is remembered (`Failure`) so later rents fail at once.
 
 - **Editor help for a host's scripts, outside the host.** `SmoltLang.DescribeHost()` writes what
   a host gives its scripts (its globals, modules, types with their constructors, members and

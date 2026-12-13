@@ -656,83 +656,98 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   background threads, so they never keep a process from ending, and one left idle for ten
   seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
 
-A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
-the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:
+A web application keeps a pool of `SmoltLang`s per script: see [Pooling](#pooling).
+
+## Pooling
+
+A web request can't wait for a script to be set up and run before calling it, and one
+`SmoltLang` serves one request at a time. `SmoltPool` keeps `SmoltLang`s for one script, each set
+up and with the script run once, for requests to rent, call into and give back:
 
 ```csharp
-using Microsoft.Extensions.ObjectPool;
-
 SmoltScript rules = SmoltLang.Compile(
-    File.ReadAllText("rules.smolt"));
-if (rules.HasErrors)
-{
-    var problems = rules.Diagnostics;
-    throw new InvalidOperationException(
-        string.Join("\n", problems));
-}
+    File.ReadAllText(path), path);
 
-builder.Services.AddSingleton(rules);
-builder.Services
-    .AddSingleton<ObjectPool<SmoltLang>>(
-        new DefaultObjectPool<SmoltLang>(
-            new SmoltLangPolicy(),
-            maximumRetained: 32));
+SmoltPool pool = new(rules, () =>
+{
+    SmoltLang smolt = new(
+        TextWriter.Null, TextWriter.Null);
+    smolt.Timeout =
+        TimeSpan.FromSeconds(1);
+    smolt.UseBuiltins(Builtins.Safe);
+    smolt.AddType<Order>();
+    return smolt;
+}, size: 8);
+await pool.WarmAsync();
 
 app.MapPost("/discount", async (
-    Order order,
-    SmoltScript rules,
-    ObjectPool<SmoltLang> pool) =>
+    Order order, CancellationToken token) =>
 {
-    SmoltLang smolt = pool.Get();
-    try
-    {
-        await smolt.RunAsync(rules);
-        if (smolt.HasRuntimeError)
-            return Results.Problem(smolt
-                .Diagnostics[0].Message);
-
-        double percent =
-            await smolt.CallAsync<double>(
-                "discount", order);
-        return Results.Ok(percent);
-    }
-    finally
-    {
-        pool.Return(smolt);
-    }
+    using SmoltPool.Lease lease =
+        await pool.RentAsync(token);
+    SmoltLang smolt = lease.Smolt;
+    decimal percent =
+        await smolt.CallAsync<decimal>(
+            "discount", token, order);
+    return Results.Ok(percent);
 });
-
-sealed class SmoltLangPolicy
-    : IPooledObjectPolicy<SmoltLang>
-{
-    public SmoltLang Create()
-    {
-        SmoltLang smolt = new(
-            TextWriter.Null,
-            TextWriter.Null);
-        smolt.Timeout =
-            TimeSpan.FromSeconds(1);
-        smolt.Imports = ImportPolicy.None;
-        smolt.UseBuiltins(Builtins.Safe);
-        smolt.AddModule(
-            typeof(PricingModule));
-        return smolt;
-    }
-
-    // Reset clears what the last request
-    // left, and keeps the host's modules
-    // and globals.
-    public bool Return(SmoltLang smolt)
-    {
-        smolt.Reset();
-        return true;
-    }
-}
 ```
 
-Without the package, a `ConcurrentBag<SmoltLang>` does the same: take one or make one, and put it
-back after `Reset()`. Values the host gives for one request (`SetGlobal("order", order)`) should
-be set each time a `SmoltLang` is taken, since `Reset` keeps them.
+- The set-up function makes a `SmoltLang` with what the host gives the script; the pool runs the
+  script in it. It may be called on several threads at once. The other constructor takes a
+  `Func<CancellationToken, Task<SmoltLang>>` that does both, for a host that sets up in its own
+  way.
+- `RentAsync` gives an idle `SmoltLang`, or makes one when every one is in use. Disposing the
+  lease gives it back (`pool.Return(lease)` does the same; only the first counts). At most
+  `size` are kept idle; the rest are dropped as they come back.
+- Giving one back puts its script's state back as it was after set-up (below), so a call that
+  changed globals, failed part way or hit a limit leaves nothing for the next request. One
+  whose state can't be put back is dropped, and another is made when needed.
+- A script that fails to load (a mistake, or an error or limit as it runs) is remembered: every
+  rent after throws the same `ScriptException`, without running the script again, and
+  `pool.Failure` says why. `WarmAsync` makes one at start-up so that shows early; it doesn't
+  throw. For a new version of the script, make a new pool.
+- `pool.CallAsync(name, token, ...)` and `CallAsync<T>` rent, call and give back in one.
+- `Dispose` drops the idle ones and removes the event handlers their scripts added; those still
+  rented are dropped as they come back.
+
+One pool per script: a `SmoltLang` holds one script's globals, so two rules files run in one
+would share them.
+
+### Snapshots
+
+The pool is built on `Snapshot()` and `Restore(snapshot)`, which a host can use itself:
+
+```csharp
+smolt.Run(rules);
+SmoltSnapshot ready = smolt.Snapshot();
+
+smolt.Call("discount", order);
+smolt.Restore(ready);
+```
+
+A snapshot holds the globals of the script and of the files it imported, which files those
+are, and a copy of every list, map, set, instance and closure's variables the globals reach.
+`Restore` removes globals defined since, puts the others' values back, and puts the contents of
+those lists, maps, sets, instances and closures back too, so `cache.add(x)` or `self.hits++`
+in a call is undone, and two globals holding one list still hold one list. Event handlers the
+script added with `on` since the snapshot are removed; those it added before stay.
+
+What isn't in it: the host's own objects, and lists and dictionaries it gave in place (they are
+the host's to keep); a value made after the snapshot that the host still holds; the settings
+and limits; `Random`'s state, so pooled copies don't repeat each other's numbers; and
+`Diagnostics`. A script that keeps something between calls in a global, such as a count, loses
+it at each restore, as each request should see the script as it was after set-up.
+
+`Restore` returns false, changing nothing, when a handler added before the snapshot has since
+been removed (by `Unsubscribe`, `Reset` or the script's `off`), since it can't be added again.
+Both throw `InvalidOperationException` while the `SmoltLang` is running something, and a
+snapshot only restores the `SmoltLang` it was taken of.
+
+Restoring compares before it copies, so its cost is about the number of globals and values it
+holds (`snapshot.Globals`, `snapshot.Values`) when little changed: 2 to 4 microseconds for a
+script of about 20 globals, with or without an import, and a rent, call and return costs 5 to 7
+microseconds more than the bare call.
 
 ## Editor help for the host's scripts
 

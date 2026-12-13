@@ -21,6 +21,9 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     private readonly double number;
     private readonly object? reference;
 
+    /// <summary>The string, list, function or other object the value holds; null for nil, a bool or a number held as a double.</summary>
+    internal object? Reference => reference;
+
     private SmoltObject(SmoltType type, double number, object? reference)
     {
         SmoltType = type;

@@ -104,6 +104,45 @@ Decision: snapshot and restore rather than `Clone()`. A clone must copy every ho
 native the set-up added, which the library can't do for the host's own objects; a snapshot only
 has to put the script's globals back.
 
+Done: `SmoltLang.Snapshot()`/`Restore(snapshot)` (`SmoltSnapshot`, `Runtime/ScriptState.cs`) and
+`SmoltPool` (`RentAsync`, `Lease`, `Return`, `WarmAsync`, `Failure`, `Idle`, `CallAsync`,
+`Dispose`), tested in `SnapshotTests` and `SmoltPoolTests` (200 concurrent rents on a pool of 4).
+The sample keeps its own pool until step 9. Decisions:
+
+- Deep, not only the globals' values: a snapshot copies every script-owned list, map, set,
+  instance and closure scope the globals (and imported files' globals, private ones included)
+  reach, and `Restore` writes their contents back in place, so identity and aliasing are kept and
+  `cache.add(x)` in a call is undone. Restore compares by reference before copying, so an
+  unchanged value costs a scan. The host's objects and the lists and dictionaries it gave in
+  place are the host's and aren't touched.
+- Globals defined since are removed, and the same cell objects go back under each name; when the
+  names changed, the cells cached by the `GlobalBinding`s the snapshot reached are forgotten, so a
+  function that had found a later global gets "Undefined variable" again rather than a stale cell.
+  `Run` and even `Reset` after a snapshot can be restored from.
+- Event handlers: `Restore` removes those added with `on` since the snapshot and keeps the earlier
+  ones. When an earlier one has gone (`Unsubscribe`, `Reset`, `off`) it can't be put back, so
+  `Restore` returns false and changes nothing; the pool then drops that `SmoltLang` (unsubscribing
+  it) and makes another when needed. A handler's changes to globals are undone at the next restore
+  like a call's.
+- Not restored: `Random` (pooled copies would repeat the same numbers), settings and limits (set
+  up once; per-run counters start again anyway), diagnostics.
+- Snapshot and Restore run on the caller's thread (the walk is iterative, so deep structures
+  don't need the large stack) and take the `busy` flag, throwing `InvalidOperationException` while
+  a run or a handler from another thread is in progress; the pool treats that as "can't restore".
+- The pool's size is the most kept idle, not a cap on concurrency: a rent with none idle makes
+  one, as the sample's did. A load failure is remembered unless the rent's token was cancelled;
+  a new version of the script means a new pool.
+
+Measured (Release, `SmoltPoolTests.Pool_benchmark`, 20,000 each, two runs):
+
+| Script | Globals, values | Snapshot | Restore | `Call` | Rent + `Call` + return |
+|---|---|---|---|---|---|
+| About 20 globals (12 numbers, a map, a list, an instance, 5 functions) | 44, 3 | 4 to 15 µs | 2.4 to 2.8 µs | 3.5 to 4.1 µs | 9.1 µs |
+| The same importing a file like it | 89, 6 | 4.4 to 5.0 µs | 3.8 to 4.2 µs | 2.8 to 3.7 µs | 8.9 to 11.1 µs |
+
+(Globals include the built-ins, which every file has.) So pooling adds 5 to 7 µs to a call, about
+half of it the restore and the rest `RentAsync`'s task and the bookkeeping.
+
 ## 4. The host's own types
 
 - A Smolt list converts to a typed collection parameter or property: `List<T>`, `T[]`,

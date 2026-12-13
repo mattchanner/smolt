@@ -18,6 +18,12 @@ public class SmoltFunction : ISmoltCallable
         this.globals = globals;
     }
 
+    /// <summary>The scope it was declared in; null at the top level of a file.</summary>
+    internal Environment? Closure => closure;
+
+    /// <summary>The globals of the file it was declared in.</summary>
+    internal GlobalBinding? Globals => globals;
+
     // With a "..." parameter any number above the minimum fits, and Call checks the minimum.
     public int Arity => function.HasRest ? ISmoltCallable.Variadic : function.Parameters.Count;
 
