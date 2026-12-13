@@ -13,6 +13,12 @@ together under one version. The heading of each release is what its GitHub Relea
   print(x).", as 0.2.0 announced, so a script that still has one doesn't run. Every one is
   reported at once, and the quick fix in VS Code and the Smolt editor still rewrites it as
   `print(x)`.
+- **Hosts can run a script's tests.** `TestRunner.RunAsync(source, baseDirectory, options)` runs
+  the `fun test...()` functions of a script given as text and returns a `TestResults`: the
+  script's compile errors, and for each test its name, whether it passed, the error (message,
+  line, column, file) and what it printed. `TestOptions.Prepare` is called with each test's fresh
+  `SmoltLang`, so the tests run with the host's types, modules, globals, capabilities and limits;
+  `smolt test` honours it too. See "Running a script's tests" in the embedding guide.
 
 ## 0.3.0
 
