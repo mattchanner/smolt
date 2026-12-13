@@ -82,7 +82,17 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     {
         Resolve(compound.Value);
         Resolve(compound.Target);
+        MarkUpdate(compound.Target);
         return null;
+    }
+
+    /// <summary>For tooling: 'a.b += 1' and 'a.b++' write the member as well as reading it.</summary>
+    private void MarkUpdate(Expr target)
+    {
+        if (target is GetExpr get)
+            symbols?.MarkUpdate(get.Name);
+        else if (target is SuperExpr super)
+            symbols?.MarkUpdate(super.Method);
     }
 
     public object? VisitConditional(ConditionalExpr conditional)
@@ -100,6 +110,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitUnary(UnaryExpr unary)
     {
         Resolve(unary.Right);
+        if (unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+            MarkUpdate(unary.Right);
         return null;
     }
 
@@ -566,6 +578,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         foreach (FunctionStmt method in @class.Methods)
         {
             Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
+            if (method.SetKeyword != null)
+                symbols?.AddSetKeyword(method.SetKeyword);
 
             if (method.Name.Lexeme == "init" && method.IsStatic)
                 Error(method.Name, "An initializer can't be static.");
