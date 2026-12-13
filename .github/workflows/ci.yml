@@ -43,6 +43,10 @@ jobs:
       - name: Test
         run: dotnet test dotnet/Smolt.slnx -c Release --no-build
 
+      - name: The playground publishes for the browser
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet publish dotnet/src/Smolt.Playground -c Release -o "$RUNNER_TEMP/playground"
+
       - name: Samples are formatted
         run: dotnet run -c Release --no-build --project dotnet/src/Smolt.Cli -- fmt --check samples
 
