@@ -45,6 +45,23 @@ public sealed class Shop(string id, string name, string currency, decimal maxDis
         }
     }
 
+    /// <summary>
+    /// A copy of the shop with the same customers, products, codes and orders, and none of its
+    /// notifications, problems or event handlers: what a rules file's tests run against, so a test
+    /// can place orders and send messages without touching the real shop.
+    /// </summary>
+    public Shop Copy()
+    {
+        Shop copy = new(Id, Name, Currency, MaxDiscount, LiveCodes);
+        foreach ((string id, Customer customer) in Customers)
+            copy.Customers.Add(id, customer);
+        foreach ((string sku, Product product) in Products)
+            copy.Products.Add(sku, product);
+        foreach (Order order in Orders.All)
+            copy.Orders.Add(order);
+        return copy;
+    }
+
     public void Notify(string to, string message)
     {
         lock (notifications)
