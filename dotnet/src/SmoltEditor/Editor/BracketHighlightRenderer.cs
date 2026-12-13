@@ -18,7 +18,11 @@ public sealed class BracketHighlightRenderer : IBackgroundRenderer
 
     public void Draw(TextView textView, DrawingContext drawingContext)
     {
-        if (Pair is not { } pair || !textView.VisualLinesValid || textView.Document is not { } document)
+        if (
+            Pair is not { } pair
+            || !textView.VisualLinesValid
+            || textView.Document is not { } document
+        )
             return;
 
         foreach (int offset in new[] { pair.Open, pair.Close })
@@ -26,7 +30,11 @@ public sealed class BracketHighlightRenderer : IBackgroundRenderer
             if (offset >= document.TextLength)
                 continue;
 
-            BackgroundGeometryBuilder builder = new() { CornerRadius = 2, AlignToWholePixels = true };
+            BackgroundGeometryBuilder builder = new()
+            {
+                CornerRadius = 2,
+                AlignToWholePixels = true,
+            };
             builder.AddSegment(textView, new TextSegment { StartOffset = offset, Length = 1 });
             if (builder.CreateGeometry() is { } geometry)
                 drawingContext.DrawGeometry(Fill, Outline, geometry);

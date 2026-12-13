@@ -51,7 +51,8 @@ public class StaticAndGetterToolingTests
     [Fact]
     public void Getters_are_offered_as_properties()
     {
-        CompletionItem label = Members(Shapes + "let s = Shape(\"a\");\ns.|").Single(i => i.Label == "label");
+        CompletionItem label = Members(Shapes + "let s = Shape(\"a\");\ns.|")
+            .Single(i => i.Label == "label");
 
         Assert.Equal(CompletionKind.Field, label.Kind);
         Assert.Equal("getter Shape.label", label.Detail);
@@ -67,24 +68,34 @@ public class StaticAndGetterToolingTests
     [Fact]
     public void Self_in_a_static_method_is_the_class()
     {
-        Assert.Equal(["count", "unit"], Labels("""
-            class Shape {
-              static unit() { return self.|; }
-              static count { return 2; }
-              describe() { return 1; }
-            }
-            """));
+        Assert.Equal(
+            ["count", "unit"],
+            Labels(
+                """
+                class Shape {
+                  static unit() { return self.|; }
+                  static count { return 2; }
+                  describe() { return 1; }
+                }
+                """
+            )
+        );
     }
 
     [Fact]
     public void Base_in_a_static_method_offers_the_superclass_statics()
     {
-        Assert.Equal(["make"], Labels("""
-            class Shape { static make() { return 1; } area() { return 0; } }
-            class Circle < Shape {
-              static make() { return base.|; }
-            }
-            """));
+        Assert.Equal(
+            ["make"],
+            Labels(
+                """
+                class Shape { static make() { return 1; } area() { return 0; } }
+                class Circle < Shape {
+                  static make() { return base.|; }
+                }
+                """
+            )
+        );
     }
 
     [Fact]
@@ -102,19 +113,30 @@ public class StaticAndGetterToolingTests
     {
         OutlineItem shape = LanguageService.Create(Shapes).GetOutline().Single();
 
-        Assert.Equal(["name", "init (name)", "unit static ()", "count static getter", "label getter", "describe ()"],
-            shape.Children.Select(c => c.Detail.Length > 0 ? $"{c.Name} {c.Detail}" : c.Name));
+        Assert.Equal(
+            [
+                "name",
+                "init (name)",
+                "unit static ()",
+                "count static getter",
+                "label getter",
+                "describe ()",
+            ],
+            shape.Children.Select(c => c.Detail.Length > 0 ? $"{c.Name} {c.Detail}" : c.Name)
+        );
     }
 
     [Fact]
     public void Static_fields_set_through_self_are_not_instance_fields()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             class Counter {
               static reset() { self.total = 0; }
             }
             Counter().|
-            """);
+            """
+        );
 
         Assert.DoesNotContain("total", labels);
     }

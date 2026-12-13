@@ -9,18 +9,29 @@ namespace Smolt.Runtime;
 /// </summary>
 internal sealed class ScriptState
 {
-    private readonly List<(Globals Globals, (string Name, GlobalCell Cell, SmoltObject Value)[] Cells)> globals = [];
+    private readonly List<(
+        Globals Globals,
+        (string Name, GlobalCell Cell, SmoltObject Value)[] Cells
+    )> globals = [];
     private readonly List<(List<SmoltObject> List, SmoltObject[] Items)> lists = [];
-    private readonly List<(SmoltMap Map, KeyValuePair<SmoltObject, SmoltObject>[] Entries)> maps = [];
+    private readonly List<(SmoltMap Map, KeyValuePair<SmoltObject, SmoltObject>[] Entries)> maps =
+    [];
     private readonly List<(SmoltSet Set, SmoltObject[] Items)> sets = [];
-    private readonly List<(SmoltInstance Instance, KeyValuePair<string, SmoltObject>[] Fields)> instances = [];
+    private readonly List<(
+        SmoltInstance Instance,
+        KeyValuePair<string, SmoltObject>[] Fields
+    )> instances = [];
     private readonly List<(Environment Environment, SmoltObject?[] Values)> environments = [];
     private readonly List<GlobalBinding> bindings = [];
     private readonly KeyValuePair<string, SmoltModule>[] modules;
     private readonly long subscriptionMark;
     private readonly int subscriptionsKept;
 
-    private ScriptState(Globals root, Dictionary<string, SmoltModule> modules, ScriptSubscriptions subscriptions)
+    private ScriptState(
+        Globals root,
+        Dictionary<string, SmoltModule> modules,
+        ScriptSubscriptions subscriptions
+    )
     {
         this.modules = [.. modules];
         (subscriptionMark, subscriptionsKept) = subscriptions.Mark();
@@ -46,10 +57,14 @@ internal sealed class ScriptState
     public int GlobalCount => globals.Sum(g => g.Cells.Length);
 
     /// <summary>How many lists, maps, sets, instances and closure scopes it holds a copy of.</summary>
-    public int ValueCount => lists.Count + maps.Count + sets.Count + instances.Count + environments.Count;
+    public int ValueCount =>
+        lists.Count + maps.Count + sets.Count + instances.Count + environments.Count;
 
-    public static ScriptState Take(Globals root, Dictionary<string, SmoltModule> modules, ScriptSubscriptions subscriptions) =>
-        new(root, modules, subscriptions);
+    public static ScriptState Take(
+        Globals root,
+        Dictionary<string, SmoltModule> modules,
+        ScriptSubscriptions subscriptions
+    ) => new(root, modules, subscriptions);
 
     /// <summary>Copies one object's contents and queues what it holds.</summary>
     private void Copy(object item, Stack<object> pending)
@@ -105,8 +120,12 @@ internal sealed class ScriptState
             case SmoltClass type:
                 if (type.Superclass != null)
                     pending.Push(type.Superclass);
-                foreach (SmoltFunction method in type.Methods.Values.Concat(type.Statics.Values)
-                             .Concat(type.Setters.Values).Concat(type.StaticSetters.Values))
+                foreach (
+                    SmoltFunction method in type
+                        .Methods.Values.Concat(type.Statics.Values)
+                        .Concat(type.Setters.Values)
+                        .Concat(type.StaticSetters.Values)
+                )
                     pending.Push(method);
                 break;
 
@@ -157,8 +176,18 @@ internal sealed class ScriptState
     // Strings, numbers, enums, host types and the host's objects hold nothing of the script's to put back.
     private static void Queue(SmoltObject value, Stack<object> pending)
     {
-        if (value.Reference is SmoltList or SmoltMap or SmoltSet or SmoltInstance or SmoltClass or SmoltFunction
-            or LambdaFunction or NativeMethod.Bound or SmoltModule)
+        if (
+            value.Reference
+            is SmoltList
+                or SmoltMap
+                or SmoltSet
+                or SmoltInstance
+                or SmoltClass
+                or SmoltFunction
+                or LambdaFunction
+                or NativeMethod.Bound
+                or SmoltModule
+        )
             pending.Push(value.Reference);
     }
 
@@ -185,7 +214,10 @@ internal sealed class ScriptState
                 binding.Forget();
         }
 
-        if (current.Count != modules.Length || modules.Any(m => !current.TryGetValue(m.Key, out SmoltModule? now) || now != m.Value))
+        if (
+            current.Count != modules.Length
+            || modules.Any(m => !current.TryGetValue(m.Key, out SmoltModule? now) || now != m.Value)
+        )
         {
             current.Clear();
             foreach ((string path, SmoltModule module) in modules)
@@ -206,7 +238,10 @@ internal sealed class ScriptState
 
         foreach ((SmoltSet set, SmoltObject[] items) in sets)
         {
-            if (set.Count != items.Length || !set.Items.SequenceEqual(items, ReferenceEqualityComparer.Instance))
+            if (
+                set.Count != items.Length
+                || !set.Items.SequenceEqual(items, ReferenceEqualityComparer.Instance)
+            )
             {
                 set.Clear();
                 foreach (SmoltObject item in items)

@@ -6,9 +6,7 @@ public sealed class SmoltSet
     // Values are unused: an ordered dictionary keeps insertion order, which makes printing predictable.
     private readonly OrderedDictionary<SmoltObject, bool> items = new();
 
-    public SmoltSet()
-    {
-    }
+    public SmoltSet() { }
 
     public SmoltSet(IEnumerable<SmoltObject> values)
     {
@@ -47,7 +45,11 @@ public sealed class SmoltSet
     public SmoltSet SymmetricDifference(IEnumerable<SmoltObject> other)
     {
         SmoltSet them = new(other);
-        return new SmoltSet(Items.Where(item => !them.Contains(item)).Concat(them.Items.Where(item => !Contains(item))));
+        return new SmoltSet(
+            Items
+                .Where(item => !them.Contains(item))
+                .Concat(them.Items.Where(item => !Contains(item)))
+        );
     }
 
     public bool IsSubsetOf(IEnumerable<SmoltObject> other)
@@ -59,5 +61,6 @@ public sealed class SmoltSet
     public bool ContentEquals(SmoltSet other) =>
         ReferenceEquals(this, other) || Count == other.Count && Items.All(other.Contains);
 
-    public override string ToString() => "Set {" + string.Join(", ", Items.Select(i => i.Repr())) + "}";
+    public override string ToString() =>
+        "Set {" + string.Join(", ", Items.Select(i => i.Repr())) + "}";
 }

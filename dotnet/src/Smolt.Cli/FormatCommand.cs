@@ -13,7 +13,12 @@ public static class FormatCommand
     public const int SyntaxErrors = 65;
 
     // Folders that hold build output or tools' state rather than scripts.
-    private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules" };
+    private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bin",
+        "obj",
+        "node_modules",
+    };
 
     public static int Run(string[] args, TextWriter output, TextWriter errors)
     {
@@ -44,12 +49,17 @@ public static class FormatCommand
             }
         }
 
-        int unformatted = 0, broken = 0;
+        int unformatted = 0,
+            broken = 0;
         foreach (string file in files)
         {
             byte[] bytes = File.ReadAllBytes(file);
             bool bom = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble);
-            string source = new UTF8Encoding(false).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0));
+            string source = new UTF8Encoding(false).GetString(
+                bytes,
+                bom ? 3 : 0,
+                bytes.Length - (bom ? 3 : 0)
+            );
 
             string? formatted = Formatter.TryFormat(source);
             if (formatted == null)
@@ -79,10 +89,14 @@ public static class FormatCommand
 
     private static IEnumerable<string> ScriptsIn(string folder)
     {
-        foreach (string file in Directory.EnumerateFiles(folder, "*.smolt").Order(StringComparer.Ordinal))
+        foreach (
+            string file in Directory.EnumerateFiles(folder, "*.smolt").Order(StringComparer.Ordinal)
+        )
             yield return file;
 
-        foreach (string child in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal))
+        foreach (
+            string child in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal)
+        )
         {
             string name = Path.GetFileName(child);
             if (name.StartsWith('.') || Skipped.Contains(name))

@@ -6,7 +6,9 @@ namespace Smolt.Tests;
 /// <summary>The editor's Modules panel: the script's declarations, what it imports, and the built-ins, with help.</summary>
 public class ModulesPanelTests
 {
-    private static readonly string Folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-modules-panel"));
+    private static readonly string Folder = Path.GetFullPath(
+        Path.Combine(Path.GetTempPath(), "smolt-modules-panel")
+    );
     private static readonly string Main = Path.Combine(Folder, "main.smolt");
     private static readonly string ShapesPath = Path.Combine(Folder, "shapes.smolt");
 
@@ -23,34 +25,52 @@ public class ModulesPanelTests
         fun _helper() { return 1; }
         """;
 
-    private static IReadOnlyList<ModuleItem> Modules(string source, string? path = null, ImportedFiles? imports = null) =>
-        LanguageService.Create(source, path ?? Main, imports ?? InMemory()).GetModules();
+    private static IReadOnlyList<ModuleItem> Modules(
+        string source,
+        string? path = null,
+        ImportedFiles? imports = null
+    ) => LanguageService.Create(source, path ?? Main, imports ?? InMemory()).GetModules();
 
     private static ImportedFiles InMemory() =>
-        new(path => string.Equals(path, ShapesPath, StringComparison.OrdinalIgnoreCase) ? Shapes : null, new ModuleLocator(null, []));
+        new(
+            path =>
+                string.Equals(path, ShapesPath, StringComparison.OrdinalIgnoreCase) ? Shapes : null,
+            new ModuleLocator(null, [])
+        );
 
-    private static ModuleItem Child(ModuleItem parent, string name) => parent.Children.Single(c => c.Name == name);
+    private static ModuleItem Child(ModuleItem parent, string name) =>
+        parent.Children.Single(c => c.Name == name);
 
     private static ModuleItem Builtin(string name) => Child(LanguageService.BuiltinModules, name);
 
     [Fact]
     public void Lists_the_script_then_its_imports_then_the_built_ins()
     {
-        IReadOnlyList<ModuleItem> modules = Modules("""
+        IReadOnlyList<ModuleItem> modules = Modules(
+            """
             import "shapes.smolt" as shapes;
             import "nowhere.smolt" as nowhere;
             let x = 1;
-            """);
+            """
+        );
 
         Assert.Equal(["main.smolt", "shapes", "nowhere", "Built-in"], modules.Select(m => m.Name));
-        Assert.Equal([ModuleItemKind.Script, ModuleItemKind.Module, ModuleItemKind.Module, ModuleItemKind.Section],
-            modules.Select(m => m.Kind));
+        Assert.Equal(
+            [
+                ModuleItemKind.Script,
+                ModuleItemKind.Module,
+                ModuleItemKind.Module,
+                ModuleItemKind.Section,
+            ],
+            modules.Select(m => m.Kind)
+        );
     }
 
     [Fact]
     public void The_script_lists_its_declarations_with_their_help_and_lines()
     {
-        ModuleItem script = Modules("""
+        ModuleItem script = Modules(
+            """
             // Greets someone.
             fun greet(name) {
               print("hi " + name);
@@ -59,7 +79,8 @@ public class ModulesPanelTests
             class Box {
               open() { return 1; }
             }
-            """)[0];
+            """
+        )[0];
 
         ModuleItem greet = Child(script, "greet");
         Assert.Equal(ModuleItemKind.Function, greet.Kind);
@@ -88,7 +109,12 @@ public class ModulesPanelTests
         Assert.StartsWith("Squares a number.", square.Documentation);
         Assert.Equal(ShapesPath, square.Location!.File);
         Assert.Equal(2, square.Location.Line);
-        Assert.Equal(["init", "area"], Child(shapes, "Circle").Children.Where(c => c.Kind == ModuleItemKind.Method).Select(c => c.Name));
+        Assert.Equal(
+            ["init", "area"],
+            Child(shapes, "Circle")
+                .Children.Where(c => c.Kind == ModuleItemKind.Method)
+                .Select(c => c.Name)
+        );
     }
 
     [Fact]
@@ -105,13 +131,20 @@ public class ModulesPanelTests
     public void An_imported_assembly_lists_its_functions_as_the_script_calls_them()
     {
         string main = Path.Combine(AppContext.BaseDirectory, "main.smolt");
-        ModuleItem shapes = Modules("import \"Smolt.Tests.Modules\" as shapes;", main, new ImportedFiles(_ => null, new ModuleLocator(null, [])))[1];
+        ModuleItem shapes = Modules(
+            "import \"Smolt.Tests.Modules\" as shapes;",
+            main,
+            new ImportedFiles(_ => null, new ModuleLocator(null, []))
+        )[1];
 
         Assert.Equal("Smolt.Tests.Modules", shapes.Detail);
         ModuleItem area = Child(shapes, "area");
         Assert.Equal(ModuleItemKind.Function, area.Kind);
         Assert.All(area.Signatures, s => Assert.StartsWith("shapes.area(", s));
-        Assert.Equal("Returns the area of a rectangle, or of a square when only one side is given.", area.Documentation);
+        Assert.Equal(
+            "Returns the area of a rectangle, or of a square when only one side is given.",
+            area.Documentation
+        );
         Assert.StartsWith("Returns a Circle:", Child(shapes, "circle").Returns);
 
         ModuleItem sides = Child(shapes, "squareSides");
@@ -125,9 +158,29 @@ public class ModulesPanelTests
     {
         IReadOnlyList<ModuleItem> builtins = LanguageService.BuiltinModules.Children;
 
-        string[] modules = builtins.TakeWhile(b => b.Kind == ModuleItemKind.Module).Select(b => b.Name).ToArray();
-        Assert.Equal(["Date", "Dir", "Env", "File", "Http", "Json", "Math", "OAuth", "Path", "Random", "Regex"], modules);
-        Assert.All(builtins.Skip(modules.Length), b => Assert.Equal(ModuleItemKind.Function, b.Kind));
+        string[] modules = builtins
+            .TakeWhile(b => b.Kind == ModuleItemKind.Module)
+            .Select(b => b.Name)
+            .ToArray();
+        Assert.Equal(
+            [
+                "Date",
+                "Dir",
+                "Env",
+                "File",
+                "Http",
+                "Json",
+                "Math",
+                "OAuth",
+                "Path",
+                "Random",
+                "Regex",
+            ],
+            modules
+        );
+        Assert.All(builtins.Skip(modules.Length), b =>
+            Assert.Equal(ModuleItemKind.Function, b.Kind)
+        );
         Assert.Contains(builtins, b => b.Name == "range");
         Assert.True(LanguageService.BuiltinModules.StartsExpanded);
         Assert.False(Builtin("Http").StartsExpanded);

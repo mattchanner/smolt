@@ -23,7 +23,8 @@ public static class FileManager
             else if (Path.GetDirectoryName(path) is { } folder)
                 Process.Start("xdg-open", [folder]);
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception e)
+            when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             // No file manager to hand over to: nothing useful to do.
         }

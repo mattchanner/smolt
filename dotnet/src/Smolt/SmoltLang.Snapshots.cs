@@ -59,7 +59,9 @@ public sealed partial class SmoltLang
     private void Enter()
     {
         if (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
-            throw new InvalidOperationException("This SmoltLang is running a script; wait for it to finish.");
+            throw new InvalidOperationException(
+                "This SmoltLang is running a script; wait for it to finish."
+            );
     }
 }
 

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- The Language Server Protocol over the library's tooling; the CLI runs it as "smolt lsp". -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -12,5 +11,4 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Smolt.Tests" />
   </ItemGroup>
-
 </Project>

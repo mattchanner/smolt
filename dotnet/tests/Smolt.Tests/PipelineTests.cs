@@ -28,7 +28,10 @@ public class PipelineTests
     [Fact]
     public void The_value_becomes_the_first_argument()
     {
-        Assert.Equal(["8", "true"], Run(Helpers + "print(5 |> add(3)); print(5 |> between(1, 10));"));
+        Assert.Equal(
+            ["8", "true"],
+            Run(Helpers + "print(5 |> add(3)); print(5 |> between(1, 10));")
+        );
     }
 
     [Fact]
@@ -40,19 +43,26 @@ public class PipelineTests
     [Fact]
     public void Pipes_can_span_lines()
     {
-        Assert.Equal(["[\"7\"]"], Run(Helpers + "let s = \"3.5\"\n  |> num\n  |> double\n  |> str;\nprint([s]);"));
+        Assert.Equal(
+            ["[\"7\"]"],
+            Run(Helpers + "let s = \"3.5\"\n  |> num\n  |> double\n  |> str;\nprint([s]);")
+        );
     }
 
     [Fact]
     public void Everything_left_of_the_pipe_is_piped()
     {
-        Assert.Equal(["14", "6"], Run(Helpers + "print(3 + 4 |> double); print(nil or 3 |> double);"));
+        Assert.Equal(
+            ["14", "6"],
+            Run(Helpers + "print(3 + 4 |> double); print(nil or 3 |> double);")
+        );
     }
 
     [Fact]
     public void Works_with_built_ins_lambdas_and_methods()
     {
-        string[] output = Run("""
+        string[] output = Run(
+            """
             let shout = (s) => s.upper() + "!";
             class Fmt { wrap(s, l, r) { return l + s + r; } }
             let fmt = Fmt();
@@ -60,7 +70,8 @@ public class PipelineTests
             print("42" |> num);
             print("x" |> fmt.wrap("<", ">"));
             print([3, 1, 2] |> Set |> type);
-            """);
+            """
+        );
 
         Assert.Equal(["HI!", "42", "<x>", "set"], output);
     }
@@ -80,11 +91,13 @@ public class PipelineTests
     [Fact]
     public void Each_step_runs_once_in_order()
     {
-        string[] output = Run("""
+        string[] output = Run(
+            """
             fun trace(x, label) { print(label); return x; }
             let v = 1 |> trace("a") |> trace("b");
             print(v);
-            """);
+            """
+        );
 
         Assert.Equal(["a", "b", "1"], output);
     }

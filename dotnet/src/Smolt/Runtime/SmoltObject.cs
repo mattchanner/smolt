@@ -31,20 +31,47 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         this.reference = reference;
     }
 
-    public SmoltObject(string str) : this(SmoltType.Str, 0, str) { }
-    public SmoltObject(SmoltList list) : this(SmoltType.List, 0, list) { }
-    public SmoltObject(List<SmoltObject> list) : this(SmoltType.List, 0, new SmoltList(list)) { }
-    public SmoltObject(SmoltSet set) : this(SmoltType.Set, 0, set) { }
-    public SmoltObject(SmoltMap map) : this(SmoltType.Map, 0, map) { }
-    public SmoltObject(SmoltModule module) : this(SmoltType.Module, 0, module) { }
-    public SmoltObject(SmoltInstance instance) : this(SmoltType.Instance, 0, instance) { }
-    public SmoltObject(NativeObject native) : this(SmoltType.Native, 0, native) { }
-    public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
-    public SmoltObject(HostType type) : this(SmoltType.Class, 0, type) { }
-    public SmoltObject(Enum value) : this(SmoltType.Enum, 0, value) { }
-    public SmoltObject(ScriptEnum @enum) : this(SmoltType.Class, 0, @enum) { }
-    public SmoltObject(ScriptEnumMember member) : this(SmoltType.Enum, 0, member) { }
-    public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
+    public SmoltObject(string str)
+        : this(SmoltType.Str, 0, str) { }
+
+    public SmoltObject(SmoltList list)
+        : this(SmoltType.List, 0, list) { }
+
+    public SmoltObject(List<SmoltObject> list)
+        : this(SmoltType.List, 0, new SmoltList(list)) { }
+
+    public SmoltObject(SmoltSet set)
+        : this(SmoltType.Set, 0, set) { }
+
+    public SmoltObject(SmoltMap map)
+        : this(SmoltType.Map, 0, map) { }
+
+    public SmoltObject(SmoltModule module)
+        : this(SmoltType.Module, 0, module) { }
+
+    public SmoltObject(SmoltInstance instance)
+        : this(SmoltType.Instance, 0, instance) { }
+
+    public SmoltObject(NativeObject native)
+        : this(SmoltType.Native, 0, native) { }
+
+    public SmoltObject(SmoltClass @class)
+        : this(SmoltType.Class, 0, @class) { }
+
+    public SmoltObject(HostType type)
+        : this(SmoltType.Class, 0, type) { }
+
+    public SmoltObject(Enum value)
+        : this(SmoltType.Enum, 0, value) { }
+
+    public SmoltObject(ScriptEnum @enum)
+        : this(SmoltType.Class, 0, @enum) { }
+
+    public SmoltObject(ScriptEnumMember member)
+        : this(SmoltType.Enum, 0, member) { }
+
+    public SmoltObject(ISmoltCallable callable)
+        : this(SmoltType.Callable, 0, callable) { }
 
     public static SmoltObject FromBool(bool value) => value ? True : False;
 
@@ -63,18 +90,23 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public bool IsNative => SmoltType == SmoltType.Native;
 
     public string? AsString() => reference as string;
+
     public string GetString() => reference as string ?? throw TypeError("a string");
 
     public bool? AsBool() => IsBool ? number != 0 : null;
+
     public bool GetBool() => IsBool ? number != 0 : throw TypeError("a boolean");
 
     public ISmoltCallable? AsCallable() => reference as ISmoltCallable;
+
     public ISmoltCallable GetCallable() => AsCallable() ?? throw TypeError("callable");
 
     public SmoltInstance? AsSmoltInstance() => reference as SmoltInstance;
+
     public SmoltInstance GetSmoltInstance() => AsSmoltInstance() ?? throw TypeError("an instance");
 
     public SmoltClass? AsClass() => reference as SmoltClass;
+
     public SmoltClass GetClass() => AsClass() ?? throw TypeError("a class");
 
     /// <summary>A .NET type the host added, which is a class to scripts.</summary>
@@ -90,63 +122,66 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public ScriptEnumMember? AsScriptEnumMember() => reference as ScriptEnumMember;
 
     /// <summary>For an enum value, a script's or a .NET one: the enum's name, as "Status".</summary>
-    public string? EnumTypeName => reference switch
-    {
-        ScriptEnumMember member => member.Enum.Name,
-        Enum value => value.GetType().Name,
-        _ => null
-    };
+    public string? EnumTypeName =>
+        reference switch
+        {
+            ScriptEnumMember member => member.Enum.Name,
+            Enum value => value.GetType().Name,
+            _ => null,
+        };
 
     public SmoltList? AsList() => reference as SmoltList;
+
     public SmoltList GetList() => AsList() ?? throw TypeError("a list");
 
     public SmoltSet? AsSet() => reference as SmoltSet;
+
     public SmoltSet GetSet() => AsSet() ?? throw TypeError("a set");
 
     public SmoltMap? AsMap() => reference as SmoltMap;
+
     public SmoltMap GetMap() => AsMap() ?? throw TypeError("a map");
 
     public SmoltModule? AsModule() => reference as SmoltModule;
 
     /// <summary>The name type() gives: "number", "string", "list" and so on.</summary>
-    public string TypeName => SmoltType switch
-    {
-        SmoltType.Nil => "nil",
-        SmoltType.Bool => "boolean",
-        SmoltType.Num => "number",
-        SmoltType.Str => "string",
-        SmoltType.List => "list",
-        SmoltType.Set => "set",
-        SmoltType.Map => "map",
-        SmoltType.Instance => "instance",
-        SmoltType.Class => "class",
-        SmoltType.Callable => "function",
-        SmoltType.Module => "module",
-        SmoltType.Native => "object",
-        SmoltType.Enum => "enum",
-        _ => SmoltType.ToString().ToLowerInvariant()
-    };
+    public string TypeName =>
+        SmoltType switch
+        {
+            SmoltType.Nil => "nil",
+            SmoltType.Bool => "boolean",
+            SmoltType.Num => "number",
+            SmoltType.Str => "string",
+            SmoltType.List => "list",
+            SmoltType.Set => "set",
+            SmoltType.Map => "map",
+            SmoltType.Instance => "instance",
+            SmoltType.Class => "class",
+            SmoltType.Callable => "function",
+            SmoltType.Module => "module",
+            SmoltType.Native => "object",
+            SmoltType.Enum => "enum",
+            _ => SmoltType.ToString().ToLowerInvariant(),
+        };
 
     public NativeObject? AsNative() => reference as NativeObject;
 
-    private RuntimeError TypeError(string expected) => new($"Expected {expected} but got {SmoltType}.");
+    private RuntimeError TypeError(string expected) =>
+        new($"Expected {expected} but got {SmoltType}.");
 
-    public bool IsTruthy() => SmoltType switch
-    {
-        SmoltType.Nil => false,
-        SmoltType.Bool => number != 0,
-        _ => true
-    };
+    public bool IsTruthy() =>
+        SmoltType switch
+        {
+            SmoltType.Nil => false,
+            SmoltType.Bool => number != 0,
+            _ => true,
+        };
 
     public SmoltObject Power(SmoltObject other) =>
-        IsNumber && other.IsNumber
-            ? Pow(this, other)
-            : throw OperandError("^", this, other);
+        IsNumber && other.IsNumber ? Pow(this, other) : throw OperandError("^", this, other);
 
     public SmoltObject Modulus(SmoltObject other) =>
-        IsNumber && other.IsNumber
-            ? Remainder(this, other)
-            : throw OperandError("%", this, other);
+        IsNumber && other.IsNumber ? Remainder(this, other) : throw OperandError("%", this, other);
 
     /// <summary>
     /// Adds numbers; concatenates or appends to a list on the left; otherwise, if
@@ -197,24 +232,37 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public static SmoltObject operator -(SmoltObject right) =>
         right.IsNumber
             ? Negate(right)
-            : throw new RuntimeError($"Cannot apply operator '-' to operand of type {right.SmoltType}.");
+            : throw new RuntimeError(
+                $"Cannot apply operator '-' to operand of type {right.SmoltType}."
+            );
 
     public static SmoltObject operator !(SmoltObject right) => FromBool(!right.IsTruthy());
 
     public static SmoltObject operator ++(SmoltObject right) =>
         right.IsNumber
             ? Add(right, One)
-            : throw new RuntimeError($"Cannot apply operator '++' to operand of type {right.SmoltType}.");
+            : throw new RuntimeError(
+                $"Cannot apply operator '++' to operand of type {right.SmoltType}."
+            );
 
     public static SmoltObject operator --(SmoltObject right) =>
         right.IsNumber
             ? Subtract(right, One)
-            : throw new RuntimeError($"Cannot apply operator '--' to operand of type {right.SmoltType}.");
+            : throw new RuntimeError(
+                $"Cannot apply operator '--' to operand of type {right.SmoltType}."
+            );
 
-    public static bool operator >(SmoltObject left, SmoltObject right) => Compare(">", left, right) > 0;
-    public static bool operator <(SmoltObject left, SmoltObject right) => Compare("<", left, right) < 0;
-    public static bool operator >=(SmoltObject left, SmoltObject right) => Compare(">=", left, right) >= 0;
-    public static bool operator <=(SmoltObject left, SmoltObject right) => Compare("<=", left, right) <= 0;
+    public static bool operator >(SmoltObject left, SmoltObject right) =>
+        Compare(">", left, right) > 0;
+
+    public static bool operator <(SmoltObject left, SmoltObject right) =>
+        Compare("<", left, right) < 0;
+
+    public static bool operator >=(SmoltObject left, SmoltObject right) =>
+        Compare(">=", left, right) >= 0;
+
+    public static bool operator <=(SmoltObject left, SmoltObject right) =>
+        Compare("<=", left, right) <= 0;
 
     private static int Compare(string op, SmoltObject left, SmoltObject right)
     {
@@ -228,7 +276,9 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     }
 
     private static RuntimeError OperandError(string op, SmoltObject left, SmoltObject right) =>
-        new($"Cannot apply operator '{op}' to operands of type {left.SmoltType} and {right.SmoltType}.");
+        new(
+            $"Cannot apply operator '{op}' to operands of type {left.SmoltType} and {right.SmoltType}."
+        );
 
     /// <summary>
     /// Smolt equality: by value for nil, booleans, numbers, strings, lists, sets and maps; by identity
@@ -236,9 +286,12 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     /// </summary>
     public static bool operator ==(SmoltObject? left, SmoltObject? right)
     {
-        if (ReferenceEquals(left, right)) return true;
-        if (left is null || right is null) return false;
-        if (left.SmoltType != right.SmoltType) return false;
+        if (ReferenceEquals(left, right))
+            return true;
+        if (left is null || right is null)
+            return false;
+        if (left.SmoltType != right.SmoltType)
+            return false;
 
         return left.SmoltType switch
         {
@@ -251,8 +304,11 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
             SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
             SmoltType.Enum => left.reference!.Equals(right.reference),
             // The same .NET object, though each read of it from .NET wraps it anew.
-            SmoltType.Native => Equals(((NativeObject)left.reference!).Value, ((NativeObject)right.reference!).Value),
-            _ => ReferenceEquals(left.reference, right.reference)
+            SmoltType.Native => Equals(
+                ((NativeObject)left.reference!).Value,
+                ((NativeObject)right.reference!).Value
+            ),
+            _ => ReferenceEquals(left.reference, right.reference),
         };
     }
 
@@ -267,31 +323,46 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     /// by content: changing one after using it as a key means it can no longer be found. A number
     /// hashes as its double, so an exact number and a double that are equal hash alike.
     /// </summary>
-    public override int GetHashCode() => SmoltType switch
-    {
-        SmoltType.Nil or SmoltType.Bool => HashCode.Combine(SmoltType, number),
-        SmoltType.Num => HashCode.Combine(SmoltType, DoubleValue == 0 ? 0.0 : DoubleValue),
-        SmoltType.Str => HashCode.Combine(SmoltType, (string)reference!),
-        SmoltType.List => GetList().Items.Aggregate((int)SmoltType, HashCode.Combine),
-        SmoltType.Set => GetSet().Items.Aggregate((int)SmoltType, (hash, item) => hash ^ item.GetHashCode()),
-        SmoltType.Map => GetMap().Entries.Aggregate((int)SmoltType, (hash, e) => hash ^ HashCode.Combine(e.Key, e.Value)),
-        SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
-        _ => HashCode.Combine(SmoltType, reference)
-    };
+    public override int GetHashCode() =>
+        SmoltType switch
+        {
+            SmoltType.Nil or SmoltType.Bool => HashCode.Combine(SmoltType, number),
+            SmoltType.Num => HashCode.Combine(SmoltType, DoubleValue == 0 ? 0.0 : DoubleValue),
+            SmoltType.Str => HashCode.Combine(SmoltType, (string)reference!),
+            SmoltType.List => GetList().Items.Aggregate((int)SmoltType, HashCode.Combine),
+            SmoltType.Set => GetSet()
+                .Items.Aggregate((int)SmoltType, (hash, item) => hash ^ item.GetHashCode()),
+            SmoltType.Map => GetMap()
+                .Entries.Aggregate((int)SmoltType, (hash, e) =>
+                    hash ^ HashCode.Combine(e.Key, e.Value)
+                ),
+            SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
+            _ => HashCode.Combine(SmoltType, reference),
+        };
 
     /// <summary>How the value appears inside a list, set or map: strings are quoted and escaped.</summary>
-    public string Repr() => IsStr
-        ? "\"" + ((string)reference!).Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\t", "\\t") + "\""
-        : ToString();
+    public string Repr() =>
+        IsStr
+            ? "\""
+                + ((string)reference!)
+                    .Replace("\\", "\\\\")
+                    .Replace("\"", "\\\"")
+                    .Replace("\n", "\\n")
+                    .Replace("\t", "\\t")
+                + "\""
+            : ToString();
 
-    public override string ToString() => SmoltType switch
-    {
-        SmoltType.Nil => "nil",
-        SmoltType.Bool => number != 0 ? "true" : "false",
-        SmoltType.Num => NumberText(),
-        SmoltType.Str => (string)reference!,
-        SmoltType.Class => reference is HostType or ScriptEnum ? reference.ToString()! : $"<class {GetClass().Name}>",
-        SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,
-        _ => reference?.ToString() ?? "nil"
-    };
+    public override string ToString() =>
+        SmoltType switch
+        {
+            SmoltType.Nil => "nil",
+            SmoltType.Bool => number != 0 ? "true" : "false",
+            SmoltType.Num => NumberText(),
+            SmoltType.Str => (string)reference!,
+            SmoltType.Class => reference is HostType or ScriptEnum
+                ? reference.ToString()!
+                : $"<class {GetClass().Name}>",
+            SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,
+            _ => reference?.ToString() ?? "nil",
+        };
 }

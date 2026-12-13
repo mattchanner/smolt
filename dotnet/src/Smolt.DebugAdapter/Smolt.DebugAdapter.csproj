@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- The Debug Adapter Protocol over the interpreter's debugger; the CLI runs it as "smolt dap". -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -13,5 +12,4 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Smolt.Tests" />
   </ItemGroup>
-
 </Project>

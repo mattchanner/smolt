@@ -23,7 +23,9 @@ public class HostEventTests
     public void Unsubscribe_removes_every_handler_the_script_added()
     {
         var (runner, shop) = Host();
-        Run(runner, """
+        Run(
+            runner,
+            """
             let shipped = []
             let handler = (e) => shipped.add(e.id)
             shop.on("shipped", handler)
@@ -31,14 +33,18 @@ public class HostEventTests
             shop.on("logged", (text) => nil)
             shop.on("logged", (text) => nil)
             shop.off("logged", nil)
-            """);
+            """
+        );
 
         Assert.Equal(4, runner.Smolt.Unsubscribe());
 
         Assert.False(shop.HasHandlers);
         Assert.False(shop.HasLogHandlers);
         shop.Ship(1);
-        Assert.Equal(["[]", "false"], runner.Run("print(shipped)\nprint(shop.off(\"shipped\", handler))").Output);
+        Assert.Equal(
+            ["[]", "false"],
+            runner.Run("print(shipped)\nprint(shop.off(\"shipped\", handler))").Output
+        );
         Assert.Equal(0, runner.Smolt.Unsubscribe());
     }
 
@@ -46,11 +52,14 @@ public class HostEventTests
     public void Off_after_on_leaves_nothing_to_unsubscribe()
     {
         var (runner, _) = Host();
-        Run(runner, """
+        Run(
+            runner,
+            """
             let handler = (e) => nil
             shop.on("shipped", handler)
             shop.off("shipped", handler)
-            """);
+            """
+        );
 
         Assert.Equal(0, runner.Smolt.Unsubscribe());
     }
@@ -151,7 +160,10 @@ public class HostEventTests
     {
         var (runner, _) = Host();
         Action<int>? stored = null;
-        runner.Smolt.SetGlobal("whenReady", (Action<int> action) => { stored = action; });
+        runner.Smolt.SetGlobal("whenReady", (Action<int> action) =>
+        {
+            stored = action;
+        });
         List<HandlerFailedEventArgs> failures = [];
         runner.Smolt.HandlerFailed += (_, e) => failures.Add(e);
         Run(runner, "whenReady((n) => { throw \"not ready\" })");
@@ -170,7 +182,9 @@ public class HostEventTests
         runner.Smolt.HandlerFailed += (_, _) => Assert.Fail("A result can't be made up.");
         Run(runner, "fun discount(total) { throw \"no discount\" }");
 
-        Func<decimal, decimal> discount = runner.Smolt.GetGlobal<Func<decimal, decimal>>("discount");
+        Func<decimal, decimal> discount = runner.Smolt.GetGlobal<Func<decimal, decimal>>(
+            "discount"
+        );
 
         Assert.Contains("no discount", Assert.Throws<ScriptException>(() => discount(1m)).Message);
     }
@@ -179,12 +193,15 @@ public class HostEventTests
     public void A_handler_failing_while_the_script_runs_is_the_scripts_error()
     {
         var (runner, _) = Host();
-        runner.Smolt.HandlerFailed += (_, _) => Assert.Fail("The script raised the event, so the error is its own.");
+        runner.Smolt.HandlerFailed += (_, _) =>
+            Assert.Fail("The script raised the event, so the error is its own.");
 
-        RunResult result = runner.Run("""
+        RunResult result = runner.Run(
+            """
             shop.on("shipped", (e) => { throw "refused" })
             shop.ship(1)
-            """);
+            """
+        );
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("refused", result.Errors);

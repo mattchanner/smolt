@@ -32,9 +32,13 @@ public sealed partial class RulesStore(string folder)
     {
         string root = FolderOf(shop);
         return Directory.Exists(root)
-            ? [.. Directory.GetFiles(root, "*.smolt", SearchOption.AllDirectories)
-                .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
-                .Order(StringComparer.Ordinal)]
+            ?
+            [
+                .. Directory
+                    .GetFiles(root, "*.smolt", SearchOption.AllDirectories)
+                    .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+                    .Order(StringComparer.Ordinal),
+            ]
             : [];
     }
 
@@ -55,7 +59,11 @@ public sealed partial class RulesStore(string folder)
 
     public void Write(Shop shop, string file, string source)
     {
-        string path = PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
+        string path = PathOf(shop, file)
+            ?? throw new ArgumentException(
+                $"'{file}' isn't a rules file of {shop.Id}.",
+                nameof(file)
+            );
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, source);
     }
@@ -75,17 +83,30 @@ public sealed partial class RulesStore(string folder)
     }
 
     /// <summary>The full paths of the scripts a rules file imports, where <paramref name="sources"/> has them.</summary>
-    public static IEnumerable<string> ImportsOf(string path, string source, Func<string, string?> sources) =>
-        SmoltLang.Analyze(source).Statements.OfType<ImportStmt>()
+    public static IEnumerable<string> ImportsOf(
+        string path,
+        string source,
+        Func<string, string?> sources
+    ) =>
+        SmoltLang
+            .Analyze(source)
+            .Statements.OfType<ImportStmt>()
             .Where(i => i.DotNet == null)
-            .Select(i => i.Path.Literal?.AsString() is { } written
-                ? Locator.Find(written, Path.GetDirectoryName(path), found => sources(found) != null)
-                : null)
+            .Select(i =>
+                i.Path.Literal?.AsString() is { } written
+                    ? Locator.Find(written, Path.GetDirectoryName(path), found =>
+                        sources(found) != null
+                    )
+                    : null
+            )
             .OfType<string>();
 
     [GeneratedRegex(@"^([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.smolt$")]
     private static partial Regex FileName();
 
     private bool IsInside(Shop shop, string path) =>
-        path.StartsWith(FolderOf(shop) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        path.StartsWith(
+            FolderOf(shop) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase
+        );
 }

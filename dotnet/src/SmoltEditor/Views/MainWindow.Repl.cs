@@ -1,7 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-
 using SmoltEditor.ViewModels;
 
 namespace SmoltEditor.Views;
@@ -30,7 +29,8 @@ public partial class MainWindow
 
         switch (e.Key)
         {
-            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ViewModel.ReplEntryIsReady(text):
+            case Key.Enter
+                when e.KeyModifiers == KeyModifiers.None && ViewModel.ReplEntryIsReady(text):
                 e.Handled = true;
                 ViewModel.SubmitReplCommand.Execute(null);
                 break;
@@ -48,5 +48,6 @@ public partial class MainWindow
     }
 
     /// <summary>Puts the caret in the REPL's box, once the tab has been shown.</summary>
-    private void FocusRepl() => Dispatcher.UIThread.Post(() => ReplBox.Focus(), DispatcherPriority.Background);
+    private void FocusRepl() =>
+        Dispatcher.UIThread.Post(() => ReplBox.Focus(), DispatcherPriority.Background);
 }

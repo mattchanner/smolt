@@ -41,19 +41,22 @@ public class TypeHintTests
     [Fact]
     public void Hinted_scripts_run_as_without_hints_when_values_fit()
     {
-        RunResult result = SmoltRunner.RunOnce(Shapes + """
-            fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
-            let names: list = ["a"]
-            let twice = (x: number) => x * 2
-            let label = lambda (s: string): string { return s.upper() }
-            fun join(sep: string, ...parts: list) { return parts.join(sep) }
-            fun same(n: number) { return n }
-            print(area(Circle(1), 2))
-            print(twice(names.count()))
-            print(label("a"))
-            print(join("-", 1, 2))
-            print(same(nil))
-            """);
+        RunResult result = SmoltRunner.RunOnce(
+            Shapes
+                + """
+                fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
+                let names: list = ["a"]
+                let twice = (x: number) => x * 2
+                let label = lambda (s: string): string { return s.upper() }
+                fun join(sep: string, ...parts: list) { return parts.join(sep) }
+                fun same(n: number) { return n }
+                print(area(Circle(1), 2))
+                print(twice(names.count()))
+                print(label("a"))
+                print(join("-", 1, 2))
+                print(same(nil))
+                """
+        );
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
         Assert.Equal(["6", "2", "A", "1-2", "nil"], result.Output);
@@ -62,10 +65,13 @@ public class TypeHintTests
     [Fact]
     public void Help_shows_the_hints()
     {
-        RunResult result = SmoltRunner.RunOnce(Shapes + """
-            fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
-            help(area)
-            """);
+        RunResult result = SmoltRunner.RunOnce(
+            Shapes
+                + """
+                fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
+                help(area)
+                """
+        );
         Assert.Equal("area(c: Circle, scale: number = 1): number", result.Output[0]);
     }
 
@@ -91,26 +97,43 @@ public class TypeHintTests
     {
         Assert.Equal("parameter r: number", Hover("fun area(r: number) { return |r }"));
         Assert.Equal("let names: list", Hover("let na|mes: list = []"));
-        Assert.Equal("fun area(r: number, scale: number = 1): number",
-            Hover("fun ar|ea(r: number, scale: number = 1): number { return r }"));
+        Assert.Equal(
+            "fun area(r: number, scale: number = 1): number",
+            Hover("fun ar|ea(r: number, scale: number = 1): number { return r }")
+        );
 
         var (service, line, column) = At("fun area(r: number): number { return r }\narea(|");
-        Assert.Equal("area(r: number): number", service.GetSignatureHelp(line, column)?.Signatures.Single().Label);
+        Assert.Equal(
+            "area(r: number): number",
+            service.GetSignatureHelp(line, column)?.Signatures.Single().Label
+        );
     }
 
     [Fact]
     public void Problems_lists_hints_that_name_no_class()
     {
-        Assert.Empty(Problems(Shapes + "fun f(a: number, b: string, c: boolean, d: list, e: set, g: map, h: function, i: any, j: Circle) {}"));
+        Assert.Empty(
+            Problems(
+                Shapes
+                    + "fun f(a: number, b: string, c: boolean, d: list, e: set, g: map, h: function, i: any, j: Circle) {}"
+            )
+        );
         Assert.Equal(["'Sqare' isn't declared anywhere."], Problems("fun f(s: Sqare) {}"));
-        Assert.Equal(["'size' isn't a type: use number, string, boolean, list, set, map, function, any or a class."],
-            Problems("let size = 1\nlet x: size = 2"));
+        Assert.Equal(
+            [
+                "'size' isn't a type: use number, string, boolean, list, set, map, function, any or a class.",
+            ],
+            Problems("let size = 1\nlet x: size = 2")
+        );
     }
 
     [Fact]
     public void A_class_hint_follows_the_class()
     {
-        var (service, line, column) = At(Shapes.Replace("class Circle", "class Cir|cle") + "fun f(c: Circle): Circle { return c }");
+        var (service, line, column) = At(
+            Shapes.Replace("class Circle", "class Cir|cle")
+                + "fun f(c: Circle): Circle { return c }"
+        );
         RenameResult result = service.Rename(line, column, "Round");
         Assert.Null(result.Error);
         Assert.Equal(3, result.Locations.Count);
@@ -120,9 +143,14 @@ public class TypeHintTests
     public void A_hint_can_name_a_class_in_a_module()
     {
         string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-hints"));
-        ImportedFiles imports = new(path => path == Path.Combine(folder, "shapes.smolt") ? Shapes : null);
+        ImportedFiles imports = new(path =>
+            path == Path.Combine(folder, "shapes.smolt") ? Shapes : null
+        );
         LanguageService service = LanguageService.Create(
-            "import \"shapes.smolt\" as shapes\nfun f(c: shapes.Circle) { c. }", Path.Combine(folder, "main.smolt"), imports);
+            "import \"shapes.smolt\" as shapes\nfun f(c: shapes.Circle) { c. }",
+            Path.Combine(folder, "main.smolt"),
+            imports
+        );
 
         Assert.Contains("area", service.GetCompletions(2, 29).Items.Select(i => i.Label));
         Assert.Empty(service.GetNameDiagnostics());
@@ -133,6 +161,9 @@ public class TypeHintTests
     {
         RunResult result = SmoltRunner.RunOnce("fun f(a:) {}");
         Assert.True(result.HasError);
-        Assert.Contains("Expect a type after ':', such as number, string or a class name.", result.Errors);
+        Assert.Contains(
+            "Expect a type after ':', such as number, string or a class name.",
+            result.Errors
+        );
     }
 }

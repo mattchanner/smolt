@@ -1,7 +1,9 @@
 <!-- The Smolt mark, drawn as vectors so it is sharp at any size. Same shapes as logo/smolt-mark.svg. -->
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="SmoltEditor.Views.LogoMark">
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="SmoltEditor.Views.LogoMark"
+>
   <UserControl.Resources>
     <LinearGradientBrush x:Key="Body" StartPoint="0%,0%" EndPoint="0%,100%">
       <GradientStop Offset="0" Color="#5FC6B4" />
@@ -27,28 +29,76 @@
           <MatrixTransform Matrix="1.3,0,0,1.3,-100.2,-55.2" />
         </Canvas.RenderTransform>
         <!-- Tail, the narrow part of the body before it, the top fin and the body -->
-        <Path Data="M382 232 C405 202 434 182 448 184 C456 186 452 215 438 242 C430 256 430 268 438 282 C452 309 456 334 446 336 C432 338 405 318 382 288 Z"
-              Fill="{StaticResource Fin}" Stroke="#1B6B62" StrokeThickness="13" StrokeJoin="Round" />
-        <Path Data="M346 218 C368 220 386 228 396 236 C402 250 402 270 396 284 C386 292 368 298 346 298 Z"
-              Fill="{StaticResource TailBody}" Stroke="#1B6B62" StrokeThickness="13" StrokeJoin="Round" />
-        <Path Data="M242 162 C252 126 272 102 282 104 C292 106 294 128 300 144 C304 154 306 164 302 172 Z"
-              Fill="{StaticResource Fin}" Stroke="#1B6B62" StrokeThickness="13" StrokeJoin="Round" />
-        <Ellipse Canvas.Left="138" Canvas.Top="158" Width="224" Height="220"
-                 Fill="{StaticResource Body}" Stroke="#1B6B62" StrokeThickness="13" />
+        <Path
+          Data="M382 232 C405 202 434 182 448 184 C456 186 452 215 438 242 C430 256 430 268 438 282 C452 309 456 334 446 336 C432 338 405 318 382 288 Z"
+          Fill="{StaticResource Fin}"
+          Stroke="#1B6B62"
+          StrokeThickness="13"
+          StrokeJoin="Round"
+        />
+        <Path
+          Data="M346 218 C368 220 386 228 396 236 C402 250 402 270 396 284 C386 292 368 298 346 298 Z"
+          Fill="{StaticResource TailBody}"
+          Stroke="#1B6B62"
+          StrokeThickness="13"
+          StrokeJoin="Round"
+        />
+        <Path
+          Data="M242 162 C252 126 272 102 282 104 C292 106 294 128 300 144 C304 154 306 164 302 172 Z"
+          Fill="{StaticResource Fin}"
+          Stroke="#1B6B62"
+          StrokeThickness="13"
+          StrokeJoin="Round"
+        />
+        <Ellipse
+          Canvas.Left="138"
+          Canvas.Top="158"
+          Width="224"
+          Height="220"
+          Fill="{StaticResource Body}"
+          Stroke="#1B6B62"
+          StrokeThickness="13"
+        />
         <!-- Shine and cheeks -->
-        <Ellipse Canvas.Left="194" Canvas.Top="177" Width="44" Height="18" Fill="#FFFFFF" Opacity="0.55">
+        <Ellipse
+          Canvas.Left="194"
+          Canvas.Top="177"
+          Width="44"
+          Height="18"
+          Fill="#FFFFFF"
+          Opacity="0.55"
+        >
           <Ellipse.RenderTransform>
             <RotateTransform Angle="-22" />
           </Ellipse.RenderTransform>
         </Ellipse>
-        <Ellipse Canvas.Left="159" Canvas.Top="285" Width="34" Height="22" Fill="#F49A84" Opacity="0.75" />
-        <Ellipse Canvas.Left="307" Canvas.Top="285" Width="34" Height="22" Fill="#F49A84" Opacity="0.75" />
+        <Ellipse
+          Canvas.Left="159"
+          Canvas.Top="285"
+          Width="34"
+          Height="22"
+          Fill="#F49A84"
+          Opacity="0.75"
+        />
+        <Ellipse
+          Canvas.Left="307"
+          Canvas.Top="285"
+          Width="34"
+          Height="22"
+          Fill="#F49A84"
+          Opacity="0.75"
+        />
         <!-- Eyes and smile -->
         <Ellipse Canvas.Left="172" Canvas.Top="234" Width="44" Height="44" Fill="#173847" />
         <Ellipse Canvas.Left="179.5" Canvas.Top="241.5" Width="15" Height="15" Fill="#FFFFFF" />
         <Ellipse Canvas.Left="284" Canvas.Top="234" Width="44" Height="44" Fill="#173847" />
         <Ellipse Canvas.Left="291.5" Canvas.Top="241.5" Width="15" Height="15" Fill="#FFFFFF" />
-        <Path Data="M214 300 Q250 334 286 300" Stroke="#173847" StrokeThickness="13" StrokeLineCap="Round" />
+        <Path
+          Data="M214 300 Q250 334 286 300"
+          Stroke="#173847"
+          StrokeThickness="13"
+          StrokeLineCap="Round"
+        />
       </Canvas>
     </Canvas>
   </Viewbox>

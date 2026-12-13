@@ -22,7 +22,9 @@ public class LiveCollectionTests
         public IReadOnlyList<string> Fixed { get; } = new List<string> { "a" }.AsReadOnly();
 
         public static int Total(List<int> numbers) => numbers.Sum();
-        public static bool Same(List<int> numbers, Order order) => ReferenceEquals(numbers, order.Quantities);
+
+        public static bool Same(List<int> numbers, Order order) =>
+            ReferenceEquals(numbers, order.Quantities);
     }
 
     private static SmoltRunner Host(Order order)
@@ -45,14 +47,17 @@ public class LiveCollectionTests
     public void Changes_to_a_hosts_list_reach_the_host()
     {
         Order order = new();
-        Output(Host(order), """
+        Output(
+            Host(order),
+            """
             order.lines.add(Line("cake", 4))
             order.quantities.add(3)
             order.quantities[0] = 10
             order.quantities.remove(1)
             order.prices.add(0.1 + 0.2)
             order.tags.insert(0, "hot")
-            """);
+            """
+        );
 
         Assert.Equal(["tea", "cake"], order.Lines.Select(l => l.Product));
         Assert.Equal([10, 3], order.Quantities);
@@ -64,11 +69,14 @@ public class LiveCollectionTests
     public void Changes_to_a_hosts_dictionary_reach_the_host()
     {
         Order order = new();
-        Output(Host(order), """
+        Output(
+            Host(order),
+            """
             order.stock["cake"] = 2
             order.stock.tea += 1
             order.stock.remove("nothing")
-            """);
+            """
+        );
 
         Assert.Equal(new Dictionary<string, int> { ["tea"] = 4, ["cake"] = 2 }, order.Stock);
     }
@@ -76,27 +84,47 @@ public class LiveCollectionTests
     [Fact]
     public void A_wrapped_list_works_as_any_list()
     {
-        Assert.Equal(["[1, 2]", "2", "3", "1", "2", "true", "true", "[1, 2, 3]", "[2, 1]", "[1, 2, 2]", "3", "true", "[2, 4]", "2"],
-            Output(Host(new Order()), """
-            let q = order.quantities
-            print(q)
-            print(q.count())
-            q.forEach((n) => nil)
-            let total = 0
-            for (let n in q) total += n
-            print(total)
-            print(q[0])
-            print(q[-1])
-            print(2 in q)
-            print(q == [1, 2])
-            print(q + [3])
-            print(q.slice().reverse())
-            print([...q, 2])
-            print(Math.max(...q) + 1)
-            print(q.contains(1))
-            print(q.map((n) => n * 2))
-            print(q.count())
-            """));
+        Assert.Equal(
+            [
+                "[1, 2]",
+                "2",
+                "3",
+                "1",
+                "2",
+                "true",
+                "true",
+                "[1, 2, 3]",
+                "[2, 1]",
+                "[1, 2, 2]",
+                "3",
+                "true",
+                "[2, 4]",
+                "2",
+            ],
+            Output(
+                Host(new Order()),
+                """
+                let q = order.quantities
+                print(q)
+                print(q.count())
+                q.forEach((n) => nil)
+                let total = 0
+                for (let n in q) total += n
+                print(total)
+                print(q[0])
+                print(q[-1])
+                print(2 in q)
+                print(q == [1, 2])
+                print(q + [3])
+                print(q.slice().reverse())
+                print([...q, 2])
+                print(Math.max(...q) + 1)
+                print(q.contains(1))
+                print(q.map((n) => n * 2))
+                print(q.count())
+                """
+            )
+        );
     }
 
     [Fact]
@@ -117,25 +145,46 @@ public class LiveCollectionTests
     {
         SmoltRunner runner = Host(new Order());
 
-        Assert.Contains("The item must be a whole number, not 1.5.", runner.Run("order.quantities.add(1.5)").Errors);
-        Assert.Contains("The item must be a number, not string.", runner.Run("order.quantities.add(\"two\")").Errors);
-        Assert.Contains("The item must be a number, not nil.", runner.Run("order.quantities[0] = nil").Errors);
-        Assert.Contains("The value must be a number, not string.", runner.Run("order.stock.tea = \"lots\"").Errors);
-        Assert.Contains("The keys of this map must be strings, not number.", runner.Run("order.stock[1] = 1").Errors);
+        Assert.Contains(
+            "The item must be a whole number, not 1.5.",
+            runner.Run("order.quantities.add(1.5)").Errors
+        );
+        Assert.Contains(
+            "The item must be a number, not string.",
+            runner.Run("order.quantities.add(\"two\")").Errors
+        );
+        Assert.Contains(
+            "The item must be a number, not nil.",
+            runner.Run("order.quantities[0] = nil").Errors
+        );
+        Assert.Contains(
+            "The value must be a number, not string.",
+            runner.Run("order.stock.tea = \"lots\"").Errors
+        );
+        Assert.Contains(
+            "The keys of this map must be strings, not number.",
+            runner.Run("order.stock[1] = 1").Errors
+        );
     }
 
     [Fact]
     public void Arrays_and_read_only_lists_are_copied()
     {
         Order order = new();
-        Assert.Equal(["[7, 8, 9]", "[\"a\", \"b\"]"], Output(Host(order), """
-            let codes = order.codes
-            codes.add(9)
-            print(codes)
-            let fixed = order.fixed
-            fixed.add("b")
-            print(fixed)
-            """));
+        Assert.Equal(
+            ["[7, 8, 9]", "[\"a\", \"b\"]"],
+            Output(
+                Host(order),
+                """
+                let codes = order.codes
+                codes.add(9)
+                print(codes)
+                let fixed = order.fixed
+                fixed.add("b")
+                print(fixed)
+                """
+            )
+        );
 
         Assert.Equal([7, 8], order.Codes);
         Assert.Equal(["a"], order.Fixed);
@@ -147,10 +196,16 @@ public class LiveCollectionTests
         Order order = new();
         SmoltRunner runner = Host(order);
 
-        Assert.Equal(["3", "true"], Output(runner, """
-            print(Order.total(order.quantities))
-            print(Order.same(order.quantities, order))
-            """));
+        Assert.Equal(
+            ["3", "true"],
+            Output(
+                runner,
+                """
+                print(Order.total(order.quantities))
+                print(Order.same(order.quantities, order))
+                """
+            )
+        );
         Assert.Same(order.Quantities, runner.Smolt.Evaluate<List<int>>("order.quantities"));
     }
 
@@ -173,9 +228,15 @@ public class LiveCollectionTests
     [Fact]
     public void Objects_read_from_a_hosts_list_are_equal_to_themselves()
     {
-        Assert.Equal(["true", "0"], Output(Host(new Order()), """
-            print(order.lines[0] == order.lines[0])
-            print(order.lines.indexOf(order.lines[0]))
-            """));
+        Assert.Equal(
+            ["true", "0"],
+            Output(
+                Host(new Order()),
+                """
+                print(order.lines[0] == order.lines[0])
+                print(order.lines.indexOf(order.lines[0]))
+                """
+            )
+        );
     }
 }

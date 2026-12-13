@@ -57,8 +57,15 @@ public sealed record EditorSettings
 /// <param name="VariablesWidth">Width of the Variables panel, right of the script.</param>
 /// <param name="SideWidth">Width of the left column, which holds the Files and Modules panels.</param>
 public sealed record WindowLayout(
-    double Width, double Height, int X, int Y, bool IsMaximized, double OutputHeight,
-    double VariablesWidth = 270, double SideWidth = 220);
+    double Width,
+    double Height,
+    int X,
+    int Y,
+    bool IsMaximized,
+    double OutputHeight,
+    double VariablesWidth = 270,
+    double SideWidth = 220
+);
 
 public interface ISettingsStore
 {
@@ -115,7 +122,8 @@ public sealed class JsonSettingsStore(string path) : ISettingsStore
         try
         {
             return File.Exists(path)
-                ? JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(path), Options) ?? new EditorSettings()
+                ? JsonSerializer.Deserialize<EditorSettings>(File.ReadAllText(path), Options)
+                    ?? new EditorSettings()
                 : new EditorSettings();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)

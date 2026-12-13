@@ -21,7 +21,9 @@ public sealed class ShopModule(Shop shop, ILogger logger)
     [Doc("Whether a promotion code is live today.")]
     public bool CodeIsLive(string code) => shop.LiveCodes.Contains(code);
 
-    [Doc("Sends a message to someone at the shop, such as \"orders\" or a customer's email address.")]
+    [Doc(
+        "Sends a message to someone at the shop, such as \"orders\" or a customer's email address."
+    )]
     public void Notify(string to, string message)
     {
         shop.Notify(to, message);

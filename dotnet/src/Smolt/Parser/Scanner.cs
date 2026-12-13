@@ -1,6 +1,5 @@
+using System.Globalization;
 using System.Text;
-﻿using System.Globalization;
-
 using Smolt.Runtime;
 
 namespace Smolt.Parser;
@@ -36,7 +35,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "throw", TokenType.THROW },
         { "match", TokenType.MATCH },
         { "static", TokenType.STATIC },
-        { "import", TokenType.IMPORT }
+        { "import", TokenType.IMPORT },
     };
 
     /// <summary>The language's reserved words.</summary>
@@ -68,8 +67,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         if (interpolations.Count > 0)
         {
             Token opening = interpolations[0].Opening;
-            reporter.Report(new Diagnostic(DiagnosticKind.Syntax, opening.Line, opening.Column, opening.Lexeme.Length,
-                "Expect '}' to end the string's ${...}."));
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Syntax,
+                    opening.Line,
+                    opening.Column,
+                    opening.Lexeme.Length,
+                    "Expect '}' to end the string's ${...}."
+                )
+            );
         }
 
         tokens.Add(new Token(TokenType.EOF, "", null, line, current - lineStart + 1));
@@ -84,17 +90,25 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         switch (c)
         {
             case '[':
-                AddToken(TokenType.LEFT_SQUARE); break;
+                AddToken(TokenType.LEFT_SQUARE);
+                break;
             case ']':
-                AddToken(TokenType.RIGHT_SQUARE); break;
+                AddToken(TokenType.RIGHT_SQUARE);
+                break;
             case '(':
-                AddToken(TokenType.LEFT_PAREN); break;
+                AddToken(TokenType.LEFT_PAREN);
+                break;
             case ')':
-                AddToken(TokenType.RIGHT_PAREN); break;
+                AddToken(TokenType.RIGHT_PAREN);
+                break;
             case '{':
                 if (interpolations.Count > 0)
-                    interpolations[^1] = interpolations[^1] with { Braces = interpolations[^1].Braces + 1 };
-                AddToken(TokenType.LEFT_BRACE); break;
+                    interpolations[^1] = interpolations[^1] with
+                    {
+                        Braces = interpolations[^1].Braces + 1,
+                    };
+                AddToken(TokenType.LEFT_BRACE);
+                break;
             case '}':
                 if (interpolations is [.., { Braces: 0 }])
                 {
@@ -105,10 +119,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 }
 
                 if (interpolations.Count > 0)
-                    interpolations[^1] = interpolations[^1] with { Braces = interpolations[^1].Braces - 1 };
-                AddToken(TokenType.RIGHT_BRACE); break;
+                    interpolations[^1] = interpolations[^1] with
+                    {
+                        Braces = interpolations[^1].Braces - 1,
+                    };
+                AddToken(TokenType.RIGHT_BRACE);
+                break;
             case ',':
-                AddToken(TokenType.COMMA); break;
+                AddToken(TokenType.COMMA);
+                break;
             case '.':
                 if (Peek() == '.' && PeekNext() == '.')
                 {
@@ -120,28 +139,51 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                     AddToken(TokenType.DOT);
                 break;
             case '^':
-                AddToken(TokenType.HAT); break;
+                AddToken(TokenType.HAT);
+                break;
             case '%':
-                AddToken(Match('=') ? TokenType.PERCENT_EQUAL : TokenType.PERCENT); break;
+                AddToken(Match('=') ? TokenType.PERCENT_EQUAL : TokenType.PERCENT);
+                break;
             case '-':
-                AddToken(Match('-') ? TokenType.MINUS_MINUS : Match('=') ? TokenType.MINUS_EQUAL : TokenType.MINUS); break;
+                AddToken(
+                    Match('-') ? TokenType.MINUS_MINUS
+                    : Match('=') ? TokenType.MINUS_EQUAL
+                    : TokenType.MINUS
+                );
+                break;
             case '+':
-                AddToken(Match('+') ? TokenType.PLUS_PLUS : Match('=') ? TokenType.PLUS_EQUAL : TokenType.PLUS); break;
+                AddToken(
+                    Match('+') ? TokenType.PLUS_PLUS
+                    : Match('=') ? TokenType.PLUS_EQUAL
+                    : TokenType.PLUS
+                );
+                break;
             case ';':
-                AddToken(TokenType.SEMICOLON); break;
+                AddToken(TokenType.SEMICOLON);
+                break;
             case '*':
-                AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR); break;
+                AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR);
+                break;
             case '?':
                 // A number never starts with '.', so "?." is always optional chaining.
-                AddToken(Match('.') ? TokenType.QUESTION_DOT : Match('?') ? TokenType.QUESTION_QUESTION : TokenType.QUESTION);
+                AddToken(
+                    Match('.') ? TokenType.QUESTION_DOT
+                    : Match('?') ? TokenType.QUESTION_QUESTION
+                    : TokenType.QUESTION
+                );
                 break;
             case ':':
-                AddToken(TokenType.COLON); break;
+                AddToken(TokenType.COLON);
+                break;
             case '!':
                 AddToken(Match('=') ? TokenType.BANG_EQUAL : TokenType.BANG);
                 break;
             case '=':
-                AddToken(Match('=') ? TokenType.EQUAL_EQUAL : Match('>') ? TokenType.ARROW : TokenType.EQUAL);
+                AddToken(
+                    Match('=') ? TokenType.EQUAL_EQUAL
+                    : Match('>') ? TokenType.ARROW
+                    : TokenType.EQUAL
+                );
                 break;
             case '<':
                 AddToken(Match('=') ? TokenType.LESS_EQUAL : TokenType.LESS);
@@ -156,7 +198,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                         Advance();
 
                     bool ownLine = tokens.Count == 0 || tokens[^1].Line != line;
-                    comments.Add(new Comment(line, start - lineStart + 1, source[start..current], ownLine));
+                    comments.Add(
+                        new Comment(line, start - lineStart + 1, source[start..current], ownLine)
+                    );
                 }
                 else
                 {
@@ -219,9 +263,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 Advance();
         }
 
-        AddToken(
-            TokenType.NUMBER,
-            SmoltObject.ParseNumber(source.AsSpan(start, current - start))!);
+        AddToken(TokenType.NUMBER, SmoltObject.ParseNumber(source.AsSpan(start, current - start))!);
     }
 
     private bool IsAlphanumeric(char c) => IsAlpha(c) || IsDigit(c);
@@ -230,9 +272,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
     private bool IsAlpha(char c)
     {
-        return c >= 'a' && c <= 'z'
-            || c >= 'A' && c <= 'Z'
-            || c == '_';
+        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_';
     }
 
     /// <summary>
@@ -249,8 +289,13 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             {
                 Advance();
                 Advance();
-                Token piece = new(TokenType.INTERPOLATION, source[pieceStart..current], new SmoltObject(value.ToString()),
-                    startLine, startColumn);
+                Token piece = new(
+                    TokenType.INTERPOLATION,
+                    source[pieceStart..current],
+                    new SmoltObject(value.ToString()),
+                    startLine,
+                    startColumn
+                );
                 tokens.Add(piece);
                 interpolations.Add((0, piece));
                 return;
@@ -269,18 +314,37 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             char escaped = Advance();
             switch (escaped)
             {
-                case 'n': value.Append('\n'); break;
-                case 't': value.Append('\t'); break;
-                case 'r': value.Append('\r'); break;
-                case '"': value.Append('"'); break;
-                case '\\': value.Append('\\'); break;
-                case '$': value.Append('$'); break;
+                case 'n':
+                    value.Append('\n');
+                    break;
+                case 't':
+                    value.Append('\t');
+                    break;
+                case 'r':
+                    value.Append('\r');
+                    break;
+                case '"':
+                    value.Append('"');
+                    break;
+                case '\\':
+                    value.Append('\\');
+                    break;
+                case '$':
+                    value.Append('$');
+                    break;
                 default:
                     if (escaped == '\n')
                         NewLine();
 
-                    reporter.Report(new Diagnostic(DiagnosticKind.Syntax, line, current - 1 - lineStart, 2,
-                        $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\", \\\\ or \\$."));
+                    reporter.Report(
+                        new Diagnostic(
+                            DiagnosticKind.Syntax,
+                            line,
+                            current - 1 - lineStart,
+                            2,
+                            $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\", \\\\ or \\$."
+                        )
+                    );
                     value.Append(escaped);
                     break;
             }
@@ -288,33 +352,52 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
         if (IsAtEnd())
         {
-            reporter.Report(new Diagnostic(
-                DiagnosticKind.Syntax, startLine, startColumn, 1, "Unterminated string."));
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Syntax,
+                    startLine,
+                    startColumn,
+                    1,
+                    "Unterminated string."
+                )
+            );
             return;
         }
 
         Advance();
 
         string text = source[pieceStart..current];
-        tokens.Add(new Token(TokenType.STRING, text, new SmoltObject(value.ToString()), startLine, startColumn));
+        tokens.Add(
+            new Token(
+                TokenType.STRING,
+                text,
+                new SmoltObject(value.ToString()),
+                startLine,
+                startColumn
+            )
+        );
     }
 
     private char PeekNext()
     {
-        if (current + 1 >= source.Length) return '\0';
+        if (current + 1 >= source.Length)
+            return '\0';
         return source[current + 1];
     }
 
     private char Peek()
     {
-        if (IsAtEnd()) return '\0';
+        if (IsAtEnd())
+            return '\0';
         return source[current];
     }
 
     private bool Match(char expected)
     {
-        if (IsAtEnd()) return false;
-        if (source[current] != expected) return false;
+        if (IsAtEnd())
+            return false;
+        if (source[current] != expected)
+            return false;
         current++;
         return true;
     }
@@ -344,7 +427,14 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
     private void Error(string message)
     {
-        reporter.Report(new Diagnostic(
-            DiagnosticKind.Syntax, line, start - lineStart + 1, current - start, message));
+        reporter.Report(
+            new Diagnostic(
+                DiagnosticKind.Syntax,
+                line,
+                start - lineStart + 1,
+                current - start,
+                message
+            )
+        );
     }
 }

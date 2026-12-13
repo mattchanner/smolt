@@ -28,13 +28,17 @@ public static class ScriptSources
     /// </summary>
     /// <param name="drafts">Text by path; a relative path is taken from the current directory.</param>
     /// <param name="under">Reads the files that aren't drafts; <see cref="FromDisk"/> when null.</param>
-    public static Func<string, string?> Overlay(IEnumerable<KeyValuePair<string, string>> drafts, Func<string, string?>? under = null)
+    public static Func<string, string?> Overlay(
+        IEnumerable<KeyValuePair<string, string>> drafts,
+        Func<string, string?>? under = null
+    )
     {
         Dictionary<string, string> texts = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string path, string text) in drafts)
             texts[Path.GetFullPath(path)] = text;
 
         Func<string, string?> rest = under ?? FromDisk;
-        return path => texts.TryGetValue(Path.GetFullPath(path), out string? text) ? text : rest(path);
+        return path =>
+            texts.TryGetValue(Path.GetFullPath(path), out string? text) ? text : rest(path);
     }
 }

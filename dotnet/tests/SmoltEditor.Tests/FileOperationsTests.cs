@@ -12,7 +12,10 @@ namespace SmoltEditor.Tests;
 /// <summary>Making, renaming and deleting files from the Files panel, moving around folders, and plain text files.</summary>
 public sealed class FileOperationsTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-fileops-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-fileops-{Guid.NewGuid():N}"
+    );
     private readonly FakeDialogs dialogs = new();
 
     public FileOperationsTests() => Directory.CreateDirectory(folder);
@@ -38,13 +41,14 @@ public sealed class FileOperationsTests : IDisposable
                     Directory.Delete(path, recursive: true);
                 else
                     File.Delete(path);
-            }
+            },
         };
         await vm.ShowFolderAsync(folder);
         return vm;
     }
 
-    private static async Task<FileNode> Node(MainWindowViewModel vm, string path) => (await vm.LocateAsync(path))!;
+    private static async Task<FileNode> Node(MainWindowViewModel vm, string path) =>
+        (await vm.LocateAsync(path))!;
 
     [AvaloniaFact]
     public async Task A_new_file_without_an_extension_is_a_script_and_opens()
@@ -54,7 +58,9 @@ public sealed class FileOperationsTests : IDisposable
         dialogs.PromptAnswer = "colours";
 
         // A file chosen in the list puts the new one beside it.
-        await vm.NewFileCommand.ExecuteAsync(await Node(vm, Path.Combine(folder, "lib", "shapes.smolt")));
+        await vm.NewFileCommand.ExecuteAsync(
+            await Node(vm, Path.Combine(folder, "lib", "shapes.smolt"))
+        );
 
         string created = Path.Combine(folder, "lib", "colours.smolt");
         Assert.True(File.Exists(created));
@@ -75,7 +81,7 @@ public sealed class FileOperationsTests : IDisposable
         await vm.NewFileCommand.ExecuteAsync(null);
         Assert.Equal("main.smolt is already there", vm.Status);
 
-        dialogs.PromptAnswer = "a/b";   // '/' is refused on every system; '|' only on Windows
+        dialogs.PromptAnswer = "a/b"; // '/' is refused on every system; '|' only on Windows
         await vm.NewFolderCommand.ExecuteAsync(null);
         Assert.Equal("'a/b' can't be used as a name", vm.Status);
         Assert.Single(vm.Files);
@@ -112,7 +118,10 @@ public sealed class FileOperationsTests : IDisposable
 
         dialogs.PromptAnswer = "library";
         await vm.RenameFileCommand.ExecuteAsync(await Node(vm, Path.Combine(folder, "lib")));
-        Assert.Equal(Path.Combine(folder, "library", "geometry.smolt"), vm.SelectedDocument.FilePath);
+        Assert.Equal(
+            Path.Combine(folder, "library", "geometry.smolt"),
+            vm.SelectedDocument.FilePath
+        );
         Assert.Equal(["library"], vm.Files.Select(n => n.Name));
         vm.CloseFolderCommand.Execute(null);
     }
@@ -237,10 +246,14 @@ public sealed class FileOperationsTests : IDisposable
         Assert.Null(editor.SyntaxHighlighting);
         window.SaveScreenshotForReview("files-text.png");
 
-        Assert.Equal(["New file", "New folder", "Open", "Rename...", "Delete"],
-            window.FileMenu(vm.Files[0]).Items.OfType<MenuItem>().Select(i => (string)i.Header!));
-        Assert.Equal(["New file", "New folder"],
-            window.FileMenu(null).Items.OfType<MenuItem>().Select(i => (string)i.Header!));
+        Assert.Equal(
+            ["New file", "New folder", "Open", "Rename...", "Delete"],
+            window.FileMenu(vm.Files[0]).Items.OfType<MenuItem>().Select(i => (string)i.Header!)
+        );
+        Assert.Equal(
+            ["New file", "New folder"],
+            window.FileMenu(null).Items.OfType<MenuItem>().Select(i => (string)i.Header!)
+        );
 
         ((Control)tree.ContainerFromIndex(0)!).Focus();
         window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Alt);
@@ -251,8 +264,10 @@ public sealed class FileOperationsTests : IDisposable
         }
 
         Assert.Equal(folder, vm.FolderPath);
-        Assert.Equal(["New file", "New folder", "Rename...", "Delete", "Show only this folder"],
-            window.FileMenu(vm.Files[0]).Items.OfType<MenuItem>().Select(i => (string)i.Header!));
+        Assert.Equal(
+            ["New file", "New folder", "Rename...", "Delete", "Show only this folder"],
+            window.FileMenu(vm.Files[0]).Items.OfType<MenuItem>().Select(i => (string)i.Header!)
+        );
         window.SaveScreenshotForReview("files-panel.png");
         vm.CloseFolderCommand.Execute(null);
         window.Close();

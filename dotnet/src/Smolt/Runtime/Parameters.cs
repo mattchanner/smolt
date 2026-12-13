@@ -14,8 +14,15 @@ internal static class Parameters
     /// "..." parameter gives it the arguments past the others as a list. Defaults read
     /// <paramref name="globals"/>, those of the file the function came from.
     /// </summary>
-    public static void Bind(Interpreter interpreter, SmoltObject[] arguments, int count, List<ParameterDefault?> defaults,
-        bool hasRest, Environment env, GlobalBinding? globals)
+    public static void Bind(
+        Interpreter interpreter,
+        SmoltObject[] arguments,
+        int count,
+        List<ParameterDefault?> defaults,
+        bool hasRest,
+        Environment env,
+        GlobalBinding? globals
+    )
     {
         if (!hasRest)
         {

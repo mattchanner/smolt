@@ -10,7 +10,12 @@ namespace Smolt;
 /// it doesn't change as the values would.
 /// </summary>
 /// <param name="Value">The value as code would write it (strings quoted), shortened if long.</param>
-public sealed record VariableNode(string Name, string Value, string Type, IReadOnlyList<VariableNode> Children)
+public sealed record VariableNode(
+    string Name,
+    string Value,
+    string Type,
+    IReadOnlyList<VariableNode> Children
+)
 {
     public const int MaxValueLength = 120;
     public const int MaxChildren = 100;
@@ -21,15 +26,23 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
     /// </summary>
     public VariableNode? Field(string name) =>
         Children.FirstOrDefault(c => c.Name == name)
-        ?? (Type.StartsWith("map ", StringComparison.Ordinal) ? Children.FirstOrDefault(c => c.Name == $"\"{name}\"") : null);
+        ?? (
+            Type.StartsWith("map ", StringComparison.Ordinal)
+                ? Children.FirstOrDefault(c => c.Name == $"\"{name}\"")
+                : null
+        );
 
     /// <summary>Snapshots named values, following their contents.</summary>
-    public static IReadOnlyList<VariableNode> Inspect(IEnumerable<(string Name, SmoltObject Value)> values) =>
-        values.Select(v => Of(v.Name, v.Value, [])).ToList();
+    public static IReadOnlyList<VariableNode> Inspect(
+        IEnumerable<(string Name, SmoltObject Value)> values
+    ) => values.Select(v => Of(v.Name, v.Value, [])).ToList();
 
     private static VariableNode Of(string name, SmoltObject value, HashSet<object> path)
     {
-        object? container = value.AsList() ?? value.AsSet() ?? value.AsMap() ?? (object?)value.AsSmoltInstance()
+        object? container = value.AsList()
+            ?? value.AsSet()
+            ?? value.AsMap()
+            ?? (object?)value.AsSmoltInstance()
             ?? value.AsModule();
         if (container != null && path.Contains(container))
             return new VariableNode(name, "(shown above)", TypeOf(value), []);
@@ -58,10 +71,14 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
     private static IReadOnlyList<VariableNode> ChildrenOf(SmoltObject value, HashSet<object> path)
     {
         IEnumerable<(string Name, SmoltObject Value)> entries =
-            value.AsList() is { } list ? list.Items.Select((item, i) => ($"[{i.ToString(CultureInfo.InvariantCulture)}]", item))
+            value.AsList() is { } list
+                ? list.Items.Select(
+                    (item, i) => ($"[{i.ToString(CultureInfo.InvariantCulture)}]", item)
+                )
             : value.AsSet() is { } set ? set.Items.Select(item => (Preview(item), item))
             : value.AsMap() is { } map ? map.Entries.Select(e => (Preview(e.Key), e.Value))
-            : value.AsSmoltInstance() is { } instance ? instance.Fields.Select(f => (f.Key, f.Value))
+            : value.AsSmoltInstance() is { } instance
+                ? instance.Fields.Select(f => (f.Key, f.Value))
             : value.AsModule() is { } module ? module.Members.Where(m => !m.Value.IsCallable)
             : [];
 
@@ -84,7 +101,9 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
     {
         StringBuilder text = new();
         Write(text, value, depth: 0);
-        return text.Length > MaxValueLength ? text.ToString(0, MaxValueLength) + "…" : text.ToString();
+        return text.Length > MaxValueLength
+            ? text.ToString(0, MaxValueLength) + "…"
+            : text.ToString();
     }
 
     private static void Write(StringBuilder text, SmoltObject value, int depth)

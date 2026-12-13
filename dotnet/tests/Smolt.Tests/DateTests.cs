@@ -52,13 +52,19 @@ public class DateTests
     [Fact]
     public void Now_is_close_to_the_clock()
     {
-        Assert.Equal("true", Assert.Single(Run("print(Math.abs(Date.now().timestamp - clock()) < 5)")));
+        Assert.Equal(
+            "true",
+            Assert.Single(Run("print(Math.abs(Date.now().timestamp - clock()) < 5)"))
+        );
     }
 
     [Fact]
     public void Today_is_midnight()
     {
-        Assert.Equal("0 0 0", Assert.Single(Run("let t = Date.today()\nprint(\"${t.hour} ${t.minute} ${t.second}\")")));
+        Assert.Equal(
+            "0 0 0",
+            Assert.Single(Run("let t = Date.today()\nprint(\"${t.hour} ${t.minute} ${t.second}\")"))
+        );
     }
 
     [Theory]

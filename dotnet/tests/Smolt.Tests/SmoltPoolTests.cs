@@ -1,10 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-
 using Smolt.Runtime;
-
 using Xunit.Abstractions;
-
 using static Smolt.Tests.CallbackTests;
 
 namespace Smolt.Tests;
@@ -12,7 +9,11 @@ namespace Smolt.Tests;
 /// <summary>SmoltPool: set-up SmoltLangs for one script, rented by many callers at once.</summary>
 public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "pool-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "pool-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
@@ -36,10 +37,15 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     private SmoltLang SetUp()
     {
         Interlocked.Increment(ref made);
-        return new SmoltLang(new StringWriter(), new StringWriter()) { Locator = new ModuleLocator(null, []), MaxSteps = 1000 };
+        return new SmoltLang(new StringWriter(), new StringWriter())
+        {
+            Locator = new ModuleLocator(null, []),
+            MaxSteps = 1000,
+        };
     }
 
-    private SmoltPool Pool(string source = Counter, int size = 2) => new(SmoltLang.Compile(source), SetUp, size);
+    private SmoltPool Pool(string source = Counter, int size = 2) =>
+        new(SmoltLang.Compile(source), SetUp, size);
 
     [Fact]
     public async Task A_rented_SmoltLang_comes_back_as_it_was_after_set_up()
@@ -99,7 +105,9 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     public async Task No_more_than_its_size_are_kept_idle()
     {
         using SmoltPool pool = Pool(size: 2);
-        SmoltPool.Lease[] leases = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => pool.RentAsync()));
+        SmoltPool.Lease[] leases = await Task.WhenAll(
+            Enumerable.Range(0, 5).Select(_ => pool.RentAsync())
+        );
 
         foreach (SmoltPool.Lease lease in leases)
             lease.Dispose();
@@ -137,11 +145,16 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     public async Task A_create_callback_may_throw_to_say_the_script_failed()
     {
         int calls = 0;
-        using SmoltPool pool = new(_ =>
-        {
-            calls++;
-            throw new ScriptException([new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, "No rules file.")]);
-        }, 2);
+        using SmoltPool pool = new(
+            _ =>
+            {
+                calls++;
+                throw new ScriptException([
+                    new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, "No rules file."),
+                ]);
+            },
+            2
+        );
 
         await pool.WarmAsync();
         await Assert.ThrowsAsync<ScriptException>(() => pool.RentAsync());
@@ -154,16 +167,22 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     public async Task One_whose_state_cant_be_put_back_is_dropped()
     {
         Shop shop = new();
-        using SmoltPool pool = new(SmoltLang.Compile("""
-            let handler = (e) => nil
-            shop.on("shipped", handler)
-            fun stop() { shop.off("shipped", handler) }
-            """), () =>
-        {
-            SmoltLang smolt = SetUp();
-            smolt.SetGlobal("shop", shop);
-            return smolt;
-        }, 2);
+        using SmoltPool pool = new(
+            SmoltLang.Compile(
+                """
+                let handler = (e) => nil
+                shop.on("shipped", handler)
+                fun stop() { shop.off("shipped", handler) }
+                """
+            ),
+            () =>
+            {
+                SmoltLang smolt = SetUp();
+                smolt.SetGlobal("shop", shop);
+                return smolt;
+            },
+            2
+        );
 
         SmoltLang first;
         using (SmoltPool.Lease lease = await pool.RentAsync())
@@ -182,12 +201,16 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     public async Task Disposing_the_pool_removes_the_handlers_of_those_it_kept()
     {
         Shop shop = new();
-        SmoltPool pool = new(SmoltLang.Compile("shop.on(\"shipped\", (e) => nil)\nfun f() { return 1 }"), () =>
-        {
-            SmoltLang smolt = SetUp();
-            smolt.SetGlobal("shop", shop);
-            return smolt;
-        }, 2);
+        SmoltPool pool = new(
+            SmoltLang.Compile("shop.on(\"shipped\", (e) => nil)\nfun f() { return 1 }"),
+            () =>
+            {
+                SmoltLang smolt = SetUp();
+                smolt.SetGlobal("shop", shop);
+                return smolt;
+            },
+            2
+        );
         SmoltPool.Lease held = await pool.RentAsync();
         await pool.WarmAsync();
 
@@ -205,16 +228,30 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
         using SmoltPool pool = Pool(size: 4);
         ConcurrentBag<SmoltLang> used = [];
 
-        object?[] results = await Task.WhenAll(Enumerable.Range(0, 200).Select(i => Task.Run(async () =>
-        {
-            using SmoltPool.Lease lease = await pool.RentAsync();
-            used.Add(lease.Smolt);
-            object? first = await lease.Smolt.CallAsync("call", CancellationToken.None, i);
-            object? second = await lease.Smolt.CallAsync("call", CancellationToken.None, i);
-            Assert.Equal(1m, first);
-            Assert.Equal($"[{i}, {i}]", lease.Smolt.Evaluate<string>("str(seen)"));
-            return second;
-        })));
+        object?[] results = await Task.WhenAll(
+            Enumerable
+                .Range(0, 200)
+                .Select(i =>
+                    Task.Run(async () =>
+                    {
+                        using SmoltPool.Lease lease = await pool.RentAsync();
+                        used.Add(lease.Smolt);
+                        object? first = await lease.Smolt.CallAsync(
+                            "call",
+                            CancellationToken.None,
+                            i
+                        );
+                        object? second = await lease.Smolt.CallAsync(
+                            "call",
+                            CancellationToken.None,
+                            i
+                        );
+                        Assert.Equal(1m, first);
+                        Assert.Equal($"[{i}, {i}]", lease.Smolt.Evaluate<string>("str(seen)"));
+                        return second;
+                    })
+                )
+        );
 
         Assert.All(results, result => Assert.Equal(2m, result));
         Assert.Equal(made, used.Distinct().Count());
@@ -239,25 +276,39 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
     public async Task Pool_benchmark()
     {
         const int runs = 20_000;
-        string globals = string.Concat(Enumerable.Range(1, 12).Select(i => $"let value{i} = {i}\n"))
-                         + "let rates = { gold: 10, silver: 5 }\nlet codes = [\"A\", \"B\", \"C\"]\n"
-                         + "class Rule { init(n) { self.n = n } }\nlet rule = Rule(3)\n"
-                         + string.Concat(Enumerable.Range(1, 4).Select(i => $"fun helper{i}(x) {{ return x + {i} }}\n"))
-                         + "fun price(total) { return total * (rates[\"gold\"] ?? 0) / 100 }\n";
+        string globals =
+            string.Concat(Enumerable.Range(1, 12).Select(i => $"let value{i} = {i}\n"))
+            + "let rates = { gold: 10, silver: 5 }\nlet codes = [\"A\", \"B\", \"C\"]\n"
+            + "class Rule { init(n) { self.n = n } }\nlet rule = Rule(3)\n"
+            + string.Concat(
+                Enumerable.Range(1, 4).Select(i => $"fun helper{i}(x) {{ return x + {i} }}\n")
+            )
+            + "fun price(total) { return total * (rates[\"gold\"] ?? 0) / 100 }\n";
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "lib.smolt"), globals.Replace("fun price", "fun libPrice"));
+        File.WriteAllText(
+            Path.Combine(folder, "lib.smolt"),
+            globals.Replace("fun price", "fun libPrice")
+        );
         string main = Path.Combine(folder, "main.smolt");
 
-        foreach ((string name, SmoltScript script) in new[]
-                 {
-                     ("about 20 globals", SmoltLang.Compile(globals)),
-                     ("with an import", SmoltLang.Compile("import \"lib.smolt\" as lib\n" + globals, main)),
-                 })
+        foreach (
+            (string name, SmoltScript script) in new[]
+            {
+                ("about 20 globals", SmoltLang.Compile(globals)),
+                (
+                    "with an import",
+                    SmoltLang.Compile("import \"lib.smolt\" as lib\n" + globals, main)
+                ),
+            }
+        )
         {
             SmoltLang smolt = SetUp();
             smolt.MaxSteps = null;
             smolt.Run(script);
-            Assert.False(smolt.HasError || smolt.HasRuntimeError, string.Join("\n", smolt.Diagnostics));
+            Assert.False(
+                smolt.HasError || smolt.HasRuntimeError,
+                string.Join("\n", smolt.Diagnostics)
+            );
 
             SmoltSnapshot snapshot = smolt.Snapshot();
             Stopwatch watch = Stopwatch.StartNew();
@@ -275,12 +326,16 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
                 smolt.Call("price", 100);
             TimeSpan calls = watch.Elapsed;
 
-            using SmoltPool pool = new(script, () =>
-            {
-                SmoltLang pooled = SetUp();
-                pooled.MaxSteps = null;
-                return pooled;
-            }, 4);
+            using SmoltPool pool = new(
+                script,
+                () =>
+                {
+                    SmoltLang pooled = SetUp();
+                    pooled.MaxSteps = null;
+                    return pooled;
+                },
+                4
+            );
             await pool.WarmAsync();
             watch.Restart();
             for (int i = 0; i < runs; i++)
@@ -291,9 +346,11 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
 
             TimeSpan rounds = watch.Elapsed;
 
-            log.WriteLine($"{name} ({snapshot.Globals} globals, {snapshot.Values} values): snapshot {snapshots.TotalMicroseconds / runs:N2} us, "
-                          + $"restore {restores.TotalMicroseconds / runs:N2} us, Call {calls.TotalMicroseconds / runs:N2} us, "
-                          + $"rent + Call + return {rounds.TotalMicroseconds / runs:N2} us");
+            log.WriteLine(
+                $"{name} ({snapshot.Globals} globals, {snapshot.Values} values): snapshot {snapshots.TotalMicroseconds / runs:N2} us, "
+                    + $"restore {restores.TotalMicroseconds / runs:N2} us, Call {calls.TotalMicroseconds / runs:N2} us, "
+                    + $"rent + Call + return {rounds.TotalMicroseconds / runs:N2} us"
+            );
         }
     }
 

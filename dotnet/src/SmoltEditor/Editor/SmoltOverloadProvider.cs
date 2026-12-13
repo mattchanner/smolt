@@ -18,7 +18,12 @@ public sealed class SmoltOverloadProvider : IOverloadProvider
     private readonly IBrush muted;
     private int selectedIndex;
 
-    public SmoltOverloadProvider(SignatureHelp help, FontFamily codeFont, IBrush accent, IBrush muted)
+    public SmoltOverloadProvider(
+        SignatureHelp help,
+        FontFamily codeFont,
+        IBrush accent,
+        IBrush muted
+    )
     {
         this.codeFont = codeFont;
         this.accent = accent;
@@ -36,7 +41,16 @@ public sealed class SmoltOverloadProvider : IOverloadProvider
     {
         Help = help;
         selectedIndex = help.ActiveSignature;
-        foreach (string name in new[] { nameof(SelectedIndex), nameof(Count), nameof(CurrentIndexText), nameof(CurrentHeader), nameof(CurrentContent) })
+        foreach (
+            string name in new[]
+            {
+                nameof(SelectedIndex),
+                nameof(Count),
+                nameof(CurrentIndexText),
+                nameof(CurrentHeader),
+                nameof(CurrentContent),
+            }
+        )
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
@@ -46,7 +60,15 @@ public sealed class SmoltOverloadProvider : IOverloadProvider
         set
         {
             selectedIndex = Math.Clamp(value, 0, Count - 1);
-            foreach (string name in new[] { nameof(SelectedIndex), nameof(CurrentIndexText), nameof(CurrentHeader), nameof(CurrentContent) })
+            foreach (
+                string name in new[]
+                {
+                    nameof(SelectedIndex),
+                    nameof(CurrentIndexText),
+                    nameof(CurrentHeader),
+                    nameof(CurrentContent),
+                }
+            )
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
     }
@@ -73,9 +95,15 @@ public sealed class SmoltOverloadProvider : IOverloadProvider
                 if (i > 0)
                     block.Inlines.Add(new Run(", "));
 
-                block.Inlines.Add(i == Help.ActiveParameter
-                    ? new Run(signature.Parameters[i]) { Foreground = accent, FontWeight = FontWeight.SemiBold }
-                    : new Run(signature.Parameters[i]));
+                block.Inlines.Add(
+                    i == Help.ActiveParameter
+                        ? new Run(signature.Parameters[i])
+                        {
+                            Foreground = accent,
+                            FontWeight = FontWeight.SemiBold,
+                        }
+                        : new Run(signature.Parameters[i])
+                );
             }
 
             block.Inlines.Add(new Run(")"));
@@ -83,7 +111,14 @@ public sealed class SmoltOverloadProvider : IOverloadProvider
         }
     }
 
-    public object? CurrentContent => Current.Documentation == null
-        ? null
-        : new TextBlock { Text = Current.Documentation, Foreground = muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
+    public object? CurrentContent =>
+        Current.Documentation == null
+            ? null
+            : new TextBlock
+            {
+                Text = Current.Documentation,
+                Foreground = muted,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 460,
+            };
 }

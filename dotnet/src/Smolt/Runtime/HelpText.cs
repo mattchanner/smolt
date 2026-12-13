@@ -17,8 +17,20 @@ public static class HelpText
     public static IReadOnlyList<string> Overview(IReadOnlyList<Builtin>? natives = null)
     {
         natives ??= Builtins.All;
-        string modules = string.Join(", ", natives.Where(b => b.Module != null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
-        string functions = string.Join(", ", natives.Where(b => b.Module == null).Select(b => b.Name).Order(StringComparer.OrdinalIgnoreCase));
+        string modules = string.Join(
+            ", ",
+            natives
+                .Where(b => b.Module != null)
+                .Select(b => b.Name)
+                .Order(StringComparer.OrdinalIgnoreCase)
+        );
+        string functions = string.Join(
+            ", ",
+            natives
+                .Where(b => b.Module == null)
+                .Select(b => b.Name)
+                .Order(StringComparer.OrdinalIgnoreCase)
+        );
         return
         [
             "help(value) describes a module, class, function, instance or other value: what it is,",
@@ -28,13 +40,16 @@ public static class HelpText
             Indent + modules,
             "",
             "Built-in functions",
-            Indent + functions
+            Indent + functions,
         ];
     }
 
     /// <summary>What help(value) prints.</summary>
     /// <param name="natives">The built-ins there are, to name a built-in function; the standard ones when null.</param>
-    public static IReadOnlyList<string> Describe(SmoltObject value, IReadOnlyList<Builtin>? natives = null)
+    public static IReadOnlyList<string> Describe(
+        SmoltObject value,
+        IReadOnlyList<Builtin>? natives = null
+    )
     {
         natives ??= Builtins.All;
         List<string> lines = [];
@@ -102,16 +117,23 @@ public static class HelpText
                 ? NamesOf(type)
                 : value.AsModule()!.Members.Select(m => m.Name),
             SmoltType.Instance => value.GetSmoltInstance() is var instance
-                ? instance.Fields.Select(f => f.Key).Concat(Chain(instance.Class).SelectMany(c => c.Methods.Keys.Concat(c.Setters.Keys)))
+                ? instance
+                    .Fields.Select(f => f.Key)
+                    .Concat(
+                        Chain(instance.Class).SelectMany(c => c.Methods.Keys.Concat(c.Setters.Keys))
+                    )
                 : [],
-            SmoltType.Class => value.AsHostType() is { } host
-                ? NamesOf(host.Statics)
-                : value.AsScriptEnum() is { } scriptEnum
-                    ? scriptEnum.Members.Select(m => m.AsScriptEnumMember()!.Name).Concat(NamesOf(Library.ScriptEnumType))
-                    : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
+            SmoltType.Class => value.AsHostType() is { } host ? NamesOf(host.Statics)
+            : value.AsScriptEnum() is { } scriptEnum
+                ? scriptEnum
+                    .Members.Select(m => m.AsScriptEnumMember()!.Name)
+                    .Concat(NamesOf(Library.ScriptEnumType))
+            : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
-            SmoltType.Enum => NamesOf(value.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum),
-            _ => TypeOf(value) is { } type ? NamesOf(type) : []
+            SmoltType.Enum => NamesOf(
+                value.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum
+            ),
+            _ => TypeOf(value) is { } type ? NamesOf(type) : [],
         };
 
         return names.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
@@ -134,19 +156,20 @@ public static class HelpText
             ResultKind.List => "Returns a list.",
             ResultKind.Set => "Returns a set.",
             ResultKind.Map => "Returns a map.",
-            _ => null
+            _ => null,
         };
     }
 
-    private static NativeType? TypeOf(SmoltObject value) => value.SmoltType switch
-    {
-        SmoltType.Str => Library.String,
-        SmoltType.Num => Library.Number,
-        SmoltType.List => Library.List,
-        SmoltType.Set => Library.Set,
-        SmoltType.Map => Library.Map,
-        _ => null
-    };
+    private static NativeType? TypeOf(SmoltObject value) =>
+        value.SmoltType switch
+        {
+            SmoltType.Str => Library.String,
+            SmoltType.Num => Library.Number,
+            SmoltType.List => Library.List,
+            SmoltType.Set => Library.Set,
+            SmoltType.Map => Library.Map,
+            _ => null,
+        };
 
     private static IEnumerable<string> NamesOf(NativeType type) =>
         type.Properties.Select(p => p.Name).Concat(type.Methods.Select(m => m.Name));
@@ -171,16 +194,38 @@ public static class HelpText
         }
 
         Documentation($"From {module.Path}", Indent, lines);
-        List<(string Name, SmoltObject Value)> members = module.Members.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        List<(string Name, SmoltObject Value)> members = module
+            .Members.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        Section("Classes", members.Where(m => m.Value.AsClass() != null),
-            m => ClassHeading(m.Value.GetClass()), m => m.Value.GetClass().Documentation, lines);
-        Section("Enums", members.Where(m => m.Value.AsScriptEnum() != null),
-            m => EnumHeading(m.Value.AsScriptEnum()!), m => m.Value.AsScriptEnum()!.Documentation, lines);
-        Section("Functions", members.Where(m => m.Value.SmoltType == SmoltType.Callable),
-            m => Signature(m.Value.GetCallable(), m.Name), m => DocumentationOf(m.Value.GetCallable()), lines);
-        Section("Values", members.Where(m => !m.Value.IsCallable),
-            m => $"{m.Name} = {Shorten(m.Value.Repr())}", _ => null, lines);
+        Section(
+            "Classes",
+            members.Where(m => m.Value.AsClass() != null),
+            m => ClassHeading(m.Value.GetClass()),
+            m => m.Value.GetClass().Documentation,
+            lines
+        );
+        Section(
+            "Enums",
+            members.Where(m => m.Value.AsScriptEnum() != null),
+            m => EnumHeading(m.Value.AsScriptEnum()!),
+            m => m.Value.AsScriptEnum()!.Documentation,
+            lines
+        );
+        Section(
+            "Functions",
+            members.Where(m => m.Value.SmoltType == SmoltType.Callable),
+            m => Signature(m.Value.GetCallable(), m.Name),
+            m => DocumentationOf(m.Value.GetCallable()),
+            lines
+        );
+        Section(
+            "Values",
+            members.Where(m => !m.Value.IsCallable),
+            m => $"{m.Name} = {Shorten(m.Value.Repr())}",
+            _ => null,
+            lines
+        );
     }
 
     // ---- Enums ----
@@ -193,8 +238,13 @@ public static class HelpText
     {
         lines.Add($"enum {scriptEnum.Name}");
         Documentation(scriptEnum.Documentation, Indent, lines);
-        Section("Members", scriptEnum.Members.Select(m => m.AsScriptEnumMember()!),
-            m => $"{scriptEnum.Name}.{m.Name} = {m.Value}", _ => null, lines);
+        Section(
+            "Members",
+            scriptEnum.Members.Select(m => m.AsScriptEnumMember()!),
+            m => $"{scriptEnum.Name}.{m.Name} = {m.Value}",
+            _ => null,
+            lines
+        );
         lines.Add("");
         lines.Add("Functions");
         foreach (NativeMethod method in Library.ScriptEnumType.Methods)
@@ -202,7 +252,12 @@ public static class HelpText
     }
 
     /// <summary>A native type's values, then its functions, each written as prefix.name.</summary>
-    private static void Members(NativeType type, string prefix, string methodsHeading, List<string> lines)
+    private static void Members(
+        NativeType type,
+        string prefix,
+        string methodsHeading,
+        List<string> lines
+    )
     {
         Section("Values", type.Properties, p => prefix + p.Signature, p => p.Documentation, lines);
 
@@ -216,15 +271,25 @@ public static class HelpText
     }
 
     /// <param name="indent">Before each signature; the documentation goes one step further in.</param>
-    private static void Method(NativeMethod method, string prefix, string indent, List<string> lines)
+    private static void Method(
+        NativeMethod method,
+        string prefix,
+        string indent,
+        List<string> lines
+    )
     {
         foreach (string signature in method.Signatures)
             lines.Add(indent + prefix + signature);
 
         Documentation(method.Documentation, indent + Indent, lines);
         // The documentation usually says what comes back; a .NET object's type is worth naming anyway.
-        if (Returns(method) is { } returns
-            && (method.ReturnsObject != null || !method.Documentation.Contains("returns", StringComparison.OrdinalIgnoreCase)))
+        if (
+            Returns(method) is { } returns
+            && (
+                method.ReturnsObject != null
+                || !method.Documentation.Contains("returns", StringComparison.OrdinalIgnoreCase)
+            )
+        )
             lines.Add(indent + Indent + returns);
     }
 
@@ -240,16 +305,41 @@ public static class HelpText
     /// <summary>A type the host added: how to make one, its static members, and what an instance has.</summary>
     private static void DescribeHostType(HostType type, List<string> lines)
     {
-        lines.Add(type.ClrType.IsEnum ? $"enum {type.Name} (.NET {type.ClrType.Name})" : $"class {type.Name} (.NET {type.ClrType.Name})");
+        lines.Add(
+            type.ClrType.IsEnum
+                ? $"enum {type.Name} (.NET {type.ClrType.Name})"
+                : $"class {type.Name} (.NET {type.ClrType.Name})"
+        );
         Documentation(type.Constructor?.Documentation ?? type.Statics.Documentation, Indent, lines);
         if (type.Constructor != null)
             Section("Constructors", type.Constructor.Signatures, s => s, _ => null, lines);
 
-        Members(type.Statics, type.Name + ".", type.ClrType.IsEnum ? "Functions" : "Static methods", lines);
-        if (!type.ClrType.IsEnum && type.Instances is { } instances && (instances.Methods.Count > 0 || instances.Properties.Count > 0))
+        Members(
+            type.Statics,
+            type.Name + ".",
+            type.ClrType.IsEnum ? "Functions" : "Static methods",
+            lines
+        );
+        if (
+            !type.ClrType.IsEnum
+            && type.Instances is { } instances
+            && (instances.Methods.Count > 0 || instances.Properties.Count > 0)
+        )
         {
-            Section("Instance values", instances.Properties, p => p.Signature, p => p.Documentation, lines);
-            Section("Instance methods", instances.Methods.SelectMany(m => m.Signatures), s => s, _ => null, lines);
+            Section(
+                "Instance values",
+                instances.Properties,
+                p => p.Signature,
+                p => p.Documentation,
+                lines
+            );
+            Section(
+                "Instance methods",
+                instances.Methods.SelectMany(m => m.Signatures),
+                s => s,
+                _ => null,
+                lines
+            );
         }
     }
 
@@ -257,12 +347,20 @@ public static class HelpText
     {
         lines.Add($"An instance of {ClassHeading(instance.Class)}");
         Documentation(instance.Class.Documentation, Indent, lines);
-        Section("Fields", instance.Fields, f => $"{f.Key} = {Shorten(f.Value.Repr())}", _ => null, lines);
+        Section(
+            "Fields",
+            instance.Fields,
+            f => $"{f.Key} = {Shorten(f.Value.Repr())}",
+            _ => null,
+            lines
+        );
         ClassMembers(instance.Class, lines);
     }
 
     private static string ClassHeading(SmoltClass @class) =>
-        @class.Superclass == null ? $"class {@class.Name}" : $"class {@class.Name} < {@class.Superclass.Name}";
+        @class.Superclass == null
+            ? $"class {@class.Name}"
+            : $"class {@class.Name} < {@class.Superclass.Name}";
 
     /// <summary>
     /// Methods, getters, setters and static methods, with those inherited marked by the class
@@ -270,30 +368,47 @@ public static class HelpText
     /// </summary>
     private static void ClassMembers(SmoltClass @class, List<string> lines)
     {
-        Section("Methods", WithSetters(Inherited(@class, c => c.Methods), Inherited(@class, c => c.Setters)),
-            m => Accessor(m.Function, m.Name, @class.FindSetter(m.Name)) + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
-        Section("Static methods", WithSetters(Inherited(@class, c => c.Statics), Inherited(@class, c => c.StaticSetters)),
-            m => $"{@class.Name}.{Accessor(m.Function, m.Name, @class.FindStaticSetter(m.Name))}" + From(@class, m.Owner),
-            m => m.Function.Declaration.Documentation, lines);
+        Section(
+            "Methods",
+            WithSetters(Inherited(@class, c => c.Methods), Inherited(@class, c => c.Setters)),
+            m => Accessor(m.Function, m.Name, @class.FindSetter(m.Name)) + From(@class, m.Owner),
+            m => m.Function.Declaration.Documentation,
+            lines
+        );
+        Section(
+            "Static methods",
+            WithSetters(Inherited(@class, c => c.Statics), Inherited(@class, c => c.StaticSetters)),
+            m =>
+                $"{@class.Name}.{Accessor(m.Function, m.Name, @class.FindStaticSetter(m.Name))}"
+                + From(@class, m.Owner),
+            m => m.Function.Declaration.Documentation,
+            lines
+        );
     }
 
     /// <summary>The methods, and the setters whose name no method or getter has, in name order.</summary>
     private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> WithSetters(
         List<(string Name, SmoltFunction Function, SmoltClass Owner)> methods,
-        List<(string Name, SmoltFunction Function, SmoltClass Owner)> setters) =>
-        methods.Concat(setters.Where(s => !methods.Exists(m => m.Name == s.Name)))
-            .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        List<(string Name, SmoltFunction Function, SmoltClass Owner)> setters
+    ) =>
+        methods
+            .Concat(setters.Where(s => !methods.Exists(m => m.Name == s.Name)))
+            .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-    private static string Accessor(SmoltFunction function, string name, SmoltFunction? setter) => function switch
-    {
-        { IsGetter: true } when setter != null => $"{name} (getter and setter)",
-        { IsSetter: true } => $"{name} (setter)",
-        _ => Signature(function, name)
-    };
+    private static string Accessor(SmoltFunction function, string name, SmoltFunction? setter) =>
+        function switch
+        {
+            { IsGetter: true } when setter != null => $"{name} (getter and setter)",
+            { IsSetter: true } => $"{name} (setter)",
+            _ => Signature(function, name),
+        };
 
     /// <summary>Each name once, from the nearest class that declares it, in name order.</summary>
     private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> Inherited(
-        SmoltClass @class, Func<SmoltClass, IReadOnlyDictionary<string, SmoltFunction>> table)
+        SmoltClass @class,
+        Func<SmoltClass, IReadOnlyDictionary<string, SmoltFunction>> table
+    )
     {
         Dictionary<string, (string, SmoltFunction, SmoltClass)> found = new();
         foreach (SmoltClass owner in Chain(@class))
@@ -305,11 +420,16 @@ public static class HelpText
         return found.Values.OrderBy(m => m.Item1, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static string From(SmoltClass @class, SmoltClass owner) => owner == @class ? "" : $"  (from {owner.Name})";
+    private static string From(SmoltClass @class, SmoltClass owner) =>
+        owner == @class ? "" : $"  (from {owner.Name})";
 
     // ---- Functions ----
 
-    private static void DescribeCallable(ISmoltCallable callable, IReadOnlyList<Builtin> natives, List<string> lines)
+    private static void DescribeCallable(
+        ISmoltCallable callable,
+        IReadOnlyList<Builtin> natives,
+        List<string> lines
+    )
     {
         if (callable is NativeMethod.Bound bound)
         {
@@ -317,7 +437,10 @@ public static class HelpText
             return;
         }
 
-        if (natives.FirstOrDefault(b => ReferenceEquals(b.Value.AsCallable(), callable)) is { } builtin)
+        if (
+            natives.FirstOrDefault(b => ReferenceEquals(b.Value.AsCallable(), callable)) is
+            { } builtin
+        )
         {
             lines.Add(builtin.Signature);
             Documentation(builtin.Documentation, Indent, lines);
@@ -334,7 +457,10 @@ public static class HelpText
         if (natives.FirstOrDefault(b => b.Module?.Methods.Contains(method) == true) is { } module)
             return module.Name + ".";
 
-        foreach (NativeType type in (NativeType[])[Library.String, Library.Number, Library.List, Library.Set, Library.Map])
+        foreach (
+            NativeType type in (NativeType[])
+                [Library.String, Library.Number, Library.List, Library.Set, Library.Map]
+        )
         {
             if (type.Methods.Contains(method))
                 return type.Name.ToLowerInvariant() + ".";
@@ -344,16 +470,20 @@ public static class HelpText
     }
 
     /// <param name="name">The name it is known by, when the callable doesn't carry one.</param>
-    private static string Signature(ISmoltCallable callable, string? name) => callable switch
-    {
-        SmoltFunction { Declaration: var function } when function.IsGetter => $"{function.Name.Lexeme} (getter)",
-        SmoltFunction { Declaration: var function } =>
-            function.Name.Lexeme + Resolver.ParameterList(function),
-        LambdaFunction { Expression: var lambda } =>
-            (name == null ? "" : name + " = ") + Resolver.ParameterList(lambda) + " => ...",
-        NativeMethod.Bound bound => (name ?? bound.Method.Name) + Parameters(bound.Method.Signatures.MaxBy(s => s.Length)!),
-        _ => $"{name ?? "function"}(...)"
-    };
+    private static string Signature(ISmoltCallable callable, string? name) =>
+        callable switch
+        {
+            SmoltFunction { Declaration: var function } when function.IsGetter =>
+                $"{function.Name.Lexeme} (getter)",
+            SmoltFunction { Declaration: var function } => function.Name.Lexeme
+                + Resolver.ParameterList(function),
+            LambdaFunction { Expression: var lambda } => (name == null ? "" : name + " = ")
+                + Resolver.ParameterList(lambda)
+                + " => ...",
+            NativeMethod.Bound bound => (name ?? bound.Method.Name)
+                + Parameters(bound.Method.Signatures.MaxBy(s => s.Length)!),
+            _ => $"{name ?? "function"}(...)",
+        };
 
     /// <summary>The "(a, b)" part of a signature.</summary>
     private static string Parameters(string signature)
@@ -362,18 +492,25 @@ public static class HelpText
         return open < 0 ? "" : signature[open..];
     }
 
-    private static string? DocumentationOf(ISmoltCallable callable) => callable switch
-    {
-        SmoltFunction function => function.Declaration.Documentation,
-        LambdaFunction lambda => lambda.Expression.Documentation,
-        NativeMethod.Bound bound => bound.Method.Documentation,
-        _ => null
-    };
+    private static string? DocumentationOf(ISmoltCallable callable) =>
+        callable switch
+        {
+            SmoltFunction function => function.Declaration.Documentation,
+            LambdaFunction lambda => lambda.Expression.Documentation,
+            NativeMethod.Bound bound => bound.Method.Documentation,
+            _ => null,
+        };
 
     // ---- Layout ----
 
     /// <summary>A heading and, under it, each item with its documentation indented below; nothing when there are no items.</summary>
-    private static void Section<T>(string heading, IEnumerable<T> items, Func<T, string> line, Func<T, string?> documentation, List<string> lines)
+    private static void Section<T>(
+        string heading,
+        IEnumerable<T> items,
+        Func<T, string> line,
+        Func<T, string?> documentation,
+        List<string> lines
+    )
     {
         bool first = true;
         foreach (T item in items)

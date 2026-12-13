@@ -20,7 +20,10 @@ public sealed class DebugAdapterTestingTests : IDisposable
         fun testOther() {}
         """;
 
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-dap-" + Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-dap-" + Guid.NewGuid().ToString("N")
+    );
 
     public DebugAdapterTestingTests() => Directory.CreateDirectory(folder);
 
@@ -33,26 +36,39 @@ public sealed class DebugAdapterTestingTests : IDisposable
         return path;
     }
 
-    private static JsonObject Launch(bool debug, params string[] tests) => new()
-    {
-        ["noDebug"] = !debug,
-        ["tests"] = new JsonArray(tests.Select(t => (JsonNode)t).ToArray())
-    };
+    private static JsonObject Launch(bool debug, params string[] tests) =>
+        new()
+        {
+            ["noDebug"] = !debug,
+            ["tests"] = new JsonArray(tests.Select(t => (JsonNode)t).ToArray()),
+        };
 
-    private static List<string> Reports(Client client) => client.Events("smoltTest")
-        .Select(e => $"{e["body"]!["test"]} {e["body"]!["state"]}").ToList();
+    private static List<string> Reports(Client client) =>
+        client
+            .Events("smoltTest")
+            .Select(e => $"{e["body"]!["test"]} {e["body"]!["state"]}")
+            .ToList();
 
     [Fact]
     public async Task Tests_named_in_the_launch_run_and_report_each_as_an_event()
     {
-        Client client = await new Client().Launched(Script(), Launch(false, "testFails", "testAdds"));
+        Client client = await new Client().Launched(
+            Script(),
+            Launch(false, "testFails", "testAdds")
+        );
 
         Assert.Equal(1, client.ExitCode());
         client.WaitFor("terminated");
-        Assert.Equal(["testAdds started", "testAdds passed", "testFails started", "testFails failed"], Reports(client));
+        Assert.Equal(
+            ["testAdds started", "testAdds passed", "testFails started", "testFails failed"],
+            Reports(client)
+        );
 
         JsonNode failed = client.Events("smoltTest")[3]["body"]!;
-        Assert.Equal("1 + 1 isn't 3", failed["message"]!.GetValue<string>().Replace("Assertion failed: ", ""));
+        Assert.Equal(
+            "1 + 1 isn't 3",
+            failed["message"]!.GetValue<string>().Replace("Assertion failed: ", "")
+        );
         Assert.Equal(9, failed["line"]!.GetValue<int>());
         Assert.Equal(Path.Combine(folder, "maths.smolt"), failed["file"]!.GetValue<string>());
         Assert.Contains("adding", client.Output());
@@ -63,15 +79,22 @@ public sealed class DebugAdapterTestingTests : IDisposable
     {
         string program = Script();
         Client client = new();
-        await client.Launched(program, Launch(true, "testFails"), configure: () => client.Request("setBreakpoints", new JsonObject
-        {
-            ["source"] = new JsonObject { ["path"] = program },
-            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 9 })
-        }));
+        await client.Launched(program, Launch(true, "testFails"), configure: () =>
+            client.Request(
+                "setBreakpoints",
+                new JsonObject
+                {
+                    ["source"] = new JsonObject { ["path"] = program },
+                    ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 9 }),
+                }
+            )
+        );
 
         JsonObject stopped = client.WaitFor("stopped");
         Assert.Equal("breakpoint", stopped["body"]!["reason"]!.GetValue<string>());
-        JsonArray frames = (await client.Request("stackTrace", new JsonObject { ["threadId"] = 1 }))["body"]!["stackFrames"]!.AsArray();
+        JsonArray frames = (
+            await client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })
+        )["body"]!["stackFrames"]!.AsArray();
         Assert.Equal("testFails", frames[0]!["name"]!.GetValue<string>());
         Assert.Equal(9, frames[0]!["line"]!.GetValue<int>());
 
@@ -87,13 +110,15 @@ public sealed class DebugAdapterTestingTests : IDisposable
         Client client = new();
         await client.Request("initialize");
 
-        JsonObject launch = await client.Request("launch", new JsonObject
-        {
-            ["program"] = Script(),
-            ["tests"] = new JsonArray("testDivides")
-        });
+        JsonObject launch = await client.Request(
+            "launch",
+            new JsonObject { ["program"] = Script(), ["tests"] = new JsonArray("testDivides") }
+        );
 
         Assert.False(launch["success"]!.GetValue<bool>());
-        Assert.Equal("maths.smolt has no test named 'testDivides'.", launch["message"]!.GetValue<string>());
+        Assert.Equal(
+            "maths.smolt has no test named 'testDivides'.",
+            launch["message"]!.GetValue<string>()
+        );
     }
 }

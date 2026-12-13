@@ -1,5 +1,4 @@
 using System.Globalization;
-
 using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
@@ -16,11 +15,16 @@ public enum CompletionKind
     Method,
     Field,
     Constant,
-    Builtin
+    Builtin,
 }
 
 /// <param name="Detail">A one-line description, e.g. "fun fib(n)".</param>
-public record CompletionItem(string Label, CompletionKind Kind, string Detail, string? Documentation = null)
+public record CompletionItem(
+    string Label,
+    CompletionKind Kind,
+    string Detail,
+    string? Documentation = null
+)
 {
     /// <summary>
     /// Sorts the items as <see cref="LanguageService.GetCompletions"/> lists them (an enum's values
@@ -40,7 +44,11 @@ public record CompletionItem(string Label, CompletionKind Kind, string Detail, s
 
 /// <param name="ReplaceStartColumn">Where the word being completed starts; a chosen item replaces the text from here to the caret.</param>
 /// <param name="IsMemberCompletion">True after a '.', when the items are members of the value on the left.</param>
-public record CompletionResult(IReadOnlyList<CompletionItem> Items, int ReplaceStartColumn, bool IsMemberCompletion)
+public record CompletionResult(
+    IReadOnlyList<CompletionItem> Items,
+    int ReplaceStartColumn,
+    bool IsMemberCompletion
+)
 {
     public static CompletionResult None(int column) => new([], column, false);
 }
@@ -55,7 +63,11 @@ public record HoverInfo(string Title, string? Documentation);
 /// </summary>
 /// <param name="IsGlobal">Whether the first name is a global variable rather than a local one.</param>
 /// <param name="Function">The function (or lambda) the code is in; null at the top level of the file.</param>
-public sealed record ValueReference(IReadOnlyList<string> Path, bool IsGlobal, SymbolScope? Function)
+public sealed record ValueReference(
+    IReadOnlyList<string> Path,
+    bool IsGlobal,
+    SymbolScope? Function
+)
 {
     /// <summary>The reference as written, such as "p.name".</summary>
     public string Text => string.Join('.', Path);
@@ -94,8 +106,13 @@ public sealed partial class LanguageService
     /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
     /// <param name="imports">Shared analyses of imported files; a new set, read from disk, when null.</param>
     /// <param name="natives">The built-ins the script can use; those of <paramref name="imports"/> when null.</param>
-    public LanguageService(string source, AnalysisResult analysis, string? filePath = null, ImportedFiles? imports = null,
-        IReadOnlyList<Builtin>? natives = null)
+    public LanguageService(
+        string source,
+        AnalysisResult analysis,
+        string? filePath = null,
+        ImportedFiles? imports = null,
+        IReadOnlyList<Builtin>? natives = null
+    )
     {
         Analysis = analysis;
         this.filePath = filePath;
@@ -104,7 +121,8 @@ public sealed partial class LanguageService
         ownFile = analysis.Tokens.FirstOrDefault()?.File;
         lines = source.Replace("\r\n", "\n").Split('\n');
         tokens = analysis.Tokens;
-        symbols = analysis.Symbols ?? throw new ArgumentException("Analysis has no symbol table.", nameof(analysis));
+        symbols = analysis.Symbols
+            ?? throw new ArgumentException("Analysis has no symbol table.", nameof(analysis));
 
         foreach (Comment comment in analysis.Comments)
         {
@@ -113,8 +131,11 @@ public sealed partial class LanguageService
         }
     }
 
-    public static LanguageService Create(string source, string? filePath = null, ImportedFiles? imports = null) =>
-        new(source, SmoltLang.Analyze(source), filePath, imports);
+    public static LanguageService Create(
+        string source,
+        string? filePath = null,
+        ImportedFiles? imports = null
+    ) => new(source, SmoltLang.Analyze(source), filePath, imports);
 
     public AnalysisResult Analysis { get; }
 
@@ -130,8 +151,12 @@ public sealed partial class LanguageService
     {
         foreach (Token token in tokens)
         {
-            if (token.Line == line && column >= token.Column && column < token.Column + token.Lexeme.Length
-                && token.Type != TokenType.EOF)
+            if (
+                token.Line == line
+                && column >= token.Column
+                && column < token.Column + token.Lexeme.Length
+                && token.Type != TokenType.EOF
+            )
                 return token;
 
             if (token.Line > line)
@@ -161,7 +186,10 @@ public sealed partial class LanguageService
     internal static bool IsDot(TokenType type) => type is TokenType.DOT or TokenType.QUESTION_DOT;
 
     private SourceLocation LocationOf(Token token) =>
-        new(token.Line, token.Column, token.Lexeme.Length) { File = token.File == ownFile ? null : token.File };
+        new(token.Line, token.Column, token.Lexeme.Length)
+        {
+            File = token.File == ownFile ? null : token.File,
+        };
 
     // ---- Imports ----
 
@@ -175,19 +203,28 @@ public sealed partial class LanguageService
     /// outside the folder the locator confines imports to.
     /// </summary>
     private string? ImportedPath(string written) =>
-        imports.Find(written, Path.GetDirectoryName(filePath)) is { } path && imports.Locator.Allows(path) ? path : null;
+        imports.Find(written, Path.GetDirectoryName(filePath)) is { } path
+        && imports.Locator.Allows(path)
+            ? path
+            : null;
 
     /// <summary>The full path a module name was imported from, or null.</summary>
     private string? ImportedPathOf(Symbol module) =>
-        module.ImportPath is { } written ? ServiceOf(module.Declaration).ImportedPath(written) : null;
+        module.ImportPath is { } written
+            ? ServiceOf(module.Declaration).ImportedPath(written)
+            : null;
 
     /// <summary>The service for the script a module name was imported from, or null if it can't be read.</summary>
     private LanguageService? ImportedService(Symbol module) =>
-        ImportedPathOf(module) is { } path && !ModuleLocator.IsAssembly(path) ? imports.ServiceFor(path) : null;
+        ImportedPathOf(module) is { } path && !ModuleLocator.IsAssembly(path)
+            ? imports.ServiceFor(path)
+            : null;
 
     /// <summary>The module a name was imported as from a .NET assembly, or null.</summary>
     private NativeType? ImportedAssembly(Symbol module) =>
-        ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path) ? imports.AssemblyModule(path).Module : null;
+        ImportedPathOf(module) is { } path && ModuleLocator.IsAssembly(path)
+            ? imports.AssemblyModule(path).Module
+            : null;
 
     /// <summary>The .NET namespace a name was imported as with 'import dotnet', or null.</summary>
     private NativeType? ImportedNamespace(Symbol module) =>
@@ -195,7 +232,10 @@ public sealed partial class LanguageService
 
     /// <summary>The globals another file declares, as its module's members, leaving out private names.</summary>
     private IEnumerable<Symbol> ModuleMembers(Symbol module) =>
-        ImportedService(module)?.symbols.Global.Symbols.Where(s => !SmoltModule.IsPrivate(s.Name)).DistinctBy(s => s.Name) ?? [];
+        ImportedService(module)
+            ?.symbols.Global.Symbols.Where(s => !SmoltModule.IsPrivate(s.Name))
+            .DistinctBy(s => s.Name)
+        ?? [];
 
     /// <summary>
     /// Problems with the script's imports that only show when the files are read: a file that
@@ -210,12 +250,24 @@ public sealed partial class LanguageService
                 continue;
 
             // What the host refuses comes first, as when the script runs.
-            string? problem = ImportRefusal.Of(imports.Policy, written, import.DotNet != null, filePath == null ? null : ImportedPath(written))
-                              ?? ImportProblem(import, written);
+            string? problem = ImportRefusal.Of(
+                imports.Policy,
+                written,
+                import.DotNet != null,
+                filePath == null ? null : ImportedPath(written)
+            ) ?? ImportProblem(import, written);
             if (problem != null)
             {
-                found.Add(new Diagnostic(DiagnosticKind.Semantic, import.Path.Line, import.Path.Column,
-                    import.Path.Lexeme.Length, problem, $" at {import.Path.Lexeme}"));
+                found.Add(
+                    new Diagnostic(
+                        DiagnosticKind.Semantic,
+                        import.Path.Line,
+                        import.Path.Column,
+                        import.Path.Lexeme.Length,
+                        problem,
+                        $" at {import.Path.Lexeme}"
+                    )
+                );
             }
         }
 
@@ -229,7 +281,10 @@ public sealed partial class LanguageService
             return imports.Namespace(written).Problem;
         if (filePath == null)
             return null;
-        if (imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside && !imports.Locator.Allows(outside))
+        if (
+            imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside
+            && !imports.Locator.Allows(outside)
+        )
             return ModuleLocator.Outside(written);
         if (ImportedPath(written) is not { } path)
             return $"Can't find '{written}'.";
@@ -262,18 +317,34 @@ public sealed partial class LanguageService
 
         // The '.' is at 0-based index wordStart - 1, which is 1-based column wordStart.
         bool member = wordStart > 0 && text[wordStart - 1] == '.';
-        IReadOnlyList<CompletionItem> items = member ? MemberCompletions(line, wordStart) : ScopeCompletions(line, column, replaceStartColumn);
+        IReadOnlyList<CompletionItem> items = member
+            ? MemberCompletions(line, wordStart)
+            : ScopeCompletions(line, column, replaceStartColumn);
         bool calls = !IsCalledAlready(text, caret) && !IsPiped(text, wordStart);
         return new CompletionResult(
-            items.Select((item, i) => item with { SortText = i.ToString("D4", CultureInfo.InvariantCulture), InsertText = calls ? item.InsertText : null }).ToList(),
-            replaceStartColumn, member);
+            items
+                .Select(
+                    (item, i) =>
+                        item with
+                        {
+                            SortText = i.ToString("D4", CultureInfo.InvariantCulture),
+                            InsertText = calls ? item.InsertText : null,
+                        }
+                )
+                .ToList(),
+            replaceStartColumn,
+            member
+        );
     }
 
     /// <summary>"name(" or "name()": what a function's completion inserts, as an LSP snippet with the caret inside when it takes arguments.</summary>
-    private static string CallText(string name, bool takesArguments) => takesArguments ? name + "($0)" : name + "()";
+    private static string CallText(string name, bool takesArguments) =>
+        takesArguments ? name + "($0)" : name + "()";
 
     private static string? CallText(Symbol symbol) =>
-        symbol.Kind is SymbolKind.Function or SymbolKind.Method && !symbol.IsGetter && !symbol.IsSetter
+        symbol.Kind is SymbolKind.Function or SymbolKind.Method
+        && !symbol.IsGetter
+        && !symbol.IsSetter
             ? CallText(symbol.Name, symbol.Parameters.Count > 0)
             : null;
 
@@ -352,42 +423,75 @@ public sealed partial class LanguageService
     private IReadOnlyList<CompletionItem> MemberCompletions(int line, int dotColumn)
     {
         // "?." is one token, starting a column before its '.'.
-        int dot = IndexWhere(t => t.Line == line
-                                  && (t.Column == dotColumn && t.Type == TokenType.DOT
-                                      || t.Column == dotColumn - 1 && t.Type == TokenType.QUESTION_DOT));
+        int dot = IndexWhere(t =>
+            t.Line == line
+            && (
+                t.Column == dotColumn && t.Type == TokenType.DOT
+                || t.Column == dotColumn - 1 && t.Type == TokenType.QUESTION_DOT
+            )
+        );
         if (dot < 0)
             return [];
 
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Module or TypeKind.EnumValue:
+            case TypeKind.List
+            or TypeKind.String
+            or TypeKind.Number
+            or TypeKind.Set
+            or TypeKind.Module
+            or TypeKind.EnumValue:
                 return NativeCompletions(NativeTypeOf(receiver)!);
 
             // An enum's members, in the order they were declared, then values and parse.
             case TypeKind.Class when receiver.Symbol!.Kind == SymbolKind.Enum:
-                return receiver.Symbol.Members
-                    .Select(m => new CompletionItem(m.Name, CompletionKind.Constant, m.Signature, DocFor(m.Declaration)))
+                return receiver
+                    .Symbol.Members.Select(m => new CompletionItem(
+                        m.Name,
+                        CompletionKind.Constant,
+                        m.Signature,
+                        DocFor(m.Declaration)
+                    ))
                     .Concat(NativeCompletions(Library.ScriptEnumType))
                     .ToList();
 
             // The keys a map literal gave it, then its methods.
             case TypeKind.Map:
-                return [.. MapKeyCompletions(receiver.MapLiteral), .. NativeCompletions(Library.Map)];
+                return
+                [
+                    .. MapKeyCompletions(receiver.MapLiteral),
+                    .. NativeCompletions(Library.Map),
+                ];
 
             case TypeKind.Import:
                 return ModuleMembers(receiver.Symbol!)
-                    .Select(m => new CompletionItem(m.Name, KindOf(m), m.Signature, ServiceOf(m.Declaration).DocFor(m.Declaration)) { InsertText = CallText(m) })
+                    .Select(m => new CompletionItem(
+                        m.Name,
+                        KindOf(m),
+                        m.Signature,
+                        ServiceOf(m.Declaration).DocFor(m.Declaration)
+                    )
+                    {
+                        InsertText = CallText(m),
+                    })
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-            case TypeKind.Instance or TypeKind.Class:
+            case TypeKind.Instance
+            or TypeKind.Class:
                 return MembersOf(receiver.Symbol!, receiver.Kind == TypeKind.Class)
                     .Select(m => new CompletionItem(
                         m.Name,
-                        m.Kind == SymbolKind.Field || m.IsGetter || m.IsSetter ? CompletionKind.Field : CompletionKind.Method,
+                        m.Kind == SymbolKind.Field || m.IsGetter || m.IsSetter
+                            ? CompletionKind.Field
+                            : CompletionKind.Method,
                         m.Signature,
-                        DocFor(m.Declaration)) { InsertText = CallText(m) })
+                        DocFor(m.Declaration)
+                    )
+                    {
+                        InsertText = CallText(m),
+                    })
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
@@ -406,12 +510,38 @@ public sealed partial class LanguageService
     private static List<CompletionItem> NativeCompletions(NativeType type)
     {
         List<string> values = [.. type.EnumOrder ?? []];
-        return type.Methods
-            .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation) { InsertText = CallText(m) })
-            .Concat(type.Properties.Select(p => p.HostType == null
-                ? new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)
-                : new CompletionItem(p.Name, CompletionKind.Class, p.Signature, p.Documentation)))
-            .OrderBy(i => values.Contains(i.Label) && i.Kind == CompletionKind.Constant ? values.IndexOf(i.Label) : values.Count)
+        return type
+            .Methods.Select(m => new CompletionItem(
+                m.Name,
+                CompletionKind.Method,
+                string.Join("\n", m.Signatures),
+                m.Documentation
+            )
+            {
+                InsertText = CallText(m),
+            })
+            .Concat(
+                type.Properties.Select(p =>
+                    p.HostType == null
+                        ? new CompletionItem(
+                            p.Name,
+                            CompletionKind.Constant,
+                            p.Signature,
+                            p.Documentation
+                        )
+                        : new CompletionItem(
+                            p.Name,
+                            CompletionKind.Class,
+                            p.Signature,
+                            p.Documentation
+                        )
+                )
+            )
+            .OrderBy(i =>
+                values.Contains(i.Label) && i.Kind == CompletionKind.Constant
+                    ? values.IndexOf(i.Label)
+                    : values.Count
+            )
             .ThenBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -425,20 +555,30 @@ public sealed partial class LanguageService
         if (map == null)
             return [];
 
-        return map.Entries
-            .Where(e => !e.IsSpread && e.Key is LiteralExpr { Value: { IsStr: true } key } && IsName(key.GetString())
-                        && Library.Map.Find(key.GetString()) == null)
+        return map
+            .Entries.Where(e =>
+                !e.IsSpread
+                && e.Key is LiteralExpr { Value: { IsStr: true } key }
+                && IsName(key.GetString())
+                && Library.Map.Find(key.GetString()) == null
+            )
             .Select(e => ((LiteralExpr)e.Key).Value.GetString())
             .Distinct()
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(key => (Key: key, Hover: MapKeyHover(map, key)))
-            .Select(k => new CompletionItem(k.Key, CompletionKind.Field, k.Hover.Title, k.Hover.Documentation))
+            .Select(k => new CompletionItem(
+                k.Key,
+                CompletionKind.Field,
+                k.Hover.Title,
+                k.Hover.Documentation
+            ))
             .ToList();
     }
 
     /// <summary>True for text '.' can be followed by: a name that isn't a keyword.</summary>
     private static bool IsName(string text) =>
-        text.Length > 0 && (char.IsAsciiLetter(text[0]) || text[0] == '_')
+        text.Length > 0
+        && (char.IsAsciiLetter(text[0]) || text[0] == '_')
         && text.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
         && !Scanner.Keywords.Contains(text);
 
@@ -448,7 +588,9 @@ public sealed partial class LanguageService
         if (LiteralEntry(map, key) is not { } entry)
             return new HoverInfo($"key {key}", $"The map's key \"{key}\", or nil if it has none.");
 
-        string title = TypeOf(entry.Value).Description is { } type ? $"key {key}: {type}" : $"key {key}";
+        string title = TypeOf(entry.Value).Description is { } type
+            ? $"key {key}: {type}"
+            : $"key {key}";
         string where = entry.KeyToken is { } token ? $" on line {token.Line}" : "";
         return new HoverInfo(title, $"The map's key \"{key}\", from the map literal{where}.");
     }
@@ -460,7 +602,11 @@ public sealed partial class LanguageService
     /// </summary>
     private static readonly string[] ContextualKeywords = ["enum"];
 
-    private IReadOnlyList<CompletionItem> ScopeCompletions(int line, int column, int wordStartColumn)
+    private IReadOnlyList<CompletionItem> ScopeCompletions(
+        int line,
+        int column,
+        int wordStartColumn
+    )
     {
         List<CompletionItem> items = [];
         HashSet<string> seen = [];
@@ -468,24 +614,50 @@ public sealed partial class LanguageService
         foreach (Symbol symbol in VisibleSymbols(line, column))
         {
             if (seen.Add(symbol.Name))
-                items.Add(new CompletionItem(symbol.Name, KindOf(symbol), symbol.Signature, DocFor(symbol.Declaration)) { InsertText = CallText(symbol) });
+                items.Add(
+                    new CompletionItem(
+                        symbol.Name,
+                        KindOf(symbol),
+                        symbol.Signature,
+                        DocFor(symbol.Declaration)
+                    )
+                    {
+                        InsertText = CallText(symbol),
+                    }
+                );
         }
 
         foreach (Builtin builtin in natives)
         {
             if (seen.Add(builtin.Name))
-                items.Add(new CompletionItem(builtin.Name, CompletionKind.Builtin, builtin.Signature, builtin.Documentation)
-                {
-                    InsertText = builtin is not { Module: null, Type: null } ? null
-                        : builtin.Function is { } function ? CallText(function)
-                        : builtin.Signature.StartsWith(builtin.Name + "(", StringComparison.Ordinal)
-                            ? CallText(builtin.Name, builtin.Signature != builtin.Name + "()")
-                            : null
-                });
+                items.Add(
+                    new CompletionItem(
+                        builtin.Name,
+                        CompletionKind.Builtin,
+                        builtin.Signature,
+                        builtin.Documentation
+                    )
+                    {
+                        InsertText =
+                            builtin is not { Module: null, Type: null } ? null
+                            : builtin.Function is { } function ? CallText(function)
+                            : builtin.Signature.StartsWith(
+                                builtin.Name + "(",
+                                StringComparison.Ordinal
+                            )
+                                ? CallText(builtin.Name, builtin.Signature != builtin.Name + "()")
+                            : null,
+                    }
+                );
         }
 
-        bool inClass = false, inSubclass = false;
-        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        bool inClass = false,
+            inSubclass = false;
+        for (
+            SymbolScope? scope = symbols.ScopeAt(line, column);
+            scope != null;
+            scope = scope.Parent
+        )
         {
             inClass |= scope.Kind == ScopeKind.Class;
             inSubclass |= scope.Kind == ScopeKind.Base;
@@ -501,7 +673,14 @@ public sealed partial class LanguageService
                 continue;
 
             if (seen.Add(keyword))
-                items.Add(new CompletionItem(keyword, CompletionKind.Keyword, keyword, KeywordDocs.For(keyword)));
+                items.Add(
+                    new CompletionItem(
+                        keyword,
+                        CompletionKind.Keyword,
+                        keyword,
+                        KeywordDocs.For(keyword)
+                    )
+                );
         }
 
         return items.OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase).ToList();
@@ -516,9 +695,12 @@ public sealed partial class LanguageService
         if (symbols.ScopeAt(line, column)?.Kind != ScopeKind.Class)
             return false;
 
-        Token? before = tokens.LastOrDefault(t => t.Type != TokenType.EOF
-            && (t.Line < line || t.Line == line && t.Column + t.Lexeme.Length <= wordStartColumn));
-        return before == null || before.Line < line
+        Token? before = tokens.LastOrDefault(t =>
+            t.Type != TokenType.EOF
+            && (t.Line < line || t.Line == line && t.Column + t.Lexeme.Length <= wordStartColumn)
+        );
+        return before == null
+            || before.Line < line
             || before.Type is TokenType.LEFT_BRACE or TokenType.RIGHT_BRACE or TokenType.SEMICOLON;
     }
 
@@ -528,7 +710,11 @@ public sealed partial class LanguageService
     /// </summary>
     private IEnumerable<Symbol> VisibleSymbols(int line, int column)
     {
-        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        for (
+            SymbolScope? scope = symbols.ScopeAt(line, column);
+            scope != null;
+            scope = scope.Parent
+        )
         {
             foreach (Symbol symbol in scope.Symbols)
             {
@@ -541,17 +727,18 @@ public sealed partial class LanguageService
     private static bool IsBefore(Token token, int line, int column) =>
         token.Line < line || token.Line == line && token.Column + token.Lexeme.Length <= column;
 
-    private static CompletionKind KindOf(Symbol symbol) => symbol.Kind switch
-    {
-        SymbolKind.Parameter => CompletionKind.Parameter,
-        SymbolKind.Function => CompletionKind.Function,
-        SymbolKind.Class or SymbolKind.Enum => CompletionKind.Class,
-        SymbolKind.EnumMember => CompletionKind.Constant,
-        SymbolKind.Method => CompletionKind.Method,
-        SymbolKind.Field => CompletionKind.Field,
-        SymbolKind.Builtin => CompletionKind.Builtin,
-        _ => CompletionKind.Variable
-    };
+    private static CompletionKind KindOf(Symbol symbol) =>
+        symbol.Kind switch
+        {
+            SymbolKind.Parameter => CompletionKind.Parameter,
+            SymbolKind.Function => CompletionKind.Function,
+            SymbolKind.Class or SymbolKind.Enum => CompletionKind.Class,
+            SymbolKind.EnumMember => CompletionKind.Constant,
+            SymbolKind.Method => CompletionKind.Method,
+            SymbolKind.Field => CompletionKind.Field,
+            SymbolKind.Builtin => CompletionKind.Builtin,
+            _ => CompletionKind.Variable,
+        };
 
     // ---- Hover ----
 
@@ -568,7 +755,10 @@ public sealed partial class LanguageService
 
             case TokenType.STRING:
                 int length = token.Literal?.AsString()?.Length ?? 0;
-                return new HoverInfo(length == 1 ? "string, 1 character" : $"string, {length} characters", null);
+                return new HoverInfo(
+                    length == 1 ? "string, 1 character" : $"string, {length} characters",
+                    null
+                );
 
             case TokenType.IDENTIFIER:
                 return IdentifierHover(token);
@@ -595,8 +785,11 @@ public sealed partial class LanguageService
         // Back along "a.b.c" to the variable it starts from.
         int first = IndexOf(token);
         List<string> path = [NameOf(token)];
-        while (first >= 2 && IsDot(tokens[first - 1].Type)
-               && tokens[first - 2].Type is TokenType.IDENTIFIER or TokenType.THIS)
+        while (
+            first >= 2
+            && IsDot(tokens[first - 1].Type)
+            && tokens[first - 2].Type is TokenType.IDENTIFIER or TokenType.THIS
+        )
         {
             first -= 2;
             path.Insert(0, NameOf(tokens[first]));
@@ -609,7 +802,12 @@ public sealed partial class LanguageService
         bool isGlobal = false;
         if (start.Type == TokenType.IDENTIFIER)
         {
-            if (SymbolFor(start) is not { Kind: SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.Module } symbol)
+            if (
+                SymbolFor(start)
+                is not {
+                    Kind: SymbolKind.Variable or SymbolKind.Parameter or SymbolKind.Module
+                } symbol
+            )
                 return null;
             isGlobal = symbol.IsGlobal;
         }
@@ -622,7 +820,11 @@ public sealed partial class LanguageService
     /// <summary>The innermost function or lambda around a position; null at the top level.</summary>
     public SymbolScope? FunctionAt(int line, int column)
     {
-        for (SymbolScope? scope = symbols.ScopeAt(line, column); scope != null; scope = scope.Parent)
+        for (
+            SymbolScope? scope = symbols.ScopeAt(line, column);
+            scope != null;
+            scope = scope.Parent
+        )
         {
             if (scope.Kind == ScopeKind.Function)
                 return scope;
@@ -645,26 +847,39 @@ public sealed partial class LanguageService
 
         if (Analysis.Statements.OfType<ImportStmt>().Any(i => i.DotNet == token))
         {
-            return new HoverInfo("import dotnet",
-                "Names a .NET namespace's public types, when the host allows it: import dotnet \"System.Text\" as text; then text.StringBuilder().");
+            return new HoverInfo(
+                "import dotnet",
+                "Names a .NET namespace's public types, when the host allows it: import dotnet \"System.Text\" as text; then text.StringBuilder()."
+            );
         }
 
         Symbol? symbol = SymbolFor(token);
         if (symbol != null)
         {
             string title = symbol.Signature;
-            if (symbol is { Kind: SymbolKind.Variable, Hint: null } && TypeOfSymbol(symbol).Description is { } type)
+            if (
+                symbol is { Kind: SymbolKind.Variable, Hint: null }
+                && TypeOfSymbol(symbol).Description is { } type
+            )
                 title += $": {type}";
 
             return new HoverInfo(title, Describe(symbol));
         }
 
         if (symbols.IsMapKey(token))
-            return new HoverInfo($"\"{token.Lexeme}\"", $"A map key: the string \"{token.Lexeme}\".");
+            return new HoverInfo(
+                $"\"{token.Lexeme}\"",
+                $"A map key: the string \"{token.Lexeme}\"."
+            );
 
         Builtin? builtin = FindBuiltin(token.Lexeme);
         if (builtin != null)
-            return new HoverInfo(builtin.Function is { } function ? string.Join("\n", function.Signatures) : builtin.Signature, builtin.Documentation);
+            return new HoverInfo(
+                builtin.Function is { } function
+                    ? string.Join("\n", function.Signatures)
+                    : builtin.Signature,
+                builtin.Documentation
+            );
 
         return new HoverInfo(token.Lexeme, "This name is not declared in this script.");
     }
@@ -682,12 +897,19 @@ public sealed partial class LanguageService
                 : new HoverInfo(property.Signature, property.Documentation);
 
         if (MemberOf(receiver, member.Lexeme) is { } symbol)
-            return new HoverInfo(PropertyTitle(symbol), Describe(symbol) + PropertyNote(symbol, MemberOf(receiver, member.Lexeme, write: true)));
+            return new HoverInfo(
+                PropertyTitle(symbol),
+                Describe(symbol)
+                    + PropertyNote(symbol, MemberOf(receiver, member.Lexeme, write: true))
+            );
 
         if (IsMapKeyAccess(receiver, member.Lexeme))
             return MapKeyHover(receiver.MapLiteral, member.Lexeme);
 
-        return new HoverInfo($"property {member.Lexeme}", "A field or method; which one is only known when the script runs.");
+        return new HoverInfo(
+            $"property {member.Lexeme}",
+            "A field or method; which one is only known when the script runs."
+        );
     }
 
     /// <summary>A getter's signature with the type it gives, when that is known.</summary>
@@ -697,13 +919,15 @@ public sealed partial class LanguageService
             : symbol.Signature;
 
     /// <summary>Says whether a property can be assigned: a getter with a setter, a getter alone, or a setter alone.</summary>
-    private static string PropertyNote(Symbol read, Symbol? write) => read switch
-    {
-        { IsGetter: true } when write is { IsSetter: true } => "\n\nHas a setter, so it can be assigned.",
-        { IsGetter: true } => "\n\nRead-only: it has no setter.",
-        { IsSetter: true } => "\n\nWrite-only: it has no getter.",
-        _ => ""
-    };
+    private static string PropertyNote(Symbol read, Symbol? write) =>
+        read switch
+        {
+            { IsGetter: true } when write is { IsSetter: true } =>
+                "\n\nHas a setter, so it can be assigned.",
+            { IsGetter: true } => "\n\nRead-only: it has no setter.",
+            { IsSetter: true } => "\n\nWrite-only: it has no getter.",
+            _ => "",
+        };
 
     private string Describe(Symbol symbol)
     {
@@ -717,7 +941,7 @@ public sealed partial class LanguageService
             SymbolKind.Field => $"First assigned on line {line}.",
             SymbolKind.Method or SymbolKind.EnumMember => $"Declared on line {line}.",
             _ when symbol.IsGlobal => $"Declared on line {line} (global).",
-            _ => $"Declared on line {line}."
+            _ => $"Declared on line {line}.",
         };
 
         string? doc = DocFor(symbol.Declaration);
@@ -737,7 +961,11 @@ public sealed partial class LanguageService
             return owner.DocFor(declaration);
 
         List<string> docLines = [];
-        for (int line = declaration.Line - 1; ownLineComments.TryGetValue(line, out Comment? comment); line--)
+        for (
+            int line = declaration.Line - 1;
+            ownLineComments.TryGetValue(line, out Comment? comment);
+            line--
+        )
         {
             string text = comment.Text[2..];
             docLines.Insert(0, (text.StartsWith(' ') ? text[1..] : text).TrimEnd());
@@ -751,7 +979,8 @@ public sealed partial class LanguageService
     /// <summary>Where the name at a position is declared; null for built-ins and non-names.</summary>
     public SourceLocation? GetDefinition(int line, int column)
     {
-        Token? declaration = SymbolAtPosition(line, column)?.Declaration ?? MapKeyAtPosition(line, column);
+        Token? declaration = SymbolAtPosition(line, column)?.Declaration
+            ?? MapKeyAtPosition(line, column);
         return declaration == null ? null : LocationOf(declaration);
     }
 
@@ -759,11 +988,16 @@ public sealed partial class LanguageService
     private Token? MapKeyAtPosition(int line, int column)
     {
         Token? token = TokenAt(line, column);
-        if (token?.Type != TokenType.IDENTIFIER || IndexOf(token) is var index && !IsMemberName(index))
+        if (
+            token?.Type != TokenType.IDENTIFIER
+            || IndexOf(token) is var index && !IsMemberName(index)
+        )
             return null;
 
         InferredType receiver = MemberReceiverType(token, index);
-        return IsMapKeyAccess(receiver, token.Lexeme) ? LiteralEntry(receiver.MapLiteral, token.Lexeme)?.KeyToken : null;
+        return IsMapKeyAccess(receiver, token.Lexeme)
+            ? LiteralEntry(receiver.MapLiteral, token.Lexeme)?.KeyToken
+            : null;
     }
 
     /// <summary>The symbol named by the identifier at a position: a variable, function, class or member.</summary>
@@ -776,7 +1010,11 @@ public sealed partial class LanguageService
         // 'c.area = v' runs the setter, so that is where it leads.
         int index = IndexOf(token);
         return IsMemberName(index)
-            ? MemberOf(MemberReceiverType(token, index), token.Lexeme, write: symbols.MemberAccessAt(token)?.IsWrite == true)
+            ? MemberOf(
+                MemberReceiverType(token, index),
+                token.Lexeme,
+                write: symbols.MemberAccessAt(token)?.IsWrite == true
+            )
             : SymbolFor(token);
     }
 
@@ -784,5 +1022,7 @@ public sealed partial class LanguageService
     private Symbol? SymbolFor(Token name) =>
         ServiceOf(name) is var owner && owner != this
             ? owner.SymbolFor(name)
-            : symbols.SymbolAt(name) ?? VisibleSymbols(name.Line, name.Column).FirstOrDefault(s => s.Name == name.Lexeme);
+            : symbols.SymbolAt(name)
+                ?? VisibleSymbols(name.Line, name.Column)
+                    .FirstOrDefault(s => s.Name == name.Lexeme);
 }

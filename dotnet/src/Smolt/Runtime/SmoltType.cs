@@ -14,5 +14,5 @@ public enum SmoltType
     Native,
     Callable,
     Class,
-    Enum
-}
+    Enum,
+}

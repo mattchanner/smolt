@@ -77,7 +77,9 @@ public sealed class BreakpointMargin : AbstractMargin
         foreach (VisualLine line in view.VisualLines)
         {
             int number = line.FirstDocumentLine.LineNumber;
-            double top = line.GetTextLineVisualYPosition(line.TextLines[0], VisualYPosition.LineTop) - view.VerticalOffset;
+            double top =
+                line.GetTextLineVisualYPosition(line.TextLines[0], VisualYPosition.LineTop)
+                - view.VerticalOffset;
             double height = line.TextLines[0].Height;
             Point centre = new(MarginWidth / 2 + 1, top + height / 2);
 
@@ -109,10 +111,15 @@ public sealed class BreakpointMargin : AbstractMargin
     {
         base.OnPointerPressed(e);
         TextView? view = TextView;
-        if (view is not { VisualLinesValid: true } || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (
+            view is not { VisualLinesValid: true }
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+        )
             return;
 
-        VisualLine? line = view.GetVisualLineFromVisualTop(e.GetPosition(view).Y + view.VerticalOffset);
+        VisualLine? line = view.GetVisualLineFromVisualTop(
+            e.GetPosition(view).Y + view.VerticalOffset
+        );
         if (line == null)
             return;
 
@@ -132,12 +139,25 @@ public sealed class PausedLineRenderer : IBackgroundRenderer
 
     public void Draw(TextView textView, DrawingContext drawingContext)
     {
-        if (Line is not { } number || textView.Document == null || number > textView.Document.LineCount
-            || !textView.VisualLinesValid)
+        if (
+            Line is not { } number
+            || textView.Document == null
+            || number > textView.Document.LineCount
+            || !textView.VisualLinesValid
+        )
             return;
 
         AvaloniaEdit.Document.DocumentLine line = textView.Document.GetLineByNumber(number);
-        foreach (Rect rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, line, extendToFullWidthAtLineEnd: true))
-            drawingContext.FillRectangle(Shade, new Rect(0, rect.Top, textView.Bounds.Width, rect.Height));
+        foreach (
+            Rect rect in BackgroundGeometryBuilder.GetRectsForSegment(
+                textView,
+                line,
+                extendToFullWidthAtLineEnd: true
+            )
+        )
+            drawingContext.FillRectangle(
+                Shade,
+                new Rect(0, rect.Top, textView.Bounds.Width, rect.Height)
+            );
     }
 }

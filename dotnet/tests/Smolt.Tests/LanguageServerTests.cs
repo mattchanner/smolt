@@ -23,9 +23,11 @@ public class LanguageServerTests
             });
         }
 
-        public Task<JsonNode?> Request(string method, JsonNode? parameters = null) => Server.RequestAsync(method, parameters);
+        public Task<JsonNode?> Request(string method, JsonNode? parameters = null) =>
+            Server.RequestAsync(method, parameters);
 
-        public Task Notify(string method, JsonNode? parameters = null) => Server.NotifyAsync(method, parameters);
+        public Task Notify(string method, JsonNode? parameters = null) =>
+            Server.NotifyAsync(method, parameters);
 
         public async Task<Client> Initialized()
         {
@@ -34,21 +36,37 @@ public class LanguageServerTests
             return this;
         }
 
-        public Task Open(string text, string uri = Uri) => Notify("textDocument/didOpen", new JsonObject
-        {
-            ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = "smolt", ["version"] = 1, ["text"] = text }
-        });
+        public Task Open(string text, string uri = Uri) =>
+            Notify(
+                "textDocument/didOpen",
+                new JsonObject
+                {
+                    ["textDocument"] = new JsonObject
+                    {
+                        ["uri"] = uri,
+                        ["languageId"] = "smolt",
+                        ["version"] = 1,
+                        ["text"] = text,
+                    },
+                }
+            );
 
-        public Task Change(string text, int version, string uri = Uri) => Notify("textDocument/didChange", new JsonObject
-        {
-            ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version },
-            ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = text })
-        });
+        public Task Change(string text, int version, string uri = Uri) =>
+            Notify(
+                "textDocument/didChange",
+                new JsonObject
+                {
+                    ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version },
+                    ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = text }),
+                }
+            );
 
         /// <summary>The messages of the last diagnostics published for a document.</summary>
         public JsonArray LastDiagnostics(string uri = Uri) =>
-            Sent.Last(m => m["method"]?.GetValue<string>() == "textDocument/publishDiagnostics"
-                           && m["params"]!["uri"]!.GetValue<string>() == uri)["params"]!["diagnostics"]!.AsArray();
+            Sent.Last(m =>
+                m["method"]?.GetValue<string>() == "textDocument/publishDiagnostics"
+                && m["params"]!["uri"]!.GetValue<string>() == uri
+            )["params"]!["diagnostics"]!.AsArray();
     }
 
     [Fact]
@@ -67,12 +85,16 @@ public class LanguageServerTests
     {
         Client client = new();
 
-        LspException early = await Assert.ThrowsAsync<LspException>(() => client.Request("textDocument/hover", new JsonObject()));
+        LspException early = await Assert.ThrowsAsync<LspException>(() =>
+            client.Request("textDocument/hover", new JsonObject())
+        );
         Assert.Equal(LspException.ServerNotInitialized, early.Code);
 
         await client.Initialized();
         Assert.Null(await client.Request("shutdown"));
-        LspException late = await Assert.ThrowsAsync<LspException>(() => client.Request("textDocument/hover", new JsonObject()));
+        LspException late = await Assert.ThrowsAsync<LspException>(() =>
+            client.Request("textDocument/hover", new JsonObject())
+        );
         Assert.Equal(LspException.InvalidRequest, late.Code);
     }
 
@@ -81,7 +103,9 @@ public class LanguageServerTests
     {
         Client client = await new Client().Initialized();
 
-        LspException e = await Assert.ThrowsAsync<LspException>(() => client.Request("workspace/unknown", new JsonObject()));
+        LspException e = await Assert.ThrowsAsync<LspException>(() =>
+            client.Request("workspace/unknown", new JsonObject())
+        );
 
         Assert.Equal(LspException.MethodNotFound, e.Code);
     }
@@ -129,7 +153,10 @@ public class LanguageServerTests
         Client client = await new Client().Initialized();
         await client.Open("print(cuont)");
 
-        await client.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } });
+        await client.Notify(
+            "textDocument/didClose",
+            new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } }
+        );
 
         Assert.Empty(client.LastDiagnostics());
     }
@@ -137,11 +164,15 @@ public class LanguageServerTests
     [Fact]
     public async Task An_import_of_an_open_file_sees_its_unsaved_text()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-lsp-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
-            string lib = Path.Combine(folder, "lib.smolt"), main = Path.Combine(folder, "main.smolt");
+            string lib = Path.Combine(folder, "lib.smolt"),
+                main = Path.Combine(folder, "main.smolt");
             File.WriteAllText(lib, "fun old() {}\n");
             Client client = await new Client().Initialized();
             await client.Open("fun fresh() {}\n", new Uri(lib).AbsoluteUri);
@@ -159,15 +190,21 @@ public class LanguageServerTests
     [Fact]
     public async Task An_import_resolves_when_the_uri_escapes_the_drive_colon_as_vs_code_does()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-lsp-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
             File.WriteAllText(Path.Combine(folder, "lib.smolt"), "fun helper() {}\n");
             string main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             // VS Code sends file:///c%3A/Users/... for C:\Users\...
-            string escaped = System.Text.RegularExpressions.Regex.Replace(main, "^file:///([A-Za-z]):",
-                match => "file:///" + match.Groups[1].Value.ToLowerInvariant() + "%3A");
+            string escaped = System.Text.RegularExpressions.Regex.Replace(
+                main,
+                "^file:///([A-Za-z]):",
+                match => "file:///" + match.Groups[1].Value.ToLowerInvariant() + "%3A"
+            );
             Client client = await new Client().Initialized();
 
             await client.Open("import \"lib\" as lib\nlib.helper()\n", escaped);
@@ -185,7 +222,8 @@ public class LanguageServerTests
     {
         await InFolder(async folder =>
         {
-            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri,
+                main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             Client client = await new Client().Initialized();
             await client.Open("fun helper() {}\n", lib);
             await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
@@ -193,7 +231,10 @@ public class LanguageServerTests
 
             await client.Change("fun renamed() {}\n", version: 2, lib);
 
-            Assert.Contains("helper", Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>());
+            Assert.Contains(
+                "helper",
+                Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>()
+            );
         });
     }
 
@@ -203,13 +244,17 @@ public class LanguageServerTests
         await InFolder(async folder =>
         {
             File.WriteAllText(Path.Combine(folder, "lib.smolt"), "fun helper() {}\n");
-            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri,
+                main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             Client client = await new Client().Initialized();
             await client.Open("fun unsaved() {}\n", lib);
             await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
             Assert.Single(client.LastDiagnostics(main));
 
-            await client.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = lib } });
+            await client.Notify(
+                "textDocument/didClose",
+                new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = lib } }
+            );
 
             Assert.Empty(client.LastDiagnostics(main));
         });
@@ -220,16 +265,25 @@ public class LanguageServerTests
     {
         await InFolder(async folder =>
         {
-            string path = Path.Combine(folder, "lib.smolt"), main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            string path = Path.Combine(folder, "lib.smolt"),
+                main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             Client client = await new Client().Initialized();
             await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
-            Assert.Equal("Can't find 'lib'.", Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>());
+            Assert.Equal(
+                "Can't find 'lib'.",
+                Assert.Single(client.LastDiagnostics(main))!["message"]!.GetValue<string>()
+            );
 
             File.WriteAllText(path, "fun helper() {}\n");
-            await client.Notify("workspace/didChangeWatchedFiles", new JsonObject
-            {
-                ["changes"] = new JsonArray(new JsonObject { ["uri"] = new Uri(path).AbsoluteUri, ["type"] = 1 })
-            });
+            await client.Notify(
+                "workspace/didChangeWatchedFiles",
+                new JsonObject
+                {
+                    ["changes"] = new JsonArray(
+                        new JsonObject { ["uri"] = new Uri(path).AbsoluteUri, ["type"] = 1 }
+                    ),
+                }
+            );
 
             Assert.Empty(client.LastDiagnostics(main));
         });
@@ -240,7 +294,8 @@ public class LanguageServerTests
     {
         await InFolder(async folder =>
         {
-            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri, main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
+            string lib = new Uri(Path.Combine(folder, "lib.smolt")).AbsoluteUri,
+                main = new Uri(Path.Combine(folder, "main.smolt")).AbsoluteUri;
             Client client = await new Client().Initialized();
             await client.Open("fun helper() {}\n", lib);
             await client.Open("import \"lib\" as lib\nlib.helper()\n", main);
@@ -248,13 +303,19 @@ public class LanguageServerTests
 
             await client.Change("fun helper() {}\nfun more() {}\n", version: 2, lib);
 
-            Assert.Equal(lib, Assert.Single(client.Sent.Skip(before))["params"]!["uri"]!.GetValue<string>());
+            Assert.Equal(
+                lib,
+                Assert.Single(client.Sent.Skip(before))["params"]!["uri"]!.GetValue<string>()
+            );
         });
     }
 
     private static async Task InFolder(Func<string, Task> test)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-lsp-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-lsp-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
@@ -274,7 +335,11 @@ public class LanguageServerTests
         foreach (JsonObject message in messages)
         {
             byte[] body = Encoding.UTF8.GetBytes(message.ToJsonString());
-            bytes.Write(Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n"));
+            bytes.Write(
+                Encoding.ASCII.GetBytes(
+                    $"Content-Length: {body.Length}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n"
+                )
+            );
             bytes.Write(body);
         }
         return bytes.ToArray();
@@ -290,10 +355,21 @@ public class LanguageServerTests
     }
 
     private static JsonObject Request(int id, string method, JsonNode? parameters = null) =>
-        new() { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters };
+        new()
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = id,
+            ["method"] = method,
+            ["params"] = parameters,
+        };
 
     private static JsonObject Notification(string method, JsonNode? parameters = null) =>
-        new() { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters };
+        new()
+        {
+            ["jsonrpc"] = "2.0",
+            ["method"] = method,
+            ["params"] = parameters,
+        };
 
     [Fact]
     public async Task A_session_over_streams_answers_each_request_by_id_and_exits_cleanly()
@@ -301,13 +377,23 @@ public class LanguageServerTests
         byte[] input = Framed(
             Request(1, "initialize", new JsonObject()),
             Notification("initialized", new JsonObject()),
-            Notification("textDocument/didOpen", new JsonObject
-            {
-                ["textDocument"] = new JsonObject { ["uri"] = Uri, ["languageId"] = "smolt", ["version"] = 1, ["text"] = "print(nope)" }
-            }),
+            Notification(
+                "textDocument/didOpen",
+                new JsonObject
+                {
+                    ["textDocument"] = new JsonObject
+                    {
+                        ["uri"] = Uri,
+                        ["languageId"] = "smolt",
+                        ["version"] = 1,
+                        ["text"] = "print(nope)",
+                    },
+                }
+            ),
             Request(2, "no/such/method"),
             Request(3, "shutdown"),
-            Notification("exit"));
+            Notification("exit")
+        );
         MemoryStream output = new();
 
         int code = await SmoltLanguageServer.RunAsync(new MemoryStream(input), output);
@@ -325,7 +411,13 @@ public class LanguageServerTests
     [Fact]
     public async Task Exiting_without_shutting_down_or_running_out_of_input_exits_with_1()
     {
-        Assert.Equal(1, await SmoltLanguageServer.RunAsync(new MemoryStream(Framed(Notification("exit"))), new MemoryStream()));
+        Assert.Equal(
+            1,
+            await SmoltLanguageServer.RunAsync(
+                new MemoryStream(Framed(Notification("exit"))),
+                new MemoryStream()
+            )
+        );
         Assert.Equal(1, await SmoltLanguageServer.RunAsync(new MemoryStream(), new MemoryStream()));
     }
 

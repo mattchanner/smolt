@@ -1,8 +1,6 @@
 using Avalonia.Threading;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
 using SmoltEditor.Services;
 
 namespace SmoltEditor.ViewModels;
@@ -18,8 +16,13 @@ public partial class MainWindowViewModel
     /// <summary>The folder the Files panel shows, if one is open.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FolderName), nameof(HasFolder))]
-    [NotifyCanExecuteChangedFor(nameof(CloseFolderCommand), nameof(FolderUpCommand), nameof(NewFileCommand),
-        nameof(NewFolderCommand), nameof(RevealCurrentFileCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(CloseFolderCommand),
+        nameof(FolderUpCommand),
+        nameof(NewFileCommand),
+        nameof(NewFolderCommand),
+        nameof(RevealCurrentFileCommand)
+    )]
     private string? folderPath;
 
     // The folder shown; its children are the panel's rows.
@@ -44,14 +47,15 @@ public partial class MainWindowViewModel
 
     public bool HasFolder => FolderPath != null;
 
-    public string FolderName => FolderPath == null ? "" : Path.GetFileName(Path.TrimEndingDirectorySeparator(FolderPath)) is { Length: > 0 } name
-        ? name
+    public string FolderName =>
+        FolderPath == null ? ""
+        : Path.GetFileName(Path.TrimEndingDirectorySeparator(FolderPath)) is { Length: > 0 } name
+            ? name
         : FolderPath;
 
     /// <summary>What the Files panel says when it lists nothing.</summary>
-    public string FilesPlaceholder => FolderPath == null
-        ? "Open a folder to see its files here."
-        : "This folder is empty.";
+    public string FilesPlaceholder =>
+        FolderPath == null ? "Open a folder to see its files here." : "This folder is empty.";
 
     partial void OnShowFilesChanged(bool value)
     {
@@ -160,7 +164,9 @@ public partial class MainWindowViewModel
     private async Task UpdateCurrentFileAsync()
     {
         int lookup = ++currentFileLookup;
-        FileNode? node = SelectedDocument?.FilePath is { } path ? await LocateAsync(path, open: true) : null;
+        FileNode? node = SelectedDocument?.FilePath is { } path
+            ? await LocateAsync(path, open: true)
+            : null;
 
         // The selection may have moved on while folders were read.
         if (lookup == currentFileLookup)
@@ -174,7 +180,7 @@ public partial class MainWindowViewModel
             folderWatcher = new FileSystemWatcher(folder)
             {
                 IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
             };
             folderWatcher.Created += OnFolderChanged;
             folderWatcher.Deleted += OnFolderChanged;
@@ -182,7 +188,8 @@ public partial class MainWindowViewModel
             folderWatcher.Error += (sender, _) => OnFolderChanged(sender, null);
             folderWatcher.EnableRaisingEvents = true;
         }
-        catch (Exception e) when (e is IOException or ArgumentException or PlatformNotSupportedException)
+        catch (Exception e)
+            when (e is IOException or ArgumentException or PlatformNotSupportedException)
         {
             // The list still shows; it just won't follow changes made elsewhere.
             folderWatcher = null;
@@ -238,7 +245,11 @@ public partial class MainWindowViewModel
 
         foreach (string folder in folders)
         {
-            FileNode? node = string.Equals(folder, root.FullPath, StringComparison.OrdinalIgnoreCase)
+            FileNode? node = string.Equals(
+                folder,
+                root.FullPath,
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? root
                 : FileNode.Find(root.Children, folder);
 
@@ -293,9 +304,10 @@ public partial class MainWindowViewModel
         await UpdateCurrentFileAsync();
         if (CurrentFile == null)
         {
-            Status = SelectedDocument?.FilePath == null
-                ? "Save the script first to find it in the folder"
-                : $"{SelectedDocument.FileName} isn't in {FolderName}";
+            Status =
+                SelectedDocument?.FilePath == null
+                    ? "Save the script first to find it in the folder"
+                    : $"{SelectedDocument.FileName} isn't in {FolderName}";
             return;
         }
 
@@ -308,8 +320,11 @@ public partial class MainWindowViewModel
     private async Task NewFileAsync(FileNode? at)
     {
         string folder = at?.Folder ?? FolderPath!;
-        string? name = await dialogs.PromptAsync("New file",
-            $"Name of the new file in {Path.GetFileName(folder)}. Without an extension it is a .smolt script.", "untitled.smolt");
+        string? name = await dialogs.PromptAsync(
+            "New file",
+            $"Name of the new file in {Path.GetFileName(folder)}. Without an extension it is a .smolt script.",
+            "untitled.smolt"
+        );
         if (string.IsNullOrWhiteSpace(name))
             return;
 
@@ -340,7 +355,11 @@ public partial class MainWindowViewModel
     private async Task NewFolderAsync(FileNode? at)
     {
         string folder = at?.Folder ?? FolderPath!;
-        string? name = await dialogs.PromptAsync("New folder", $"Name of the new folder in {Path.GetFileName(folder)}.", "new folder");
+        string? name = await dialogs.PromptAsync(
+            "New folder",
+            $"Name of the new folder in {Path.GetFileName(folder)}.",
+            "new folder"
+        );
         if (string.IsNullOrWhiteSpace(name) || NewPath(folder, name.Trim()) is not { } path)
             return;
 
@@ -367,7 +386,11 @@ public partial class MainWindowViewModel
         if (node is null or { IsPlaceholder: true })
             return;
 
-        string? name = await dialogs.PromptAsync(node.IsFolder ? "Rename folder" : "Rename file", $"New name for {node.Name}.", node.Name);
+        string? name = await dialogs.PromptAsync(
+            node.IsFolder ? "Rename folder" : "Rename file",
+            $"New name for {node.Name}.",
+            node.Name
+        );
         if (string.IsNullOrWhiteSpace(name) || name.Trim() == node.Name)
             return;
 
@@ -416,7 +439,9 @@ public partial class MainWindowViewModel
             return;
 
         string what = node.IsFolder ? $"the folder {node.Name} and everything in it" : node.Name;
-        string where = RecycleBin.IsAvailable ? "It goes to the Recycle Bin." : "This can't be undone.";
+        string where = RecycleBin.IsAvailable
+            ? "It goes to the Recycle Bin."
+            : "This can't be undone.";
         if (!await dialogs.ConfirmAsync("Delete", $"Delete {what}? {where}", "Delete", "Cancel"))
             return;
 
@@ -431,8 +456,13 @@ public partial class MainWindowViewModel
         }
 
         // Unsaved changes stay open, so they can still be saved somewhere.
-        foreach (DocumentViewModel document in Documents
-                     .Where(d => !d.IsDirty && MovedPath(d.FilePath, node.FullPath, node.FullPath) != null).ToList())
+        foreach (
+            DocumentViewModel document in Documents
+                .Where(d =>
+                    !d.IsDirty && MovedPath(d.FilePath, node.FullPath, node.FullPath) != null
+                )
+                .ToList()
+        )
             await CloseDocumentAsync(document);
 
         await ReloadFolderAsync(Path.GetDirectoryName(node.FullPath)!);
@@ -467,7 +497,9 @@ public partial class MainWindowViewModel
             return to;
 
         string prefix = from + Path.DirectorySeparatorChar;
-        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? Path.Combine(to, path[prefix.Length..]) : null;
+        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine(to, path[prefix.Length..])
+            : null;
     }
 
     private void StopWatchingFolder()

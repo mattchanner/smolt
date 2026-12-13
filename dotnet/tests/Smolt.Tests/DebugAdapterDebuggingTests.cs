@@ -21,7 +21,10 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         print(total);
         """;
 
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-dap-" + Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-dap-" + Guid.NewGuid().ToString("N")
+    );
 
     public DebugAdapterDebuggingTests() => Directory.CreateDirectory(folder);
 
@@ -34,21 +37,28 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         return path;
     }
 
-    private static JsonObject Breakpoints(string path, params int[] lines) => new()
-    {
-        ["source"] = new JsonObject { ["path"] = path },
-        ["breakpoints"] = new JsonArray(lines.Select(l => (JsonNode)new JsonObject { ["line"] = l }).ToArray())
-    };
+    private static JsonObject Breakpoints(string path, params int[] lines) =>
+        new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(
+                lines.Select(l => (JsonNode)new JsonObject { ["line"] = l }).ToArray()
+            ),
+        };
 
     /// <summary>Launches a script with breakpoints, as VS Code does: set before configuration is done.</summary>
     private static async Task<Client> Debug(string program, params int[] lines)
     {
         Client client = new();
-        return await client.Launched(program, configure: () => client.Request("setBreakpoints", Breakpoints(program, lines)));
+        return await client.Launched(program, configure: () =>
+            client.Request("setBreakpoints", Breakpoints(program, lines))
+        );
     }
 
     private static async Task<JsonArray> Frames(Client client) =>
-        (await client.Request("stackTrace", new JsonObject { ["threadId"] = 1 }))["body"]!["stackFrames"]!.AsArray();
+        (await client.Request("stackTrace", new JsonObject { ["threadId"] = 1 }))["body"]![
+            "stackFrames"
+        ]!.AsArray();
 
     private static async Task<string> Where(Client client)
     {
@@ -57,12 +67,21 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
     }
 
     private static async Task<List<string>> Variables(Client client, int reference) =>
-        (await client.Request("variables", new JsonObject { ["variablesReference"] = reference }))["body"]!["variables"]!.AsArray()
-        .Select(v => $"{v!["name"]} = {v["value"]}").ToList();
+        (await client.Request("variables", new JsonObject { ["variablesReference"] = reference }))[
+            "body"
+        ]!["variables"]!
+            .AsArray()
+            .Select(v => $"{v!["name"]} = {v["value"]}")
+            .ToList();
 
     private static async Task<int> ScopeReference(Client client, string name, int frameId = 1) =>
-        (await client.Request("scopes", new JsonObject { ["frameId"] = frameId }))["body"]!["scopes"]!.AsArray()
-        .Single(s => s!["name"]!.GetValue<string>() == name)!["variablesReference"]!.GetValue<int>();
+        (await client.Request("scopes", new JsonObject { ["frameId"] = frameId }))["body"]![
+            "scopes"
+        ]!
+            .AsArray()
+            .Single(s => s!["name"]!.GetValue<string>() == name)![
+            "variablesReference"
+        ]!.GetValue<int>();
 
     [Fact]
     public async Task Breakpoints_are_verified_and_moved_to_the_line_they_stop_on()
@@ -71,12 +90,20 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         Client client = new();
         await client.Request("initialize");
 
-        JsonObject response = await client.Request("setBreakpoints", Breakpoints(program, 3, 7, 13));
+        JsonObject response = await client.Request(
+            "setBreakpoints",
+            Breakpoints(program, 3, 7, 13)
+        );
 
         JsonArray answers = response["body"]!["breakpoints"]!.AsArray();
-        Assert.Equal(["True 3", "True 8", "False 13"],
-            answers.Select(b => $"{b!["verified"]!.GetValue<bool>()} {b["line"]}"));
-        Assert.Equal("No code runs on or after this line.", answers[2]!["message"]!.GetValue<string>());
+        Assert.Equal(
+            ["True 3", "True 8", "False 13"],
+            answers.Select(b => $"{b!["verified"]!.GetValue<bool>()} {b["line"]}")
+        );
+        Assert.Equal(
+            "No code runs on or after this line.",
+            answers[2]!["message"]!.GetValue<string>()
+        );
     }
 
     [Fact]
@@ -140,15 +167,20 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         client.WaitFor("stopped");
 
         List<string> locals = await Variables(client, await ScopeReference(client, "Locals"));
-        JsonArray globals = (await client.Request("variables", new JsonObject
-        {
-            ["variablesReference"] = await ScopeReference(client, "Globals")
-        }))["body"]!["variables"]!.AsArray();
+        JsonArray globals = (
+            await client.Request(
+                "variables",
+                new JsonObject { ["variablesReference"] = await ScopeReference(client, "Globals") }
+            )
+        )["body"]!["variables"]!.AsArray();
         JsonNode items = globals.Single(v => v!["name"]!.GetValue<string>() == "items")!;
 
         Assert.Equal(["n = 1", "doubled = 2"], locals);
         Assert.Equal("list (2)", items["type"]!.GetValue<string>());
-        Assert.Equal(["[0] = 1", "[1] = 2"], await Variables(client, items["variablesReference"]!.GetValue<int>()));
+        Assert.Equal(
+            ["[0] = 1", "[1] = 2"],
+            await Variables(client, items["variablesReference"]!.GetValue<int>())
+        );
     }
 
     [Fact]
@@ -157,7 +189,9 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         string lib = File("lib.smolt", "fun shout(word) {\n  return word.upper()\n}\n");
         string program = File("main.smolt", "import \"lib\" as lib\nprint(lib.shout(\"hey\"))\n");
         Client client = new();
-        await client.Launched(program, configure: () => client.Request("setBreakpoints", Breakpoints(lib, 2)));
+        await client.Launched(program, configure: () =>
+            client.Request("setBreakpoints", Breakpoints(lib, 2))
+        );
 
         client.WaitFor("stopped");
         JsonArray frames = await Frames(client);
@@ -200,8 +234,9 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
     {
         string program = File("script.smolt", Script);
         Client client = new();
-        await client.Launched(program, new JsonObject { ["noDebug"] = true },
-            () => client.Request("setBreakpoints", Breakpoints(program, 3)));
+        await client.Launched(program, new JsonObject { ["noDebug"] = true }, () =>
+            client.Request("setBreakpoints", Breakpoints(program, 3))
+        );
 
         Assert.Equal("6\n", client.Output());
         Assert.Empty(client.Events("stopped"));
@@ -214,14 +249,29 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         Client client = await Debug(program);
         client.WaitFor("terminated");
 
-        JsonObject response = await client.Request("stackTrace", new JsonObject { ["threadId"] = 1 });
+        JsonObject response = await client.Request(
+            "stackTrace",
+            new JsonObject { ["threadId"] = 1 }
+        );
 
         Assert.False(response["success"]!.GetValue<bool>());
         Assert.Equal("The script isn't paused.", response["message"]!.GetValue<string>());
     }
 
-    private static async Task<JsonObject> Evaluate(Client client, string expression, int frameId = 1) =>
-        await client.Request("evaluate", new JsonObject { ["expression"] = expression, ["frameId"] = frameId, ["context"] = "hover" });
+    private static async Task<JsonObject> Evaluate(
+        Client client,
+        string expression,
+        int frameId = 1
+    ) =>
+        await client.Request(
+            "evaluate",
+            new JsonObject
+            {
+                ["expression"] = expression,
+                ["frameId"] = frameId,
+                ["context"] = "hover",
+            }
+        );
 
     [Fact]
     public async Task Evaluate_shows_a_local_a_global_and_a_list_item()
@@ -230,16 +280,27 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         Client client = await Debug(program, 4);
         client.WaitFor("stopped");
 
-        Assert.Equal("2", (await Evaluate(client, "doubled"))["body"]!["result"]!.GetValue<string>());
+        Assert.Equal(
+            "2",
+            (await Evaluate(client, "doubled"))["body"]!["result"]!.GetValue<string>()
+        );
         Assert.Equal("0", (await Evaluate(client, "total"))["body"]!["result"]!.GetValue<string>());
-        Assert.Equal("2", (await Evaluate(client, "items[1]"))["body"]!["result"]!.GetValue<string>());
-        Assert.Equal("[1, 2]", (await Evaluate(client, "items", frameId: 2))["body"]!["result"]!.GetValue<string>());
+        Assert.Equal(
+            "2",
+            (await Evaluate(client, "items[1]"))["body"]!["result"]!.GetValue<string>()
+        );
+        Assert.Equal(
+            "[1, 2]",
+            (await Evaluate(client, "items", frameId: 2))["body"]!["result"]!.GetValue<string>()
+        );
     }
 
     [Fact]
     public async Task Evaluate_follows_fields_and_lets_the_client_expand_what_it_finds()
     {
-        string program = File("orders.smolt", """
+        string program = File(
+            "orders.smolt",
+            """
             class Customer {
               init(name) { self.name = name; }
             }
@@ -248,7 +309,8 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
             }
             let order = Order(Customer("Ada"));
             print(order.customer.name);
-            """);
+            """
+        );
         Client client = await Debug(program, 8);
         client.WaitFor("stopped");
 
@@ -257,7 +319,10 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
 
         Assert.Equal("\"Ada\"", name["body"]!["result"]!.GetValue<string>());
         Assert.Equal(0, name["body"]!["variablesReference"]!.GetValue<int>());
-        Assert.Equal(["name = \"Ada\""], await Variables(client, customer["body"]!["variablesReference"]!.GetValue<int>()));
+        Assert.Equal(
+            ["name = \"Ada\""],
+            await Variables(client, customer["body"]!["variablesReference"]!.GetValue<int>())
+        );
     }
 
     [Fact]
@@ -267,10 +332,18 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         Client client = await Debug(program, 4);
         client.WaitFor("stopped");
 
-        Assert.Equal("'missing' isn't in scope here.", (await Evaluate(client, "missing"))["message"]!.GetValue<string>());
-        Assert.Equal("'items[5]' has no item [5].", (await Evaluate(client, "items[5]"))["message"]!.GetValue<string>());
-        Assert.Equal("Only variables, their fields and list items can be shown.",
-            (await Evaluate(client, "total + 1"))["message"]!.GetValue<string>());
+        Assert.Equal(
+            "'missing' isn't in scope here.",
+            (await Evaluate(client, "missing"))["message"]!.GetValue<string>()
+        );
+        Assert.Equal(
+            "'items[5]' has no item [5].",
+            (await Evaluate(client, "items[5]"))["message"]!.GetValue<string>()
+        );
+        Assert.Equal(
+            "Only variables, their fields and list items can be shown.",
+            (await Evaluate(client, "total + 1"))["message"]!.GetValue<string>()
+        );
     }
 
     [Fact]
@@ -300,8 +373,15 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
     private static Task<Client> DebugWithErrors(string program, params string[] filters)
     {
         Client client = new();
-        return client.Launched(program, configure: () => client.Request("setExceptionBreakpoints",
-            new JsonObject { ["filters"] = new JsonArray(filters.Select(f => (JsonNode)f).ToArray()) }));
+        return client.Launched(program, configure: () =>
+            client.Request(
+                "setExceptionBreakpoints",
+                new JsonObject
+                {
+                    ["filters"] = new JsonArray(filters.Select(f => (JsonNode)f).ToArray()),
+                }
+            )
+        );
     }
 
     [Fact]
@@ -310,8 +390,10 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         JsonObject response = await new Client().Request("initialize");
 
         JsonArray filters = response["body"]!["exceptionBreakpointFilters"]!.AsArray();
-        Assert.Equal(["uncaught True", "all False"],
-            filters.Select(f => $"{f!["filter"]} {f["default"]!.GetValue<bool>()}"));
+        Assert.Equal(
+            ["uncaught True", "all False"],
+            filters.Select(f => $"{f!["filter"]} {f["default"]!.GetValue<bool>()}")
+        );
         Assert.True(response["body"]!["supportsExceptionInfoRequest"]!.GetValue<bool>());
     }
 
@@ -323,11 +405,20 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         JsonObject stopped = client.WaitFor("stopped");
         Assert.Equal("exception", stopped["body"]!["reason"]!.GetValue<string>());
         Assert.Equal("half 3", await Where(client));
-        Assert.Equal(["n = 4", "result = 2"], await Variables(client, await ScopeReference(client, "Locals")));
+        Assert.Equal(
+            ["n = 4", "result = 2"],
+            await Variables(client, await ScopeReference(client, "Locals"))
+        );
 
-        JsonObject info = await client.Request("exceptionInfo", new JsonObject { ["threadId"] = 1 });
+        JsonObject info = await client.Request(
+            "exceptionInfo",
+            new JsonObject { ["threadId"] = 1 }
+        );
         Assert.Equal("unhandled", info["body"]!["breakMode"]!.GetValue<string>());
-        Assert.Equal(stopped["body"]!["text"]!.GetValue<string>(), info["body"]!["description"]!.GetValue<string>());
+        Assert.Equal(
+            stopped["body"]!["text"]!.GetValue<string>(),
+            info["body"]!["description"]!.GetValue<string>()
+        );
 
         await client.Request("continue", new JsonObject { ["threadId"] = 1 });
         Assert.Equal(70, client.ExitCode());
@@ -340,7 +431,10 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
 
         client.WaitFor("stopped");
         Assert.Equal("script 5", await Where(client));
-        JsonObject info = await client.Request("exceptionInfo", new JsonObject { ["threadId"] = 1 });
+        JsonObject info = await client.Request(
+            "exceptionInfo",
+            new JsonObject { ["threadId"] = 1 }
+        );
         Assert.Equal("always", info["body"]!["breakMode"]!.GetValue<string>());
         Assert.Equal("caught", info["body"]!["description"]!.GetValue<string>());
 

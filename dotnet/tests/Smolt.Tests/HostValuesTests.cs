@@ -37,14 +37,24 @@ public class HostValuesTests
 
     private static (SmoltLang Smolt, StringWriter Output, StringWriter Errors) Create()
     {
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         return (new SmoltLang(output, errors), output, errors);
     }
 
     private static string[] Lines(StringWriter output) =>
-        output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
+        output
+            .ToString()
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.TrimEnd('\r'))
+            .ToArray();
 
-    private static string[] Run(SmoltLang smolt, StringWriter output, StringWriter errors, string source)
+    private static string[] Run(
+        SmoltLang smolt,
+        StringWriter output,
+        StringWriter errors,
+        string source
+    )
     {
         smolt.Run(source);
         Assert.False(smolt.HasError || smolt.HasRuntimeError, errors.ToString());
@@ -62,15 +72,23 @@ public class HostValuesTests
         smolt.SetGlobal("prices", new Dictionary<string, object?> { ["tea"] = 1.5 });
         smolt.SetGlobal("nothing", null);
 
-        Assert.Equal(["4", "NORTH", "false", "[\"a\", \"b\", \"c\"]", "1.5", "nil"], Run(smolt, output, errors, """
-            print(limit + 1)
-            print(region.upper())
-            print(!enabled)
-            tags.add("c")
-            print(tags)
-            print(prices["tea"])
-            print(nothing)
-            """));
+        Assert.Equal(
+            ["4", "NORTH", "false", "[\"a\", \"b\", \"c\"]", "1.5", "nil"],
+            Run(
+                smolt,
+                output,
+                errors,
+                """
+                print(limit + 1)
+                print(region.upper())
+                print(!enabled)
+                tags.add("c")
+                print(tags)
+                print(prices["tea"])
+                print(nothing)
+                """
+            )
+        );
     }
 
     [Fact]
@@ -80,12 +98,20 @@ public class HostValuesTests
         Order order = new(7, 200m);
         smolt.SetGlobal("order", order);
 
-        Assert.Equal(["7 200", "180", "object"], Run(smolt, output, errors, """
-            print("${order.id} ${order.total}")
-            print(order.discounted(10))
-            order.note("checked")
-            print(type(order))
-            """));
+        Assert.Equal(
+            ["7 200", "180", "object"],
+            Run(
+                smolt,
+                output,
+                errors,
+                """
+                print("${order.id} ${order.total}")
+                print(order.discounted(10))
+                order.note("checked")
+                print(type(order))
+                """
+            )
+        );
         Assert.Equal(["checked"], order.Notes);
     }
 
@@ -94,15 +120,27 @@ public class HostValuesTests
     {
         var (smolt, output, errors) = Create();
         List<string> logged = [];
-        smolt.SetGlobal("log", (string text) => logged.Add(text), "Writes a line to the host's log.");
+        smolt.SetGlobal(
+            "log",
+            (string text) => logged.Add(text),
+            "Writes a line to the host's log."
+        );
         smolt.SetGlobal("add", (double a, double b) => a + b);
         smolt.SetGlobal("where", (IScriptContext context) => context.Arguments.Count);
 
-        Assert.Equal(["5", "0"], Run(smolt, output, errors, """
-            log("started")
-            print(add(2, 3))
-            print(where())
-            """));
+        Assert.Equal(
+            ["5", "0"],
+            Run(
+                smolt,
+                output,
+                errors,
+                """
+                log("started")
+                print(add(2, 3))
+                print(where())
+                """
+            )
+        );
         Assert.Equal(["started"], logged);
 
         smolt.Run("log(5)");
@@ -116,11 +154,16 @@ public class HostValuesTests
         smolt.SetGlobal("log", (string text) => { }, "Writes a line to the host's log.");
         smolt.AddModule(typeof(TaxModule));
 
-        string[] lines = Run(smolt, output, errors, """
+        string[] lines = Run(
+            smolt,
+            output,
+            errors,
+            """
             help(log)
             help()
             print(dir(Tax))
-            """);
+            """
+        );
 
         Assert.Equal("log(text)", lines[0]);
         Assert.Equal("    Writes a line to the host's log.", lines[1]);
@@ -135,10 +178,18 @@ public class HostValuesTests
         var (smolt, output, errors) = Create();
         smolt.AddModule(typeof(TaxModule));
 
-        Assert.Equal(["0.2", "120"], Run(smolt, output, errors, """
-            print(Tax.rate)
-            print(Tax.add(100).round())
-            """));
+        Assert.Equal(
+            ["0.2", "120"],
+            Run(
+                smolt,
+                output,
+                errors,
+                """
+                print(Tax.rate)
+                print(Tax.add(100).round())
+                """
+            )
+        );
     }
 
     [Fact]
@@ -150,11 +201,19 @@ public class HostValuesTests
         first.AddModule(counter);
         second.AddModule(new CounterModule(0), "Tally");
 
-        Assert.Equal(["11", "12", "12"], Run(first, firstOutput, firstErrors, """
-            print(Counter.next())
-            print(Counter.next())
-            print(Counter.count)
-            """));
+        Assert.Equal(
+            ["11", "12", "12"],
+            Run(
+                first,
+                firstOutput,
+                firstErrors,
+                """
+                print(Counter.next())
+                print(Counter.next())
+                print(Counter.count)
+                """
+            )
+        );
         Assert.Equal(["1"], Run(second, secondOutput, secondErrors, "print(Tally.next())"));
         Assert.Equal(12, counter.Count);
     }
@@ -162,20 +221,35 @@ public class HostValuesTests
     [Fact]
     public void Host_values_stay_through_a_reset_and_reach_imported_files()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-host", Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-host",
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
-            File.WriteAllText(Path.Combine(folder, "rules.smolt"), "fun limited(n) { return Math.min(n, limit) }");
+            File.WriteAllText(
+                Path.Combine(folder, "rules.smolt"),
+                "fun limited(n) { return Math.min(n, limit) }"
+            );
             var (smolt, output, errors) = Create();
             smolt.BaseDirectory = folder;
             smolt.SetGlobal("limit", 5);
             smolt.Reset();
 
-            Assert.Equal(["5"], Run(smolt, output, errors, """
-                import "rules.smolt" as rules
-                print(rules.limited(9))
-                """));
+            Assert.Equal(
+                ["5"],
+                Run(
+                    smolt,
+                    output,
+                    errors,
+                    """
+                    import "rules.smolt" as rules
+                    print(rules.limited(9))
+                    """
+                )
+            );
         }
         finally
         {

@@ -39,8 +39,10 @@ public class ExactNumberTests
     [InlineData("2.50", "2.5")]
     [InlineData("-0.5", "-0.5")]
     [InlineData("0.00001", "1E-05")]
-    public void Arithmetic_on_numbers_written_in_a_script_is_exact(string expression, string expected) =>
-        Assert.Equal(expected, Print(expression));
+    public void Arithmetic_on_numbers_written_in_a_script_is_exact(
+        string expression,
+        string expected
+    ) => Assert.Equal(expected, Print(expression));
 
     [Theory]
     [InlineData("1 + 2", "3")]
@@ -64,12 +66,17 @@ public class ExactNumberTests
     [Fact]
     public void Adding_a_tenth_many_times_stays_exact()
     {
-        Assert.Equal(["100", "true"], Run("""
-            let sum = 0
-            for (let i = 0; i < 1000; i++) { sum += 0.1 }
-            print(sum)
-            print(sum == 100)
-            """));
+        Assert.Equal(
+            ["100", "true"],
+            Run(
+                """
+                let sum = 0
+                for (let i = 0; i < 1000; i++) { sum += 0.1 }
+                print(sum)
+                print(sum == 100)
+                """
+            )
+        );
     }
 
     [Theory]
@@ -86,8 +93,10 @@ public class ExactNumberTests
     [InlineData("0.00000000000001 * 0.00000000000001 * 0.0000001", "1E-35")]
     [InlineData("1 / 10 ^ 20 / 10 ^ 10 > 0", "true")]
     [InlineData("1 / 10 ^ 20", "1E-20")]
-    public void A_result_too_large_or_small_for_a_decimal_becomes_a_double(string expression, string expected) =>
-        Assert.Equal(expected, Print(expression));
+    public void A_result_too_large_or_small_for_a_decimal_becomes_a_double(
+        string expression,
+        string expected
+    ) => Assert.Equal(expected, Print(expression));
 
     [Theory]
     [InlineData("1e400", "Infinity")]
@@ -109,15 +118,20 @@ public class ExactNumberTests
     [Fact]
     public void Sets_and_maps_find_an_equal_number_in_either_form()
     {
-        Assert.Equal(["1", "true", "two", "true"], Run("""
-            let s = Set([2])
-            s.add(Math.sqrt(4))
-            print(s.count())
-            print(Math.sqrt(0.25) in Set([0.5]))
-            let m = { [2]: "two" }
-            print(m[Math.sqrt(4)])
-            print(2.0 in Set([Math.sqrt(4)]))
-            """));
+        Assert.Equal(
+            ["1", "true", "two", "true"],
+            Run(
+                """
+                let s = Set([2])
+                s.add(Math.sqrt(4))
+                print(s.count())
+                print(Math.sqrt(0.25) in Set([0.5]))
+                let m = { [2]: "two" }
+                print(m[Math.sqrt(4)])
+                print(2.0 in Set([Math.sqrt(4)]))
+                """
+            )
+        );
     }
 
     [Theory]
@@ -146,11 +160,16 @@ public class ExactNumberTests
     [Fact]
     public void Exact_steps_make_an_exact_range()
     {
-        Assert.Equal(["[0, 0.1, 0.2, 0.3, 0.4]", "true"], Run("""
-            let steps = range(0, 0.5, 0.1)
-            print(steps)
-            print(steps[3] == 0.3)
-            """));
+        Assert.Equal(
+            ["[0, 0.1, 0.2, 0.3, 0.4]", "true"],
+            Run(
+                """
+                let steps = range(0, 0.5, 0.1)
+                print(steps)
+                print(steps[3] == 0.3)
+                """
+            )
+        );
     }
 
     [Theory]
@@ -171,11 +190,16 @@ public class ExactNumberTests
     [Fact]
     public void Json_numbers_are_exact()
     {
-        Assert.Equal(["0.3", "{\"price\":19.99,\"total\":59.97,\"half\":2.5}"], Run("""
-            let data = Json.parse("{\"a\": 0.1, \"b\": 0.2}")
-            print(data["a"] + data["b"])
-            print(Json.stringify({ price: 19.99, total: 19.99 * 3, half: 2.50 }))
-            """));
+        Assert.Equal(
+            ["0.3", "{\"price\":19.99,\"total\":59.97,\"half\":2.5}"],
+            Run(
+                """
+                let data = Json.parse("{\"a\": 0.1, \"b\": 0.2}")
+                print(data["a"] + data["b"])
+                print(Json.stringify({ price: 19.99, total: 19.99 * 3, half: 2.50 }))
+                """
+            )
+        );
     }
 
     [Fact]
@@ -188,7 +212,10 @@ public class ExactNumberTests
         Assert.Equal(59.97m, smolt.Call<decimal>("total", 19.99m, 3));
         Assert.Equal(true, smolt.Evaluate("price + 0.01 == 20"));
         Assert.Equal(0.3m, smolt.Evaluate("0.1 + 0.2"));
-        Assert.Equal(79228162514264337593543950335m, smolt.Evaluate<decimal>("79228162514264337593543950335"));
+        Assert.Equal(
+            79228162514264337593543950335m,
+            smolt.Evaluate<decimal>("79228162514264337593543950335")
+        );
     }
 
     [Fact]
@@ -228,14 +255,20 @@ public class ExactNumberTests
         Assert.Equal(0.05, smolt.Evaluate("half(0.1)"));
         Assert.Equal(6m, smolt.Evaluate("twice(3.0)"));
         Assert.Equal(true, smolt.Evaluate("tax(19.99) == 3.998"));
-        Assert.Contains("whole number", Assert.Throws<ScriptException>(() => smolt.Evaluate("twice(1.5)")).Message);
+        Assert.Contains(
+            "whole number",
+            Assert.Throws<ScriptException>(() => smolt.Evaluate("twice(1.5)")).Message
+        );
     }
 
     [Fact]
     public void A_module_asking_for_object_gets_a_decimal_or_a_double()
     {
         SmoltLang smolt = Loaded("");
-        smolt.SetGlobal("kind", new Func<object?, string>(value => value?.GetType().Name ?? "null"));
+        smolt.SetGlobal(
+            "kind",
+            new Func<object?, string>(value => value?.GetType().Name ?? "null")
+        );
 
         Assert.Equal("Decimal", smolt.Evaluate<string>("kind(0.1)"));
         Assert.Equal("Double", smolt.Evaluate<string>("kind(Math.sqrt(2))"));

@@ -33,7 +33,7 @@ internal enum TypeKind
     Import,
 
     /// <summary>A member of the enum in <see cref="InferredType.Symbol"/>; the enum itself is a <see cref="Class"/>.</summary>
-    EnumValue
+    EnumValue,
 }
 
 /// <summary>What a value statically appears to be. Only a best guess: Smolt is dynamically typed.</summary>
@@ -42,24 +42,30 @@ internal enum TypeKind
 /// for a map made by one, <see cref="MapLiteral"/> is, so its keys and their values' types are known.
 /// </remarks>
 internal readonly record struct InferredType(
-    TypeKind Kind, Symbol? Symbol = null, LambdaExpression? Lambda = null, ListExpr? Literal = null, NativeType? Module = null,
-    MapExpr? MapLiteral = null)
+    TypeKind Kind,
+    Symbol? Symbol = null,
+    LambdaExpression? Lambda = null,
+    ListExpr? Literal = null,
+    NativeType? Module = null,
+    MapExpr? MapLiteral = null
+)
 {
     public static readonly InferredType Unknown = new(TypeKind.Unknown);
 
     /// <summary>How hover describes the type, or null if there's nothing useful to say.</summary>
-    public string? Description => Kind switch
-    {
-        TypeKind.Instance => $"{Symbol!.Name} instance",
-        TypeKind.EnumValue => Symbol!.Name,
-        TypeKind.Number => "number",
-        TypeKind.Bool => "boolean",
-        TypeKind.List => "list",
-        TypeKind.String => "string",
-        TypeKind.Set => "set",
-        TypeKind.Map => "map",
-        _ => null
-    };
+    public string? Description =>
+        Kind switch
+        {
+            TypeKind.Instance => $"{Symbol!.Name} instance",
+            TypeKind.EnumValue => Symbol!.Name,
+            TypeKind.Number => "number",
+            TypeKind.Bool => "boolean",
+            TypeKind.List => "list",
+            TypeKind.String => "string",
+            TypeKind.Set => "set",
+            TypeKind.Map => "map",
+            _ => null,
+        };
 }
 
 /// <summary>
@@ -72,56 +78,95 @@ public sealed partial class LanguageService
     // Symbols whose type is being worked out, to stop on cycles like "let a = b; let b = a;".
     private readonly HashSet<Symbol> inferring = [];
 
-    private InferredType TypeOf(Expr? expr) => expr switch
-    {
-        ListExpr list => new InferredType(TypeKind.List, Literal: list),
-        MapExpr map => new InferredType(TypeKind.Map, MapLiteral: map),
-        LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
-        LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
-        LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
-        BinaryExpr { Operator.Type: TokenType.PLUS } plus => TypeOfSum(TypeOf(plus.Left), TypeOf(plus.Right)),
-        BinaryExpr { Operator.Type: TokenType.MINUS or TokenType.STAR or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT }
-            => new InferredType(TypeKind.Number),
-        BinaryExpr { Operator.Type: TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL
-            or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL or TokenType.IN or TokenType.IS } => new InferredType(TypeKind.Bool),
-        UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
-        UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
-        IndexExpr index => TypeOf(index.Object) switch
+    private InferredType TypeOf(Expr? expr) =>
+        expr switch
         {
-            { Literal: { } literal } => FirstKnown(literal.Items),
-            { Kind: TypeKind.String } => new InferredType(TypeKind.String),
-            { MapLiteral: { } map } when index.Index is LiteralExpr { Value: { IsStr: true } key }
-                => LiteralEntry(map, key.GetString()) is { } entry ? TypeOf(entry.Value) : InferredType.Unknown,
-            _ => InferredType.Unknown
-        },
-        IndexSetExpr indexSet => TypeOf(indexSet.Value),
-        SuperSetExpr superSet => TypeOf(superSet.Value),
-        GroupingExpr grouping => TypeOf(grouping.Expression),
-        OptionalChainExpr chain => TypeOf(chain.Expression),
-        AssignmentExpr assignment => TypeOf(assignment.Value),
-        CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
-            ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
-            : new InferredType(TypeKind.Number),
-        ConditionalExpr conditional => Agreed(TypeOf(conditional.ThenValue), TypeOf(conditional.ElseValue)),
-        MatchExpr { Arms.Count: > 0 } match => match.Arms.Select(a => TypeOf(a.Value)).Aggregate(Agreed),
-        LogicalExpr { Operator.Type: TokenType.QUESTION_QUESTION } coalesce => TypeOf(coalesce.Left) is { Kind: not TypeKind.Unknown } left
-            ? left
-            : TypeOf(coalesce.Right),
-        LambdaExpression lambda => new InferredType(TypeKind.Lambda, Lambda: lambda),
-        VariableExpr variable => TypeOfName(variable.Name),
-        ThisExpr self => EnclosingClass(self.Keyword) is { } owner
-            ? new InferredType(InStaticMethod(self.Keyword) ? TypeKind.Class : TypeKind.Instance, owner)
-            : InferredType.Unknown,
-        SuperExpr super => SuperclassAt(super.Keyword) is { } baseClass && FindMember(baseClass, super.Method.Lexeme, InStaticMethod(super.Keyword)) is { } method
-            ? TypeOfSymbol(method)
-            : InferredType.Unknown,
-        CallExpr call => CallResult(call),
-        GetExpr get => TypeOfMember(TypeOf(get.Object), get.Name.Lexeme),
-        _ => InferredType.Unknown
-    };
+            ListExpr list => new InferredType(TypeKind.List, Literal: list),
+            MapExpr map => new InferredType(TypeKind.Map, MapLiteral: map),
+            LiteralExpr { Value.IsStr: true } => new InferredType(TypeKind.String),
+            LiteralExpr { Value.IsNumber: true } => new InferredType(TypeKind.Number),
+            LiteralExpr { Value.IsBool: true } => new InferredType(TypeKind.Bool),
+            BinaryExpr { Operator.Type: TokenType.PLUS } plus => TypeOfSum(
+                TypeOf(plus.Left),
+                TypeOf(plus.Right)
+            ),
+            BinaryExpr
+            {
+                Operator.Type: TokenType.MINUS
+                    or TokenType.STAR
+                    or TokenType.SLASH
+                    or TokenType.PERCENT
+                    or TokenType.HAT
+            } => new InferredType(TypeKind.Number),
+            BinaryExpr
+            {
+                Operator.Type: TokenType.GREATER
+                    or TokenType.GREATER_EQUAL
+                    or TokenType.LESS
+                    or TokenType.LESS_EQUAL
+                    or TokenType.EQUAL_EQUAL
+                    or TokenType.BANG_EQUAL
+                    or TokenType.IN
+                    or TokenType.IS
+            } => new InferredType(TypeKind.Bool),
+            UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
+            UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
+            IndexExpr index => TypeOf(index.Object) switch
+            {
+                { Literal: { } literal } => FirstKnown(literal.Items),
+                { Kind: TypeKind.String } => new InferredType(TypeKind.String),
+                { MapLiteral: { } map }
+                    when index.Index is LiteralExpr { Value: { IsStr: true } key } => LiteralEntry(
+                    map,
+                    key.GetString()
+                )
+                    is { } entry
+                    ? TypeOf(entry.Value)
+                    : InferredType.Unknown,
+                _ => InferredType.Unknown,
+            },
+            IndexSetExpr indexSet => TypeOf(indexSet.Value),
+            SuperSetExpr superSet => TypeOf(superSet.Value),
+            GroupingExpr grouping => TypeOf(grouping.Expression),
+            OptionalChainExpr chain => TypeOf(chain.Expression),
+            AssignmentExpr assignment => TypeOf(assignment.Value),
+            CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
+                ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
+                : new InferredType(TypeKind.Number),
+            ConditionalExpr conditional => Agreed(
+                TypeOf(conditional.ThenValue),
+                TypeOf(conditional.ElseValue)
+            ),
+            MatchExpr { Arms.Count: > 0 } match => match
+                .Arms.Select(a => TypeOf(a.Value))
+                .Aggregate(Agreed),
+            LogicalExpr { Operator.Type: TokenType.QUESTION_QUESTION } coalesce => TypeOf(
+                coalesce.Left
+            )
+                is { Kind: not TypeKind.Unknown } left
+                ? left
+                : TypeOf(coalesce.Right),
+            LambdaExpression lambda => new InferredType(TypeKind.Lambda, Lambda: lambda),
+            VariableExpr variable => TypeOfName(variable.Name),
+            ThisExpr self => EnclosingClass(self.Keyword) is { } owner
+                ? new InferredType(
+                    InStaticMethod(self.Keyword) ? TypeKind.Class : TypeKind.Instance,
+                    owner
+                )
+                : InferredType.Unknown,
+            SuperExpr super => SuperclassAt(super.Keyword) is { } baseClass
+            && FindMember(baseClass, super.Method.Lexeme, InStaticMethod(super.Keyword))
+                is { } method
+                ? TypeOfSymbol(method)
+                : InferredType.Unknown,
+            CallExpr call => CallResult(call),
+            GetExpr get => TypeOfMember(TypeOf(get.Object), get.Name.Lexeme),
+            _ => InferredType.Unknown,
+        };
 
     /// <summary>The type two branches share, or unknown when they differ.</summary>
-    private static InferredType Agreed(InferredType a, InferredType b) => a.Kind == b.Kind ? a : InferredType.Unknown;
+    private static InferredType Agreed(InferredType a, InferredType b) =>
+        a.Kind == b.Kind ? a : InferredType.Unknown;
 
     private InferredType TypeOfName(Token name)
     {
@@ -136,28 +181,30 @@ public sealed partial class LanguageService
             : InferredType.Unknown;
     }
 
-    private static InferredType TypeOfSum(InferredType left, InferredType right) => (left.Kind, right.Kind) switch
-    {
-        (TypeKind.List, _) => new InferredType(TypeKind.List),
-        (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
-        (TypeKind.String, _) or (_, TypeKind.String) => new InferredType(TypeKind.String),
-        (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
-        _ => InferredType.Unknown
-    };
+    private static InferredType TypeOfSum(InferredType left, InferredType right) =>
+        (left.Kind, right.Kind) switch
+        {
+            (TypeKind.List, _) => new InferredType(TypeKind.List),
+            (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
+            (TypeKind.String, _) or (_, TypeKind.String) => new InferredType(TypeKind.String),
+            (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
+            _ => InferredType.Unknown,
+        };
 
     /// <summary>The standard library methods a value has: string, list, set and map methods, or a module's.</summary>
-    internal static NativeType? NativeTypeOf(InferredType type) => type.Kind switch
-    {
-        TypeKind.EnumValue => Library.ScriptEnumValue,
-        TypeKind.Class when type.Symbol is { Kind: SymbolKind.Enum } => Library.ScriptEnumType,
-        TypeKind.String => Library.String,
-        TypeKind.Number => Library.Number,
-        TypeKind.List => Library.List,
-        TypeKind.Set => Library.Set,
-        TypeKind.Map => Library.Map,
-        TypeKind.Module => type.Module,
-        _ => null
-    };
+    internal static NativeType? NativeTypeOf(InferredType type) =>
+        type.Kind switch
+        {
+            TypeKind.EnumValue => Library.ScriptEnumValue,
+            TypeKind.Class when type.Symbol is { Kind: SymbolKind.Enum } => Library.ScriptEnumType,
+            TypeKind.String => Library.String,
+            TypeKind.Number => Library.Number,
+            TypeKind.List => Library.List,
+            TypeKind.Set => Library.Set,
+            TypeKind.Map => Library.Map,
+            TypeKind.Module => type.Module,
+            _ => null,
+        };
 
     /// <summary>The standard library method a callee names, such as list.map or input.</summary>
     private NativeMethod? NativeCallee(Expr callee, out InferredType receiver)
@@ -191,7 +238,9 @@ public sealed partial class LanguageService
         }
 
         if (IsMapKeyAccess(receiver, name))
-            return LiteralEntry(receiver.MapLiteral, name) is { } entry ? TypeOf(entry.Value) : InferredType.Unknown;
+            return LiteralEntry(receiver.MapLiteral, name) is { } entry
+                ? TypeOf(entry.Value)
+                : InferredType.Unknown;
 
         return MemberOf(receiver, name) is { } member ? TypeOfSymbol(member) : InferredType.Unknown;
     }
@@ -205,7 +254,11 @@ public sealed partial class LanguageService
     /// wins, as when the literal runs.
     /// </summary>
     private static MapEntry? LiteralEntry(MapExpr? map, string key) =>
-        map?.Entries.LastOrDefault(e => !e.IsSpread && e.Key is LiteralExpr { Value: { IsStr: true } value } && value.GetString() == key);
+        map?.Entries.LastOrDefault(e =>
+            !e.IsSpread
+            && e.Key is LiteralExpr { Value: { IsStr: true } value }
+            && value.GetString() == key
+        );
 
     private InferredType CallResult(CallExpr call)
     {
@@ -213,7 +266,10 @@ public sealed partial class LanguageService
             return ResultOf(TypeOf(call.Callee));
 
         // Status.parse(name) gives one of the enum's members, if any.
-        if (receiver is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum } && native.Name == "parse")
+        if (
+            receiver is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum }
+            && native.Name == "parse"
+        )
             return new InferredType(TypeKind.EnumValue, receiver.Symbol);
 
         // An object a .NET module returns, such as an Http response, completes like a module.
@@ -232,7 +288,7 @@ public sealed partial class LanguageService
             ResultKind.Set => new InferredType(TypeKind.Set),
             ResultKind.Map => new InferredType(TypeKind.Map),
             ResultKind.Same => receiver,
-            _ => InferredType.Unknown
+            _ => InferredType.Unknown,
         };
 
     private InferredType TypeOfSymbol(Symbol symbol)
@@ -241,7 +297,10 @@ public sealed partial class LanguageService
         if (ServiceOf(symbol.Declaration) is var owner && owner != this)
             return owner.TypeOfSymbol(symbol);
 
-        if (symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted)
+        if (
+            symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable
+            && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted
+        )
             return hinted;
 
         switch (symbol.Kind)
@@ -284,12 +343,21 @@ public sealed partial class LanguageService
     private InferredType ResultOf(InferredType callee)
     {
         if (callee.Kind == TypeKind.Class)
-            return callee.Symbol?.Kind == SymbolKind.Enum ? InferredType.Unknown : new InferredType(TypeKind.Instance, callee.Symbol);
+            return callee.Symbol?.Kind == SymbolKind.Enum
+                ? InferredType.Unknown
+                : new InferredType(TypeKind.Instance, callee.Symbol);
 
-        if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
+        if (
+            callee.Kind == TypeKind.Function
+            && ServiceOf(callee.Symbol!.Declaration) is var owner
+            && owner != this
+        )
             return owner.ResultOf(callee);
 
-        if (callee.Kind == TypeKind.Function && TypeOfHint(callee.Symbol!.Hint) is { Kind: not TypeKind.Unknown } hinted)
+        if (
+            callee.Kind == TypeKind.Function
+            && TypeOfHint(callee.Symbol!.Hint) is { Kind: not TypeKind.Unknown } hinted
+        )
             return hinted;
 
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
@@ -321,7 +389,7 @@ public sealed partial class LanguageService
                 "list" => new InferredType(TypeKind.List),
                 "set" => new InferredType(TypeKind.Set),
                 "map" => new InferredType(TypeKind.Map),
-                _ => InferredType.Unknown
+                _ => InferredType.Unknown,
             };
         }
 
@@ -329,7 +397,10 @@ public sealed partial class LanguageService
             return new InferredType(TypeKind.Module, Module: host);
 
         return TypeOf(hint.Type) is { Kind: TypeKind.Class } type
-            ? new InferredType(type.Symbol?.Kind == SymbolKind.Enum ? TypeKind.EnumValue : TypeKind.Instance, type.Symbol)
+            ? new InferredType(
+                type.Symbol?.Kind == SymbolKind.Enum ? TypeKind.EnumValue : TypeKind.Instance,
+                type.Symbol
+            )
             : InferredType.Unknown;
     }
 
@@ -348,7 +419,11 @@ public sealed partial class LanguageService
     /// <summary>The class whose method contains a token, which is what 'self' means there.</summary>
     private Symbol? EnclosingClass(Token token)
     {
-        for (SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column); scope != null; scope = scope.Parent)
+        for (
+            SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column);
+            scope != null;
+            scope = scope.Parent
+        )
         {
             if (scope.Kind == ScopeKind.Class)
                 return scope.Owner;
@@ -360,7 +435,11 @@ public sealed partial class LanguageService
     /// <summary>True inside a static method, where 'self' and 'base' mean classes rather than instances.</summary>
     private bool InStaticMethod(Token token)
     {
-        for (SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column); scope != null; scope = scope.Parent)
+        for (
+            SymbolScope? scope = symbols.ScopeAt(token.Line, token.Column);
+            scope != null;
+            scope = scope.Parent
+        )
         {
             if (scope.Parent?.Kind == ScopeKind.Class)
                 return scope.Owner is { IsStatic: true };
@@ -370,10 +449,12 @@ public sealed partial class LanguageService
     }
 
     /// <summary>The superclass of the class around a token, which is what 'base' means there.</summary>
-    private Symbol? SuperclassAt(Token token) => EnclosingClass(token) is { } owner ? SuperclassOf(owner) : null;
+    private Symbol? SuperclassAt(Token token) =>
+        EnclosingClass(token) is { } owner ? SuperclassOf(owner) : null;
 
     private Symbol? SuperclassOf(Symbol classSymbol) =>
-        classSymbol.Superclass is { } name && SymbolFor(name) is { Kind: SymbolKind.Class } superclass
+        classSymbol.Superclass is { } name
+        && SymbolFor(name) is { Kind: SymbolKind.Class } superclass
             ? superclass
             : null;
 
@@ -381,7 +462,11 @@ public sealed partial class LanguageService
     private IEnumerable<Symbol> ClassChain(Symbol classSymbol)
     {
         HashSet<Symbol> seen = [];
-        for (Symbol? current = classSymbol; current != null && seen.Add(current); current = SuperclassOf(current))
+        for (
+            Symbol? current = classSymbol;
+            current != null && seen.Add(current);
+            current = SuperclassOf(current)
+        )
             yield return current;
     }
 
@@ -392,25 +477,42 @@ public sealed partial class LanguageService
     /// A property's getter comes before its setter, unless write asks for the setter
     /// ('c.area = v'), which is what runs there.
     /// </summary>
-    private Symbol? FindMember(Symbol classSymbol, string name, bool onClass = false, bool write = false)
+    private Symbol? FindMember(
+        Symbol classSymbol,
+        string name,
+        bool onClass = false,
+        bool write = false
+    )
     {
-        IEnumerable<Symbol> named = MemberCandidates(classSymbol, onClass).Where(m => m.Name == name);
+        IEnumerable<Symbol> named = MemberCandidates(classSymbol, onClass)
+            .Where(m => m.Name == name);
         Symbol? found = named.FirstOrDefault();
-        return write && found is { IsGetter: true } ? named.FirstOrDefault(m => m.IsSetter) ?? found : found;
+        return write && found is { IsGetter: true }
+            ? named.FirstOrDefault(m => m.IsSetter) ?? found
+            : found;
     }
 
-    private Symbol? MemberOf(InferredType receiver, string name, bool write = false) => receiver.Kind switch
-    {
-        TypeKind.Import => ModuleMembers(receiver.Symbol!).FirstOrDefault(m => m.Name == name),
-        TypeKind.Instance or TypeKind.Class when receiver.Symbol != null =>
-            FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class, write),
-        _ => null
-    };
+    private Symbol? MemberOf(InferredType receiver, string name, bool write = false) =>
+        receiver.Kind switch
+        {
+            TypeKind.Import => ModuleMembers(receiver.Symbol!).FirstOrDefault(m => m.Name == name),
+            TypeKind.Instance or TypeKind.Class when receiver.Symbol != null => FindMember(
+                receiver.Symbol,
+                name,
+                receiver.Kind == TypeKind.Class,
+                write
+            ),
+            _ => null,
+        };
 
     /// <summary>The getter and setter of one property, as one member: references and rename cover both.</summary>
     private static bool SameProperty(Symbol a, Symbol b) =>
-        a == b || (a.IsGetter || a.IsSetter) && (b.IsGetter || b.IsSetter)
-        && a.Owner == b.Owner && a.Name == b.Name && a.IsStatic == b.IsStatic;
+        a == b
+        || (a.IsGetter || a.IsSetter)
+            && (b.IsGetter || b.IsSetter)
+            && a.Owner == b.Owner
+            && a.Name == b.Name
+            && a.IsStatic == b.IsStatic;
 
     /// <summary>The members reachable on an instance, or on the class when onClass is set (other than 'init').</summary>
     private IEnumerable<Symbol> MembersOf(Symbol classSymbol, bool onClass = false)
@@ -428,15 +530,24 @@ public sealed partial class LanguageService
         List<Symbol> chain = ClassChain(classSymbol).ToList();
 
         // A getter is found before a setter of the same name, wherever each is declared.
-        List<Symbol> methods = chain.SelectMany(c => c.Members).Where(m => m.IsStatic == onClass)
-            .OrderBy(m => m.IsSetter).ToList();
+        List<Symbol> methods = chain
+            .SelectMany(c => c.Members)
+            .Where(m => m.IsStatic == onClass)
+            .OrderBy(m => m.IsSetter)
+            .ToList();
         if (onClass)
             return methods;
 
         // Assigning a property runs its setter rather than making a field, so a "field" of a
         // property's name (assigned through 'self' in a subclass) isn't one.
-        HashSet<string> properties = methods.Where(m => m.IsGetter || m.IsSetter).Select(m => m.Name).ToHashSet();
-        return chain.SelectMany(c => c.Fields).Where(f => !properties.Contains(f.Name)).Concat(methods);
+        HashSet<string> properties = methods
+            .Where(m => m.IsGetter || m.IsSetter)
+            .Select(m => m.Name)
+            .ToHashSet();
+        return chain
+            .SelectMany(c => c.Fields)
+            .Where(f => !properties.Contains(f.Name))
+            .Concat(methods);
     }
 
     // ---- Receivers ----
@@ -453,7 +564,10 @@ public sealed partial class LanguageService
 
         InferredType type = TypeOf(access.Object);
         return access.ViaBase && type.Kind == TypeKind.Class && !InStaticMethod(member)
-            ? type with { Kind = TypeKind.Instance }
+            ? type with
+            {
+                Kind = TypeKind.Instance,
+            }
             : type;
     }
 
@@ -466,7 +580,10 @@ public sealed partial class LanguageService
         Token before = tokens[dot - 1];
         if (before.Type == TokenType.SUPER)
             return SuperclassAt(before) is { } superclass
-                ? new InferredType(InStaticMethod(before) ? TypeKind.Class : TypeKind.Instance, superclass)
+                ? new InferredType(
+                    InStaticMethod(before) ? TypeKind.Class : TypeKind.Instance,
+                    superclass
+                )
                 : InferredType.Unknown;
 
         return TypeOf(ParseChain(dot - 1));
@@ -485,13 +602,19 @@ public sealed partial class LanguageService
 
         Token last = tokens[end];
         List<Token> chain = [.. tokens.Skip(start).Take(end - start + 1)];
-        chain.Add(new Token(TokenType.SEMICOLON, ";", null, last.Line, last.Column + last.Lexeme.Length));
+        chain.Add(
+            new Token(TokenType.SEMICOLON, ";", null, last.Line, last.Column + last.Lexeme.Length)
+        );
         chain.Add(new Token(TokenType.EOF, "", null, last.Line, last.Column + last.Lexeme.Length));
 
         SmoltLang.DiagnosticCollector errors = new();
         List<Stmt> statements = new Parser.Parser(chain, errors).Parse();
 
-        return !errors.Diagnostics.Any(d => !d.IsWarning) && statements is [ExpressionStmt { Expr: var expr }] ? expr : null;
+        return
+            !errors.Diagnostics.Any(d => !d.IsWarning)
+            && statements is [ExpressionStmt { Expr: var expr }]
+            ? expr
+            : null;
     }
 
     /// <returns>The index of the chain's first token, or -1 if the token can't end one.</returns>
@@ -510,7 +633,14 @@ public sealed partial class LanguageService
                         return -1;
 
                     // "f(...)" is a call, so the chain continues with its callee; otherwise a grouping starts it.
-                    if (open > 0 && tokens[open - 1].Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.THIS)
+                    if (
+                        open > 0
+                        && tokens[open - 1].Type
+                            is TokenType.IDENTIFIER
+                                or TokenType.RIGHT_PAREN
+                                or TokenType.RIGHT_SQUARE
+                                or TokenType.THIS
+                    )
                     {
                         i = open - 1;
                         continue;
@@ -526,7 +656,14 @@ public sealed partial class LanguageService
                         return -1;
 
                     // "list[...]" is an index, so the chain continues with the list; otherwise a list literal starts it.
-                    if (open > 0 && tokens[open - 1].Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.THIS)
+                    if (
+                        open > 0
+                        && tokens[open - 1].Type
+                            is TokenType.IDENTIFIER
+                                or TokenType.RIGHT_PAREN
+                                or TokenType.RIGHT_SQUARE
+                                or TokenType.THIS
+                    )
                     {
                         i = open - 1;
                         continue;
@@ -554,7 +691,9 @@ public sealed partial class LanguageService
 
                     return i;
 
-                case TokenType.THIS or TokenType.STRING or TokenType.NUMBER:
+                case TokenType.THIS
+                or TokenType.STRING
+                or TokenType.NUMBER:
                     return i;
 
                 default:

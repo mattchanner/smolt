@@ -15,53 +15,87 @@ public sealed class ThemePalette
         bool dark = theme.IsDark;
 
         Ground = Pick("editor.background") ?? (dark ? Rgb(0x1E1E1E) : Rgb(0xFFFFFF));
-        EditorText = Pick("editor.foreground") ?? theme.Style("source").Foreground ?? Pick("foreground")
-                     ?? (dark ? Rgb(0xD4D4D4) : Rgb(0x000000));
+        EditorText = Pick("editor.foreground")
+            ?? theme.Style("source").Foreground
+            ?? Pick("foreground")
+            ?? (dark ? Rgb(0xD4D4D4) : Rgb(0x000000));
         Text = Opaque(Pick("foreground") ?? EditorText, Ground);
-        Chrome = Opaque(Pick("sideBar.background", "panel.background", "editorGroupHeader.tabsBackground")
-                        ?? Mix(Ground, Text, 0.04), Ground);
-        Raised = Opaque(Pick("list.hoverBackground", "input.background", "dropdown.background")
-                        ?? Mix(Chrome, Text, 0.08), Chrome);
+        Chrome = Opaque(
+            Pick("sideBar.background", "panel.background", "editorGroupHeader.tabsBackground")
+                ?? Mix(Ground, Text, 0.04),
+            Ground
+        );
+        Raised = Opaque(
+            Pick("list.hoverBackground", "input.background", "dropdown.background")
+                ?? Mix(Chrome, Text, 0.08),
+            Chrome
+        );
         if (Close(Raised, Chrome))
             Raised = Mix(Chrome, Text, 0.08);
-        Line = Opaque(Pick("panel.border", "sideBar.border", "editorGroup.border", "contrastBorder")
-                      ?? Mix(Chrome, Text, 0.14), Chrome);
+        Line = Opaque(
+            Pick("panel.border", "sideBar.border", "editorGroup.border", "contrastBorder")
+                ?? Mix(Chrome, Text, 0.14),
+            Chrome
+        );
         Muted = Opaque(Pick("descriptionForeground") ?? Mix(Text, Chrome, 0.3), Chrome);
         Faint = Opaque(Pick("editorLineNumber.foreground") ?? Mix(Text, Ground, 0.55), Ground);
 
-        Accent = Opaque(Pick("textLink.foreground", "focusBorder", "button.background")
-                        ?? (dark ? Rgb(0x6FD3C1) : Rgb(0x12877A)), Chrome);
+        Accent = Opaque(
+            Pick("textLink.foreground", "focusBorder", "button.background")
+                ?? (dark ? Rgb(0x6FD3C1) : Rgb(0x12877A)),
+            Chrome
+        );
         RunBackground = Opaque(Pick("button.background") ?? Accent, Chrome);
         RunForeground = Opaque(Pick("button.foreground") ?? Contrast(RunBackground), RunBackground);
         RunHover = Opaque(Pick("button.hoverBackground") ?? Mix(RunBackground, Text, 0.15), Chrome);
         RunPressed = Mix(RunBackground, Ground, 0.2);
 
-        Error = Opaque(Pick("editorError.foreground", "errorForeground")
-                       ?? (dark ? Rgb(0xF0716A) : Rgb(0xE51400)), Ground);
+        Error = Opaque(
+            Pick("editorError.foreground", "errorForeground")
+                ?? (dark ? Rgb(0xF0716A) : Rgb(0xE51400)),
+            Ground
+        );
         ErrorBorder = Mix(Error, Chrome, 0.5);
         ErrorWash = WithAlpha(Error, 0x33);
         // VS Code's own warning colours when the theme sets none.
-        Warning = Opaque(Pick("editorWarning.foreground", "list.warningForeground")
-                         ?? (dark ? Rgb(0xCCA700) : Rgb(0xBF8803)), Ground);
+        Warning = Opaque(
+            Pick("editorWarning.foreground", "list.warningForeground")
+                ?? (dark ? Rgb(0xCCA700) : Rgb(0xBF8803)),
+            Ground
+        );
 
-        Running = Opaque(Pick("statusBar.debuggingBackground") ?? Mix(Accent, Ground, 0.55), Chrome);
+        Running = Opaque(
+            Pick("statusBar.debuggingBackground") ?? Mix(Accent, Ground, 0.55),
+            Chrome
+        );
         RunningText = Opaque(Pick("statusBar.debuggingForeground") ?? Contrast(Running), Running);
         RunningLine = Mix(Running, RunningText, 0.3);
         // A selected row in a list or tree: the theme's own, else a quiet tint of the accent,
         // faded towards the panel while its text needs more contrast, and given black or white
         // text if fading half way is not enough.
         ListSelectionText = Opaque(Pick("list.activeSelectionForeground") ?? Text, Chrome);
-        ListSelection = Readable(Opaque(Pick("list.activeSelectionBackground", "list.inactiveSelectionBackground")
-                                        ?? Mix(Chrome, Accent, dark ? 0.24 : 0.18), Chrome), ListSelectionText, Chrome);
+        ListSelection = Readable(
+            Opaque(
+                Pick("list.activeSelectionBackground", "list.inactiveSelectionBackground")
+                    ?? Mix(Chrome, Accent, dark ? 0.24 : 0.18),
+                Chrome
+            ),
+            ListSelectionText,
+            Chrome
+        );
         if (ContrastRatio(ListSelectionText, ListSelection) < MinimumContrast)
             ListSelectionText = Contrast(ListSelection);
         ListSelectionDetail = Mix(ListSelectionText, ListSelection, 0.3);
         ListSelectionHover = Mix(ListSelection, ListSelectionText, 0.08);
         if (ContrastRatio(ListSelectionText, ListSelectionHover) < MinimumContrast)
             ListSelectionHover = ListSelection;
-        PopupBorder = Opaque(Pick("editorWidget.border", "editorSuggestWidget.border") ?? Mix(Line, Text, 0.12), Raised);
+        PopupBorder = Opaque(
+            Pick("editorWidget.border", "editorSuggestWidget.border") ?? Mix(Line, Text, 0.12),
+            Raised
+        );
 
-        CurrentLine = Pick("editor.lineHighlightBackground", "editor.lineHighlightBorder") ?? Mix(Ground, Text, 0.04);
+        CurrentLine = Pick("editor.lineHighlightBackground", "editor.lineHighlightBorder")
+            ?? Mix(Ground, Text, 0.04);
         Selection = Pick("editor.selectionBackground") ?? (dark ? Rgb(0x264F78) : Rgb(0xADD6FF));
         FindMatch = Pick("editor.findMatchHighlightBackground") ?? WithAlpha(Accent, 0x40);
         BracketFill = Pick("editorBracketMatch.background") ?? WithAlpha(Accent, 0x2A);
@@ -78,7 +112,12 @@ public sealed class ThemePalette
         Builtin = Token("support.function.smolt") ?? Function;
         Parameter = Token("variable.parameter.smolt") ?? EditorText;
 
-        ClassSymbol = Opaque(Pick("symbolIcon.classForeground") ?? Token("entity.name.type.class.smolt") ?? Declaration, Raised);
+        ClassSymbol = Opaque(
+            Pick("symbolIcon.classForeground")
+                ?? Token("entity.name.type.class.smolt")
+                ?? Declaration,
+            Raised
+        );
         FunctionSymbol = Opaque(Pick("symbolIcon.functionForeground") ?? Function, Raised);
         MethodSymbol = Opaque(Pick("symbolIcon.methodForeground") ?? Function, Raised);
         VariableSymbol = Opaque(Pick("symbolIcon.variableForeground") ?? StringColor, Raised);
@@ -155,14 +194,17 @@ public sealed class ThemePalette
 
     private Color? Token(string scope) => Theme.Style(scope).Foreground;
 
-    private static Color Rgb(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static Color Rgb(uint rgb) =>
+        Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     /// <summary>A between b and a: 0 gives a, 1 gives b. Alpha is mixed too.</summary>
-    public static Color Mix(Color a, Color b, double amount) => Color.FromArgb(
-        (byte)Math.Round(a.A + (b.A - a.A) * amount),
-        (byte)Math.Round(a.R + (b.R - a.R) * amount),
-        (byte)Math.Round(a.G + (b.G - a.G) * amount),
-        (byte)Math.Round(a.B + (b.B - a.B) * amount));
+    public static Color Mix(Color a, Color b, double amount) =>
+        Color.FromArgb(
+            (byte)Math.Round(a.A + (b.A - a.A) * amount),
+            (byte)Math.Round(a.R + (b.R - a.R) * amount),
+            (byte)Math.Round(a.G + (b.G - a.G) * amount),
+            (byte)Math.Round(a.B + (b.B - a.B) * amount)
+        );
 
     /// <summary>A see-through colour as it looks over a background, so it can be used where alpha would show what is behind.</summary>
     public static Color Opaque(Color color, Color over)
@@ -174,10 +216,12 @@ public sealed class ThemePalette
         return Color.FromRgb(
             (byte)Math.Round(over.R + (color.R - over.R) * alpha),
             (byte)Math.Round(over.G + (color.G - over.G) * alpha),
-            (byte)Math.Round(over.B + (color.B - over.B) * alpha));
+            (byte)Math.Round(over.B + (color.B - over.B) * alpha)
+        );
     }
 
-    private static Color WithAlpha(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
+    private static Color WithAlpha(Color color, byte alpha) =>
+        Color.FromArgb(alpha, color.R, color.G, color.B);
 
     private static Color Contrast(Color background) =>
         ThemeReader.Luminance(background) > 0.55 ? Rgb(0x111111) : Rgb(0xFFFFFF);
@@ -188,7 +232,8 @@ public sealed class ThemePalette
     /// <summary>The WCAG contrast ratio of two opaque colours, from 1 (the same) to 21 (black on white).</summary>
     public static double ContrastRatio(Color a, Color b)
     {
-        double first = RelativeLuminance(a), second = RelativeLuminance(b);
+        double first = RelativeLuminance(a),
+            second = RelativeLuminance(b);
         return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
     }
 

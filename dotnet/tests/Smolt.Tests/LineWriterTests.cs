@@ -6,14 +6,17 @@ public sealed class LineWriterTests
     [Fact]
     public void A_script_prints_one_line_per_call()
     {
-        List<string> lines = [], errors = [];
+        List<string> lines = [],
+            errors = [];
         SmoltLang smolt = new(new LineWriter(lines.Add), new LineWriter(errors.Add));
 
-        smolt.Run("""
+        smolt.Run(
+            """
             print("one")
             print("two", 2)
             print("")
-            """);
+            """
+        );
 
         Assert.Equal(["one", "two 2", ""], lines);
         Assert.Empty(errors);
@@ -22,7 +25,8 @@ public sealed class LineWriterTests
     [Fact]
     public void Errors_go_to_the_error_sink_a_line_each()
     {
-        List<string> lines = [], errors = [];
+        List<string> lines = [],
+            errors = [];
         SmoltLang smolt = new(new LineWriter(lines.Add), new LineWriter(errors.Add));
 
         smolt.Run("""print("before"); let x = 1 / nil;""");
@@ -30,7 +34,10 @@ public sealed class LineWriterTests
         Assert.Equal(["before"], lines);
         // A runtime error is reported on two lines, the message and then where it was.
         Assert.Equal(["[line 1]"], errors.Skip(1));
-        Assert.Equal(string.Join("\n", smolt.Diagnostics), string.Join("\n", errors).ReplaceLineEndings("\n"));
+        Assert.Equal(
+            string.Join("\n", smolt.Diagnostics),
+            string.Join("\n", errors).ReplaceLineEndings("\n")
+        );
     }
 
     [Fact]
@@ -84,11 +91,17 @@ public sealed class LineWriterTests
                 lines.Add(line);
         });
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(t => Task.Run(() =>
-        {
-            for (int i = 0; i < 200; i++)
-                writer.WriteLine($"thread {t} line {i}");
-        })));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 8)
+                .Select(t =>
+                    Task.Run(() =>
+                    {
+                        for (int i = 0; i < 200; i++)
+                            writer.WriteLine($"thread {t} line {i}");
+                    })
+                )
+        );
 
         Assert.Equal(1600, lines.Count);
         Assert.All(lines, line => Assert.Matches(@"^thread \d line \d+$", line));

@@ -5,7 +5,8 @@ namespace Smolt.Tests;
 /// <summary>Problems the editor can fix: misspelt names, missing closers and the like.</summary>
 public class QuickFixTests
 {
-    private static LanguageService Service(string source) => LanguageService.Create(source.Replace("\r\n", "\n"));
+    private static LanguageService Service(string source) =>
+        LanguageService.Create(source.Replace("\r\n", "\n"));
 
     /// <summary>Every problem in the script: the parser's and resolver's, then undeclared names.</summary>
     private static IReadOnlyList<Diagnostic> Problems(LanguageService service) =>
@@ -28,10 +29,15 @@ public class QuickFixTests
     private static string Apply(string source, CodeFix fix)
     {
         List<string> lines = source.Split('\n').ToList();
-        foreach (TextEdit edit in fix.Edits.OrderByDescending(e => e.Line).ThenByDescending(e => e.Column))
+        foreach (
+            TextEdit edit in fix
+                .Edits.OrderByDescending(e => e.Line)
+                .ThenByDescending(e => e.Column)
+        )
         {
             string line = lines[edit.Line - 1];
-            lines[edit.Line - 1] = line[..(edit.Column - 1)] + edit.NewText + line[(edit.Column - 1 + edit.Length)..];
+            lines[edit.Line - 1] =
+                line[..(edit.Column - 1)] + edit.NewText + line[(edit.Column - 1 + edit.Length)..];
         }
 
         return string.Join("\n", lines);
@@ -40,22 +46,30 @@ public class QuickFixTests
     [Fact]
     public void Undeclared_names_are_reported()
     {
-        LanguageService service = Service("""
+        LanguageService service = Service(
+            """
             let count = 1;
             print(cuont);
             fun f(n) { return n + missing; }
             print(later);
             let later = 2;
-            """);
+            """
+        );
 
-        Assert.Equal(["[line 2] Error: 'cuont' isn't declared anywhere.", "[line 3] Error: 'missing' isn't declared anywhere."],
-            service.GetNameDiagnostics().Select(d => d.ToString()));
+        Assert.Equal(
+            [
+                "[line 2] Error: 'cuont' isn't declared anywhere.",
+                "[line 3] Error: 'missing' isn't declared anywhere.",
+            ],
+            service.GetNameDiagnostics().Select(d => d.ToString())
+        );
     }
 
     [Fact]
     public void Declared_names_of_every_kind_are_not_reported()
     {
-        LanguageService service = Service("""
+        LanguageService service = Service(
+            """
             import "shapes.smolt" as shapes;
             class Shape { static make() { return self(); } area { return 0; } }
             class Circle < Shape { init(r) { base.init(); self.r = r; } }
@@ -65,7 +79,8 @@ public class QuickFixTests
             match (Circle(1)) { Circle c => print(c.r); _ => print(a + b); }
             let twice = (n, m = n) => n * m;
             print(str(twice(2)) + clock());
-            """);
+            """
+        );
 
         Assert.Empty(service.GetNameDiagnostics());
     }
@@ -79,12 +94,17 @@ public class QuickFixTests
     [Fact]
     public void A_misspelt_name_offers_the_close_names_in_scope()
     {
-        Assert.Equal(["Change to 'count'", "Change to 'counts'"], FixTitles("""
-            let count = 1;
-            let counts = [];
-            let total = 0;
-            print(cuont);
-            """));
+        Assert.Equal(
+            ["Change to 'count'", "Change to 'counts'"],
+            FixTitles(
+                """
+                let count = 1;
+                let counts = [];
+                let total = 0;
+                print(cuont);
+                """
+            )
+        );
         Assert.Equal("let count = 1;\nprint(count);", Fixed("let count = 1;\nprint(cuont);"));
     }
 
@@ -119,7 +139,10 @@ public class QuickFixTests
     {
         LanguageService service = Service("print cuont");
 
-        Assert.Equal(["'cuont' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            ["'cuont' isn't declared anywhere."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 
     [Fact]
@@ -133,33 +156,46 @@ public class QuickFixTests
     [Fact]
     public void An_unclosed_brace_is_closed_after_its_block()
     {
-        Assert.Equal("""
+        Assert.Equal(
+            """
             fun f() {
               print(1);
               print(2);
             }
             print(3);
-            """.Replace("\r\n", "\n"), Fixed("""
-            fun f() {
-              print(1);
-              print(2);
-            print(3);
-            """));
+            """.Replace("\r\n", "\n"),
+            Fixed(
+                """
+                fun f() {
+                  print(1);
+                  print(2);
+                print(3);
+                """
+            )
+        );
     }
 
     [Fact]
     public void Fun_before_a_method_is_removed()
     {
-        Assert.Equal("class A { area() { return 1; } }", Fixed("class A { fun area() { return 1; } }"));
+        Assert.Equal(
+            "class A { area() { return 1; } }",
+            Fixed("class A { fun area() { return 1; } }")
+        );
     }
 
     [Fact]
     public void A_missing_module_member_offers_the_module_names()
     {
         string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-fix"));
-        ImportedFiles imports = new(path => path == Path.Combine(folder, "shapes.smolt") ? "fun square(n) { return n * n; }" : null);
-        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint(shapes.sqaure(2));",
-            Path.Combine(folder, "main.smolt"), imports);
+        ImportedFiles imports = new(path =>
+            path == Path.Combine(folder, "shapes.smolt") ? "fun square(n) { return n * n; }" : null
+        );
+        LanguageService service = LanguageService.Create(
+            "import \"shapes.smolt\" as shapes;\nprint(shapes.sqaure(2));",
+            Path.Combine(folder, "main.smolt"),
+            imports
+        );
 
         Diagnostic missing = Assert.Single(service.GetNameDiagnostics());
         Assert.Equal("The module 'shapes' has no 'sqaure'.", missing.Message);
@@ -170,24 +206,36 @@ public class QuickFixTests
     public void A_private_module_member_is_reported_and_not_offered()
     {
         string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-fix"));
-        ImportedFiles imports = new(path => path == Path.Combine(folder, "shapes.smolt")
-            ? "fun _sqaure(n) { return n * n; }\nfun square(n) { return _sqaure(n); }"
-            : null);
+        ImportedFiles imports = new(path =>
+            path == Path.Combine(folder, "shapes.smolt")
+                ? "fun _sqaure(n) { return n * n; }\nfun square(n) { return _sqaure(n); }"
+                : null
+        );
         string main = Path.Combine(folder, "main.smolt");
-        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint(shapes._sqaure(2));", main, imports);
+        LanguageService service = LanguageService.Create(
+            "import \"shapes.smolt\" as shapes;\nprint(shapes._sqaure(2));",
+            main,
+            imports
+        );
 
         Diagnostic hidden = Assert.Single(service.GetNameDiagnostics());
         Assert.Equal("'_sqaure' is private to the module 'shapes'.", hidden.Message);
 
-        LanguageService typing = LanguageService.Create("import \"shapes.smolt\" as shapes;\nshapes.", main, imports);
+        LanguageService typing = LanguageService.Create(
+            "import \"shapes.smolt\" as shapes;\nshapes.",
+            main,
+            imports
+        );
         Assert.Equal(["square"], typing.GetCompletions(2, 8).Items.Select(i => i.Label));
     }
 
     [Fact]
     public void A_misspelt_enum_member_offers_the_members()
     {
-        Assert.Equal("enum Status { Pending, Shipped }\nprint(Status.Shipped)",
-            Fixed("enum Status { Pending, Shipped }\nprint(Status.Shiped)"));
+        Assert.Equal(
+            "enum Status { Pending, Shipped }\nprint(Status.Shipped)",
+            Fixed("enum Status { Pending, Shipped }\nprint(Status.Shiped)")
+        );
         Assert.Empty(FixTitles("enum Status { Pending, Shipped }\nprint(Status.Lost)"));
     }
 

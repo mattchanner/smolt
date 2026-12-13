@@ -34,9 +34,10 @@ public partial class DocumentViewModel : ObservableObject
     /// True for a Smolt script: a .smolt (or older .lox) file, or one not saved yet. Any other file
     /// is plain text: no highlighting, analysis, breakpoints or Run.
     /// </summary>
-    public bool IsScript => FilePath == null
-                            || FilePath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase)
-                            || FilePath.EndsWith(".lox", StringComparison.OrdinalIgnoreCase);
+    public bool IsScript =>
+        FilePath == null
+        || FilePath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase)
+        || FilePath.EndsWith(".lox", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when there are unsaved changes; the tab shows a dot.</summary>
     [ObservableProperty]

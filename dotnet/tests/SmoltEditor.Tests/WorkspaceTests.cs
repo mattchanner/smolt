@@ -7,7 +7,11 @@ namespace SmoltEditor.Tests;
 /// <summary>Sessions, tabs, output navigation, files changed on disk and dropped files.</summary>
 public sealed class WorkspaceTests : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "workspace-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "workspace-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public WorkspaceTests() => Directory.CreateDirectory(folder);
 
@@ -20,8 +24,11 @@ public sealed class WorkspaceTests : IDisposable
         return path;
     }
 
-    private static MainWindowViewModel Create(ISettingsStore? settings = null, FakeDialogs? dialogs = null, bool openWelcome = false) =>
-        new(dialogs ?? new FakeDialogs(), openWelcome, settings ?? new MemorySettingsStore());
+    private static MainWindowViewModel Create(
+        ISettingsStore? settings = null,
+        FakeDialogs? dialogs = null,
+        bool openWelcome = false
+    ) => new(dialogs ?? new FakeDialogs(), openWelcome, settings ?? new MemorySettingsStore());
 
     // ---- Session ----
 
@@ -30,7 +37,8 @@ public sealed class WorkspaceTests : IDisposable
     {
         MemorySettingsStore settings = new();
         MainWindowViewModel first = Create(settings);
-        string a = Script("a.smolt"), b = Script("b.smolt", "print(2);");
+        string a = Script("a.smolt"),
+            b = Script("b.smolt", "print(2);");
         await first.OpenFileAsync(a);
         await first.OpenFileAsync(b);
         first.SelectedDocument = first.Documents[0];
@@ -109,7 +117,10 @@ public sealed class WorkspaceTests : IDisposable
     [AvaloniaFact]
     public void Syntax_errors_in_the_output_know_their_line_and_program_output_does_not()
     {
-        Assert.Equal(4, new OutputLine("[line 4] Error at 'x': Expect ';'.", OutputKind.Error).SourceLine);
+        Assert.Equal(
+            4,
+            new OutputLine("[line 4] Error at 'x': Expect ';'.", OutputKind.Error).SourceLine
+        );
         Assert.Null(new OutputLine("[line 4]", OutputKind.Program).SourceLine);
     }
 
@@ -192,7 +203,8 @@ public sealed class WorkspaceTests : IDisposable
     public async Task Dropped_files_open_and_folders_are_ignored()
     {
         MainWindowViewModel vm = Create();
-        string a = Script("a.smolt"), b = Script("notes.txt", "hello");
+        string a = Script("a.smolt"),
+            b = Script("notes.txt", "hello");
 
         await vm.OpenFilesAsync([a, folder, b]);
 

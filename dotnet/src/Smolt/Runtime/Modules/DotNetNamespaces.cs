@@ -57,7 +57,8 @@ public static class DotNetNamespaces
             return entry.Module;
 
         (List<Type> types, HashSet<string> generic) = TypesIn(name);
-        NativeType? module = types.Count == 0 ? null
+        NativeType? module =
+            types.Count == 0 ? null
             : entry?.Module is { } known && entry.Types.ToHashSet().SetEquals(types) ? known
             : Build(name, types, generic);
 
@@ -80,36 +81,61 @@ public static class DotNetNamespaces
     }
 
     /// <summary>The type as scripts use it, under its own name, built once per type.</summary>
-    public static HostType HostTypeOf(Type type) => HostTypes.GetOrAdd(type, t => new HostType(t, t.Name));
+    public static HostType HostTypeOf(Type type) =>
+        HostTypes.GetOrAdd(type, t => new HostType(t, t.Name));
 
     /// <summary>Whether a script can use a type from a namespace by its name.</summary>
     public static bool IsUsable(Type type) =>
-        type.IsPublic && !type.IsGenericType && !type.IsByRefLike && !type.IsPointer && IsName(type.Name)
+        type.IsPublic
+        && !type.IsGenericType
+        && !type.IsByRefLike
+        && !type.IsPointer
+        && IsName(type.Name)
         && !type.IsDefined(typeof(CompilerGeneratedAttribute), false);
 
     private static bool IsName(string name) =>
-        name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+        name.Length > 0
+        && (char.IsAsciiLetter(name[0]) || name[0] == '_')
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     /// <param name="generic">The names of the namespace's generic types, which scripts can't use, for the error that says so.</param>
     private static NativeType Build(string name, List<Type> types, HashSet<string> generic) =>
-        new(name, $"The .NET namespace {name}.", [], types.Select(type =>
-            new NativeProperty(type.Name, type.Name, Describe(type), ResultKind.Unknown, (_, _) => new SmoltObject(HostTypeOf(type)))
+        new(
+            name,
+            $"The .NET namespace {name}.",
+            [],
+            types.Select(type => new NativeProperty(
+                type.Name,
+                type.Name,
+                Describe(type),
+                ResultKind.Unknown,
+                (_, _) => new SmoltObject(HostTypeOf(type))
+            )
             {
-                HostType = new Lazy<HostType>(() => HostTypeOf(type))
-            }))
+                HostType = new Lazy<HostType>(() => HostTypeOf(type)),
+            })
+        )
         {
-            Missing = member => generic.Contains(member)
-                ? $"{name}.{member} is generic, and scripts can't give type arguments: the host can add one with them fixed, with AddType."
-                : null
+            Missing = member =>
+                generic.Contains(member)
+                    ? $"{name}.{member} is generic, and scripts can't give type arguments: the host can add one with them fixed, with AddType."
+                    : null,
         };
 
     /// <summary>A type's [Doc] text, or what kind of .NET type it is.</summary>
     private static string Describe(Type type)
     {
         if (type.GetCustomAttribute<DocAttribute>()?.Text is { } text)
-            return string.Join(" ", text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            return string.Join(
+                " ",
+                text.Split(
+                    '\n',
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+                )
+            );
 
-        string kind = type.IsEnum ? "enum"
+        string kind =
+            type.IsEnum ? "enum"
             : type.IsInterface ? "interface"
             : typeof(Delegate).IsAssignableFrom(type) ? "delegate"
             : type.IsValueType ? "struct"
@@ -129,13 +155,15 @@ public static class DotNetNamespaces
             {
                 Assembly.Load(AssemblyName.GetAssemblyName(path));
             }
-            catch (Exception e) when (e is IOException or BadImageFormatException or FileLoadException)
+            catch (Exception e)
+                when (e is IOException or BadImageFormatException or FileLoadException)
             {
                 // Not loadable here: its types are left out.
             }
         }
 
-        HashSet<string> names = new(StringComparer.Ordinal), generic = new(StringComparer.Ordinal);
+        HashSet<string> names = new(StringComparer.Ordinal),
+            generic = new(StringComparer.Ordinal);
         List<Type> types = [];
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
@@ -163,13 +191,22 @@ public static class DotNetNamespaces
         {
             types = assembly.GetExportedTypes();
         }
-        catch (Exception e) when (e is NotSupportedException or ReflectionTypeLoadException or FileNotFoundException or FileLoadException
-                                       or TypeLoadException)
+        catch (Exception e)
+            when (e
+                    is NotSupportedException
+                        or ReflectionTypeLoadException
+                        or FileNotFoundException
+                        or FileLoadException
+                        or TypeLoadException
+            )
         {
             types = [];
         }
 
-        return types.Where(t => t.IsPublic && (IsUsable(t) || t.IsGenericTypeDefinition && t.Name.Contains('`')))
+        return types
+            .Where(t =>
+                t.IsPublic && (IsUsable(t) || t.IsGenericTypeDefinition && t.Name.Contains('`'))
+            )
             .ToLookup(t => t.Namespace ?? "");
     }
 
@@ -198,7 +235,10 @@ public static class DotNetNamespaces
                 foreach (TypeDefinitionHandle handle in metadata.TypeDefinitions)
                 {
                     TypeDefinition type = metadata.GetTypeDefinition(handle);
-                    if ((type.Attributes & TypeAttributes.VisibilityMask) == TypeAttributes.Public && !type.Namespace.IsNil)
+                    if (
+                        (type.Attributes & TypeAttributes.VisibilityMask) == TypeAttributes.Public
+                        && !type.Namespace.IsNil
+                    )
                         namespaces.Add(metadata.GetString(type.Namespace));
                 }
 
@@ -209,7 +249,8 @@ public static class DotNetNamespaces
                     paths.Add(path);
                 }
             }
-            catch (Exception e) when (e is IOException or BadImageFormatException or UnauthorizedAccessException)
+            catch (Exception e)
+                when (e is IOException or BadImageFormatException or UnauthorizedAccessException)
             {
                 // Not an assembly that can be read: skipped.
             }

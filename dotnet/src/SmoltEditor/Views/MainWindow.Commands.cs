@@ -20,10 +20,14 @@ namespace SmoltEditor.Views;
 /// </summary>
 public partial class MainWindow
 {
-    private const double DefaultSideWidth = 220, DefaultVariablesWidth = 270, DefaultOutputHeight = 230;
+    private const double DefaultSideWidth = 220,
+        DefaultVariablesWidth = 270,
+        DefaultOutputHeight = 230;
 
     // A hidden panel's size, to give it back when it is shown again.
-    private double sideWidth = DefaultSideWidth, variablesWidth = DefaultVariablesWidth, outputHeight = DefaultOutputHeight;
+    private double sideWidth = DefaultSideWidth,
+        variablesWidth = DefaultVariablesWidth,
+        outputHeight = DefaultOutputHeight;
 
     internal RelayCommand UndoCommand { get; private set; } = null!;
 
@@ -52,7 +56,11 @@ public partial class MainWindow
 
         DocumentTabs.ContextRequested += OnTabContextRequested;
         DocumentTabs.AddHandler(PointerPressedEvent, OnTabPointerPressed, RoutingStrategies.Tunnel);
-        DocumentTabs.AddHandler(PointerReleasedEvent, OnTabPointerReleased, RoutingStrategies.Tunnel);
+        DocumentTabs.AddHandler(
+            PointerReleasedEvent,
+            OnTabPointerReleased,
+            RoutingStrategies.Tunnel
+        );
     }
 
     private void RefreshUndoState()
@@ -65,11 +73,14 @@ public partial class MainWindow
 
     private void OnPanelVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainWindowViewModel.ShowSidePanel)
-            or nameof(MainWindowViewModel.ShowModules)
-            or nameof(MainWindowViewModel.ShowFiles)
-            or nameof(MainWindowViewModel.ShowVariables)
-            or nameof(MainWindowViewModel.ShowOutput))
+        if (
+            e.PropertyName
+            is nameof(MainWindowViewModel.ShowSidePanel)
+                or nameof(MainWindowViewModel.ShowModules)
+                or nameof(MainWindowViewModel.ShowFiles)
+                or nameof(MainWindowViewModel.ShowVariables)
+                or nameof(MainWindowViewModel.ShowOutput)
+        )
             ApplyPanelVisibility();
     }
 
@@ -82,9 +93,23 @@ public partial class MainWindow
         ColumnDefinitions columns = BodyGrid.ColumnDefinitions;
         RowDefinitions rows = BodyGrid.RowDefinitions;
 
-        sideWidth = ShowOrHide(columns[0], columns[1], SidePanel, SideSplitter, ShowSidePanel, sideWidth);
+        sideWidth = ShowOrHide(
+            columns[0],
+            columns[1],
+            SidePanel,
+            SideSplitter,
+            ShowSidePanel,
+            sideWidth
+        );
         ArrangeSidePanel();
-        variablesWidth = ShowOrHide(columns[4], columns[3], VariablesPanel, VariablesSplitter, ViewModel.ShowVariables, variablesWidth);
+        variablesWidth = ShowOrHide(
+            columns[4],
+            columns[3],
+            VariablesPanel,
+            VariablesSplitter,
+            ViewModel.ShowVariables,
+            variablesWidth
+        );
 
         if (ViewModel.ShowOutput)
         {
@@ -103,10 +128,12 @@ public partial class MainWindow
         OutputPanel.IsVisible = OutputSplitter.IsVisible = ViewModel.ShowOutput;
     }
 
-    private bool ShowSidePanel => ViewModel.ShowSidePanel && (ViewModel.ShowFiles || ViewModel.ShowModules);
+    private bool ShowSidePanel =>
+        ViewModel.ShowSidePanel && (ViewModel.ShowFiles || ViewModel.ShowModules);
 
     // The share of the left side the Files panel had when Modules was last shown below it.
-    private GridLength filesShare = new(2, GridUnitType.Star), modulesShare = new(3, GridUnitType.Star);
+    private GridLength filesShare = new(2, GridUnitType.Star),
+        modulesShare = new(3, GridUnitType.Star);
 
     /// <summary>Files above Modules on the left; either one fills the side when it is alone.</summary>
     private void ArrangeSidePanel()
@@ -119,17 +146,31 @@ public partial class MainWindow
             modulesShare = rows[2].Height;
         }
 
-        rows[0].Height = ViewModel.ShowFiles ? both ? filesShare : GridLength.Star : new GridLength(0);
+        rows[0].Height = ViewModel.ShowFiles
+            ? both
+                ? filesShare
+                : GridLength.Star
+            : new GridLength(0);
         rows[1].Height = new GridLength(both ? 1 : 0);
-        rows[2].Height = ViewModel.ShowModules ? both ? modulesShare : GridLength.Star : new GridLength(0);
+        rows[2].Height = ViewModel.ShowModules
+            ? both
+                ? modulesShare
+                : GridLength.Star
+            : new GridLength(0);
         FilesPanel.IsVisible = ViewModel.ShowFiles;
         ModulesPanel.IsVisible = ViewModel.ShowModules;
         FilesSplitter.IsVisible = both;
     }
 
     /// <summary>Shows or hides a side panel; returns the size to remember for it.</summary>
-    private static double ShowOrHide(ColumnDefinition column, ColumnDefinition splitterColumn, Control panel, Control splitter,
-        bool show, double remembered)
+    private static double ShowOrHide(
+        ColumnDefinition column,
+        ColumnDefinition splitterColumn,
+        Control panel,
+        Control splitter,
+        bool show,
+        double remembered
+    )
     {
         if (show)
         {
@@ -150,18 +191,24 @@ public partial class MainWindow
     }
 
     // Sizes to save: a hidden panel keeps the size it will come back at.
-    private double SideWidthToSave => ShowSidePanel ? BodyGrid.ColumnDefinitions[0].ActualWidth : sideWidth;
+    private double SideWidthToSave =>
+        ShowSidePanel ? BodyGrid.ColumnDefinitions[0].ActualWidth : sideWidth;
 
-    private double VariablesWidthToSave => ViewModel.ShowVariables ? BodyGrid.ColumnDefinitions[4].ActualWidth : variablesWidth;
+    private double VariablesWidthToSave =>
+        ViewModel.ShowVariables ? BodyGrid.ColumnDefinitions[4].ActualWidth : variablesWidth;
 
-    private double OutputHeightToSave => ViewModel.ShowOutput ? BodyGrid.RowDefinitions[2].ActualHeight : outputHeight;
+    private double OutputHeightToSave =>
+        ViewModel.ShowOutput ? BodyGrid.RowDefinitions[2].ActualHeight : outputHeight;
 
     // ---- Quick fixes ----
 
     /// <summary>Shows the fixes for the problem at the caret in a menu under it (Ctrl+.).</summary>
     internal void ShowFixesAtCaret()
     {
-        IReadOnlyList<CodeFix> fixes = ViewModel.FixesAt(ViewModel.CaretLine, ViewModel.CaretColumn);
+        IReadOnlyList<CodeFix> fixes = ViewModel.FixesAt(
+            ViewModel.CaretLine,
+            ViewModel.CaretColumn
+        );
         if (fixes.Count == 0)
         {
             ViewModel.Status = "No fixes at the caret";
@@ -188,22 +235,27 @@ public partial class MainWindow
     }
 
     /// <summary>A menu with one item per fix; choosing one makes its edits.</summary>
-    internal ContextMenu FixMenu(IReadOnlyList<CodeFix> fixes) => new()
-    {
-        ItemsSource = fixes.Select(f => Item(f.Title, ViewModel.ApplyFixCommand, f)).ToArray()
-    };
+    internal ContextMenu FixMenu(IReadOnlyList<CodeFix> fixes) =>
+        new()
+        {
+            ItemsSource = fixes.Select(f => Item(f.Title, ViewModel.ApplyFixCommand, f)).ToArray(),
+        };
 
     // ---- Closing a tab with the middle button ----
 
     private static DocumentViewModel? TabDocumentAt(object? source) =>
-        (source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as DocumentViewModel;
+        (source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext
+        as DocumentViewModel;
 
     /// <summary>The tab the middle button went down on, closed if it comes up on the same one.</summary>
     private DocumentViewModel? middlePressedTab;
 
     private void OnTabPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(DocumentTabs).Properties.PointerUpdateKind != PointerUpdateKind.MiddleButtonPressed)
+        if (
+            e.GetCurrentPoint(DocumentTabs).Properties.PointerUpdateKind
+            != PointerUpdateKind.MiddleButtonPressed
+        )
             return;
 
         // Handled, so the middle button doesn't also select the tab.
@@ -219,7 +271,10 @@ public partial class MainWindow
         DocumentViewModel? pressed = middlePressedTab;
         middlePressedTab = null;
         // The pressed tab holds the pointer, so ask what is under it now rather than e.Source.
-        if (pressed != null && TabDocumentAt(DocumentTabs.InputHitTest(e.GetPosition(DocumentTabs))) == pressed)
+        if (
+            pressed != null
+            && TabDocumentAt(DocumentTabs.InputHitTest(e.GetPosition(DocumentTabs))) == pressed
+        )
         {
             ViewModel.CloseDocumentCommand.Execute(pressed);
             e.Handled = true;
@@ -230,8 +285,11 @@ public partial class MainWindow
 
     private void OnTabContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (e.Source is not Control source
-            || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not DocumentViewModel document)
+        if (
+            e.Source is not Control source
+            || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext
+                is not DocumentViewModel document
+        )
             return;
 
         ContextMenu menu = TabContextMenu(document);
@@ -248,24 +306,44 @@ public partial class MainWindow
             ItemsSource = new Control[]
             {
                 Item("Close", ViewModel.CloseDocumentCommand, document, "Ctrl+W"),
-                Item("Close others", ViewModel.CloseOtherDocumentsCommand, document, enabled: ViewModel.Documents.Count > 1),
+                Item(
+                    "Close others",
+                    ViewModel.CloseOtherDocumentsCommand,
+                    document,
+                    enabled: ViewModel.Documents.Count > 1
+                ),
                 Item("Close all", ViewModel.CloseAllDocumentsCommand, null),
                 new Separator(),
-                Item("Copy path", new AsyncRelayCommand(() => CopyPathAsync(document)), null, enabled: saved),
-                Item(FileManager.RevealLabel, new RelayCommand(() => FileManager.Reveal(document.FilePath!)), null, enabled: saved)
-            }
+                Item(
+                    "Copy path",
+                    new AsyncRelayCommand(() => CopyPathAsync(document)),
+                    null,
+                    enabled: saved
+                ),
+                Item(
+                    FileManager.RevealLabel,
+                    new RelayCommand(() => FileManager.Reveal(document.FilePath!)),
+                    null,
+                    enabled: saved
+                ),
+            },
         };
     }
 
-    private static MenuItem Item(string header, System.Windows.Input.ICommand command, object? parameter,
-        string? gesture = null, bool enabled = true) =>
+    private static MenuItem Item(
+        string header,
+        System.Windows.Input.ICommand command,
+        object? parameter,
+        string? gesture = null,
+        bool enabled = true
+    ) =>
         new()
         {
             Header = header,
             Command = command,
             CommandParameter = parameter,
             InputGesture = gesture == null ? null : KeyGesture.Parse(gesture),
-            IsEnabled = enabled
+            IsEnabled = enabled,
         };
 
     private async Task CopyPathAsync(DocumentViewModel document)

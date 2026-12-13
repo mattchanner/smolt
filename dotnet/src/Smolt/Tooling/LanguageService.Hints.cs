@@ -20,7 +20,12 @@ namespace Smolt.Tooling;
 public sealed partial class LanguageService
 {
     /// <summary>What a hint accepts: a built-in type by name, instances of a class and its subclasses, or a host type.</summary>
-    private readonly record struct Expected(string Text, string? Builtin = null, Symbol? Class = null, NativeType? Host = null);
+    private readonly record struct Expected(
+        string Text,
+        string? Builtin = null,
+        Symbol? Class = null,
+        NativeType? Host = null
+    );
 
     private HashSet<Symbol>? reassigned;
     private Dictionary<string, NativeType>? hostTypes;
@@ -35,23 +40,41 @@ public sealed partial class LanguageService
 
         foreach ((Symbol function, ReturnStmt returned) in symbols.HintedReturns)
         {
-            if (ExpectedOf(function.Hint) is not { } expected || KnownTypeOf(returned.Value) is var type && Fits(type, expected) != false)
+            if (
+                ExpectedOf(function.Hint) is not { } expected
+                || KnownTypeOf(returned.Value) is var type && Fits(type, expected) != false
+            )
                 continue;
 
             int at = IndexOf(returned.Keyword) + 1;
             if (at > 0 && at < tokens.Count)
-                yield return Warning(at, ExpressionEnd(at),
-                    $"'{function.Name}' is hinted to return {expected.Text}, but this is {Describe(type)}.");
+                yield return Warning(
+                    at,
+                    ExpressionEnd(at),
+                    $"'{function.Name}' is hinted to return {expected.Text}, but this is {Describe(type)}."
+                );
         }
 
-        foreach (Symbol variable in AllSymbols(symbols.Global).Where(s => s is { Kind: SymbolKind.Variable, Hint: not null, Initializer: not null }))
+        foreach (
+            Symbol variable in AllSymbols(symbols.Global)
+                .Where(s =>
+                    s is { Kind: SymbolKind.Variable, Hint: not null, Initializer: not null }
+                )
+        )
         {
-            if (ExpectedOf(variable.Hint) is not { } expected || KnownTypeOf(variable.Initializer) is var type && Fits(type, expected) != false)
+            if (
+                ExpectedOf(variable.Hint) is not { } expected
+                || KnownTypeOf(variable.Initializer) is var type && Fits(type, expected) != false
+            )
                 continue;
 
             int at = IndexOf(variable.Declaration!);
             if (at >= 0)
-                yield return Warning(at, at, $"'{variable.Name}' is hinted {expected.Text}, but is given {Describe(type)}.");
+                yield return Warning(
+                    at,
+                    at,
+                    $"'{variable.Name}' is hinted {expected.Text}, but is given {Describe(type)}."
+                );
         }
     }
 
@@ -62,7 +85,10 @@ public sealed partial class LanguageService
 
         (IFunctionNode function, LanguageService owner, string name) = callee;
         List<(int Start, int End)>? written = null;
-        int count = Math.Min(call.Arguments.Count, function.HasRest ? function.Parameters.Count - 1 : function.Parameters.Count);
+        int count = Math.Min(
+            call.Arguments.Count,
+            function.HasRest ? function.Parameters.Count - 1 : function.Parameters.Count
+        );
         for (int i = 0; i < count; i++)
         {
             if (owner.ExpectedOf(function.ParameterHints.ElementAtOrDefault(i)) is not { } expected)
@@ -74,8 +100,11 @@ public sealed partial class LanguageService
 
             written ??= ArgumentTokens(call);
             if (written.Count == call.Arguments.Count)
-                yield return Warning(written[i].Start, written[i].End,
-                    $"{name}({function.Parameters[i].Lexeme}: {expected.Text}) is given {Describe(type)}.");
+                yield return Warning(
+                    written[i].Start,
+                    written[i].End,
+                    $"{name}({function.Parameters[i].Lexeme}: {expected.Text}) is given {Describe(type)}."
+                );
         }
     }
 
@@ -85,15 +114,24 @@ public sealed partial class LanguageService
         InferredType type = callee is SuperExpr ? TypeOf(callee) : KnownTypeOf(callee);
         switch (type)
         {
-            case { Kind: TypeKind.Function, Symbol: { IsGetter: false, IsSetter: false, Function: { } function } symbol }:
+            case {
+                Kind: TypeKind.Function,
+                Symbol: { IsGetter: false, IsSetter: false, Function: { } function } symbol
+            }:
                 return (function, ServiceOf(symbol.Declaration), symbol.Name);
             case { Kind: TypeKind.Class, Symbol: { } classSymbol }:
                 LanguageService owner = ServiceOf(classSymbol.Declaration);
-                return owner.FindMember(classSymbol, "init") is { Kind: SymbolKind.Method, Function: { } init } initializer
+                return
+                    owner.FindMember(classSymbol, "init")
+                        is { Kind: SymbolKind.Method, Function: { } init } initializer
                     ? (init, owner.ServiceOf(initializer.Declaration), classSymbol.Name)
                     : null;
             case { Kind: TypeKind.Lambda, Lambda: { } lambda }:
-                return (lambda, ServiceOf(lambda.Keyword), callee is VariableExpr variable ? variable.Name.Lexeme : "lambda");
+                return (
+                    lambda,
+                    ServiceOf(lambda.Keyword),
+                    callee is VariableExpr variable ? variable.Name.Lexeme : "lambda"
+                );
             default:
                 return null;
         }
@@ -117,8 +155,12 @@ public sealed partial class LanguageService
             return [];
 
         List<(int Start, int End)> arguments = ArgumentsOf(paren);
-        if (arguments.Count == call.Arguments.Count - 1 && paren >= 1 && ChainStart(paren - 1) is var start and > 0
-            && tokens[start - 1].Type == TokenType.PIPE)
+        if (
+            arguments.Count == call.Arguments.Count - 1
+            && paren >= 1
+            && ChainStart(paren - 1) is var start and > 0
+            && tokens[start - 1].Type == TokenType.PIPE
+        )
             arguments.Insert(0, (start - 1, start - 1));
 
         return arguments;
@@ -127,7 +169,8 @@ public sealed partial class LanguageService
     /// <summary>The last token of the expression starting at an index, on its line: up to ';', ',', or a closing bracket that it didn't open.</summary>
     private int ExpressionEnd(int start)
     {
-        int depth = 0, end = start;
+        int depth = 0,
+            end = start;
         for (int i = start; i < tokens.Count && tokens[i].Line == tokens[start].Line; i++)
         {
             switch (tokens[i].Type)
@@ -135,7 +178,9 @@ public sealed partial class LanguageService
                 case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
                     depth++;
                     break;
-                case TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE when --depth < 0:
+                case TokenType.RIGHT_PAREN
+                or TokenType.RIGHT_SQUARE
+                or TokenType.RIGHT_BRACE when --depth < 0:
                     return end;
                 case TokenType.SEMICOLON or TokenType.COMMA or TokenType.EOF when depth == 0:
                     return end;
@@ -150,9 +195,16 @@ public sealed partial class LanguageService
     /// <summary>A warning covering the tokens from one index to another, or only the first when they span lines.</summary>
     private Diagnostic Warning(int start, int end, string message)
     {
-        Token first = tokens[start], last = tokens[end];
-        int length = last.Line == first.Line ? last.Column + last.Lexeme.Length - first.Column : first.Lexeme.Length;
-        return new Diagnostic(DiagnosticKind.Semantic, first.Line, first.Column, length, message) { IsWarning = true };
+        Token first = tokens[start],
+            last = tokens[end];
+        int length =
+            last.Line == first.Line
+                ? last.Column + last.Lexeme.Length - first.Column
+                : first.Lexeme.Length;
+        return new Diagnostic(DiagnosticKind.Semantic, first.Line, first.Column, length, message)
+        {
+            IsWarning = true,
+        };
     }
 
     private static IEnumerable<Symbol> AllSymbols(SymbolScope scope) =>
@@ -194,7 +246,7 @@ public sealed partial class LanguageService
                 "set" => type.Kind == TypeKind.Set,
                 "map" => type.Kind == TypeKind.Map,
                 "function" => type.Kind is TypeKind.Function or TypeKind.Lambda or TypeKind.Class,
-                _ => null
+                _ => null,
             };
         }
 
@@ -204,7 +256,9 @@ public sealed partial class LanguageService
         if (expected.Class is { } classSymbol)
         {
             return type is { Kind: TypeKind.Instance, Symbol: { } instanceClass }
-                ? ServiceOf(instanceClass.Declaration).ClassChain(instanceClass).Contains(classSymbol)
+                ? ServiceOf(instanceClass.Declaration)
+                    .ClassChain(instanceClass)
+                    .Contains(classSymbol)
                 : false;
         }
 
@@ -217,15 +271,16 @@ public sealed partial class LanguageService
             : module.Name == expected.Host!.Name || module.Bases.Contains(expected.Host.Name);
     }
 
-    private static string Describe(InferredType type) => type.Kind switch
-    {
-        TypeKind.Instance => HintChecks.WithArticle(type.Symbol!.Name),
-        TypeKind.Class => $"the class {type.Symbol!.Name}",
-        TypeKind.Function or TypeKind.Lambda => "a function",
-        TypeKind.Module => HintChecks.WithArticle(type.Module!.Name),
-        TypeKind.Import => "a module",
-        _ => HintChecks.WithArticle(type.Description ?? "value")
-    };
+    private static string Describe(InferredType type) =>
+        type.Kind switch
+        {
+            TypeKind.Instance => HintChecks.WithArticle(type.Symbol!.Name),
+            TypeKind.Class => $"the class {type.Symbol!.Name}",
+            TypeKind.Function or TypeKind.Lambda => "a function",
+            TypeKind.Module => HintChecks.WithArticle(type.Module!.Name),
+            TypeKind.Import => "a module",
+            _ => HintChecks.WithArticle(type.Description ?? "value"),
+        };
 
     // ---- Host types ----
 
@@ -237,16 +292,20 @@ public sealed partial class LanguageService
     /// A hint such as text.StringBuilder, naming a type in a .NET namespace the script imported,
     /// names that type's instances; one naming an enum, that enum's values.
     /// </remarks>
-    private NativeType? HostTypeOfHint(TypeHint hint) => hint.Type switch
-    {
-        VariableExpr { Name: var name } when SymbolFor(name) == null => HostTypes().GetValueOrDefault(name.Lexeme),
-        GetExpr when NamespaceTypeOfHint(hint) is { } type => ValuesOf(type),
-        _ => null
-    };
+    private NativeType? HostTypeOfHint(TypeHint hint) =>
+        hint.Type switch
+        {
+            VariableExpr { Name: var name } when SymbolFor(name) == null => HostTypes()
+                .GetValueOrDefault(name.Lexeme),
+            GetExpr when NamespaceTypeOfHint(hint) is { } type => ValuesOf(type),
+            _ => null,
+        };
 
     /// <summary>The type in a .NET namespace a hint such as text.StringBuilder names, enums included; otherwise null.</summary>
     private HostType? NamespaceTypeOfHint(TypeHint hint) =>
-        hint.Type is GetExpr get ? NativeTypeOf(TypeOf(get.Object))?.FindProperty(get.Name.Lexeme)?.HostType?.Value : null;
+        hint.Type is GetExpr get
+            ? NativeTypeOf(TypeOf(get.Object))?.FindProperty(get.Name.Lexeme)?.HostType?.Value
+            : null;
 
     /// <summary>
     /// The types of the .NET objects the built-ins give scripts, by name: objects a host set as
@@ -297,47 +356,73 @@ public sealed partial class LanguageService
     /// The type a value certainly has, if it isn't nil; unknown when it might have another.
     /// Hints are taken at their word.
     /// </summary>
-    private InferredType KnownTypeOf(Expr? expr) => expr switch
-    {
-        LiteralExpr or ListExpr or MapExpr or LambdaExpression => TypeOf(expr),
-        GroupingExpr grouping => KnownTypeOf(grouping.Expression),
-        BinaryExpr { Operator.Type: TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL
-            or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL or TokenType.IN } => new InferredType(TypeKind.Bool),
-        BinaryExpr { Operator.Type: TokenType.STAR or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT } => new InferredType(TypeKind.Number),
-        BinaryExpr { Operator.Type: TokenType.PLUS } plus => KnownSum(KnownTypeOf(plus.Left), KnownTypeOf(plus.Right)),
-        BinaryExpr { Operator.Type: TokenType.MINUS } minus => (KnownTypeOf(minus.Left).Kind, KnownTypeOf(minus.Right).Kind) switch
+    private InferredType KnownTypeOf(Expr? expr) =>
+        expr switch
         {
-            (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
-            (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
-            _ => InferredType.Unknown
-        },
-        UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
-        UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
-        ConditionalExpr conditional => KnownTypeOf(conditional.ThenValue) is var then && Same(then, KnownTypeOf(conditional.ElseValue))
-            ? then
-            : InferredType.Unknown,
-        VariableExpr variable => SymbolFor(variable.Name) is { } symbol
-            ? KnownTypeOfSymbol(symbol)
-            : TypeOfName(variable.Name),
-        GetExpr { Optional: false } get => KnownMember(KnownTypeOf(get.Object), get.Name.Lexeme),
-        CallExpr call => KnownResult(call),
-        _ => InferredType.Unknown
-    };
+            LiteralExpr or ListExpr or MapExpr or LambdaExpression => TypeOf(expr),
+            GroupingExpr grouping => KnownTypeOf(grouping.Expression),
+            BinaryExpr
+            {
+                Operator.Type: TokenType.GREATER
+                    or TokenType.GREATER_EQUAL
+                    or TokenType.LESS
+                    or TokenType.LESS_EQUAL
+                    or TokenType.EQUAL_EQUAL
+                    or TokenType.BANG_EQUAL
+                    or TokenType.IN
+            } => new InferredType(TypeKind.Bool),
+            BinaryExpr
+            {
+                Operator.Type: TokenType.STAR
+                    or TokenType.SLASH
+                    or TokenType.PERCENT
+                    or TokenType.HAT
+            } => new InferredType(TypeKind.Number),
+            BinaryExpr { Operator.Type: TokenType.PLUS } plus => KnownSum(
+                KnownTypeOf(plus.Left),
+                KnownTypeOf(plus.Right)
+            ),
+            BinaryExpr { Operator.Type: TokenType.MINUS } minus => (
+                KnownTypeOf(minus.Left).Kind,
+                KnownTypeOf(minus.Right).Kind
+            ) switch
+            {
+                (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
+                (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
+                _ => InferredType.Unknown,
+            },
+            UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
+            UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
+            ConditionalExpr conditional => KnownTypeOf(conditional.ThenValue) is var then
+            && Same(then, KnownTypeOf(conditional.ElseValue))
+                ? then
+                : InferredType.Unknown,
+            VariableExpr variable => SymbolFor(variable.Name) is { } symbol
+                ? KnownTypeOfSymbol(symbol)
+                : TypeOfName(variable.Name),
+            GetExpr { Optional: false } get => KnownMember(
+                KnownTypeOf(get.Object),
+                get.Name.Lexeme
+            ),
+            CallExpr call => KnownResult(call),
+            _ => InferredType.Unknown,
+        };
 
     /// <summary>The same type: the same kind, and the same class or host type.</summary>
     private static bool Same(InferredType a, InferredType b) =>
         a.Kind == b.Kind && a.Symbol == b.Symbol && a.Module == b.Module && a.Lambda == b.Lambda;
 
-    private static InferredType KnownSum(InferredType left, InferredType right) => (left.Kind, right.Kind) switch
-    {
-        (TypeKind.List, _) => new InferredType(TypeKind.List),
-        (TypeKind.String, _) => new InferredType(TypeKind.String),
-        (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
-        (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
-        // "x" on the right makes a string of anything but a list.
-        (not TypeKind.Unknown, TypeKind.String) => new InferredType(TypeKind.String),
-        _ => InferredType.Unknown
-    };
+    private static InferredType KnownSum(InferredType left, InferredType right) =>
+        (left.Kind, right.Kind) switch
+        {
+            (TypeKind.List, _) => new InferredType(TypeKind.List),
+            (TypeKind.String, _) => new InferredType(TypeKind.String),
+            (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
+            (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
+            // "x" on the right makes a string of anything but a list.
+            (not TypeKind.Unknown, TypeKind.String) => new InferredType(TypeKind.String),
+            _ => InferredType.Unknown,
+        };
 
     private InferredType KnownTypeOfSymbol(Symbol symbol)
     {
@@ -391,7 +476,9 @@ public sealed partial class LanguageService
             case TypeKind.Import:
             case TypeKind.Class or TypeKind.Instance when receiver.Symbol != null:
                 // A field may hold anything, and hides a method of the same name.
-                return MemberOf(receiver, name) is { Kind: not SymbolKind.Field } member ? KnownTypeOfSymbol(member) : InferredType.Unknown;
+                return MemberOf(receiver, name) is { Kind: not SymbolKind.Field } member
+                    ? KnownTypeOfSymbol(member)
+                    : InferredType.Unknown;
             case TypeKind.Module when receiver.Module?.FindProperty(name) is { } property:
                 return property.Members is { } module
                     ? new InferredType(TypeKind.Module, Module: module)
@@ -405,14 +492,22 @@ public sealed partial class LanguageService
     {
         NativeMethod? native = call.Callee switch
         {
-            GetExpr { Optional: false } get when NativeTypeOf(KnownTypeOf(get.Object)) is { } type => NativeMember(type, get.Name.Lexeme),
-            VariableExpr variable when SymbolFor(variable.Name) == null => FindBuiltin(variable.Name.Lexeme)?.Function,
-            _ => null
+            GetExpr { Optional: false } get
+                when NativeTypeOf(KnownTypeOf(get.Object)) is { } type => NativeMember(
+                type,
+                get.Name.Lexeme
+            ),
+            VariableExpr variable when SymbolFor(variable.Name) == null => FindBuiltin(
+                variable.Name.Lexeme
+            )?.Function,
+            _ => null,
         };
 
         if (native != null)
         {
-            InferredType receiver = call.Callee is GetExpr receiverGet ? KnownTypeOf(receiverGet.Object) : InferredType.Unknown;
+            InferredType receiver = call.Callee is GetExpr receiverGet
+                ? KnownTypeOf(receiverGet.Object)
+                : InferredType.Unknown;
             return native.ReturnsObject is { } members
                 ? new InferredType(TypeKind.Module, Module: members.Value)
                 : TypeOfResult(native.Returns, receiver);
@@ -425,7 +520,9 @@ public sealed partial class LanguageService
     private InferredType KnownResultOf(InferredType callee)
     {
         if (callee.Kind == TypeKind.Class)
-            return callee.Symbol?.Kind == SymbolKind.Enum ? InferredType.Unknown : new InferredType(TypeKind.Instance, callee.Symbol);
+            return callee.Symbol?.Kind == SymbolKind.Enum
+                ? InferredType.Unknown
+                : new InferredType(TypeKind.Instance, callee.Symbol);
 
         if (callee is not { Kind: TypeKind.Function, Symbol: { } function })
             return InferredType.Unknown;
@@ -442,7 +539,9 @@ public sealed partial class LanguageService
         try
         {
             InferredType first = KnownTypeOf(function.Returns[0]);
-            return function.Returns.Skip(1).All(r => Same(KnownTypeOf(r), first)) ? first : InferredType.Unknown;
+            return function.Returns.Skip(1).All(r => Same(KnownTypeOf(r), first))
+                ? first
+                : InferredType.Unknown;
         }
         finally
         {
@@ -459,12 +558,26 @@ public sealed partial class LanguageService
             for (int i = 0; i < tokens.Count; i++)
             {
                 Token token = tokens[i];
-                if (token.Type != TokenType.IDENTIFIER || symbols.SymbolAt(token) is not { } named || ReferenceEquals(named.Declaration, token))
+                if (
+                    token.Type != TokenType.IDENTIFIER
+                    || symbols.SymbolAt(token) is not { } named
+                    || ReferenceEquals(named.Declaration, token)
+                )
                     continue;
 
-                bool assigned = i + 1 < tokens.Count && tokens[i + 1].Type is TokenType.EQUAL or TokenType.PLUS_EQUAL or TokenType.MINUS_EQUAL
-                    or TokenType.STAR_EQUAL or TokenType.SLASH_EQUAL or TokenType.PERCENT_EQUAL or TokenType.PLUS_PLUS or TokenType.MINUS_MINUS;
-                bool prefixed = i > 0 && tokens[i - 1].Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS;
+                bool assigned =
+                    i + 1 < tokens.Count
+                    && tokens[i + 1].Type
+                        is TokenType.EQUAL
+                            or TokenType.PLUS_EQUAL
+                            or TokenType.MINUS_EQUAL
+                            or TokenType.STAR_EQUAL
+                            or TokenType.SLASH_EQUAL
+                            or TokenType.PERCENT_EQUAL
+                            or TokenType.PLUS_PLUS
+                            or TokenType.MINUS_MINUS;
+                bool prefixed =
+                    i > 0 && tokens[i - 1].Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS;
                 if (assigned || prefixed)
                     reassigned.Add(named);
             }

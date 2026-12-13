@@ -88,7 +88,10 @@ public class LanguageServiceLibraryTests
         var (service, line, column) = At("let x = |");
         string[] labels = service.GetCompletions(line, column).Items.Select(i => i.Label).ToArray();
 
-        Assert.Subset(new HashSet<string>(labels), new HashSet<string> { "str", "num", "type", "input", "Set", "Map", "Random", "File" });
+        Assert.Subset(
+            new HashSet<string>(labels),
+            new HashSet<string> { "str", "num", "type", "input", "Set", "Map", "Random", "File" }
+        );
     }
 
     [Fact]
@@ -128,7 +131,10 @@ public class LanguageServiceLibraryTests
         SignatureHelp? help = service.GetSignatureHelp(line, column);
 
         Assert.NotNull(help);
-        Assert.Equal(["substring(start)", "substring(start, end)"], help.Signatures.Select(s => s.Label));
+        Assert.Equal(
+            ["substring(start)", "substring(start, end)"],
+            help.Signatures.Select(s => s.Label)
+        );
         Assert.Equal(1, help.ActiveSignature);
         Assert.Equal(1, help.ActiveParameter);
     }
@@ -147,7 +153,10 @@ public class LanguageServiceLibraryTests
     {
         var (service, line, column) = At("let n = num(|");
 
-        Assert.Equal("num(value)", service.GetSignatureHelp(line, column)?.Signatures.Single().Label);
+        Assert.Equal(
+            "num(value)",
+            service.GetSignatureHelp(line, column)?.Signatures.Single().Label
+        );
     }
 
     [Fact]

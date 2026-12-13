@@ -1,8 +1,6 @@
 using Avalonia.Threading;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
 using Smolt;
 using Smolt.Runtime;
 
@@ -20,8 +18,13 @@ public partial class MainWindowViewModel
 
     /// <summary>True while a running script is paused at a breakpoint or a step.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ContinueCommand), nameof(StepOverCommand), nameof(StepIntoCommand),
-        nameof(StepOutCommand), nameof(PauseCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(ContinueCommand),
+        nameof(StepOverCommand),
+        nameof(StepIntoCommand),
+        nameof(StepOutCommand),
+        nameof(PauseCommand)
+    )]
     private bool isPaused;
 
     /// <summary>The calls in progress where the script paused, innermost first.</summary>
@@ -120,8 +123,11 @@ public partial class MainWindowViewModel
     {
         try
         {
-            return Dispatcher.UIThread.InvokeAsync<DebugAction>(() => ShowPause(pause))
-                .WaitAsync(token).GetAwaiter().GetResult();
+            return Dispatcher
+                .UIThread.InvokeAsync<DebugAction>(() => ShowPause(pause))
+                .WaitAsync(token)
+                .GetAwaiter()
+                .GetResult();
         }
         catch (OperationCanceledException)
         {
@@ -135,14 +141,23 @@ public partial class MainWindowViewModel
             return Task.FromResult(DebugAction.Stop);
 
         DrainOutput(final: false);
-        pendingDebug = new TaskCompletionSource<DebugAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingDebug = new TaskCompletionSource<DebugAction>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         pausedGlobals = pause.Globals;
-        CallStack.ReplaceAll(pause.Frames.Select(f => new CallStackItem(f, FileNameOf(f.File))).ToList());
+        CallStack.ReplaceAll(
+            pause.Frames.Select(f => new CallStackItem(f, FileNameOf(f.File))).ToList()
+        );
         IsPaused = true;
         SelectedFrame = CallStack.FirstOrDefault();
 
-        string where = $"line {pause.Line}" + (pause.File != null ? $" of {Path.GetFileName(pause.File)}" : "");
-        Status = pause.Reason == "Breakpoint" ? $"Paused at the breakpoint on {where}" : $"Paused on {where}";
+        string where =
+            $"line {pause.Line}"
+            + (pause.File != null ? $" of {Path.GetFileName(pause.File)}" : "");
+        Status =
+            pause.Reason == "Breakpoint"
+                ? $"Paused at the breakpoint on {where}"
+                : $"Paused on {where}";
 
         // The call stack shows the first time a run pauses; after that the tab is the user's choice.
         if (!pausedThisRun)
@@ -157,9 +172,10 @@ public partial class MainWindowViewModel
             return;
 
         StackFrameInfo frame = value.Frame;
-        Variables = frame.Locals.Count == 0
-            ? pausedGlobals
-            : [.. frame.Locals, new VariableNode("Globals", "", "", pausedGlobals)];
+        Variables =
+            frame.Locals.Count == 0
+                ? pausedGlobals
+                : [.. frame.Locals, new VariableNode("Globals", "", "", pausedGlobals)];
         VariablesNote = $"Paused in {frame.Name}";
         UpdateDebugLine();
         _ = GoToFrameAsync(frame);
@@ -183,9 +199,12 @@ public partial class MainWindowViewModel
 
     private void UpdateDebugLine()
     {
-        DebugLine = SelectedFrame is { Frame: var frame } && SelectedDocument != null && DocumentOf(frame.File) == SelectedDocument
-            ? frame.Line
-            : null;
+        DebugLine =
+            SelectedFrame is { Frame: var frame }
+            && SelectedDocument != null
+            && DocumentOf(frame.File) == SelectedDocument
+                ? frame.Line
+                : null;
     }
 
     /// <summary>
@@ -196,8 +215,12 @@ public partial class MainWindowViewModel
     /// </summary>
     public VariableNode? DebugValueAt(int line, int column)
     {
-        if (!IsPaused || SelectedFrame is not { Frame: var frame } || SelectedDocument == null
-            || DocumentOf(frame.File) != SelectedDocument)
+        if (
+            !IsPaused
+            || SelectedFrame is not { Frame: var frame }
+            || SelectedDocument == null
+            || DocumentOf(frame.File) != SelectedDocument
+        )
             return null;
 
         if (CurrentLanguage()?.ValueReferenceAt(line, column) is not { } reference)
@@ -228,11 +251,15 @@ public partial class MainWindowViewModel
         return node == null ? null : node with { Name = reference.Text };
     }
 
-    private DocumentViewModel? DocumentOf(string? file) => file == null
-        ? runDocument
-        : Documents.FirstOrDefault(d => string.Equals(d.FilePath, file, StringComparison.OrdinalIgnoreCase));
+    private DocumentViewModel? DocumentOf(string? file) =>
+        file == null
+            ? runDocument
+            : Documents.FirstOrDefault(d =>
+                string.Equals(d.FilePath, file, StringComparison.OrdinalIgnoreCase)
+            );
 
-    private string FileNameOf(string? file) => file != null ? Path.GetFileName(file) : runDocument?.FileName ?? "";
+    private string FileNameOf(string? file) =>
+        file != null ? Path.GetFileName(file) : runDocument?.FileName ?? "";
 
     /// <summary>Lets the paused script go on as asked.</summary>
     private void Resume(DebugAction action)

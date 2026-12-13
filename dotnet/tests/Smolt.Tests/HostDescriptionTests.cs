@@ -11,7 +11,12 @@ namespace Smolt.Tests;
 /// </summary>
 public class HostDescriptionTests
 {
-    public enum Tier { Bronze, Silver, Gold }
+    public enum Tier
+    {
+        Bronze,
+        Silver,
+        Gold,
+    }
 
     [Doc("Something the shop keeps.")]
     public abstract class Entity
@@ -100,7 +105,11 @@ public class HostDescriptionTests
     {
         int index = marked.IndexOf('|');
         string before = marked[..index];
-        return (marked.Remove(index, 1), before.Count(c => c == '\n') + 1, index - (before.LastIndexOf('\n') + 1) + 1);
+        return (
+            marked.Remove(index, 1),
+            before.Count(c => c == '\n') + 1,
+            index - (before.LastIndexOf('\n') + 1) + 1
+        );
     }
 
     private const string Made = "let order = Order(\"A1\", Customer(\"Ada\", Tier.Gold), 10)\n";
@@ -123,8 +132,12 @@ public class HostDescriptionTests
         var (source, line, column) = Marked(marked);
         SmoltLang host = Host();
 
-        IReadOnlyList<CompletionItem> expected = host.LanguageServiceFor(source).GetCompletions(line, column).Items;
-        IReadOnlyList<CompletionItem> described = Described(host, source).GetCompletions(line, column).Items;
+        IReadOnlyList<CompletionItem> expected = host.LanguageServiceFor(source)
+            .GetCompletions(line, column)
+            .Items;
+        IReadOnlyList<CompletionItem> described = Described(host, source)
+            .GetCompletions(line, column)
+            .Items;
 
         Assert.NotEmpty(expected);
         Assert.Equal(expected, described);
@@ -168,31 +181,44 @@ public class HostDescriptionTests
         Assert.NotNull(expected);
         Assert.NotNull(described);
         static IEnumerable<string> Shown(SignatureHelp help) =>
-            help.Signatures.Select(s => $"{s.Label} [{string.Join(", ", s.Parameters)}] {s.Documentation}");
+            help.Signatures.Select(s =>
+                $"{s.Label} [{string.Join(", ", s.Parameters)}] {s.Documentation}"
+            );
         Assert.Equal(Shown(expected), Shown(described));
-        Assert.Equal((expected.ActiveSignature, expected.ActiveParameter), (described.ActiveSignature, described.ActiveParameter));
+        Assert.Equal(
+            (expected.ActiveSignature, expected.ActiveParameter),
+            (described.ActiveSignature, described.ActiveParameter)
+        );
     }
 
     [Fact]
     public void Problems_from_a_description_match_the_hosts()
     {
-        const string source = Made + """
-            fun price(order: Order, tier: Tier): number {
-                return order.total
-            }
-            fun keep(record: Entity) {}
-            print(price(order, Tier.Gold))
-            print(price("A1", "gold"))
-            keep(order.customer)
-            keep(5)
-            print(File.read("x"))
-            print(nope)
-            let reasons = order.reasons
-            """;
+        const string source =
+            Made
+            + """
+                fun price(order: Order, tier: Tier): number {
+                    return order.total
+                }
+                fun keep(record: Entity) {}
+                print(price(order, Tier.Gold))
+                print(price("A1", "gold"))
+                keep(order.customer)
+                keep(5)
+                print(File.read("x"))
+                print(nope)
+                let reasons = order.reasons
+                """;
         SmoltLang host = Host();
 
-        string[] expected = host.LanguageServiceFor(source).GetNameDiagnostics().Select(d => $"{d.Line}:{d.Column} {d.Message}").ToArray();
-        string[] described = Described(host, source).GetNameDiagnostics().Select(d => $"{d.Line}:{d.Column} {d.Message}").ToArray();
+        string[] expected = host.LanguageServiceFor(source)
+            .GetNameDiagnostics()
+            .Select(d => $"{d.Line}:{d.Column} {d.Message}")
+            .ToArray();
+        string[] described = Described(host, source)
+            .GetNameDiagnostics()
+            .Select(d => $"{d.Line}:{d.Column} {d.Message}")
+            .ToArray();
 
         Assert.Equal(expected, described);
         // Two hint warnings for price("A1", "gold"), one for keep(5), File and nope; a customer is an Entity.
@@ -206,10 +232,15 @@ public class HostDescriptionTests
     {
         SmoltLang host = Host();
 
-        static IEnumerable<string> Names(ModuleItem item) => item.Children.SelectMany(Names).Prepend(item.Name + " " + string.Join("|", item.Signatures));
+        static IEnumerable<string> Names(ModuleItem item) =>
+            item
+                .Children.SelectMany(Names)
+                .Prepend(item.Name + " " + string.Join("|", item.Signatures));
 
-        Assert.Equal(Names(host.LanguageServiceFor("").GetModules().Single(m => m.Key == "builtin")),
-            Names(Described(host, "").GetModules().Single(m => m.Key == "builtin")));
+        Assert.Equal(
+            Names(host.LanguageServiceFor("").GetModules().Single(m => m.Key == "builtin")),
+            Names(Described(host, "").GetModules().Single(m => m.Key == "builtin"))
+        );
     }
 
     // ---- The file ----
@@ -221,31 +252,66 @@ public class HostDescriptionTests
 
         Assert.Equal(1, description["smoltHost"]!.GetValue<int>());
         Assert.Equal("scripts", description["imports"]!.GetValue<string>());
-        Assert.Contains("File", description["withheld"]!.AsArray().Select(n => n!.GetValue<string>()));
-        Assert.DoesNotContain("Math", description["withheld"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Contains(
+            "File",
+            description["withheld"]!.AsArray().Select(n => n!.GetValue<string>())
+        );
+        Assert.DoesNotContain(
+            "Math",
+            description["withheld"]!.AsArray().Select(n => n!.GetValue<string>())
+        );
 
-        Dictionary<string, JsonObject> globals = description["globals"]!.AsArray().Select(g => g!.AsObject()).ToDictionary(g => g["name"]!.GetValue<string>());
-        Assert.Equal(["Entity", "Order", "Customer", "Tier", "Shop", "Tax", "orders", "discount", "rate"], globals.Keys);
-        Assert.Equal(["type", "type", "type", "type", "module", "module", "object", "function", "value"], globals.Values.Select(g => g["kind"]!.GetValue<string>()));
+        Dictionary<string, JsonObject> globals = description["globals"]!
+            .AsArray()
+            .Select(g => g!.AsObject())
+            .ToDictionary(g => g["name"]!.GetValue<string>());
+        Assert.Equal(
+            ["Entity", "Order", "Customer", "Tier", "Shop", "Tax", "orders", "discount", "rate"],
+            globals.Keys
+        );
+        Assert.Equal(
+            ["type", "type", "type", "type", "module", "module", "object", "function", "value"],
+            globals.Values.Select(g => g["kind"]!.GetValue<string>())
+        );
         Assert.Equal("Takes 10% off a total.", globals["discount"]["doc"]!.GetValue<string>());
 
         JsonObject types = description["types"]!.AsObject();
         JsonObject order = types[globals["Order"]["type"]!.GetValue<string>()]!.AsObject();
         Assert.Equal(["Entity"], order["bases"]!.AsArray().Select(n => n!.GetValue<string>()));
-        JsonObject customer = order["properties"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "customer")!.AsObject();
+        JsonObject customer = order["properties"]!
+            .AsArray()
+            .Single(p => p!["name"]!.GetValue<string>() == "customer")!
+            .AsObject();
         Assert.Equal("Who placed the order.", customer["doc"]!.GetValue<string>());
-        Assert.Equal(["Bronze", "Silver", "Gold"], types[globals["Tier"]["type"]!.GetValue<string>()]!["enum"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(
+            ["Bronze", "Silver", "Gold"],
+            types[globals["Tier"]["type"]!.GetValue<string>()]!["enum"]!
+                .AsArray()
+                .Select(n => n!.GetValue<string>())
+        );
     }
 
     [Fact]
     public void The_schema_knows_every_field_and_value_the_description_writes()
     {
         string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")))
-            root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("the repository");
-        JsonObject schema = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")))!.AsObject();
+        while (
+            !File.Exists(
+                Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")
+            )
+        )
+            root = Path.GetDirectoryName(root)
+                ?? throw new DirectoryNotFoundException("the repository");
+        JsonObject schema = JsonNode
+            .Parse(
+                File.ReadAllText(
+                    Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")
+                )
+            )!
+            .AsObject();
 
-        HashSet<string> known = [], values = [];
+        HashSet<string> known = [],
+            values = [];
         void Collect(JsonNode? node)
         {
             if (node is JsonObject o)
@@ -274,7 +340,10 @@ public class HostDescriptionTests
                 {
                     if (!ids && !known.Contains(key))
                         unknown.Add(key);
-                    if (key is "kind" or "returns" or "imports" && !values.Contains(child!.GetValue<string>()))
+                    if (
+                        key is "kind" or "returns" or "imports"
+                        && !values.Contains(child!.GetValue<string>())
+                    )
                         unknown.Add($"{key}: {child}");
                     Check(child, ids: !ids && key == "types");
                 }
@@ -324,19 +393,34 @@ public class HostDescriptionTests
     }
 
     [Theory]
-    [InlineData("{ \"smoltHost\": 2 }", "It is format 2, written by a newer Smolt than this one, which reads format 1. Update Smolt.")]
+    [InlineData(
+        "{ \"smoltHost\": 2 }",
+        "It is format 2, written by a newer Smolt than this one, which reads format 1. Update Smolt."
+    )]
     [InlineData("{ }", "It has no \"smoltHost\" format number, so it isn't a host description.")]
     [InlineData("[1]", "It should be a JSON object.")]
-    [InlineData("{ \"smoltHost\": 1, \"imports\": \"some\" }", "\"imports\" is \"some\": expected all, scripts, none or dotnet.")]
-    [InlineData("{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"x\", \"kind\": \"thing\" }] }",
-        "The global 'x' is of kind \"thing\": expected function, module, object, value or type.")]
-    [InlineData("{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"x\", \"kind\": \"object\", \"type\": \"Nowhere\" }] }",
-        "x names the type \"Nowhere\", which isn't in \"types\".")]
-    [InlineData("{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"f\", \"kind\": \"function\", \"signatures\": [\"f\"] }] }",
-        "f's signature \"f\" should be a name and its parameters in brackets, as \"f(a, b)\".")]
+    [InlineData(
+        "{ \"smoltHost\": 1, \"imports\": \"some\" }",
+        "\"imports\" is \"some\": expected all, scripts, none or dotnet."
+    )]
+    [InlineData(
+        "{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"x\", \"kind\": \"thing\" }] }",
+        "The global 'x' is of kind \"thing\": expected function, module, object, value or type."
+    )]
+    [InlineData(
+        "{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"x\", \"kind\": \"object\", \"type\": \"Nowhere\" }] }",
+        "x names the type \"Nowhere\", which isn't in \"types\"."
+    )]
+    [InlineData(
+        "{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"f\", \"kind\": \"function\", \"signatures\": [\"f\"] }] }",
+        "f's signature \"f\" should be a name and its parameters in brackets, as \"f(a, b)\"."
+    )]
     public void A_description_that_cant_be_read_says_why(string json, string message)
     {
-        Assert.Equal(message, Assert.Throws<InvalidDataException>(() => HostDescription.Parse(json)).Message);
+        Assert.Equal(
+            message,
+            Assert.Throws<InvalidDataException>(() => HostDescription.Parse(json)).Message
+        );
     }
 
     [Fact]
@@ -345,7 +429,9 @@ public class HostDescriptionTests
         HostDescription description = HostDescription.Parse(Host().DescribeHost());
 
         NativeMethod discount = description.Natives.Single(b => b.Name == "discount").Function!;
-        RuntimeError error = Assert.Throws<RuntimeError>(() => discount.Invoke(null!, SmoltObject.Nil, [new SmoltObject(1)]));
+        RuntimeError error = Assert.Throws<RuntimeError>(() =>
+            discount.Invoke(null!, SmoltObject.Nil, [new SmoltObject(1)])
+        );
         Assert.Contains("smolt-host.json", error.Message);
     }
 
@@ -356,8 +442,13 @@ public class HostDescriptionTests
     {
         InFolder(folder =>
         {
-            string rules = Directory.CreateDirectory(Path.Combine(folder, "shop", "rules")).FullName;
-            File.WriteAllText(Path.Combine(folder, HostDescription.FileName), Host().DescribeHost());
+            string rules = Directory
+                .CreateDirectory(Path.Combine(folder, "shop", "rules"))
+                .FullName;
+            File.WriteAllText(
+                Path.Combine(folder, HostDescription.FileName),
+                Host().DescribeHost()
+            );
             HostDescriptions hosts = new();
 
             ScriptHost host = hosts.For(Path.Combine(rules, "pricing.smolt"));
@@ -375,7 +466,8 @@ public class HostDescriptionTests
     {
         InFolder(folder =>
         {
-            string path = Path.Combine(folder, HostDescription.FileName), script = Path.Combine(folder, "rules.smolt");
+            string path = Path.Combine(folder, HostDescription.FileName),
+                script = Path.Combine(folder, "rules.smolt");
             HostDescriptions hosts = new();
             Assert.Same(hosts.Default, hosts.For(script).Files);
 
@@ -383,7 +475,10 @@ public class HostDescriptionTests
             ImportedFiles first = hosts.For(script).Files;
             Assert.Contains(first.Natives, b => b.Name == "Order");
 
-            File.WriteAllText(path, "{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"shop\", \"kind\": \"value\" }] }");
+            File.WriteAllText(
+                path,
+                "{ \"smoltHost\": 1, \"globals\": [{ \"name\": \"shop\", \"kind\": \"value\" }] }"
+            );
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
             ImportedFiles second = hosts.For(script).Files;
             Assert.Contains(second.Natives, b => b.Name == "shop");
@@ -413,17 +508,35 @@ public class HostDescriptionTests
     {
         var (source, line, column) = Marked(Made + "order.customer.|");
 
-        IEnumerable<string> labels = Host().LanguageServiceFor(source).GetCompletions(line, column).Items.Select(i => i.Label);
+        IEnumerable<string> labels = Host()
+            .LanguageServiceFor(source)
+            .GetCompletions(line, column)
+            .Items.Select(i => i.Label);
 
         Assert.Equal(["id", "name", "tier"], labels.Order());
     }
 
     [Theory]
-    [InlineData(ImportPolicy.None, "import \"lib.smolt\" as lib", "This script can't import other files.")]
-    [InlineData(ImportPolicy.Scripts, "import \"Tools.dll\" as tools", "This script can't import .NET assemblies such as 'Tools.dll'.")]
-    [InlineData(ImportPolicy.All, "import dotnet \"System.Text\" as text",
-        "This script can't import .NET namespaces such as 'System.Text': its host doesn't allow it.")]
-    public void Imports_the_host_refuses_are_problems(ImportPolicy policy, string source, string message)
+    [InlineData(
+        ImportPolicy.None,
+        "import \"lib.smolt\" as lib",
+        "This script can't import other files."
+    )]
+    [InlineData(
+        ImportPolicy.Scripts,
+        "import \"Tools.dll\" as tools",
+        "This script can't import .NET assemblies such as 'Tools.dll'."
+    )]
+    [InlineData(
+        ImportPolicy.All,
+        "import dotnet \"System.Text\" as text",
+        "This script can't import .NET namespaces such as 'System.Text': its host doesn't allow it."
+    )]
+    public void Imports_the_host_refuses_are_problems(
+        ImportPolicy policy,
+        string source,
+        string message
+    )
     {
         InFolder(folder =>
         {
@@ -432,8 +545,17 @@ public class HostDescriptionTests
             string script = Path.Combine(folder, "rules.smolt");
             SmoltLang smolt = new(new StringWriter(), new StringWriter()) { Imports = policy };
 
-            Assert.Equal([message], smolt.LanguageServiceFor(source, script).GetImportDiagnostics().Select(d => d.Message));
-            Assert.Equal([message], Described(smolt, source, script).GetImportDiagnostics().Select(d => d.Message));
+            Assert.Equal(
+                [message],
+                smolt
+                    .LanguageServiceFor(source, script)
+                    .GetImportDiagnostics()
+                    .Select(d => d.Message)
+            );
+            Assert.Equal(
+                [message],
+                Described(smolt, source, script).GetImportDiagnostics().Select(d => d.Message)
+            );
         });
     }
 
@@ -447,27 +569,41 @@ public class HostDescriptionTests
 
     // ---- The language server ----
 
-    private static string[] Messages(JsonArray diagnostics) => [.. diagnostics.Select(d => d!["message"]!.GetValue<string>())];
+    private static string[] Messages(JsonArray diagnostics) =>
+        [.. diagnostics.Select(d => d!["message"]!.GetValue<string>())];
 
     [Fact]
     public async Task The_language_server_checks_a_script_against_the_description_above_it()
     {
         await InFolderAsync(async folder =>
         {
-            File.WriteAllText(Path.Combine(folder, HostDescription.FileName), Host().DescribeHost());
+            File.WriteAllText(
+                Path.Combine(folder, HostDescription.FileName),
+                Host().DescribeHost()
+            );
             string rules = Directory.CreateDirectory(Path.Combine(folder, "rules")).FullName;
             string uri = new Uri(Path.Combine(rules, "pricing.smolt")).AbsoluteUri;
-            LanguageServerTests.Client client = await new LanguageServerTests.Client().Initialized();
+            LanguageServerTests.Client client =
+                await new LanguageServerTests.Client().Initialized();
 
             await client.Open("print(Order.none)\nprint(File)\n", uri);
 
-            Assert.Equal(["'File' isn't available to this script."], Messages(client.LastDiagnostics(uri)));
-            JsonNode? completions = await client.Request("textDocument/completion", new JsonObject
-            {
-                ["textDocument"] = new JsonObject { ["uri"] = uri },
-                ["position"] = new JsonObject { ["line"] = 0, ["character"] = 12 }
-            });
-            Assert.Contains("none", completions!["items"]!.AsArray().Select(i => i!["label"]!.GetValue<string>()));
+            Assert.Equal(
+                ["'File' isn't available to this script."],
+                Messages(client.LastDiagnostics(uri))
+            );
+            JsonNode? completions = await client.Request(
+                "textDocument/completion",
+                new JsonObject
+                {
+                    ["textDocument"] = new JsonObject { ["uri"] = uri },
+                    ["position"] = new JsonObject { ["line"] = 0, ["character"] = 12 },
+                }
+            );
+            Assert.Contains(
+                "none",
+                completions!["items"]!.AsArray().Select(i => i!["label"]!.GetValue<string>())
+            );
         });
     }
 
@@ -476,16 +612,26 @@ public class HostDescriptionTests
     {
         await InFolderAsync(async folder =>
         {
-            string path = Path.Combine(folder, HostDescription.FileName), uri = new Uri(Path.Combine(folder, "pricing.smolt")).AbsoluteUri;
-            LanguageServerTests.Client client = await new LanguageServerTests.Client().Initialized();
+            string path = Path.Combine(folder, HostDescription.FileName),
+                uri = new Uri(Path.Combine(folder, "pricing.smolt")).AbsoluteUri;
+            LanguageServerTests.Client client =
+                await new LanguageServerTests.Client().Initialized();
             await client.Open("print(Order)\n", uri);
-            Assert.Equal(["'Order' isn't declared anywhere."], Messages(client.LastDiagnostics(uri)));
+            Assert.Equal(
+                ["'Order' isn't declared anywhere."],
+                Messages(client.LastDiagnostics(uri))
+            );
 
             File.WriteAllText(path, Host().DescribeHost());
-            await client.Notify("workspace/didChangeWatchedFiles", new JsonObject
-            {
-                ["changes"] = new JsonArray(new JsonObject { ["uri"] = new Uri(path).AbsoluteUri, ["type"] = 1 })
-            });
+            await client.Notify(
+                "workspace/didChangeWatchedFiles",
+                new JsonObject
+                {
+                    ["changes"] = new JsonArray(
+                        new JsonObject { ["uri"] = new Uri(path).AbsoluteUri, ["type"] = 1 }
+                    ),
+                }
+            );
 
             Assert.Empty(client.LastDiagnostics(uri));
         });
@@ -496,20 +642,29 @@ public class HostDescriptionTests
     {
         await InFolderAsync(async folder =>
         {
-            File.WriteAllText(Path.Combine(folder, HostDescription.FileName), "{ \"smoltHost\": 9 }");
-            LanguageServerTests.Client client = await new LanguageServerTests.Client().Initialized();
+            File.WriteAllText(
+                Path.Combine(folder, HostDescription.FileName),
+                "{ \"smoltHost\": 9 }"
+            );
+            LanguageServerTests.Client client =
+                await new LanguageServerTests.Client().Initialized();
 
             await client.Open("print(1)\n", new Uri(Path.Combine(folder, "a.smolt")).AbsoluteUri);
             await client.Open("print(2)\n", new Uri(Path.Combine(folder, "b.smolt")).AbsoluteUri);
 
-            JsonObject shown = Assert.Single(client.Sent, m => m["method"]?.GetValue<string>() == "window/showMessage");
+            JsonObject shown = Assert.Single(client.Sent, m =>
+                m["method"]?.GetValue<string>() == "window/showMessage"
+            );
             Assert.Contains("It is format 9", shown["params"]!["message"]!.GetValue<string>());
         });
     }
 
     private static async Task InFolderAsync(Func<string, Task> test)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-host-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-host-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
@@ -523,7 +678,10 @@ public class HostDescriptionTests
 
     private static void InFolder(Action<string> test)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-host-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-host-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {

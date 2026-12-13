@@ -16,11 +16,15 @@ public enum ResultKind
     Map,
 
     /// <summary>The same kind of value as the receiver, e.g. list.sort() returns the list.</summary>
-    Same
+    Same,
 }
 
 /// <param name="self">The receiver: the string, list, set or map; nil for global functions and modules.</param>
-public delegate SmoltObject NativeBody(Interpreter interpreter, SmoltObject self, SmoltObject[] arguments);
+public delegate SmoltObject NativeBody(
+    Interpreter interpreter,
+    SmoltObject self,
+    SmoltObject[] arguments
+);
 
 /// <summary>
 /// A method of a built-in type or module, or a global function. The same object drives the
@@ -31,7 +35,13 @@ public sealed class NativeMethod
 {
     private readonly NativeBody body;
 
-    public NativeMethod(string name, string documentation, ResultKind returns, NativeBody body, params string[] signatures)
+    public NativeMethod(
+        string name,
+        string documentation,
+        ResultKind returns,
+        NativeBody body,
+        params string[] signatures
+    )
     {
         Name = name;
         Documentation = documentation;
@@ -69,13 +79,16 @@ public sealed class NativeMethod
         if (IsVariadic)
         {
             if (arguments.Length < ArgumentCounts[0])
-                throw new RuntimeError($"Expected at least {ArgumentCounts[0]} arguments but got {arguments.Length}.");
+                throw new RuntimeError(
+                    $"Expected at least {ArgumentCounts[0]} arguments but got {arguments.Length}."
+                );
         }
         else if (!ArgumentCounts.Contains(arguments.Length))
         {
-            string expected = ArgumentCounts.Count == 1
-                ? ArgumentCounts[0].ToString(CultureInfo.InvariantCulture)
-                : string.Join(", ", ArgumentCounts.SkipLast(1)) + " or " + ArgumentCounts[^1];
+            string expected =
+                ArgumentCounts.Count == 1
+                    ? ArgumentCounts[0].ToString(CultureInfo.InvariantCulture)
+                    : string.Join(", ", ArgumentCounts.SkipLast(1)) + " or " + ArgumentCounts[^1];
             throw new RuntimeError($"Expected {expected} arguments but got {arguments.Length}.");
         }
 
@@ -88,9 +101,11 @@ public sealed class NativeMethod
     // A "...values" parameter isn't counted: it may take nothing.
     private static int CountParameters(string signature)
     {
-        int open = signature.IndexOf('('), close = signature.LastIndexOf(')');
+        int open = signature.IndexOf('('),
+            close = signature.LastIndexOf(')');
         string inside = signature[(open + 1)..close];
-        return inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        return inside
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Count(p => !p.StartsWith("...", StringComparison.Ordinal));
     }
 
@@ -101,9 +116,13 @@ public sealed class NativeMethod
         /// <summary>The value the method is called on.</summary>
         public SmoltObject Self => self;
 
-        public int Arity => method.ArgumentCounts.Count == 1 && !method.IsVariadic ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
+        public int Arity =>
+            method.ArgumentCounts.Count == 1 && !method.IsVariadic
+                ? method.ArgumentCounts[0]
+                : ISmoltCallable.Variadic;
 
-        public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) => method.Invoke(interpreter, self, arguments);
+        public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) =>
+            method.Invoke(interpreter, self, arguments);
 
         public override string ToString() => "<native fn>";
     }
@@ -115,7 +134,12 @@ public sealed class NativeMethod
 /// <param name="Signature">How the editor shows it: "PI = 3.14159…" for a constant, otherwise the name.</param>
 /// <param name="Get">Reads the value from the receiver (nil for a module).</param>
 public sealed record NativeProperty(
-    string Name, string Signature, string Documentation, ResultKind Returns, Func<Interpreter, SmoltObject, SmoltObject> Get)
+    string Name,
+    string Signature,
+    string Documentation,
+    ResultKind Returns,
+    Func<Interpreter, SmoltObject, SmoltObject> Get
+)
 {
     /// <summary>For a value that is itself a module, its members, so the editor can follow it.</summary>
     public NativeType? Module { get; init; }
@@ -151,12 +175,19 @@ public sealed class NativeType
     private readonly Dictionary<string, NativeMethod> byName;
     private readonly Dictionary<string, NativeProperty> propertiesByName;
 
-    public NativeType(string name, string documentation, IEnumerable<NativeMethod> methods, IEnumerable<NativeProperty>? properties = null)
+    public NativeType(
+        string name,
+        string documentation,
+        IEnumerable<NativeMethod> methods,
+        IEnumerable<NativeProperty>? properties = null
+    )
     {
         Name = name;
         Documentation = documentation;
         Methods = methods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        Properties = (properties ?? []).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        Properties = (properties ?? [])
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         byName = Methods.ToDictionary(m => m.Name);
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
@@ -198,9 +229,15 @@ public sealed class NativeType
         if (FindProperty(name.Lexeme) is { } property && interpreter != null)
             return property.Get(interpreter, self);
 
-        throw new RuntimeError(name, Missing?.Invoke(name.Lexeme) ?? (Properties.Count == 0
-            ? $"{Name} does not contain a method named '{name.Lexeme}'."
-            : $"{Name} has no '{name.Lexeme}'."));
+        throw new RuntimeError(
+            name,
+            Missing?.Invoke(name.Lexeme)
+                ?? (
+                    Properties.Count == 0
+                        ? $"{Name} does not contain a method named '{name.Lexeme}'."
+                        : $"{Name} has no '{name.Lexeme}'."
+                )
+        );
     }
 }
 
@@ -246,16 +283,26 @@ internal static class Native
     }
 
     /// <summary>Calls a Smolt function passed to a native method, checking it takes the right arguments.</summary>
-    public static SmoltObject Callback(Interpreter interpreter, SmoltObject function, string method, params SmoltObject[] arguments)
+    public static SmoltObject Callback(
+        Interpreter interpreter,
+        SmoltObject function,
+        string method,
+        params SmoltObject[] arguments
+    )
     {
         ISmoltCallable callable = function.AsCallable()
             ?? throw new RuntimeError($"{method} expects a function but got {function.TypeName}.");
 
-        if (callable.Arity != ISmoltCallable.Variadic
-            && (arguments.Length < callable.MinArity || arguments.Length > callable.Arity))
+        if (
+            callable.Arity != ISmoltCallable.Variadic
+            && (arguments.Length < callable.MinArity || arguments.Length > callable.Arity)
+        )
         {
-            string parameters = arguments.Length == 1 ? "1 parameter" : $"{arguments.Length} parameters";
-            throw new RuntimeError($"The function given to {method} must take {parameters}, but it takes {callable.Arity}.");
+            string parameters =
+                arguments.Length == 1 ? "1 parameter" : $"{arguments.Length} parameters";
+            throw new RuntimeError(
+                $"The function given to {method} must take {parameters}, but it takes {callable.Arity}."
+            );
         }
 
         return callable.Call(interpreter, arguments);
