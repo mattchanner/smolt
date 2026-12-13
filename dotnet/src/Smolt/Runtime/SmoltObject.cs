@@ -12,7 +12,7 @@ namespace Smolt.Runtime;
 /// <remarks>
 /// A number is exact (a decimal) or a double; see SmoltObject.Numbers.cs.
 /// </remarks>
-public sealed partial class SmoltObject : IEquatable<SmoltObject>
+public readonly partial struct SmoltObject : IEquatable<SmoltObject>
 {
     public static readonly SmoltObject Nil = new(SmoltType.Nil, 0, null);
     public static readonly SmoltObject True = new(SmoltType.Bool, 1, null);
@@ -284,12 +284,8 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     /// Smolt equality: by value for nil, booleans, numbers, strings, lists, sets and maps; by identity
     /// otherwise. An exact number and a double are compared as doubles.
     /// </summary>
-    public static bool operator ==(SmoltObject? left, SmoltObject? right)
+    public static bool operator ==(SmoltObject left, SmoltObject right)
     {
-        if (ReferenceEquals(left, right))
-            return true;
-        if (left is null || right is null)
-            return false;
         if (left.SmoltType != right.SmoltType)
             return false;
 
@@ -312,9 +308,29 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         };
     }
 
-    public static bool operator !=(SmoltObject? left, SmoltObject? right) => !(left == right);
+    public static bool operator !=(SmoltObject left, SmoltObject right) => !(left == right);
 
-    public bool Equals(SmoltObject? other) => this == other;
+    public bool Equals(SmoltObject other) => this == other;
+
+    /// <summary>
+    /// The same value, not just an equal one: the same type, number and object. Used where an
+    /// object's identity matters, such as whether a global still holds its built-in.
+    /// </summary>
+    internal bool IsSameAs(SmoltObject other) =>
+        SmoltType == other.SmoltType
+        && number.Equals(other.number)
+        && ReferenceEquals(reference, other.reference);
+
+    /// <summary>Compares with <see cref="IsSameAs"/>, for snapshots that check whether anything changed.</summary>
+    internal static readonly IEqualityComparer<SmoltObject> Identity = new IdentityComparer();
+
+    private sealed class IdentityComparer : IEqualityComparer<SmoltObject>
+    {
+        public bool Equals(SmoltObject x, SmoltObject y) => x.IsSameAs(y);
+
+        public int GetHashCode(SmoltObject obj) =>
+            HashCode.Combine(obj.SmoltType, obj.number, obj.reference);
+    }
 
     public override bool Equals(object? obj) => obj is SmoltObject other && this == other;
 

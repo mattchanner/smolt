@@ -15,11 +15,17 @@ public abstract class Stmt
     public string? File { get; internal set; }
 
     public abstract R Accept<R>(IStmtVisitor<R> visitor);
+
+    /// <summary>Runs the statement: <see cref="Accept"/> without a generic method's dispatch, which is slow.</summary>
+    internal abstract Interpreter.Completion Run(Interpreter interpreter);
 }
 
 public abstract class Expr
 {
     public abstract R Accept<R>(IExprVisitor<R> visitor);
+
+    /// <summary>Evaluates the expression: <see cref="Accept"/> without a generic method's dispatch, which is slow.</summary>
+    internal abstract SmoltObject Evaluate(Interpreter interpreter);
 }
 
 /// <summary>A node that introduces a local scope and so needs an environment of SlotCount slots.</summary>
@@ -77,6 +83,9 @@ public class ExpressionStmt(Expr expr) : Stmt
     public Expr Expr { get; } = expr;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitExpression(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitExpression(this);
 }
 
 /// <summary>A parameter's default value, and how it was written (for signatures in the editor).</summary>
@@ -124,6 +133,9 @@ public interface IFunctionNode
     /// hinted, other than 'any' and a "..." parameter. Set by the Resolver.
     /// </summary>
     int[] HintedParameters { get; set; }
+
+    /// <summary>How many arguments a call must give: those before the first default, not a "..." one. Set by the Resolver.</summary>
+    int RequiredCount { get; set; }
 }
 
 public class FunctionStmt(
@@ -154,6 +166,8 @@ public class FunctionStmt(
 
     public int[] HintedParameters { get; set; } = [];
 
+    public int RequiredCount { get; set; }
+
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
 
@@ -172,6 +186,9 @@ public class FunctionStmt(
     public string? Documentation { get; set; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFunction(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitFunction(this);
 }
 
 public class IfStmt(Expr condition, Stmt thenBranch, Stmt? elseBranch) : Stmt
@@ -181,6 +198,9 @@ public class IfStmt(Expr condition, Stmt thenBranch, Stmt? elseBranch) : Stmt
     public Stmt? ElseBranch { get; } = elseBranch;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitIfStmt(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitIfStmt(this);
 }
 
 /// <summary>A for loop. The initializer's variable lives in the loop's own scope.</summary>
@@ -202,6 +222,9 @@ public class ForStatement(
     public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFor(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitFor(this);
 }
 
 public class WhileStmt(Token keyword, Expr condition, Stmt body) : Stmt
@@ -212,6 +235,9 @@ public class WhileStmt(Token keyword, Expr condition, Stmt body) : Stmt
     public Stmt Body { get; } = body;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitWhile(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitWhile(this);
 }
 
 public class BlockStmt(List<Stmt> statements) : Stmt, IScopeNode
@@ -222,6 +248,9 @@ public class BlockStmt(List<Stmt> statements) : Stmt, IScopeNode
     public string[] SlotNames { get; set; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitBlock(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitBlock(this);
 }
 
 public class ReturnStmt(Token keyword, Expr? value) : Stmt
@@ -230,6 +259,9 @@ public class ReturnStmt(Token keyword, Expr? value) : Stmt
     public Expr? Value { get; } = value;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitReturn(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitReturn(this);
 }
 
 public class BreakStmt(Token keyword) : Stmt
@@ -237,6 +269,9 @@ public class BreakStmt(Token keyword) : Stmt
     public Token Keyword { get; } = keyword;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitBreak(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitBreak(this);
 }
 
 public class ContinueStmt(Token keyword) : Stmt
@@ -244,6 +279,9 @@ public class ContinueStmt(Token keyword) : Stmt
     public Token Keyword { get; } = keyword;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitContinue(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitContinue(this);
 }
 
 public class VarStmt(Token name, Expr? initializer) : Declaration
@@ -255,6 +293,9 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
     public TypeHint? Hint { get; init; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitVar(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitVar(this);
 }
 
 public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> methods)
@@ -269,6 +310,9 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
     public string? Documentation { get; set; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitClass(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitClass(this);
 }
 
 /// <summary>
@@ -289,6 +333,9 @@ public class EnumStmt(Token keyword, Token name, List<EnumMemberNode> members) :
     public string? Documentation { get; set; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitEnum(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitEnum(this);
 }
 
 /// <summary>A member of an enum and its whole-number value, given ("Low = 1") or counted on from the one before.</summary>
@@ -305,6 +352,8 @@ public class CallExpr(Expr callee, Token paren, List<Expr> arguments) : Expr
     public bool HasSpread { get; } = arguments.Exists(a => a is SpreadExpr);
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCall(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitCall(this);
 }
 
 public class AssignmentExpr(Token name, Expr value) : VariableReference
@@ -313,6 +362,9 @@ public class AssignmentExpr(Token name, Expr value) : VariableReference
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitAssignment(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitAssignment(this);
 }
 
 public class BinaryExpr(Expr left, Token op, Expr right) : Expr
@@ -322,6 +374,9 @@ public class BinaryExpr(Expr left, Token op, Expr right) : Expr
     public Expr Right { get; } = right;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitBinary(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitBinary(this);
 }
 
 public class LogicalExpr(Expr left, Token op, Expr right) : Expr
@@ -331,6 +386,9 @@ public class LogicalExpr(Expr left, Token op, Expr right) : Expr
     public Expr Right { get; } = right;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLogical(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitLogical(this);
 }
 
 public class GroupingExpr(Expr expression) : Expr
@@ -338,6 +396,9 @@ public class GroupingExpr(Expr expression) : Expr
     public Expr Expression { get; } = expression;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitGrouping(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitGrouping(this);
 }
 
 public class LiteralExpr(SmoltObject value) : Expr
@@ -345,6 +406,9 @@ public class LiteralExpr(SmoltObject value) : Expr
     public SmoltObject Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLiteral(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitLiteral(this);
 }
 
 /// <summary>
@@ -358,6 +422,8 @@ public class UnaryExpr(Token op, Expr right, bool isPostfix = false) : Expr
     public bool IsPostfix { get; } = isPostfix;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitUnary(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitUnary(this);
 }
 
 public class VariableExpr(Token name) : VariableReference
@@ -365,6 +431,9 @@ public class VariableExpr(Token name) : VariableReference
     public Token Name { get; } = name;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitVariable(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitVariable(this);
 }
 
 public class LambdaExpression(
@@ -395,10 +464,15 @@ public class LambdaExpression(
 
     public int[] HintedParameters { get; set; } = [];
 
+    public int RequiredCount { get; set; }
+
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitLambda(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitLambda(this);
 }
 
 public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
@@ -410,6 +484,8 @@ public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
     public bool Optional { get; } = optional;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitGet(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitGet(this);
 }
 
 public class SetExpr(Expr obj, Token name, Expr value) : Expr
@@ -419,6 +495,8 @@ public class SetExpr(Expr obj, Token name, Expr value) : Expr
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSet(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitSet(this);
 }
 
 /// <summary>list[index]. Bracket is the '[' token, used for error locations.</summary>
@@ -432,6 +510,8 @@ public class IndexExpr(Expr obj, Token bracket, Expr index, bool optional = fals
     public bool Optional { get; } = optional;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitIndex(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitIndex(this);
 }
 
 /// <summary>
@@ -443,6 +523,9 @@ public class OptionalChainExpr(Expr expression) : Expr
     public Expr Expression { get; } = expression;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitOptionalChain(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitOptionalChain(this);
 }
 
 /// <summary>list[index] = value.</summary>
@@ -454,6 +537,9 @@ public class IndexSetExpr(Expr obj, Token bracket, Expr index, Expr value) : Exp
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitIndexSet(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitIndexSet(this);
 }
 
 public class ThisExpr(Token keyword) : VariableReference
@@ -461,6 +547,8 @@ public class ThisExpr(Token keyword) : VariableReference
     public Token Keyword { get; } = keyword;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitThis(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitThis(this);
 }
 
 public class SuperExpr(Token keyword, Token method) : VariableReference
@@ -469,6 +557,8 @@ public class SuperExpr(Token keyword, Token method) : VariableReference
     public Token Method { get; } = method;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSuper(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitSuper(this);
 }
 
 /// <summary>'base.name = value', which runs the superclass's setter.</summary>
@@ -478,6 +568,9 @@ public class SuperSetExpr(SuperExpr target, Expr value) : Expr
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSuperSet(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitSuperSet(this);
 }
 
 public class ListExpr(Token token, List<Expr> items) : Expr
@@ -486,6 +579,8 @@ public class ListExpr(Token token, List<Expr> items) : Expr
     public List<Expr> Items { get; } = items;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitList(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitList(this);
 }
 
 /// <summary>
@@ -498,6 +593,9 @@ public class SpreadExpr(Token dots, Expr value) : Expr
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSpread(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitSpread(this);
 }
 
 /// <summary>One "key: value" of a map literal.</summary>
@@ -516,6 +614,8 @@ public class MapExpr(Token token, List<MapEntry> entries) : Expr
     public List<MapEntry> Entries { get; } = entries;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitMap(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitMap(this);
 }
 
 /// <summary>
@@ -528,6 +628,8 @@ public class ErrorExpr(Token token) : Expr
     public Token Token { get; } = token;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitError(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitError(this);
 }
 
 /// <summary>
@@ -543,6 +645,9 @@ public class CompoundAssignExpr(Expr target, Token op, Expr value) : Expr
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCompoundAssign(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitCompoundAssign(this);
 }
 
 /// <summary>condition ? thenValue : elseValue</summary>
@@ -554,6 +659,9 @@ public class ConditionalExpr(Expr condition, Token question, Expr thenValue, Exp
     public Expr ElseValue { get; } = elseValue;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitConditional(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitConditional(this);
 }
 
 /// <summary>
@@ -570,7 +678,16 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 
+    /// <summary>
+    /// A function or lambda is made somewhere in the body, so each pass needs a scope of its own
+    /// for it to keep; otherwise one scope serves every pass. Set by the Resolver.
+    /// </summary>
+    public bool HasClosures { get; set; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitForIn(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitForIn(this);
 }
 
 /// <summary>"let [a, b] = value;": unpacks a list into new variables.</summary>
@@ -584,6 +701,9 @@ public class LetPatternStmt(Token keyword, Pattern pattern, Expr initializer) : 
     public Expr Initializer { get; } = initializer;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitLetPattern(this);
 }
 
 /// <summary>'import "path" as name;': runs another file once and names its globals as a module.</summary>
@@ -604,6 +724,9 @@ public class ImportStmt(Token keyword, Token path, Token alias, Token? dotNet = 
     public Token? DotNet { get; } = dotNet;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitImport(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitImport(this);
 }
 
 public class ThrowStmt(Token keyword, Expr value) : Stmt
@@ -612,6 +735,9 @@ public class ThrowStmt(Token keyword, Expr value) : Stmt
     public Expr Value { get; } = value;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitThrow(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitThrow(this);
 }
 
 /// <summary>
@@ -638,6 +764,9 @@ public class TryStmt(
     public BlockStmt? FinallyBody { get; } = finallyBody;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitTry(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitTry(this);
 }
 
 /// <summary>"match (value) { pattern => statement ... }": runs the first arm whose pattern matches.</summary>
@@ -649,6 +778,9 @@ public class MatchStmt(Token keyword, Expr subject, List<MatchArm> arms) : Stmt
     public List<MatchArm> Arms { get; } = arms;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitMatch(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitMatch(this);
 }
 
 /// <summary>
@@ -663,6 +795,8 @@ public class MatchExpr(Token keyword, Expr subject, List<MatchArm> arms) : Expr
     public List<MatchArm> Arms { get; } = arms;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitMatch(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitMatch(this);
 }
 
 /// <summary>

@@ -224,8 +224,7 @@ public static partial class Library
                             .Items.ToList()
                             .FirstOrDefault(item =>
                                 Native.Callback(i, a[0], "find", item).IsTruthy()
-                            )
-                        ?? SmoltObject.Nil,
+                            ),
                     "find(test)"
                 ),
             ]
