@@ -8,6 +8,20 @@ public static partial class Library
 
     private static SmoltObject ListOf(IEnumerable<SmoltObject> items) => new(new SmoltList(items));
 
+    /// <summary>list.join: under a memory limit, reserves room for the separators and the string items first.</summary>
+    private static string Join(Interpreter interpreter, IList<SmoltObject> items, string separator)
+    {
+        if (interpreter.MaxMemory != null && items.Count > 0)
+        {
+            long characters = (long)separator.Length * (items.Count - 1);
+            foreach (SmoltObject item in items)
+                characters += item.AsString()?.Length ?? 0;
+            interpreter.Reserve(sizeof(char) * characters);
+        }
+
+        return string.Join(separator, items);
+    }
+
     public static NativeType List { get; } = new("List", "A list of values, in order. Index with list[i], starting at 0.",
     [
         Method("add", "Appends an item to the end of the list.", ResultKind.Nil,
@@ -32,7 +46,7 @@ public static partial class Library
         Method("slice", "Returns a new list of the items from start up to, but not including, end (or to the end), or of all of them. A negative position counts from the end, and positions past either end stop there: xs.slice(0, 3) is at most three items, xs.slice(-2) the last two.", ResultKind.List,
             (_, l, a) => ListOf(Slice(L(l).Items, a)), "slice()", "slice(start)", "slice(start, end)"),
         Method("join", "Joins the items' printed forms into one string, with the separator between them.", ResultKind.String,
-            (_, l, a) => new SmoltObject(string.Join(a.Length > 0 ? a[0].GetString() : "", L(l).Items)), "join()", "join(separator)"),
+            (i, l, a) => new SmoltObject(Join(i, L(l).Items, a.Length > 0 ? a[0].GetString() : "")), "join()", "join(separator)"),
         Method("reverse", "Reverses the list in place and returns it.", ResultKind.Same,
             (_, l, _) => { Replace(L(l).Items, L(l).Items.Reverse().ToArray()); return l; }, "reverse()"),
         Method("sort", "Sorts the list in place and returns it. compare(a, b) returns a negative number if a comes first, 0 if equal, positive if b comes first.", ResultKind.Same,

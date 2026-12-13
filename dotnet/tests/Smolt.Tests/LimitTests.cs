@@ -51,7 +51,7 @@ public class LimitTests
 
         Assert.False(smolt.HasRuntimeError);
         Assert.Equal(1m, smolt.Call("quick"));
-        Assert.Equal("The script took longer than 300 ms.", Assert.Throws<ScriptException>(() => smolt.Call("spin")).Message);
+        Assert.Equal("The script took longer than 300 ms.", Assert.Throws<ScriptException>(() => smolt.Call("spin")).Diagnostics.Single().Message);
         Assert.Equal(1m, smolt.Call("quick"));
     }
 
@@ -109,5 +109,184 @@ public class LimitTests
         smolt.Run("for (let i in range(100000)) {}\nprint(\"x\".repeat(100000).length())");
 
         Assert.False(smolt.HasRuntimeError, errors.ToString());
+    }
+
+    // ---- Memory ----
+
+    private const long MB = 1024 * 1024;
+
+    [Theory]
+    [InlineData("let xs = range(10000000)", 1, 24)]
+    [InlineData("let s = \"x\".repeat(100000000)", 1, 29)]
+    [InlineData("let s = \"7\".padStart(100000000, \"0\")", 1, 36)]
+    public void A_native_that_would_build_too_large_a_value_stops_before_it_does(string source, int line, int column)
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 50 * MB;
+
+        Stopwatch clock = Stopwatch.StartNew();
+        smolt.Run(source);
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal("The script used more than 50 MB.", error.Message);
+        Assert.Equal((line, column), (error.Line, error.Column));
+        Assert.True(clock.ElapsedMilliseconds < 5000, $"took {clock.ElapsedMilliseconds} ms");
+    }
+
+    [Theory]
+    [InlineData("let xs = range(500000)\nlet ys = xs + xs + xs + xs + xs + xs + xs + xs")]
+    [InlineData("let xs = range(500000)\nlet ys = [...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs]")]
+    [InlineData("let s = \"x\".repeat(4000000)\nlet t = [s, s, s, s].join(\",\")")]
+    [InlineData("let s = \"x\".repeat(4000000)\nlet t = s + s + s + s")]
+    public void Joining_lists_and_strings_is_checked_before_it_allocates(string source)
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 40 * MB;
+
+        smolt.Run(source);
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal("The script used more than 40 MB.", error.Message);
+        Assert.Equal(2, error.Line);
+    }
+
+    [Fact]
+    public void Reading_a_large_file_is_checked_before_it_is_read()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "smolt-memory-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(path, new string('x', 3_000_000));
+        try
+        {
+            SmoltLang smolt = Create();
+            smolt.MaxMemory = 4 * MB;
+            smolt.SetGlobal("path", path);
+
+            smolt.Run("let text = File.read(path)");
+            Assert.Equal("The script used more than 4 MB.", smolt.Diagnostics.Single().Message);
+
+            smolt.MaxMemory = 64 * MB;
+            smolt.Run("let text = File.read(path)\nlet lines = File.lines(path)");
+            Assert.False(smolt.HasRuntimeError, errors.ToString());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Memory_allocated_step_by_step_stops_the_script_and_cant_be_caught()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 20 * MB;
+
+        smolt.Run("""
+            let kept = []
+            try {
+              while (true) { kept.add("item ${kept.count()}") }
+            } catch (e) {
+              print("caught")
+            } finally {
+              print("finally")
+            }
+            """);
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal("The script used more than 20 MB.", error.Message);
+        Assert.Equal(3, error.Line);
+        Assert.Equal("", output.ToString());
+    }
+
+    [Fact]
+    public void The_memory_limit_counts_allocation_not_memory_kept()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 20 * MB;
+
+        // Each pass drops what the last one made, but what was allocated still counts.
+        smolt.Run("for (let i in range(1000)) { let s = \"x\".repeat(100000) }");
+
+        Assert.Equal("The script used more than 20 MB.", smolt.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public void The_memory_limit_applies_to_each_run_and_call()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 10 * MB;
+        smolt.Run("fun make(n) { return \"x\".repeat(n).length() }");
+
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(3_000_000, smolt.Call<int>("make", 3_000_000));
+
+        ScriptException error = Assert.Throws<ScriptException>(() => smolt.Call("make", 6_000_000));
+        Assert.Equal("The script used more than 10 MB.", error.Diagnostics.Single().Message);
+        Assert.Equal(1, error.Diagnostics.Single().Line);
+        Assert.Equal(3_000_000, smolt.Call<int>("make", 3_000_000));
+    }
+
+    [Fact]
+    public void A_limit_that_isnt_a_whole_number_of_megabytes_is_given_in_bytes()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 1_500_000;
+
+        smolt.Run("let s = \"x\".repeat(1000000)");
+
+        Assert.Equal("The script used more than 1,500,000 bytes.", smolt.Diagnostics.Single().Message);
+    }
+
+    // ---- Where a limit stopped the script ----
+
+    [Fact]
+    public void A_step_limit_names_the_loop_that_was_running()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxSteps = 100;
+
+        smolt.Run("let n = 0\n\n  while (true) { n++ }");
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal((3, 3), (error.Line, error.Column));
+        Assert.Equal("The script took more than 100 steps.\n[line 3]", error.ToString());
+    }
+
+    [Fact]
+    public void A_step_limit_reached_by_a_call_names_the_call()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxSteps = 50;
+
+        smolt.Run("fun f(n) {\n  return n == 0 ? 0 : f(n - 1)\n}\nf(100)");
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal((2, 30), (error.Line, error.Column)); // the call's closing parenthesis
+    }
+
+    [Fact]
+    public void A_timeout_in_a_function_the_host_called_names_the_loop()
+    {
+        SmoltLang smolt = Create();
+        smolt.Timeout = TimeSpan.FromMilliseconds(100);
+        smolt.Run("fun spin() {\n  for (let i = 0; ; i++) {}\n}");
+
+        ScriptException error = Assert.Throws<ScriptException>(() => smolt.Call("spin"));
+
+        Assert.Equal((2, 3), (error.Diagnostics.Single().Line, error.Diagnostics.Single().Column));
+        Assert.Equal("spin", error.ScriptStackTrace.Single().Function);
+    }
+
+    [Fact]
+    public void A_timeout_while_a_module_waits_names_the_call()
+    {
+        SmoltLang smolt = Create();
+        smolt.Timeout = TimeSpan.FromMilliseconds(200);
+        smolt.SetGlobal("wait", (Smolt.Modules.IScriptContext script) => Task.Delay(30_000, script.Cancellation).Wait(script.Cancellation));
+
+        smolt.Run("print(1)\nwait()");
+
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal("The script took longer than 200 ms.", error.Message);
+        Assert.Equal(2, error.Line);
     }
 }

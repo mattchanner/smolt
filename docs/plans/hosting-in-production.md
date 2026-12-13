@@ -32,6 +32,24 @@ Decision: allocated bytes, not live bytes. Live memory needs a GC to measure and
 script's alone; allocation is cheap to read, only goes up, and a script that allocates without
 end is the one to stop. Document that it counts allocation.
 
+Done: `SmoltLang.MaxMemory`, checked in `CheckCancelled` (every loop pass and call) against
+`GC.GetAllocatedBytesForCurrentThread()` at `StartLimits`; `Interpreter.Reserve(bytes)` in
+`range` (48 bytes an item), `repeat`, `padStart`/`padEnd`, `join` (the separators and string
+items), `+` on two lists (8 bytes a reference, the items are shared) or two strings, `...`
+spread, and `File.read`/`File.lines` (twice the file's size). Decisions: string `+` is checked
+too, as `s = s + s` doubles in one step; map spread and `Map`/`Set` constructors aren't, as each
+copies at most what already exists and the next step catches it. The message gives GB, MB or KB
+when the limit is a whole number of them, bytes otherwise. Measured with the CLI on the
+benchmarks (Release, mean of 3 to 4 runs each, seconds):
+
+| Benchmark | Before | After, no limit | After, 100 GB limit |
+|---|---|---|---|
+| fib | 0.281 | 0.273 to 0.285 | 0.285 |
+| loops | 0.486 | 0.489 to 0.493 | 0.495 (+1%) |
+| objects | 0.408 | 0.403 to 0.407 | 0.407 (+1%) |
+
+No limit is within noise (the check is a null test); a limit costs about 1% on loop-heavy code.
+
 ## 2. Errors a web API can return
 
 - `SmoltLang.Compile(source, path)`: errors in the compiled file name it (`Diagnostic.File`), as
@@ -42,6 +60,35 @@ end is the one to stop. Document that it counts allocation.
   frames (function, file, line) from the innermost out, which the interpreter can keep cheaply
   without a debugger (it already keeps call depth). Printed by the CLI under a runtime error.
 - `CallAsync<T>(string, CancellationToken, params object?[])` and the same for `ScriptValue`.
+
+Done, with these decisions:
+
+- The trace is built while the error unwinds, by exception filters that never catch: `Invoke`'s
+  notes the call's paren, `ExecuteFunctionBody`'s adds the function at the last noted call (or
+  the error's own place), and `RunModule`'s adds an imported file's top level. So a run that
+  doesn't fail keeps nothing, and there is no rethrow per frame (a stack overflow's 10,000
+  frames cost one pass). The benchmarks are unchanged (the table above was measured with it in).
+  It lives on the `RuntimeError`; `WithToken` now sets the token in place instead of making a
+  new error, so the frames go with it.
+- Frames come from function bodies, not calls: natives aren't frames, but a function a native
+  calls back (`xs.map(f)`) is. Lambdas are `<lambda>`, getters `area (getter)`, as the debugger
+  names them; the outermost frame is `script` when the top level made the call, and absent when
+  the host did.
+- `ScriptException.ScriptStackTrace`, not `StackTrace`, which `Exception` already has (a string).
+  `Diagnostic.StackTrace` keeps at most 50 frames, the innermost 40 and outermost 10, with
+  `OmittedFrames` counting the rest, so a stack overflow doesn't make a 10,000-frame response.
+  `Diagnostic.ToString()` (and so `ScriptException.Message`) is unchanged.
+- A limit's place: `CheckCancelled(at)` takes the loop's keyword (`WhileStmt` gained `Keyword`)
+  or the call's paren; a limit inside a native takes the native call's.
+- `Compile(source, path)` gives the script's tokens the full path, so the main script's errors
+  name it like an imported file's; its folder starts imports, and it counts in import cycles. A
+  debugger then keys its breakpoints by that path, not null.
+- `Call<T>`, `CallAsync` and `CallAsync<T>` for a `ScriptValue` came too, each with and without
+  a token.
+- The CLI prints the trace under a runtime error, `  in half (line 2)` a frame, a run of the
+  same frame once with "... 39 more times", and nothing for an error at the top level.
+- Two assertions in `samples/shop.Tests` checked that a limit's error had line 0 (the
+  workaround this step removes); they now expect the loop's line.
 
 ## 3. Pooling
 
