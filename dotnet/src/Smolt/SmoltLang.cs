@@ -44,6 +44,15 @@ public record AnalysisResult(
 
     /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
     internal int GlobalCount { get; init; }
+
+    /// <summary>
+    /// The functions declared at the top level, with "fun" or as a "let" holding a lambda, in the
+    /// order they are declared: their parameters, defaults, rest parameter and hints. With syntax
+    /// errors, those that parsed.
+    /// </summary>
+    public IReadOnlyList<ScriptFunction> Functions => functions ??= ScriptFunction.Of(Statements);
+
+    private IReadOnlyList<ScriptFunction>? functions;
 }
 
 /// <summary>
@@ -109,6 +118,19 @@ public sealed partial class SmoltLang
     {
         get => interpreter.Locator;
         set => interpreter.Locator = value;
+    }
+
+    /// <summary>
+    /// Reads the scripts imports name, by full path: the text, or null when there is no such
+    /// file. Null (the default) reads them from disk. A host sets it to run a script against
+    /// drafts that aren't saved, such as <see cref="ScriptSources.Overlay"/> gives, without
+    /// copying files; <see cref="LanguageServiceFor"/> reads imports through it too. Assemblies
+    /// are always loaded from disk.
+    /// </summary>
+    public Func<string, string?>? Sources
+    {
+        get => interpreter.Sources;
+        set => interpreter.Sources = value;
     }
 
     private TextWriter Output => output ?? Console.Out;

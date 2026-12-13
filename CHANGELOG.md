@@ -80,6 +80,16 @@ together under one version. The heading of each release is what its GitHub Relea
   this script.", as the script would be told; and reports imports the host's `Imports` policy
   refuses.
 
+- **`SmoltScript.Functions`** (and `AnalysisResult.Functions`) lists the functions a script
+  declares at its top level, `fun` or a `let` holding a lambda, with their parameters (hints,
+  defaults, rest), return hint, `MinArity`, `MaxArity` and `Accepts(count)`, so a host checks a
+  script defines what it calls without walking the syntax tree.
+- **`SmoltLang.Sources`** reads the scripts imports name (a function from full path to text), so a
+  host can run a script, or its tests (`TestOptions.Sources`), against drafts that aren't saved:
+  `ScriptSources.Overlay(drafts)` gives drafts by path over the files on disk. `LanguageServiceFor`
+  reads imports through it too. Compiled imports keep a few texts per path, so a draft and the
+  saved file don't keep recompiling each other.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:
