@@ -14,6 +14,10 @@ public static partial class Library
         "Returns the kind of value as a string: \"number\", \"string\", \"boolean\", \"nil\", \"list\", \"set\", \"map\", \"function\", \"class\", \"instance\", \"module\", \"object\" (a .NET object the host gave) or \"enum\" (a value of a .NET enum).",
         ResultKind.String, (_, _, a) => new SmoltObject(a[0].TypeName), "type(value)");
 
+    public static NativeMethod Print { get; } = Method("print",
+        "Prints its values on one line, separated by spaces, then starts a new line. With no values, prints an empty line.",
+        ResultKind.Nil, (i, _, a) => PrintLine(i, a), "print(...values)");
+
     public static NativeMethod Input { get; } = Method("input", "Reads a line typed by the user, after showing the prompt. Returns nil if there is no more input.", ResultKind.String,
         (i, _, a) => i.ReadLine(a.Length > 0 ? a[0].ToString() : null), "input()", "input(prompt)");
 
@@ -44,6 +48,13 @@ public static partial class Library
             ? SmoltObject.Nil
             : throw new RuntimeError(a.Length > 1 ? $"Assertion failed: {(a[1].IsStr ? a[1].GetString() : a[1].ToString())}" : "Assertion failed."),
         "assert(condition)", "assert(condition, message)");
+
+    private static SmoltObject PrintLine(Interpreter interpreter, SmoltObject[] values)
+    {
+        // As the print statement wrote it: each value's printed form, strings without quotes.
+        interpreter.Output.WriteLine(values.Length == 1 ? values[0].ToString() : string.Join(" ", values.Select(v => v.ToString())));
+        return SmoltObject.Nil;
+    }
 
     private static SmoltObject WriteLines(Interpreter interpreter, IEnumerable<string> lines)
     {

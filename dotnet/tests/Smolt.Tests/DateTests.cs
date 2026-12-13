@@ -13,7 +13,7 @@ public class DateTests
     }
 
     private static string Print(string expression) =>
-        Assert.Single(Run($"let d = Date.of(2026, 12, 10, 14, 30, 5)\nprint {expression}"));
+        Assert.Single(Run($"let d = Date.of(2026, 12, 10, 14, 30, 5)\nprint({expression})"));
 
     [Theory]
     [InlineData("d", "2026-12-10T14:30:05Z")]
@@ -52,13 +52,13 @@ public class DateTests
     [Fact]
     public void Now_is_close_to_the_clock()
     {
-        Assert.Equal("true", Assert.Single(Run("print Math.abs(Date.now().timestamp - clock()) < 5")));
+        Assert.Equal("true", Assert.Single(Run("print(Math.abs(Date.now().timestamp - clock()) < 5)")));
     }
 
     [Fact]
     public void Today_is_midnight()
     {
-        Assert.Equal("0 0 0", Assert.Single(Run("let t = Date.today()\nprint \"${t.hour} ${t.minute} ${t.second}\"")));
+        Assert.Equal("0 0 0", Assert.Single(Run("let t = Date.today()\nprint(\"${t.hour} ${t.minute} ${t.second}\")")));
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public class DateTests
     [InlineData("Date.of(2026, 2, 30)", "There is no date 2026-2-30")]
     public void Bad_dates_are_errors(string expression, string message)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression}");
+        RunResult result = SmoltRunner.RunOnce($"print({expression})");
         Assert.True(result.HasRuntimeError);
         Assert.Contains(message, result.Errors);
     }

@@ -13,7 +13,7 @@ fun withLock(name, work) {
     }
 }
 
-print withLock("a", () => 1 + 1)
+print(withLock("a", () => 1 + 1))
 
 try {
     withLock("b", () => { throw "disk full" })
@@ -21,7 +21,7 @@ try {
     log.add("caught: ${problem}")
 }
 
-for (let line in log) print line
+for (let line in log) print(line)
 
 // try, catch and finally together.
 fun parse(text) {
@@ -30,11 +30,11 @@ fun parse(text) {
         if (value == nil) throw "'${text}' isn't a number"
         return value
     } catch (problem) {
-        print "problem: ${problem}"
+        print("problem: ${problem}")
         return 0
     } finally {
-        print "parsed '${text}'"
+        print("parsed '${text}'")
     }
 }
-print parse("12")
-print parse("twelve")
+print(parse("12"))
+print(parse("twelve"))

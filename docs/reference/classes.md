@@ -18,7 +18,7 @@ class Circle < Shape {                           // '<' inherits
 }
 
 let c = Circle(2)
-print c.describe()
+print(c.describe())
 let describe = c.describe                        // a method taken from an instance keeps its 'self'
 ```
 
@@ -36,7 +36,7 @@ class Temperature {
   fahrenheit { return self.celsius * 9 / 5 + 32 } // a getter: read as t.fahrenheit
 }
 
-print Temperature.freezing().fahrenheit           // 32
+print(Temperature.freezing().fahrenheit)          // 32
 ```
 
 A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map or string that `basket.iterate()` returns.
@@ -48,7 +48,7 @@ class Basket {
   iterate() { return self.items }
 }
 
-for (let item in Basket().add("apple").add("pear")) print item
+for (let item in Basket().add("apple").add("pear")) print(item)
 ```
 
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.

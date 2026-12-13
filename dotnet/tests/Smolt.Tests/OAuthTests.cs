@@ -108,10 +108,10 @@ public sealed class OAuthTests : IDisposable
     {
         Assert.Equal(["cc-1", (now.ToUnixTimeSeconds() + 3600).ToString(), "<OAuthToken>", "object"], Output("""
             let token = OAuth.clientCredentials(server + "/token", "app", "s3cret", Map([["scopes", ["read", "write"]]]));
-            print token.accessToken;
-            print token.expiresAt;
-            print token;
-            print type(token);
+            print(token.accessToken);
+            print(token.expiresAt);
+            print(token);
+            print(type(token));
             """));
 
         Dictionary<string, string> form = Assert.Single(forms);
@@ -125,7 +125,7 @@ public sealed class OAuthTests : IDisposable
     public void Basic_auth_sends_the_client_in_a_header()
     {
         Assert.Equal(["cc-1"], Output("""
-            print OAuth.clientCredentials(server + "/token", "app", "s3cret", Map([["auth", "basic"], ["params", Map([["audience", "api"]])]])).accessToken;
+            print(OAuth.clientCredentials(server + "/token", "app", "s3cret", Map([["auth", "basic"], ["params", Map([["audience", "api"]])]])).accessToken);
             """));
 
         Assert.DoesNotContain("client_secret", forms[0].Keys);
@@ -137,7 +137,7 @@ public sealed class OAuthTests : IDisposable
     public void A_refused_request_is_an_error_naming_the_reason()
     {
         Assert.Equal(["The token request failed with 401: invalid_client (Bad secret)."], Output("""
-            try { OAuth.clientCredentials(server + "/token", "app", "wrong"); } catch (e) { print e; }
+            try { OAuth.clientCredentials(server + "/token", "app", "wrong"); } catch (e) { print(e); }
             """));
         Assert.Contains("The token endpoint replied with 500 and not JSON: <html>oops</html>",
             Run("""OAuth.clientCredentials(server + "/broken", "app", "s3cret");""").Errors);
@@ -148,7 +148,7 @@ public sealed class OAuthTests : IDisposable
     {
         Assert.Equal(["Bearer pw-1"], Output("""
             let token = OAuth.password(server + "/token", "app", "ada", "pw", Map([["secret", "s3cret"], ["scopes", "openid"]]));
-            print Http.get(server + "/api", Map([["token", token]])).text;
+            print(Http.get(server + "/api", Map([["token", token]])).text);
             """));
 
         Assert.Equal("password", forms[0]["grant_type"]);
@@ -163,10 +163,10 @@ public sealed class OAuthTests : IDisposable
     {
         Assert.Equal(["pw-1", "pw-1", "refreshed-2"], Output("""
             let token = OAuth.password(server + "/token", "app", "ada", "pw");
-            print token.accessToken;
-            print token.accessToken;
+            print(token.accessToken);
+            print(token.accessToken);
             Http.post(server + "/advance");
-            print token.accessToken;
+            print(token.accessToken);
             """));
 
         Assert.Equal("refresh_token", forms[^1]["grant_type"]);
@@ -178,11 +178,11 @@ public sealed class OAuthTests : IDisposable
     {
         Assert.Equal(["cc-1", "Bearer cc-2", "cc-3"], Output("""
             let token = OAuth.clientCredentials(server + "/token", "app", "s3cret");
-            print token.accessToken;
+            print(token.accessToken);
             Http.post(server + "/advance");
-            print Http.get(server + "/api", Map([["token", token]])).text;
+            print(Http.get(server + "/api", Map([["token", token]])).text);
             token.refresh();
-            print token.accessToken;
+            print(token.accessToken);
             """));
     }
 
@@ -198,8 +198,8 @@ public sealed class OAuthTests : IDisposable
 
         RunResult result = Run("""
             let token = OAuth.authorizationCode("https://login.example.com/authorize?tenant=x", server + "/token", "app", Map([["scopes", ["openid", "profile"]], ["timeout", 10]]));
-            print token.accessToken;
-            print token.expiresAt;
+            print(token.accessToken);
+            print(token.expiresAt);
             """);
 
         Assert.False(result.HasRuntimeError, result.Errors);
@@ -232,7 +232,7 @@ public sealed class OAuthTests : IDisposable
 
         Assert.Equal(["ac-1"], Output($$"""
             let options = Map([["redirectUri", "http://localhost:{{port}}/signed-in"], ["timeout", 10]]);
-            print OAuth.authorizationCode("https://login.example.com/authorize", server + "/token", "app", options).accessToken;
+            print(OAuth.authorizationCode("https://login.example.com/authorize", server + "/token", "app", options).accessToken);
             """).Skip(1));
         Assert.Equal($"http://localhost:{port}/signed-in", redirect);
     }

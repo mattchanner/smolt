@@ -56,7 +56,7 @@ public class HostToolingTests
     [Fact]
     public void Hover_shows_a_host_functions_documentation()
     {
-        var (service, line, column) = At(Host(), "print disc|ount(10)");
+        var (service, line, column) = At(Host(), "print(disc|ount(10))");
 
         Assert.Equal("Takes 10% off a total.", service.GetHover(line, column)?.Documentation);
     }
@@ -75,7 +75,7 @@ public class HostToolingTests
     [Fact]
     public void The_hosts_names_are_not_reported_as_undeclared()
     {
-        LanguageService service = Host().LanguageServiceFor("print discount(Tax.add(10))\nprint customer\nprint nope");
+        LanguageService service = Host().LanguageServiceFor("print(discount(Tax.add(10)))\nprint(customer)\nprint(nope)");
 
         Assert.Equal(["'nope' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
     }
@@ -85,7 +85,7 @@ public class HostToolingTests
     {
         SmoltLang smolt = Host();
         smolt.UseBuiltins(Builtins.Safe);
-        LanguageService service = smolt.LanguageServiceFor("print File");
+        LanguageService service = smolt.LanguageServiceFor("print(File)");
 
         Assert.DoesNotContain("File", service.GetCompletions(1, 1).Items.Select(i => i.Label));
         Assert.Equal(["'File' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
@@ -103,7 +103,7 @@ public class HostToolingTests
     [Fact]
     public void Tooling_made_without_a_host_sees_only_the_standard_built_ins()
     {
-        LanguageService service = LanguageService.Create("print discount(1)");
+        LanguageService service = LanguageService.Create("print(discount(1))");
 
         Assert.Same(Builtins.All, service.Natives);
         Assert.Equal(["'discount' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));

@@ -18,7 +18,7 @@ Build it, put the assembly beside the script (or in a `modules` folder), and imp
 
 ```js
 import "Tax.dll" as tax;
-print tax.add(100);
+print(tax.add(100));
 ```
 
 Methods are named in camelCase in scripts, and `[Doc]` is what `help()`, hover and completion

@@ -19,7 +19,7 @@ public class QuickFixEditorTests
     [AvaloniaFact]
     public async Task A_misspelt_name_is_a_problem_with_fixes()
     {
-        MainWindowViewModel vm = await AnalysedAsync("let count = 1;\nprint cuont;");
+        MainWindowViewModel vm = await AnalysedAsync("let count = 1;\nprint(cuont);");
 
         ProblemItem problem = Assert.Single(vm.Problems);
         Assert.Equal("'cuont' isn't declared anywhere.", problem.Message);
@@ -30,20 +30,20 @@ public class QuickFixEditorTests
     [AvaloniaFact]
     public async Task Applying_a_fix_edits_the_script_as_one_undo_step()
     {
-        MainWindowViewModel vm = await AnalysedAsync("let count = 1;\nprint cuont;");
+        MainWindowViewModel vm = await AnalysedAsync("let count = 1;\nprint(cuont);");
         CodeFix fix = vm.FixesAt(2, 7).First(f => f.Title == "Change to 'count'");
 
         vm.ApplyFixCommand.Execute(fix);
 
-        Assert.Equal("let count = 1;\nprint count;", vm.SelectedDocument!.Text);
+        Assert.Equal("let count = 1;\nprint(count);", vm.SelectedDocument!.Text);
         vm.SelectedDocument.Document.UndoStack.Undo();
-        Assert.Equal("let count = 1;\nprint cuont;", vm.SelectedDocument.Text);
+        Assert.Equal("let count = 1;\nprint(cuont);", vm.SelectedDocument.Text);
     }
 
     [AvaloniaFact]
     public async Task Fixes_at_the_caret_prefer_the_problem_under_it()
     {
-        MainWindowViewModel vm = await AnalysedAsync("let alpha = 1;\nlet beta = 2;\nprint alpah + bteta;");
+        MainWindowViewModel vm = await AnalysedAsync("let alpha = 1;\nlet beta = 2;\nprint(alpah + bteta);");
 
         Assert.Equal(["Change to 'beta'"], vm.FixesAt(3, 16).Select(f => f.Title));
         Assert.Equal(["Change to 'alpha'", "Change to 'beta'"], vm.FixesAt(3, 1).Select(f => f.Title));
@@ -53,12 +53,12 @@ public class QuickFixEditorTests
     [AvaloniaFact]
     public async Task A_fix_that_adds_a_line_uses_the_script_line_endings()
     {
-        MainWindowViewModel vm = await AnalysedAsync("fun f() {\r\n  print 1;\r\nprint 2;");
+        MainWindowViewModel vm = await AnalysedAsync("fun f() {\r\n  print(1);\r\nprint(2);");
         CodeFix fix = Assert.Single(vm.FixesAt(1, 9));
 
         vm.ApplyFixCommand.Execute(fix);
 
-        Assert.Equal("fun f() {\r\n  print 1;\r\n}\r\nprint 2;", vm.SelectedDocument!.Text);
+        Assert.Equal("fun f() {\r\n  print(1);\r\n}\r\nprint(2);", vm.SelectedDocument!.Text);
     }
 
     [AvaloniaFact]

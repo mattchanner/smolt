@@ -79,23 +79,23 @@ public class LiveCollectionTests
         Assert.Equal(["[1, 2]", "2", "3", "1", "2", "true", "true", "[1, 2, 3]", "[2, 1]", "[1, 2, 2]", "3", "true", "[2, 4]", "2"],
             Output(Host(new Order()), """
             let q = order.quantities
-            print q
-            print q.count()
+            print(q)
+            print(q.count())
             q.forEach((n) => nil)
             let total = 0
             for (let n in q) total += n
-            print total
-            print q[0]
-            print q[-1]
-            print 2 in q
-            print q == [1, 2]
-            print q + [3]
-            print q.slice().reverse()
-            print [...q, 2]
-            print Math.max(...q) + 1
-            print q.contains(1)
-            print q.map((n) => n * 2)
-            print q.count()
+            print(total)
+            print(q[0])
+            print(q[-1])
+            print(2 in q)
+            print(q == [1, 2])
+            print(q + [3])
+            print(q.slice().reverse())
+            print([...q, 2])
+            print(Math.max(...q) + 1)
+            print(q.contains(1))
+            print(q.map((n) => n * 2))
+            print(q.count())
             """));
     }
 
@@ -131,10 +131,10 @@ public class LiveCollectionTests
         Assert.Equal(["[7, 8, 9]", "[\"a\", \"b\"]"], Output(Host(order), """
             let codes = order.codes
             codes.add(9)
-            print codes
+            print(codes)
             let fixed = order.fixed
             fixed.add("b")
-            print fixed
+            print(fixed)
             """));
 
         Assert.Equal([7, 8], order.Codes);
@@ -148,8 +148,8 @@ public class LiveCollectionTests
         SmoltRunner runner = Host(order);
 
         Assert.Equal(["3", "true"], Output(runner, """
-            print Order.total(order.quantities)
-            print Order.same(order.quantities, order)
+            print(Order.total(order.quantities))
+            print(Order.same(order.quantities, order))
             """));
         Assert.Same(order.Quantities, runner.Smolt.Evaluate<List<int>>("order.quantities"));
     }
@@ -174,8 +174,8 @@ public class LiveCollectionTests
     public void Objects_read_from_a_hosts_list_are_equal_to_themselves()
     {
         Assert.Equal(["true", "0"], Output(Host(new Order()), """
-            print order.lines[0] == order.lines[0]
-            print order.lines.indexOf(order.lines[0])
+            print(order.lines[0] == order.lines[0])
+            print(order.lines.indexOf(order.lines[0]))
             """));
     }
 }

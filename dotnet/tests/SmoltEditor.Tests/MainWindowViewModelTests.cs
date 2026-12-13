@@ -45,7 +45,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Run_shows_program_output()
     {
-        MainWindowViewModel vm = CreateWithScript("print 1 + 2; print \"hi\";");
+        MainWindowViewModel vm = CreateWithScript("print(1 + 2); print(\"hi\");");
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -56,7 +56,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Runtime_error_is_shown_in_output_and_problems()
     {
-        MainWindowViewModel vm = CreateWithScript("print 1;\nprint missing;");
+        MainWindowViewModel vm = CreateWithScript("print(1);\nprint(missing);");
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -70,7 +70,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Runtime_problems_clear_after_the_script_is_edited()
     {
-        MainWindowViewModel vm = CreateWithScript("print missing;");
+        MainWindowViewModel vm = CreateWithScript("print(missing);");
         await vm.RunCommand.ExecuteAsync(null);
 
         vm.SelectedDocument!.Document.Insert(0, "let missing = 1;\n");
@@ -104,7 +104,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Input_is_typed_in_the_output_panel()
     {
-        MainWindowViewModel vm = CreateWithScript("print \"start\";\nlet name = input(\"Name? \");\nprint \"Hi \" + name;");
+        MainWindowViewModel vm = CreateWithScript("print(\"start\");\nlet name = input(\"Name? \");\nprint(\"Hi \" + name);");
 
         Task run = vm.RunCommand.ExecuteAsync(null);
         await WaitUntil(() => vm.IsWaitingForInput);
@@ -125,7 +125,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Stop_while_waiting_for_input_stops_the_script()
     {
-        MainWindowViewModel vm = CreateWithScript("let a = input();\nprint \"never\";");
+        MainWindowViewModel vm = CreateWithScript("let a = input();\nprint(\"never\");");
 
         Task run = vm.RunCommand.ExecuteAsync(null);
         await WaitUntil(() => vm.IsWaitingForInput);
@@ -146,7 +146,7 @@ public class MainWindowViewModelTests
         {
             File.WriteAllText(Path.Combine(folder, "data.txt"), "from disk");
             string script = Path.Combine(folder, "script.smolt");
-            File.WriteAllText(script, "print File.read(\"data.txt\");");
+            File.WriteAllText(script, "print(File.read(\"data.txt\"));");
 
             MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
             await vm.OpenFilesAsync([script]);
@@ -163,7 +163,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Output_is_capped()
     {
-        MainWindowViewModel vm = CreateWithScript("for (let i = 0; i < 20000; i++) print i;");
+        MainWindowViewModel vm = CreateWithScript("for (let i = 0; i < 20000; i++) print(i);");
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -174,7 +174,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Analysis_reports_syntax_errors_and_lists_the_scripts_declarations()
     {
-        MainWindowViewModel vm = CreateWithScript("fun greet(name) { print name; }\nlet = 2;");
+        MainWindowViewModel vm = CreateWithScript("fun greet(name) { print(name); }\nlet = 2;");
 
         await vm.AnalyzeAsync();
 
@@ -188,7 +188,7 @@ public class MainWindowViewModelTests
         Assert.Equal(1, function.Line);
     }
 
-    private const string Shapes = "let count = 1;\nclass Shape {\n  area() {\n    return 0;\n  }\n}\nprint count;";
+    private const string Shapes = "let count = 1;\nclass Shape {\n  area() {\n    return 0;\n  }\n}\nprint(count);";
 
     [AvaloniaFact]
     public async Task The_modules_panel_follows_the_caret_in_the_script()
@@ -249,7 +249,7 @@ public class MainWindowViewModelTests
         Directory.CreateDirectory(folder);
         string main = Path.Combine(folder, "main.smolt");
         string library = Path.Combine(folder, "library.smolt");
-        await File.WriteAllTextAsync(main, "import \"library.smolt\" as library;\nprint library.twice(2);");
+        await File.WriteAllTextAsync(main, "import \"library.smolt\" as library;\nprint(library.twice(2));");
         await File.WriteAllTextAsync(library, "let unused = 0;\nfun twice(n) { return n * 2; }");
         MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
         try
@@ -288,7 +288,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Variables_after_a_runtime_error_are_those_at_the_error()
     {
-        MainWindowViewModel vm = CreateWithScript("let i = 0;\nwhile (true) {\n  i++;\n  if (i == 3) print nil + 1;\n}");
+        MainWindowViewModel vm = CreateWithScript("let i = 0;\nwhile (true) {\n  i++;\n  if (i == 3) print(nil + 1);\n}");
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -339,14 +339,14 @@ public class MainWindowViewModelTests
     {
         string path = Path.Combine(Path.GetTempPath(), $"smolt-test-{Guid.NewGuid():N}.smolt");
         FakeDialogs dialogs = new() { SavePath = path };
-        MainWindowViewModel vm = CreateWithScript("print 1;", dialogs);
+        MainWindowViewModel vm = CreateWithScript("print(1);", dialogs);
         try
         {
             Assert.True(vm.SelectedDocument!.IsDirty);
 
             await vm.SaveCommand.ExecuteAsync(null);
 
-            Assert.Equal("print 1;", await File.ReadAllTextAsync(path));
+            Assert.Equal("print(1);", await File.ReadAllTextAsync(path));
             Assert.False(vm.SelectedDocument.IsDirty);
             Assert.Equal(Path.GetFileName(path), vm.SelectedDocument.FileName);
             Assert.Equal($"{Path.GetFileName(path)} - Smolt Editor", vm.WindowTitle);
@@ -361,7 +361,7 @@ public class MainWindowViewModelTests
     public async Task Open_adds_a_document_and_reopening_selects_it()
     {
         string path = Path.Combine(Path.GetTempPath(), $"smolt-test-{Guid.NewGuid():N}.smolt");
-        await File.WriteAllTextAsync(path, "print 42;");
+        await File.WriteAllTextAsync(path, "print(42);");
         FakeDialogs dialogs = new() { OpenPath = path };
         MainWindowViewModel vm = new(dialogs, openWelcome: false);
         try
@@ -371,7 +371,7 @@ public class MainWindowViewModelTests
 
             // The opened script replaces the empty untitled one, and opening it again reuses its tab.
             Assert.Single(vm.Documents);
-            Assert.Equal("print 42;", vm.SelectedDocument!.Text);
+            Assert.Equal("print(42);", vm.SelectedDocument!.Text);
             Assert.False(vm.SelectedDocument.IsDirty);
         }
         finally
@@ -384,19 +384,19 @@ public class MainWindowViewModelTests
     public async Task Closing_a_dirty_document_asks_first_and_can_be_cancelled()
     {
         FakeDialogs dialogs = new() { UnsavedChoice = Services.UnsavedChangesChoice.Cancel };
-        MainWindowViewModel vm = CreateWithScript("print 1;", dialogs);
+        MainWindowViewModel vm = CreateWithScript("print(1);", dialogs);
 
         await vm.CloseDocumentCommand.ExecuteAsync(vm.SelectedDocument);
 
         Assert.Equal(1, dialogs.UnsavedPrompts);
-        Assert.Equal("print 1;", vm.SelectedDocument!.Text);
+        Assert.Equal("print(1);", vm.SelectedDocument!.Text);
     }
 
     [AvaloniaFact]
     public async Task Closing_the_last_document_opens_an_empty_one()
     {
         FakeDialogs dialogs = new() { UnsavedChoice = Services.UnsavedChangesChoice.Discard };
-        MainWindowViewModel vm = CreateWithScript("print 1;", dialogs);
+        MainWindowViewModel vm = CreateWithScript("print(1);", dialogs);
 
         await vm.CloseDocumentCommand.ExecuteAsync(vm.SelectedDocument);
 
@@ -407,7 +407,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Completions_come_from_the_current_text()
     {
-        MainWindowViewModel vm = CreateWithScript("let total = 1;\nprint to");
+        MainWindowViewModel vm = CreateWithScript("let total = 1;\nprint(to)");
 
         Smolt.Tooling.CompletionResult result = vm.GetCompletions(2, 9);
 
@@ -418,7 +418,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Hover_uses_the_current_text_even_before_analysis()
     {
-        MainWindowViewModel vm = CreateWithScript("fun fib(n) { return n; }\nprint fib(1);");
+        MainWindowViewModel vm = CreateWithScript("fun fib(n) { return n; }\nprint(fib(1));");
 
         Assert.Equal("fun fib(n)", vm.GetHover(2, 8)?.Title);
     }
@@ -426,7 +426,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Caret_symbol_describes_the_name_at_the_caret()
     {
-        MainWindowViewModel vm = CreateWithScript("fun fib(n) { return n; }\nprint fib(1);");
+        MainWindowViewModel vm = CreateWithScript("fun fib(n) { return n; }\nprint(fib(1));");
         await vm.AnalyzeAsync();
 
         vm.CaretLine = 2;
@@ -438,7 +438,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Go_to_definition_navigates_to_the_declaration()
     {
-        MainWindowViewModel vm = CreateWithScript("let answer = 42;\nprint answer;");
+        MainWindowViewModel vm = CreateWithScript("let answer = 42;\nprint(answer);");
         (int Line, int Column)? target = null;
         vm.NavigateRequested += (line, column) => target = (line, column);
         vm.CaretLine = 2;
@@ -452,7 +452,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Go_to_definition_on_a_builtin_says_so()
     {
-        MainWindowViewModel vm = CreateWithScript("print clock();");
+        MainWindowViewModel vm = CreateWithScript("print(clock());");
         vm.CaretLine = 1;
         vm.CaretColumn = 8;
 
@@ -466,14 +466,14 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Find_references_lists_every_use_and_shows_the_panel()
     {
-        MainWindowViewModel vm = CreateWithScript("let total = 1;\ntotal = total + 2;\nprint total;");
+        MainWindowViewModel vm = CreateWithScript("let total = 1;\ntotal = total + 2;\nprint(total);");
         vm.CaretLine = 3;
         vm.CaretColumn = 8;
 
         vm.FindReferencesCommand.Execute(null);
 
         Assert.Equal([(1, 5), (2, 1), (2, 9), (3, 7)], vm.References.Select(r => (r.Line, r.Column)));
-        Assert.Equal("print total;", vm.References[3].Preview);
+        Assert.Equal("print(total);", vm.References[3].Preview);
         Assert.Equal(MainWindowViewModel.ReferencesPanel, vm.SelectedPanel);
         Assert.Equal("References (4)", vm.ReferencesHeader);
     }
@@ -481,7 +481,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Choosing_a_reference_navigates_to_it()
     {
-        MainWindowViewModel vm = CreateWithScript("let a = 1;\nprint a;");
+        MainWindowViewModel vm = CreateWithScript("let a = 1;\nprint(a);");
         vm.CaretLine = 2;
         vm.CaretColumn = 7;
         vm.FindReferencesCommand.Execute(null);
@@ -497,18 +497,18 @@ public class MainWindowViewModelTests
     public async Task Rename_replaces_every_occurrence_as_one_undo_step()
     {
         FakeDialogs dialogs = new() { PromptAnswer = "sum" };
-        MainWindowViewModel vm = CreateWithScript("let total = 1;\nprint total + total;", dialogs);
+        MainWindowViewModel vm = CreateWithScript("let total = 1;\nprint(total + total);", dialogs);
         vm.CaretLine = 1;
         vm.CaretColumn = 6;
 
         await vm.RenameCommand.ExecuteAsync(null);
 
         Assert.Equal("total", dialogs.LastPromptDefault);
-        Assert.Equal("let sum = 1;\nprint sum + sum;", vm.SelectedDocument!.Text);
+        Assert.Equal("let sum = 1;\nprint(sum + sum);", vm.SelectedDocument!.Text);
         Assert.Equal("Renamed 3 occurrences of 'total' to 'sum'", vm.Status);
 
         vm.SelectedDocument.Document.UndoStack.Undo();
-        Assert.Equal("let total = 1;\nprint total + total;", vm.SelectedDocument.Text);
+        Assert.Equal("let total = 1;\nprint(total + total);", vm.SelectedDocument.Text);
     }
 
     [AvaloniaFact]
@@ -543,9 +543,9 @@ public class MainWindowViewModelTests
     public async Task Rename_off_a_name_does_not_prompt()
     {
         FakeDialogs dialogs = new() { PromptAnswer = "x" };
-        MainWindowViewModel vm = CreateWithScript("print 1;", dialogs);
+        MainWindowViewModel vm = CreateWithScript("print(1);", dialogs);
         vm.CaretLine = 1;
-        vm.CaretColumn = 2;
+        vm.CaretColumn = 7;
 
         await vm.RenameCommand.ExecuteAsync(null);
 
@@ -567,7 +567,7 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Modules_and_completion_keep_working_while_a_function_is_typed()
     {
-        const string typed = "fun area(w, h) {\n  let a = w * h;\n  return a;\n}\nprint area(2, 3);";
+        const string typed = "fun area(w, h) {\n  let a = w * h;\n  return a;\n}\nprint(area(2, 3));";
         MainWindowViewModel vm = CreateWithScript("fun helper() {}\n");
         AvaloniaEdit.Document.TextDocument document = vm.SelectedDocument!.Document;
 

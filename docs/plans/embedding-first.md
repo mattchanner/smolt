@@ -271,6 +271,25 @@ scripts don't write generics.
 
 ## 11. `print` as a function
 
+Done. Notes on what the plan left open:
+
+- The old form is recognised when `print` at the start of a statement is followed on its line by
+  something that starts an expression (a name, literal, string, `[`, `{`, `-`, `!`, `nil`,
+  `true`, `false`, `self`, `base`, `lambda`, `match`, or `++`/`--` before a name), or by a `(`
+  whose matching `)` is followed on its line by an operator, `.`, `?.`, `(`, `[`, `|>` or `=>`.
+  Anything else (`print = f`, `let p = print`, `print;`) is the name.
+- The warning is a syntax-kind `Diagnostic` with `IsWarning`. Warnings don't count as errors
+  anywhere (`HasErrors`, `HasError`, the CLI's exit code, imports); `Run` writes them to the
+  error writer as `[line 1] Warning at 'print': ...` once per run and runs the script. An
+  imported file's warnings are shown only when it is open in an editor.
+- `print` is in `Builtins.Safe`, so a host that passes its own list to `UseBuiltins` must name it.
+- Variadic natives: a signature parameter written `...values` makes a `NativeMethod` take any
+  number of arguments from there, so signature help keeps it active as for a script's rest
+  parameter.
+- The repository was rewritten with a throwaway tool over `AnalysisResult.OldFormPrints`
+  (Roslyn to find C# string literals in tests); tests about parse errors now use other
+  statements where the old form was part of what they tested.
+
 `print(value, ...)` is a built-in function: it prints its arguments separated by spaces,
 followed by a new line, and returns `nil`. As a function it works in an arrow lambda
 (`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into

@@ -3,35 +3,35 @@
 // case, "m" makes ^ and $ match at each line, "s" lets . match a line
 // break and "x" ignores spaces and # comments in the pattern.
 
-print Regex.test("^\\d{4}-\\d\\d$", "2024-05")
-print "Hello".matches("^hello", "i")
+print(Regex.test("^\\d{4}-\\d\\d$", "2024-05"))
+print("Hello".matches("^hello", "i"))
 
 // find gives the first match, or nil. groups are the numbered groups
 // from group 1, and named the (?<name>...) ones.
 let date = Regex.find("(?<year>\\d{4})-(?<month>\\d\\d)", "due 2024-05-31")
-print "${date.value} at ${date.index}"
-print date.named["year"]
+print("${date.value} at ${date.index}")
+print(date.named["year"])
 let [year, month] = date.groups
-print "month ${month} of ${year}"
+print("month ${month} of ${year}")
 
 // findAll lists every match.
 let prices = Regex.findAll("\\d+\\.\\d\\d", "tea 2.50, cake 3.75")
-print prices.map((m) => num(m.value))
+print(prices.map((m) => num(m.value)))
 
 // A replacement string uses $1 for a group, and \${name} for a named
 // one (the \ keeps Smolt from reading ${ as interpolation).
-print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")
-print Regex.replace("(?<word>\\w+)", "a b", "[\${word}]")
+print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1"))
+print(Regex.replace("(?<word>\\w+)", "a b", "[\${word}]"))
 
 // Or a function works out each replacement from the match.
-print Regex.replace("\\d+", "3 apples, 12 pears", (m) => str(num(m.value) * 2))
+print(Regex.replace("\\d+", "3 apples, 12 pears", (m) => str(num(m.value) * 2)))
 
-print Regex.split("\\s*[,;]\\s*", "red, green ;blue")
-print Regex.test(Regex.escape("1+1=2"), "is 1+1=2?")
+print(Regex.split("\\s*[,;]\\s*", "red, green ;blue"))
+print(Regex.test(Regex.escape("1+1=2"), "is 1+1=2?"))
 
 // A bad pattern, or one that takes over a second, is an error to catch.
 try {
     Regex.test("(unclosed", "text")
 } catch (problem) {
-    print problem
+    print(problem)
 }

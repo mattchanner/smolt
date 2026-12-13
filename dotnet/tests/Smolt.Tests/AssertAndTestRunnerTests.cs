@@ -9,7 +9,7 @@ public class AssertAndTestRunnerTests
         RunResult result = SmoltRunner.RunOnce("""
             assert(1 + 1 == 2)
             assert("text", "a message")
-            print "done"
+            print("done")
             """);
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
         Assert.Equal(["done"], result.Output);
@@ -31,7 +31,7 @@ public class AssertAndTestRunnerTests
     public void Assert_can_be_caught()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            try { assert(false, "bad") } catch (e) { print e }
+            try { assert(false, "bad") } catch (e) { print(e) }
             """);
         Assert.Equal(["Assertion failed: bad"], result.Output);
     }
@@ -63,7 +63,7 @@ public class AssertAndTestRunnerTests
             fun testAdds() { assert(add(1, 2) == 3) }
 
             fun testSubtracts() {
-                print "checking"
+                print("checking")
                 assert(add(1, -1) == 1, "1 + -1 should be 1")
             }
 
@@ -109,7 +109,7 @@ public class AssertAndTestRunnerTests
     [Fact]
     public void A_file_without_tests_says_so()
     {
-        (int code, string output, _) = Test("print 1");
+        (int code, string output, _) = Test("print(1)");
 
         Assert.Equal(0, code);
         Assert.StartsWith("No tests in maths.smolt", output);
@@ -119,7 +119,7 @@ public class AssertAndTestRunnerTests
         fun add(a, b) { return a + b }
         fun testAdds() { assert(add(1, 2) == 3) }
         fun testSubtracts() {
-            print "checking"
+            print("checking")
             assert(add(1, -1) == 1, "1 + -1 should be 1")
         }
         fun testMultiplies() { assert(2 * 3 == 6) }

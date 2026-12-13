@@ -12,7 +12,7 @@ public sealed class EditorSettingsTests : IDisposable
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
-    private string Script(string name, string text = "print 1;")
+    private string Script(string name, string text = "print(1);")
     {
         string path = Path.Combine(folder, name);
         File.WriteAllText(path, text);
@@ -68,13 +68,13 @@ public sealed class EditorSettingsTests : IDisposable
     public async Task Opening_a_recent_script_opens_it()
     {
         MemorySettingsStore settings = new();
-        settings.Save(new EditorSettings { RecentFiles = [Script("old.smolt", "print 42;")] });
+        settings.Save(new EditorSettings { RecentFiles = [Script("old.smolt", "print(42);")] });
         MainWindowViewModel vm = Create(settings);
 
         await vm.OpenRecentCommand.ExecuteAsync(vm.RecentFiles[0]);
 
         Assert.Equal("old.smolt", vm.SelectedDocument!.FileName);
-        Assert.Equal("print 42;", vm.SelectedDocument.Text);
+        Assert.Equal("print(42);", vm.SelectedDocument.Text);
     }
 
     [AvaloniaFact]

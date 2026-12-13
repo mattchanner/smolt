@@ -514,12 +514,6 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
-    public object? VisitPrint(PrintStmt print)
-    {
-        Resolve(print.Expression);
-        return null;
-    }
-
     public object? VisitExpression(ExpressionStmt expression)
     {
         Resolve(expression.Expr);

@@ -28,7 +28,7 @@ public sealed partial class LanguageService
     /// </summary>
     public IReadOnlyList<Diagnostic> GetNameDiagnostics()
     {
-        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax))
+        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax && !d.IsWarning))
             return [];
 
         List<Diagnostic> found = [];
@@ -159,6 +159,17 @@ public sealed partial class LanguageService
             string name = method.Groups["name"].Value;
             int length = nameToken.Column + nameToken.Lexeme.Length - dot.Column;
             return [new CodeFix($"Use [\"{name}\"]", [new TextEdit(dot.Line, dot.Column, length, $"[\"{name}\"]")])];
+        }
+
+        // "print x", from before print was a function: "print(x)".
+        if (message == OldFormPrint.Message
+            && Analysis.OldFormPrints.FirstOrDefault(p => p.Print.Line == diagnostic.Line && p.Print.Column == diagnostic.Column) is { } print)
+        {
+            int afterName = print.Print.Column + print.Print.Lexeme.Length;
+            (int endLine, int endColumn) = print.End;
+            return [new CodeFix("Write print(...)", [
+                new TextEdit(print.Print.Line, afterName, print.First.Column - afterName, "("),
+                new TextEdit(endLine, endColumn, 0, ")")])];
         }
 
         if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))

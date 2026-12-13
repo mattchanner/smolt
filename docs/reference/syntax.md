@@ -8,7 +8,7 @@ A statement ends at the end of its line, so `;` is optional. It is only needed t
 
 ```
 let price = 12
-let tax = price * 0.2; print tax
+let tax = price * 0.2; print(tax)
 ```
 
 A statement carries on to the next line when:

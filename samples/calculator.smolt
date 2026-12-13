@@ -212,9 +212,9 @@ fun define(node) {
 fun run(line) {
     try {
         let result = Parser(tokenize(line)).line() |> evaluate(Map())
-        print "  ${line}  =>  ${type(result) == "number" ? Math.round(result, 6) : result}"
+        print("  ${line}  =>  ${type(result) == "number" ? Math.round(result, 6) : result}")
     } catch (problem) {
-        print "  ${line}  =>  error: ${problem}"
+        print("  ${line}  =>  error: ${problem}")
     }
 }
 
@@ -236,11 +236,11 @@ let examples = [
     "price(1)"
 ]
 
-print "Examples"
+print("Examples")
 for (let line in examples) run(line)
 
-print ""
-print "Your turn (an empty line ends it)"
+print("")
+print("Your turn (an empty line ends it)")
 while (true) {
     let line = input("> ")
     if (line == nil or line.trim() == "") break

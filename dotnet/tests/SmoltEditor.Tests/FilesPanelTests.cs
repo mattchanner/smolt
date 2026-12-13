@@ -18,7 +18,7 @@ public sealed class FilesPanelTests : IDisposable
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
-    private string Write(string relative, string text = "print 1;")
+    private string Write(string relative, string text = "print(1);")
     {
         string path = Path.GetFullPath(Path.Combine(folder, relative));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

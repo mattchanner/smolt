@@ -13,7 +13,7 @@ class Circle { init(r) { self.r = r } }
 
 // main.smolt
 import "shapes.smolt" as shapes
-print shapes.square(3)
+print(shapes.square(3))
 let c = shapes.Circle(2)
 ```
 
@@ -46,9 +46,9 @@ public sealed class Circle(double radius)
 
 ```js
 import "Geometry.dll" as geo
-print geo.area(3, 4)              // 12
+print(geo.area(3, 4))             // 12
 let c = geo.circle(2)
-print c.radius                    // 2: an object's properties and methods are in camelCase too
+print(c.radius)                   // 2: an object's properties and methods are in camelCase too
 ```
 
 Parameters and results are plain .NET values: the number types (a `decimal` parameter or result keeps a number exact, a `double` makes it a double; see [Numbers](values.md#numbers)), `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.

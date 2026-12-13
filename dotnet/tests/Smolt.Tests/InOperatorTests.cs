@@ -5,7 +5,7 @@ public class InOperatorTests
 {
     private static string Print(string expression)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
         return Assert.Single(result.Output);
     }
@@ -33,7 +33,7 @@ public class InOperatorTests
     [InlineData("1 in \"123\"", "'in' a string needs a string on the left, not number.")]
     public void In_on_something_else_is_an_error(string expression, string message)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains(message, result.Errors);
@@ -43,7 +43,7 @@ public class InOperatorTests
     [Fact]
     public void A_for_in_loop_is_still_a_loop()
     {
-        RunResult result = SmoltRunner.RunOnce("for (let x in [1, 2]) print x in [2];");
+        RunResult result = SmoltRunner.RunOnce("for (let x in [1, 2]) print(x in [2]);");
 
         Assert.Equal(["false", "true"], result.Output);
     }

@@ -63,25 +63,25 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Completion_works_inside_an_interpolation()
     {
-        Assert.Contains("count", Labels("let count = 1;\nprint \"n: ${co|}\";"));
+        Assert.Contains("count", Labels("let count = 1;\nprint(\"n: ${co|}\");"));
     }
 
     [Fact]
     public void Completion_inside_an_interpolation_with_braces_of_its_own()
     {
-        Assert.Contains("count", Labels("let count = 1;\nprint \"n: ${[1].map((x) => { return x; }).len() + co|}\";"));
+        Assert.Contains("count", Labels("let count = 1;\nprint(\"n: ${[1].map((x) => { return x; }).len() + co|}\");"));
     }
 
     [Fact]
     public void Completion_stops_in_the_string_text_after_an_interpolation()
     {
-        Assert.Empty(Labels("let count = 1;\nprint \"${count} co|\";"));
+        Assert.Empty(Labels("let count = 1;\nprint(\"${count} co|\");"));
     }
 
     [Fact]
     public void Hover_on_an_interpolated_variable_shows_its_declaration()
     {
-        var (service, line, column) = At("let count = 1;\nprint \"n: ${cou|nt}\";");
+        var (service, line, column) = At("let count = 1;\nprint(\"n: ${cou|nt}\");");
 
         Assert.Contains("let count", service.GetHover(line, column)?.Title);
     }
@@ -102,20 +102,20 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Loop_variable_is_completed_in_the_loop_body_only()
     {
-        Assert.Contains("item", Labels("for (let item in [1, 2]) { print it|; }"));
-        Assert.DoesNotContain("item", Labels("for (let item in [1, 2]) { }\nprint it|;"));
+        Assert.Contains("item", Labels("for (let item in [1, 2]) { print(it|); }"));
+        Assert.DoesNotContain("item", Labels("for (let item in [1, 2]) { }\nprint(it|);"));
     }
 
     [Fact]
     public void Renaming_a_loop_variable_renames_its_uses()
     {
-        Assert.Equal(3, RenameCount("for (let it|em in [1, 2]) { print item; print item; }"));
+        Assert.Equal(3, RenameCount("for (let it|em in [1, 2]) { print(item); print(item); }"));
     }
 
     [Fact]
     public void Renaming_a_destructured_variable_renames_its_uses()
     {
-        Assert.Equal(2, RenameCount("let [fir|st, second] = [1, 2];\nprint first;"));
+        Assert.Equal(2, RenameCount("let [fir|st, second] = [1, 2];\nprint(first);"));
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class LanguageFeatureToolingTests
     {
         Assert.Contains("radius", Labels("""
             match ([1, 2]) {
-              [radius, _] => print ra|;
+              [radius, _] => print(ra|);
             }
             """));
     }
@@ -131,7 +131,7 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Catch_variable_is_completed_in_the_catch_block()
     {
-        Assert.Contains("problem", Labels("try { throw 1; } catch (problem) { print pro|; }"));
+        Assert.Contains("problem", Labels("try { throw 1; } catch (problem) { print(pro|); }"));
     }
 
     [Fact]
@@ -153,8 +153,8 @@ public class LanguageFeatureToolingTests
     [InlineData("try {")]
     [InlineData("try { } catch (")]
     [InlineData("let x = a ? b")]
-    [InlineData("print \"total: ${")]
-    [InlineData("print \"total: ${a +")]
+    [InlineData("print(\"total: ${")]
+    [InlineData("print(\"total: ${a +")]
     [InlineData("fun f(a, b =")]
     [InlineData("let [a, b")]
     public void Half_typed_new_syntax_is_analysed_without_throwing(string source)

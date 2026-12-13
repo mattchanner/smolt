@@ -30,7 +30,10 @@ public record Diagnostic(
     /// <summary>The full path of the imported file the error is in; null for the script itself.</summary>
     public string? File { get; init; }
 
-    /// <summary>True for a problem that won't stop the script running, such as a map key named like a Map method.</summary>
+    /// <summary>
+    /// True for a problem that won't stop the script running, such as a map key named like a Map
+    /// method, or "print x" written the old way.
+    /// </summary>
     public bool IsWarning { get; init; }
 
     public override string ToString()
@@ -38,6 +41,6 @@ public record Diagnostic(
         string line = File == null ? $"line {Line}" : $"{Path.GetFileName(File)} line {Line}";
         return Kind == DiagnosticKind.Runtime
             ? Line > 0 ? $"{Message}\n[{line}]" : Message
-            : $"[{line}] Error{Where}: {Message}";
+            : $"[{line}] {(IsWarning ? "Warning" : "Error")}{Where}: {Message}";
     }
 }

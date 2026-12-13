@@ -134,7 +134,7 @@ public static class TestRunner
         prepare?.Invoke(smolt);
 
         await smolt.RunAsync(source, cancellationToken);
-        Diagnostic? error = smolt.Diagnostics.LastOrDefault();
+        Diagnostic? error = smolt.Diagnostics.LastOrDefault(d => !d.IsWarning);
         if (error == null)
         {
             try

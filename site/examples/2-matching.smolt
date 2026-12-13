@@ -10,5 +10,5 @@ fun area(shape) {
     }
 }
 
-print area(Rect(2, 3))                           // 6
-print area([Circle(1), Rect(2, 2)]).fixed(2)     // 7.14
+print(area(Rect(2, 3)))                          // 6
+print(area([Circle(1), Rect(2, 2)]).fixed(2))    // 7.14

@@ -3,14 +3,14 @@
 // instance's fields) not named, as a map. ..._ ignores them.
 
 let [head, ...tail] = [3, 1, 4, 1, 5]
-print "head ${head}, tail ${tail}"
+print("head ${head}, tail ${tail}")
 
 let [winner, ..._] = ["Ada", "Grace", "Linus"]
-print "winner ${winner}"
+print("winner ${winner}")
 
 let order = { id: 7, customer: "Ada", tea: 2, cake: 1 }
 let { id, customer, ...items } = order
-print "order ${id} for ${customer}: ${items}"
+print("order ${id} for ${customer}: ${items}")
 
 // In match: a list of at least one item, split into its first and the rest.
 fun total(xs) {
@@ -19,4 +19,4 @@ fun total(xs) {
         [x, ...more] => x + total(more)
     }
 }
-print "total ${total([1, 2, 3, 4])}"
+print("total ${total([1, 2, 3, 4])}")

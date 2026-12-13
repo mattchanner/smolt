@@ -12,7 +12,7 @@ let needs = Set(team.needs)
 
 // ---- Who covers what ----
 
-print "Skills for ${team.team}"
+print("Skills for ${team.team}")
 let holders = Map()
 for (let skill in needs) holders[skill] = people.filter((p) => p.skills.contains(skill)).map((p) => p.name)
 
@@ -22,7 +22,7 @@ for (let [skill, names] in holders.entries()) {
         1 => "only ${names[0]}: a single point of failure"
         _ => names.join(", ")
     }
-    print "  ${skill}: ${note}"
+    print("  ${skill}: ${note}")
 }
 
 // ---- The rota ----
@@ -61,8 +61,8 @@ fun choosePair(week) {
     return best
 }
 
-print ""
-print "Rota"
+print("")
+print("Rota")
 let plan = []
 for (let week = 1; week <= team.weeks; week++) {
     let pair = choosePair(week)
@@ -70,8 +70,8 @@ for (let week = 1; week <= team.weeks; week++) {
     shifts[pair.backup.name]++
 
     let missing = needs.difference(pair.covered).toList().sort()
-    print "  Week ${week}: ${pair.primary.name} with ${pair.backup.name} as backup" +
-        (missing.isEmpty() ? "" : ", not covered: " + missing.join(", "))
+    print("  Week ${week}: ${pair.primary.name} with ${pair.backup.name} as backup" +
+            (missing.isEmpty() ? "" : ", not covered: " + missing.join(", ")))
 
     plan.add(Map([
         ["week", week],
@@ -81,19 +81,19 @@ for (let week = 1; week <= team.weeks; week++) {
     ]))
 }
 
-print ""
-print "Weeks on call: " + shifts.entries().map((e) => "${e[0]} ${e[1]}").join(", ")
+print("")
+print("Weeks on call: " + shifts.entries().map((e) => "${e[0]} ${e[1]}").join(", "))
 
 // ---- Write the plan ----
 
 let output = Map([["team", team.team], ["rotaStarts", team.rotaStarts], ["weeks", plan]])
 File.write("rota.out.json", json.stringify(output))
-print "Wrote rota.out.json"
+print("Wrote rota.out.json")
 
 // The reader says where a mistake is.
 try {
     json.parse("{\n  \"name\": \"Ada\",\n  \"skills\": [\"dns\" \"linux\"]\n}")
 } catch (problem) {
-    print ""
-    print "Reading broken JSON: ${problem}"
+    print("")
+    print("Reading broken JSON: ${problem}")
 }

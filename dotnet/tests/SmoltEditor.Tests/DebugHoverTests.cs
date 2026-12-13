@@ -23,7 +23,7 @@ public sealed class DebugHoverTests
           return m
         }
         let packed = pack(count)
-        print packed.size
+        print(packed.size)
         """;
 
     private static async Task WaitUntil(Func<bool> condition)

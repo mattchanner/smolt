@@ -67,7 +67,7 @@ public class ImportToolingTests
     [Fact]
     public void Hover_shows_the_declaration_and_documentation_from_the_file()
     {
-        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint shapes.squ|are(2);");
+        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint(shapes.squ|are(2));");
         HoverInfo? hover = service.GetHover(line, column);
 
         Assert.Equal("fun square(n)", hover?.Title);
@@ -78,7 +78,7 @@ public class ImportToolingTests
     [Fact]
     public void Hover_on_the_module_name_shows_the_import()
     {
-        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint sha|pes;");
+        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint(sha|pes);");
 
         Assert.Equal("import \"shapes.smolt\" as shapes", service.GetHover(line, column)?.Title);
     }
@@ -86,7 +86,7 @@ public class ImportToolingTests
     [Fact]
     public void Go_to_definition_leads_into_the_imported_file()
     {
-        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint shapes.si|des;");
+        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint(shapes.si|des);");
         SourceLocation? location = service.GetDefinition(line, column);
 
         Assert.Equal(new SourceLocation(2, 5, 5) { File = ShapesPath }, location);
@@ -103,7 +103,7 @@ public class ImportToolingTests
     [Fact]
     public void Renaming_an_imported_name_is_refused()
     {
-        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint shapes.si|des;");
+        var (service, line, column) = At("import \"shapes.smolt\" as shapes;\nprint(shapes.si|des);");
 
         Assert.Equal("'sides' is declared in shapes.smolt; rename it there.", service.Rename(line, column, "count").Error);
     }

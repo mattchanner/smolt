@@ -32,6 +32,9 @@ The exit code says how it went, so scripts can be used from build tools and othe
 | `65` | A syntax or scope error: nothing ran. Every such error in the script is listed. |
 | `70` | A runtime error stopped the script. The message says what and on which line. |
 
+A warning, such as the old `print x` statement (write `print(x)`), is written to standard error as
+`[line 3] Warning at 'print': ...` and the script runs as usual; it doesn't change the exit code.
+
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
 
 ## The REPL

@@ -1,0 +1,25 @@
+// print is a function: it prints its values separated by spaces, then a
+// new line. As a function it can go in an arrow lambda, be passed to
+// another function, and take the end of a pipeline.
+
+print("Hello", "world")        // Hello world
+print()                        // an empty line
+
+let prices = [3.5, 12, 0.99]
+prices.forEach((p) => print("£${p.fixed(2)}"))
+
+// Passed as a value: forEach calls print with each item.
+["apples", "pears"].forEach(print)
+
+// A map's forEach gives the key and the value, which print puts on one line.
+let stock = { apples: 3, pears: 0 }
+stock.forEach(print)           // apples 3, then pears 0
+
+// The end of a pipeline.
+prices.reduce((a, b) => a + b, 0) |> print   // 16.49
+
+// It is an ordinary name, so a function can take a printer and be given print.
+fun report(items, show) {
+    for (let item in items) show("-", item)
+}
+report(["one", "two"], print)

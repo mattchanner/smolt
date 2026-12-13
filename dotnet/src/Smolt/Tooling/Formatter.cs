@@ -27,7 +27,7 @@ public static class Formatter
             return source;
 
         AnalysisResult analysis = SmoltLang.Analyze(source);
-        if (analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax))
+        if (analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax && !d.IsWarning))
             return null;
 
         string formatted = LayOut(source, analysis);

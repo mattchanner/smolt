@@ -5,7 +5,7 @@ let response = Http.get("https://api.github.com/repos/mattchanner/smolt", {
 
 if (response.ok) {
     let repo = response.json()
-    print "${repo.full_name}: ${repo.stargazers_count} stars"
+    print("${repo.full_name}: ${repo.stargazers_count} stars")
 } else {
-    print "Failed with ${response.status}"
+    print("Failed with ${response.status}")
 }

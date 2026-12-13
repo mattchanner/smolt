@@ -10,21 +10,21 @@ public class EditorCommandsTests
     [Fact]
     public void Toggle_comment_adds_slashes_at_the_shallowest_indent()
     {
-        TextDocument document = new("fun f() {\n  print 1;\n    print 2;\n}");
+        TextDocument document = new("fun f() {\n  print(1);\n    print(2);\n}");
 
         EditorCommands.ToggleComment(document, 2, 3);
 
-        Assert.Equal("fun f() {\n  // print 1;\n  //   print 2;\n}", document.Text);
+        Assert.Equal("fun f() {\n  // print(1);\n  //   print(2);\n}", document.Text);
     }
 
     [Fact]
     public void Toggle_comment_removes_slashes_when_every_line_is_commented()
     {
-        TextDocument document = new("  // print 1;\n  //print 2;\n\n  // print 3;");
+        TextDocument document = new("  // print(1);\n  //print(2);\n\n  // print(3);");
 
         EditorCommands.ToggleComment(document, 1, 4);
 
-        Assert.Equal("  print 1;\n  print 2;\n\n  print 3;", document.Text);
+        Assert.Equal("  print(1);\n  print(2);\n\n  print(3);", document.Text);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class EditorCommandsTests
     }
 
     [Theory]
-    [InlineData("print |1;")]
+    [InlineData("let x = |1;")]
     [InlineData("f(a|")]
     [InlineData("\"(|\"")]
     public void No_match_away_from_brackets_unbalanced_or_in_strings(string marked)
@@ -81,7 +81,7 @@ public class EditorCommandsTests
     [InlineData("f(|", '(', ")")]
     [InlineData("let a = [|", '[', "]")]
     [InlineData("fun f() {|", '{', "}")]
-    [InlineData("print \"|", '"', "\"")]
+    [InlineData("print(\"|", '"', "\"")]
     [InlineData("f(|)", '(', ")")]          // before a closer
     public void Openers_get_their_closer(string marked, char typed, string closer)
     {
@@ -92,8 +92,8 @@ public class EditorCommandsTests
 
     [Theory]
     [InlineData("f(|x", '(')]               // before a word: don't
-    [InlineData("print \"abc\"|", '"')]     // closing a string: don't
-    [InlineData("print x\"|", '"')]         // right after a name: don't
+    [InlineData("print(\"abc\"|)", '"')]    // closing a string: don't
+    [InlineData("print(x\"|", '"')]        // right after a name: don't
     [InlineData("// note (|", '(')]         // in a comment: don't
     public void Openers_are_not_closed_where_it_would_get_in_the_way(string marked, char typed)
     {
@@ -131,9 +131,9 @@ public class EditorCommandsTests
 
     [Theory]
     [InlineData("fun f() {\n", "  ")]
-    [InlineData("  print 1;\n", "  ")]
+    [InlineData("  print(1);\n", "  ")]
     [InlineData("  if (x) {\n", "    ")]
-    [InlineData("  if (x) {\n    print 1;\n    }", "  }")]
+    [InlineData("  if (x) {\n    print(1);\n    }", "  }")]
     public void Lines_are_indented_from_the_line_above_and_closing_braces_dedent(string text, string expectedLastLine)
     {
         TextDocument document = new(text);

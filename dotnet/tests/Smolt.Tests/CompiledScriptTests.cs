@@ -108,7 +108,7 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
     [Fact]
     public void Compile_reports_mistakes_as_Check_does_and_running_reports_them_again()
     {
-        const string source = "let x = 1\nprint x +\nreturn 2";
+        const string source = "let x = 1\nlet y = x +\nreturn 2";
         SmoltScript script = SmoltLang.Compile(source);
 
         Assert.True(script.HasErrors);
@@ -129,7 +129,7 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
     public void A_runtime_error_in_a_compiled_script_is_reported_with_its_line()
     {
         SmoltLang smolt = Create();
-        smolt.Run(SmoltLang.Compile("let a = 1\nprint missing"));
+        smolt.Run(SmoltLang.Compile("let a = 1\nprint(missing)"));
 
         Diagnostic error = Assert.Single(smolt.Diagnostics);
         Assert.Equal(DiagnosticKind.Runtime, error.Kind);

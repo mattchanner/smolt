@@ -90,10 +90,10 @@ public class StaticAndGetterToolingTests
     [Fact]
     public void Hover_on_a_static_call_and_a_getter()
     {
-        var (service, line, column) = At(Shapes + "print Shape.un|it();");
+        var (service, line, column) = At(Shapes + "print(Shape.un|it());");
         Assert.Contains("static method Shape.unit()", service.GetHover(line, column)?.Title);
 
-        (service, line, column) = At(Shapes + "print Shape(\"a\").lab|el;");
+        (service, line, column) = At(Shapes + "print(Shape(\"a\").lab|el);");
         Assert.Contains("getter Shape.label", service.GetHover(line, column)?.Title);
     }
 

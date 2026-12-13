@@ -27,7 +27,6 @@ public static class KeywordDocs
         ["throw"] = "Raises an error with any value: throw \"message\";",
         ["match"] = "Runs the first arm whose pattern fits: match (value) { 0 => ...; [a, b] => ...; Circle c => ...; _ => ...; }",
         ["return"] = "Returns from a function, optionally with a value.",
-        ["print"] = "Prints a value followed by a new line.",
         ["true"] = "The boolean true.",
         ["false"] = "The boolean false. Only false and nil are falsy.",
         ["nil"] = "The absence of a value. Only false and nil are falsy.",

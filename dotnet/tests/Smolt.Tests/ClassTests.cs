@@ -7,7 +7,7 @@ public class ClassTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             class P { init(x) { self.x = x; } }
-            print P(3).x;
+            print(P(3).x);
             """);
 
         Assert.Equal(["3"], result.Output);
@@ -19,7 +19,7 @@ public class ClassTests
         RunResult result = SmoltRunner.RunOnce("""
             class P { init() { self.x = 1; } }
             let p = P();
-            print p.init() == p;
+            print(p.init() == p);
             """);
 
         Assert.Equal(["true"], result.Output);
@@ -30,7 +30,7 @@ public class ClassTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             class P { init() { self.x = 1; return; } }
-            print P().x;
+            print(P().x);
             """);
 
         Assert.Equal(["1"], result.Output);
@@ -42,7 +42,7 @@ public class ClassTests
         RunResult result = SmoltRunner.RunOnce("""
             class A { hello() { return "A"; } }
             class B < A {}
-            print B().hello();
+            print(B().hello());
             """);
 
         Assert.Equal(["A"], result.Output);
@@ -55,7 +55,7 @@ public class ClassTests
             class A { name() { return "A"; } }
             class B < A { name() { return "B" + base.name(); } }
             class C < B { name() { return "C" + base.name(); } }
-            print C().name();
+            print(C().name());
             """);
 
         Assert.Equal(["CBA"], result.Output);
@@ -69,7 +69,7 @@ public class ClassTests
             class B < A {
                 getter() { return lambda () { return base.name(); }; }
             }
-            print B().getter()();
+            print(B().getter()());
             """);
 
         Assert.Equal(["A"], result.Output);
@@ -84,7 +84,7 @@ public class ClassTests
                 class B < A { v() { return base.v() + 1; } }
                 return B();
             }
-            print make().v();
+            print(make().v());
             """);
 
         Assert.Equal(["2"], result.Output);
@@ -102,7 +102,7 @@ public class ClassTests
             let c = Counter();
             let inc = c.inc;
             inc();
-            print inc();
+            print(inc());
             """);
 
         Assert.Equal(["2"], result.Output);
@@ -113,7 +113,7 @@ public class ClassTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             class A { m() { return 1; } m() { return 2; } }
-            print A().m();
+            print(A().m());
             """);
 
         Assert.Equal(["2"], result.Output);
@@ -122,7 +122,7 @@ public class ClassTests
     [Fact]
     public void Self_outside_a_class_is_an_error()
     {
-        RunResult result = SmoltRunner.RunOnce("print self;");
+        RunResult result = SmoltRunner.RunOnce("print(self);");
 
         Assert.True(result.HasError);
         Assert.Contains("Can't use 'self' outside of a class.", result.Errors);

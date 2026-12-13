@@ -250,7 +250,7 @@ public sealed partial class SmoltLang
     {
         SmoltScript script = CompileOnCurrentThread(source);
         if (script.HasErrors)
-            throw Failure(script.Diagnostics.ToArray());
+            throw Failure(script.Diagnostics.Where(d => !d.IsWarning).ToArray());
 
         return interpreter.Evaluate(script, Output, cancellation);
     }

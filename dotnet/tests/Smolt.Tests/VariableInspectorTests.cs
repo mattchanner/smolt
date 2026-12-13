@@ -94,7 +94,7 @@ public class VariableInspectorTests
     [Fact]
     public void Variables_are_inspected_as_they_were_when_a_runtime_error_stopped_the_script()
     {
-        IReadOnlyList<VariableNode> globals = Inspect("let i = 0;\nwhile (true) { i++; if (i == 5) print nil + 1; }");
+        IReadOnlyList<VariableNode> globals = Inspect("let i = 0;\nwhile (true) { i++; if (i == 5) print(nil + 1); }");
 
         Assert.Equal(["i = 5 : number"], globals.Select(Describe));
     }

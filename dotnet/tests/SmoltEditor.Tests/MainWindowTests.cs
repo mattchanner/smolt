@@ -60,7 +60,7 @@ public class MainWindowTests
         editor.Document.Text = "";
         editor.TextArea.Caret.Offset = 0;
 
-        editor.TextArea.PerformTextInput("print Math");
+        editor.TextArea.PerformTextInput("let r = Math");
         window.ActiveCompletionWindow?.Close();
         editor.TextArea.PerformTextInput(".");
 
@@ -80,7 +80,7 @@ public class MainWindowTests
         editor.Document.Text = "// Area of a rectangle.\nfun area(width, height) { return width * height; }\n";
         editor.TextArea.Caret.Offset = editor.Document.TextLength;
 
-        editor.TextArea.PerformTextInput("print area");
+        editor.TextArea.PerformTextInput("let a = area");
         window.ActiveCompletionWindow?.Close();
         editor.TextArea.PerformTextInput("(");
 
@@ -136,7 +136,7 @@ public class MainWindowTests
             foreach (string name in new[] { "shapes.smolt", "fib.smolt" })
             {
                 string path = Path.Combine(folder, name);
-                await File.WriteAllTextAsync(path, "print 1;");
+                await File.WriteAllTextAsync(path, "print(1);");
                 await window.ViewModel.OpenFileAsync(path);
             }
 
@@ -197,7 +197,7 @@ public class MainWindowTests
     {
         MainWindow window = new();
         window.Show();
-        window.ViewModel.SelectedDocument!.Document.Text = "print \"Guess a number\";\nlet guess = input(\"Your guess: \");\nprint \"You said \" + guess;";
+        window.ViewModel.SelectedDocument!.Document.Text = "print(\"Guess a number\");\nlet guess = input(\"Your guess: \");\nprint(\"You said \" + guess);";
 
         Task run = window.ViewModel.RunCommand.ExecuteAsync(null);
         for (int i = 0; i < 500 && !window.ViewModel.IsWaitingForInput; i++)

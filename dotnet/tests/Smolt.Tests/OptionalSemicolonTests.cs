@@ -7,7 +7,7 @@ public class OptionalSemicolonTests
 
     private static void AssertPrints(string source, params string[] output)
     {
-        RunResult result = Run("fun show(x) { print x }\n" + source);
+        RunResult result = Run("fun show(x) { print(x) }\n" + source);
         Assert.False(result.HasError, result.Errors);
         Assert.Equal(output, result.Output);
     }
@@ -27,25 +27,25 @@ public class OptionalSemicolonTests
             }
             add(1)
             add(2)
-            print total
-            print Box(4).area
-            for (let i = 0; i < 2; i++) print i
+            print(total)
+            print(Box(4).area)
+            for (let i = 0; i < 2; i++) print(i)
             """, "3", "8", "0", "1");
     }
 
     [Fact]
     public void Semicolons_still_separate_statements_on_one_line()
     {
-        AssertPrints("let a = 1; let b = 2; print a + b", "3");
-        AssertPrints("print 1;\nprint 2;", "1", "2");
+        AssertPrints("let a = 1; let b = 2; print(a + b)", "3");
+        AssertPrints("print(1);\nprint(2);", "1", "2");
     }
 
     [Fact]
     public void Two_statements_on_one_line_without_a_semicolon_are_an_error()
     {
-        RunResult result = Run("print 1 print 2");
+        RunResult result = Run("print(1) print(2)");
 
-        Assert.Contains("Error at 'print': Expect ';' after value.", result.Errors);
+        Assert.Contains("Error at 'print': Expect ';' after expression.", result.Errors);
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public class OptionalSemicolonTests
               3
             let ok = a > 6 and
               a < 8
-            print a
-            print ok
+            print(a)
+            print(ok)
             """, "7", "true");
     }
 
@@ -74,9 +74,9 @@ public class OptionalSemicolonTests
             let big = a > 5
               ? "big"
               : "small"
-            print a
-            print name
-            print big
+            print(a)
+            print(name)
+            print(big)
             """, "7", "anon", "big");
     }
 
@@ -91,7 +91,7 @@ public class OptionalSemicolonTests
             let c = Counter()
               .up()
               .up()
-            print c.n
+            print(c.n)
             fun double(x) { return x * 2 }
             3
               |> double
@@ -104,18 +104,18 @@ public class OptionalSemicolonTests
     {
         AssertPrints("""
             fun sum(a, b, c) { return a + b + c }
-            print sum(
+            print(sum(
               1,
               2
               ,
               3
-            )
+            ))
             let xs = [
               10
               -1
             ]
-            print xs
-            print (1
+            print(xs)
+            print(1
               - 2)
             """, "6", "[9]", "-1");
     }
@@ -138,7 +138,7 @@ public class OptionalSemicolonTests
             let a = 5
             let b = a
             -b |> show
-            print b
+            print(b)
             """, "-5", "5");
     }
 
@@ -150,8 +150,8 @@ public class OptionalSemicolonTests
             let b = 1
             let c = a
             ++b
-            print a
-            print b
+            print(a)
+            print(b)
             """, "1", "2");
     }
 
@@ -163,7 +163,7 @@ public class OptionalSemicolonTests
               return
                 1
             }
-            print f()
+            print(f())
             """, "nil");
     }
 
@@ -172,11 +172,11 @@ public class OptionalSemicolonTests
     {
         AssertPrints("""
             fun call(f) { return f() }
-            print call(lambda () {
+            print(call(lambda () {
               let a = 1
               -a |> show
               return a
-            })
+            }))
             """, "-1", "1");
     }
 
@@ -185,7 +185,7 @@ public class OptionalSemicolonTests
     {
         AssertPrints("""
             let f = x => x * 2
-            print f(3)
+            print(f(3))
             """, "6");
     }
 
@@ -194,9 +194,9 @@ public class OptionalSemicolonTests
     {
         AssertPrints("""
             match (2) {
-              1 => print "one"
-              2 => print "two"
-              _ => print "many"
+              1 => print("one")
+              2 => print("two")
+              _ => print("many")
             }
             """, "two");
     }
