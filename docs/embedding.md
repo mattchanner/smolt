@@ -108,13 +108,13 @@ smolt.AddType(typeof(Discount));           // the same, for a Type known at run 
 
 ```js
 let d = Discount(10, "SUMMER")   // calls a public constructor
-print d.apply(order.total)       // an object, as any the host gives
-print Discount.none              // a public static member, in camelCase
+print(d.apply(order.total))      // an object, as any the host gives
+print(Discount.none)             // a public static member, in camelCase
 if (d is Discount) { ... }       // also true for a type derived from Discount
 match (offer) {
-    Seasonal s => print "seasonal ${s.code}"
-    Discount d => print "${d.percent}% off"
-    _ => print "none"
+    Seasonal s => print("seasonal ${s.code}")
+    Discount d => print("${d.percent}% off")
+    _ => print("none")
 }
 ```
 
@@ -173,9 +173,9 @@ smolt.AddType<Access>();   // [Flags]
 
 ```js
 if (order.status == Status.Shipped) { ... }
-print Status.values()            // [Pending, Shipped, Delivered]
-print Status.parse("shipped")    // Shipped, or nil for a name it doesn't have
-print order.access.has(Access.Write)   // flags enums only
+print(Status.values())           // [Pending, Shipped, Delivered]
+print(Status.parse("shipped"))   // Shipped, or nil for a name it doesn't have
+print(order.access.has(Access.Write))  // flags enums only
 ```
 
 An enum value the host gives works whether or not its type was added. Going back to .NET, a

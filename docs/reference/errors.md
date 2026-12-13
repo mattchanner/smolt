@@ -14,9 +14,9 @@ fun parse(text) {
 }
 
 try {
-  print parse("12") + parse("abc")
+  print(parse("12") + parse("abc"))
 } catch (problem) {
-  print problem                        // not a number: abc
+  print(problem)                       // not a number: abc
 }
 ```
 

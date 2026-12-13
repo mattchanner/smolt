@@ -14,5 +14,5 @@ let spend = Map()
 for (let o in orders) spend[o.item] = spend.get(o.item, 0) + o.total
 
 for (let [item, amount] in spend.entries()) {
-    print "${item}: ${amount.fixed(2)}"          // tea: 10.50, then cake: 4.00
+    print("${item}: ${amount.fixed(2)}")         // tea: 10.50, then cake: 4.00
 }
