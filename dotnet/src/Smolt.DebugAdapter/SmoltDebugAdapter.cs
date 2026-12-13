@@ -169,7 +169,9 @@ public sealed partial class SmoltDebugAdapter
         SmoltLang smolt = new(output, errors, TextReader.Null)
         {
             BaseDirectory = Path.GetDirectoryName(path),
-            Arguments = arguments
+            Arguments = arguments,
+            // As on the command line, which this runs scripts for.
+            Imports = ImportPolicy.DotNet
         };
         if (debugging)
             Attach(smolt);
@@ -226,7 +228,12 @@ public sealed partial class SmoltDebugAdapter
 
                 await EventAsync("smoltTest", new JsonObject { ["test"] = test, ["state"] = "started" });
                 TestOutcome outcome = await TestRunner.RunTestAsync(source, path, test, output, errors,
-                    debugging ? Attach : null, stopping.Token);
+                    smolt =>
+                    {
+                        smolt.Imports = ImportPolicy.DotNet;
+                        if (debugging)
+                            Attach(smolt);
+                    }, stopping.Token);
                 if (stopping.IsCancellationRequested)
                     break;
 

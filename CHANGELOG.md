@@ -19,6 +19,20 @@ together under one version. The heading of each release is what its GitHub Relea
   `print(x)`; the next minor release makes it an error. `print (a) + 1` is read the old way, printing
   `a + 1`, and warned about, since as a call it would mean `print(a) + 1`. Hosts that list built-ins for `UseBuiltins` must now include `"print"` to keep
   it; `Builtins.Safe` has it.
+- `import dotnet "System.Text" as text` lets a script use a .NET namespace's public types, when its
+  host allows it: `text.StringBuilder("Hi")` constructs one (the constructor picked by the
+  arguments), `sys.Math.max(3, 7)` reads a static, enums are values, events are handled with `on`,
+  and `is`, `match` patterns and hints such as `b: text.StringBuilder` name the types. Generic types
+  are left out (a host can add a closed one with `AddType`). Hosts opt in with the new
+  `ImportPolicy.DotNet`, which undoes sandboxing and is off by default; the `smolt` command,
+  `smolt test`, the REPL, the debug adapter and the Smolt editor's runs and REPL allow it. The
+  editor completes and hovers a namespace's types, lists them in the Modules panel, and marks an
+  import of a namespace that doesn't exist. `dotnet` is a keyword only right after `import`.
+- Hosting: .NET members that take or return a ref struct such as `Span<char>`, which reflection
+  can't pass, are no longer offered to scripts.
+- Hosting: a .NET type's `toString`, `equals` or `getHashCode` overloads of its own now come with
+  `object`'s method of the same name, so `sb.toString()` works on a `StringBuilder` as well as
+  `sb.toString(0, 2)`.
 - `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
   inherits from it. `is` is now a keyword, so it can't be a variable's name.
 - Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's

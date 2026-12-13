@@ -54,3 +54,46 @@ print(c.radius)                   // 2: an object's properties and methods are i
 Parameters and results are plain .NET values: the number types (a `decimal` parameter or result keeps a number exact, a `double` makes it a double; see [Numbers](values.md#numbers)), `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
 
 Smolt's own `Math`, `Random` and `File` are written this way (`dotnet/src/Smolt/StandardLibrary/`).
+
+## .NET namespaces
+
+Where the host allows it, a script can use the types of a .NET namespace directly. The `smolt`
+command, the debugger and the Smolt editor allow it; an application that embeds Smolt has to opt
+in (see [Embedding](../embedding.md#net-namespaces)), and otherwise the import stops
+with "This script can't import .NET namespaces such as 'System.Text': its host doesn't allow it."
+
+```js
+import dotnet "System.Text" as text
+import dotnet "System" as sys
+
+let sb = text.StringBuilder("Hello")   // calls a public constructor, picked by the arguments
+sb.append(", world")                   // members are in camelCase, as for any .NET object
+print(str(sb))                         // Hello, world
+print(sys.Math.max(3, 7))              // a static member, read through the type
+print(sys.DayOfWeek.Friday)            // an enum's value
+if (sb is text.StringBuilder) { ... }  // is, match patterns and type hints can name the type
+fun shout(b: text.StringBuilder) { return str(b).upper() }
+```
+
+The alias's members are the namespace's public types, by their .NET names, each used as a type
+the host added with `AddType` is (see [Types scripts can create](../embedding.md#types-scripts-can-create)):
+constructors are picked by the arguments, statics are read through the type, enums are values,
+writable lists and dictionaries stay the .NET object's, and events are handled with `on` and `off`.
+`dotnet` is only a keyword right after `import`, so it is still free as a name.
+
+- **A namespace, not a type.** `import dotnet "System.Text.StringBuilder" as sb` is an error that
+  says to import `"System.Text"` and use its `StringBuilder`; to give a type a short name, write
+  `let StringBuilder = text.StringBuilder`.
+- **Where types are found.** In the assemblies already loaded into the process and in the shared
+  framework it runs on (`System.*`), whose assemblies are loaded only when one of their
+  namespaces is imported. Other frameworks, such as ASP.NET Core's, and the application's own
+  assemblies count once they are loaded. A namespace with no public type in any of them is "There's
+  no .NET namespace 'System.Nope'."
+- **Not generic types.** Scripts don't write type arguments, so `List<T>` and the like are left
+  out ("System.Collections.Generic.List is generic, and scripts can't give type arguments"). A
+  host can add one with the arguments fixed: `smolt.AddType<List<int>>("Numbers")`. Nested types,
+  ref structs such as `Span<T>`, and members that take or return them are left out too.
+
+The editor completes a namespace's types after the alias, then each type's constructors and
+statics, and an instance's members after a constructor call; hover shows a type's constructors,
+and an import of a namespace that doesn't exist is marked on the import.

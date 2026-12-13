@@ -124,7 +124,7 @@ public partial class MainWindowViewModel
         replTimer.Stop();
 
         ScriptInput input = new(() => Dispatcher.UIThread.InvokeAsync(RequestReplInput), CancellationToken.None);
-        return new SmoltLang(replOutput, replErrors, input) { ShowExpressionValues = true };
+        return new SmoltLang(replOutput, replErrors, input) { ShowExpressionValues = true, Imports = Smolt.Runtime.ImportPolicy.DotNet };
     }
 
     /// <summary>Called on the UI thread when an entry calls input(): the next line typed goes to it.</summary>

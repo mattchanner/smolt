@@ -230,10 +230,20 @@ public sealed partial class LanguageService
     /// The host type a hint names, such as HttpResponse, when the hint is a plain name the script
     /// doesn't declare and one of the host's objects has a type of that name; otherwise null.
     /// </summary>
-    private NativeType? HostTypeOfHint(TypeHint hint) =>
-        hint.Type is VariableExpr { Name: var name } && SymbolFor(name) == null
-            ? HostTypes().GetValueOrDefault(name.Lexeme)
-            : null;
+    /// <remarks>
+    /// A hint such as text.StringBuilder, naming a type in a .NET namespace the script imported,
+    /// names that type's instances.
+    /// </remarks>
+    private NativeType? HostTypeOfHint(TypeHint hint) => hint.Type switch
+    {
+        VariableExpr { Name: var name } when SymbolFor(name) == null => HostTypes().GetValueOrDefault(name.Lexeme),
+        GetExpr when NamespaceTypeOfHint(hint) is { ClrType.IsEnum: false } type => type.Instances,
+        _ => null
+    };
+
+    /// <summary>The type in a .NET namespace a hint such as text.StringBuilder names, enums included; otherwise null.</summary>
+    private HostType? NamespaceTypeOfHint(TypeHint hint) =>
+        hint.Type is GetExpr get ? NativeTypeOf(TypeOf(get.Object))?.FindProperty(get.Name.Lexeme)?.HostType?.Value : null;
 
     /// <summary>
     /// The types of the .NET objects the built-ins give scripts, by name: objects a host set as
@@ -373,7 +383,7 @@ public sealed partial class LanguageService
                 // A field may hold anything, and hides a method of the same name.
                 return MemberOf(receiver, name) is { Kind: not SymbolKind.Field } member ? KnownTypeOfSymbol(member) : InferredType.Unknown;
             case TypeKind.Module when receiver.Module?.FindProperty(name) is { } property:
-                return property.Module is { } module
+                return property.Members is { } module
                     ? new InferredType(TypeKind.Module, Module: module)
                     : TypeOfResult(property.Returns, receiver);
             default:
@@ -385,7 +395,7 @@ public sealed partial class LanguageService
     {
         NativeMethod? native = call.Callee switch
         {
-            GetExpr { Optional: false } get when NativeTypeOf(KnownTypeOf(get.Object)) is { } type => type.Find(get.Name.Lexeme),
+            GetExpr { Optional: false } get when NativeTypeOf(KnownTypeOf(get.Object)) is { } type => NativeMember(type, get.Name.Lexeme),
             VariableExpr variable when SymbolFor(variable.Name) == null => FindBuiltin(variable.Name.Lexeme)?.Function,
             _ => null
         };

@@ -32,7 +32,7 @@ public sealed partial class LanguageService
             return [];
 
         List<Diagnostic> found = [];
-        HashSet<Token> hostTypeHints = new(symbols.ClassHints.Where(h => HostTypeOfHint(h) != null)
+        HashSet<Token> hostTypeHints = new(symbols.ClassHints.Where(h => h.Type is VariableExpr && HostTypeOfHint(h) != null)
             .Select(h => ((VariableExpr)h.Type).Name), ReferenceEqualityComparer.Instance);
         for (int i = 0; i < tokens.Count; i++)
         {
@@ -64,7 +64,7 @@ public sealed partial class LanguageService
         foreach (TypeHint hint in symbols.ClassHints)
         {
             InferredType type = TypeOf(hint.Type);
-            if (type.Kind is TypeKind.Unknown or TypeKind.Class || HostTypeOfHint(hint) != null)
+            if (type.Kind is TypeKind.Unknown or TypeKind.Class || HostTypeOfHint(hint) != null || NamespaceTypeOfHint(hint) != null)
                 continue;
 
             Token last = hint.Type is GetExpr get ? get.Name : ((VariableExpr)hint.Type).Name;
@@ -116,10 +116,14 @@ public sealed partial class LanguageService
     private static string MethodNamedKeyMessage(string key) =>
         $"The key \"{key}\" is named like a Map method, so m.{key} is the method: read the key with m[\"{key}\"].";
 
-    /// <summary>The 'as' in 'import "file" as name', which is a plain identifier to the scanner.</summary>
+    /// <summary>
+    /// The 'as' in 'import "file" as name', and the 'dotnet' and 'as' in 'import dotnet "Namespace" as name',
+    /// which are plain identifiers to the scanner.
+    /// </summary>
     private bool IsImportAs(int index) =>
-        index >= 2 && tokens[index].Lexeme == "as" && tokens[index - 1].Type == TokenType.STRING
-        && tokens[index - 2].Type == TokenType.IMPORT;
+        index >= 1 && tokens[index].Lexeme == "dotnet" && tokens[index - 1].Type == TokenType.IMPORT
+        || index >= 2 && tokens[index].Lexeme == "as" && tokens[index - 1].Type == TokenType.STRING
+        && (tokens[index - 2].Type == TokenType.IMPORT || IsImportAs(index - 2));
 
     // ---- Fixes ----
 

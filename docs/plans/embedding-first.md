@@ -260,6 +260,27 @@ Patterns are .NET's, documented as such, and cached per pattern.
 
 ## 10. Reaching .NET from a script, when the host allows it
 
+Done. Notes on what the plan left open:
+
+- Only namespaces are imported. `import dotnet "System.Text.StringBuilder" as SB` is an error that
+  names the namespace to import instead; `let SB = text.StringBuilder` gives a type a short name.
+  One meaning per import keeps the alias a module in the runtime and the tooling alike.
+- Types are found in the assemblies loaded into the process and in the shared framework it runs
+  on (the folder System.Private.CoreLib came from). The framework is indexed once per process by
+  reading each assembly's metadata (`System.Reflection.Metadata`, nothing loaded); only the
+  assemblies that define a namespace are loaded when it is imported. Other shared frameworks count
+  once the host has loaded them. A namespace is rebuilt only when another assembly has been loaded
+  since, and kept if its types are the same; each type's `HostType` (constructors, statics) is
+  made on first use, so completing `sys.` reflects nothing.
+- Top-level public, non-generic types only; ref structs, and any member that takes or returns one
+  (for `AddType` types too), are left out, since reflection can't pass them. Reading a generic
+  type's name says it is generic and that the host can add it closed with `AddType`.
+- Allowed by the `smolt` command, `smolt test` (`TestOptions.Imports`), the CLI's REPL, the debug
+  adapter, and the editor's runs and REPL. The language server and `LanguageServiceFor` don't know a
+  host's policy, so the editor completes a namespace a host would refuse.
+- The Modules panel lists a namespace's types by name without their constructors or statics, so a
+  namespace as large as `System` costs no reflection there.
+
 `import dotnet "System.Text.Json" as json;` makes a namespace's public types available, as
 `AddType` does for one type. It needs `ImportPolicy.DotNet`, a new level that allows what `All`
 does and namespaces too. `All` stays the default, so no host has it unless it opts in; the CLI
