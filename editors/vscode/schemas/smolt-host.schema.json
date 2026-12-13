@@ -1,0 +1,144 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Smolt host description",
+  "description": "What a .NET application that runs Smolt scripts gives them, written by SmoltLang.DescribeHost(). The language server reads the smolt-host.json nearest a script, so completion, hover, signature help and problems know the host's names.",
+  "type": "object",
+  "required": ["smoltHost"],
+  "properties": {
+    "smoltHost": {
+      "description": "The format's version. A reader refuses a number newer than its own; within one number, later versions only add fields, which older readers ignore.",
+      "type": "integer",
+      "const": 1
+    },
+    "imports": {
+      "description": "What scripts may import, as SmoltLang.Imports: all (scripts and assemblies), scripts, none, or dotnet (all, and .NET namespaces). all when left out.",
+      "enum": ["all", "scripts", "none", "dotnet"]
+    },
+    "withheld": {
+      "description": "The standard built-ins the host took away with UseBuiltins, such as File and Http.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "globals": {
+      "description": "What the host added, in order: SetGlobal, AddModule and AddType.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/global" }
+    },
+    "types": {
+      "description": "The types the globals name and their members return, by id (the .NET full name).",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/type" }
+    }
+  },
+  "definitions": {
+    "doc": {
+      "description": "The documentation the editor shows, from [Doc] or SetGlobal's documentation.",
+      "type": "string"
+    },
+    "returns": {
+      "description": "The kind of value returned, so the editor can follow it; unknown when left out.",
+      "enum": ["unknown", "nil", "bool", "number", "string", "list", "set", "map", "same"]
+    },
+    "returnsType": {
+      "description": "The id in types of the object or enum value returned.",
+      "type": "string"
+    },
+    "signatures": {
+      "description": "Each way to call it, written as the editor shows it: add(amount), add(amount, rate).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[^(]+\\(.*\\)$" }
+    },
+    "method": {
+      "type": "object",
+      "required": ["name", "signatures"],
+      "properties": {
+        "name": { "type": "string" },
+        "doc": { "$ref": "#/definitions/doc" },
+        "signatures": { "$ref": "#/definitions/signatures" },
+        "returns": { "$ref": "#/definitions/returns" },
+        "returnsType": { "$ref": "#/definitions/returnsType" }
+      }
+    },
+    "property": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "signature": { "description": "How the editor shows it when that isn't its name: PI = 3.14159 for a constant.", "type": "string" },
+        "doc": { "$ref": "#/definitions/doc" },
+        "returns": { "$ref": "#/definitions/returns" },
+        "returnsType": { "$ref": "#/definitions/returnsType" },
+        "module": { "description": "For a value that is itself a module: its members.", "$ref": "#/definitions/module" }
+      }
+    },
+    "members": {
+      "type": "object",
+      "properties": {
+        "methods": { "type": "array", "items": { "$ref": "#/definitions/method" } },
+        "properties": { "type": "array", "items": { "$ref": "#/definitions/property" } }
+      }
+    },
+    "module": {
+      "allOf": [
+        { "$ref": "#/definitions/members" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "doc": { "$ref": "#/definitions/doc" }
+          }
+        }
+      ]
+    },
+    "type": {
+      "description": "An object's members, or an enum's names.",
+      "allOf": [
+        { "$ref": "#/definitions/members" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "description": "The name scripts see, as in hints: Order.", "type": "string" },
+            "doc": { "$ref": "#/definitions/doc" },
+            "bases": { "description": "The names of the types it derives from or implements, so a hint naming one of them fits.", "type": "array", "items": { "type": "string" } },
+            "enum": { "description": "For an enum: its names, in order.", "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    },
+    "global": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string" },
+        "kind": {
+          "description": "function: SetGlobal of a delegate. module: AddModule. object: SetGlobal of an object, whose type is type. value: SetGlobal of a number, string, list or other value. type: AddType, whose instances are type.",
+          "enum": ["function", "module", "object", "value", "type"]
+        },
+        "doc": { "$ref": "#/definitions/doc" },
+        "signatures": { "$ref": "#/definitions/signatures" },
+        "returns": { "$ref": "#/definitions/returns" },
+        "returnsType": { "$ref": "#/definitions/returnsType" },
+        "methods": { "type": "array", "items": { "$ref": "#/definitions/method" } },
+        "properties": { "type": "array", "items": { "$ref": "#/definitions/property" } },
+        "type": { "description": "The id in types of the object's type, or of the type's instances.", "type": "string" },
+        "constructor": {
+          "description": "For a type: its public constructors.",
+          "type": "object",
+          "required": ["signatures"],
+          "properties": {
+            "doc": { "$ref": "#/definitions/doc" },
+            "signatures": { "$ref": "#/definitions/signatures" }
+          }
+        },
+        "statics": { "description": "For a type other than an enum: its public static members.", "$ref": "#/definitions/members" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "function" } } }, "then": { "required": ["signatures"] } },
+        { "if": { "properties": { "kind": { "enum": ["object", "type"] } } }, "then": { "required": ["type"] } }
+      ]
+    }
+  }
+}

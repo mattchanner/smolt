@@ -238,6 +238,59 @@ public class HostDescriptionTests
     }
 
     [Fact]
+    public void The_schema_knows_every_field_and_value_the_description_writes()
+    {
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")))
+            root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("the repository");
+        JsonObject schema = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "editors", "vscode", "schemas", "smolt-host.schema.json")))!.AsObject();
+
+        HashSet<string> known = [], values = [];
+        void Collect(JsonNode? node)
+        {
+            if (node is JsonObject o)
+            {
+                if (o["properties"] is JsonObject properties)
+                    known.UnionWith(properties.Select(p => p.Key));
+                if (o["enum"] is JsonArray choices)
+                    values.UnionWith(choices.Select(c => c!.GetValue<string>()));
+                foreach (var (_, child) in o)
+                    Collect(child);
+            }
+            else if (node is JsonArray a)
+            {
+                foreach (JsonNode? child in a)
+                    Collect(child);
+            }
+        }
+        Collect(schema);
+
+        List<string> unknown = [];
+        void Check(JsonNode? node, bool ids = false)
+        {
+            if (node is JsonObject o)
+            {
+                foreach (var (key, child) in o)
+                {
+                    if (!ids && !known.Contains(key))
+                        unknown.Add(key);
+                    if (key is "kind" or "returns" or "imports" && !values.Contains(child!.GetValue<string>()))
+                        unknown.Add($"{key}: {child}");
+                    Check(child, ids: !ids && key == "types");
+                }
+            }
+            else if (node is JsonArray a)
+            {
+                foreach (JsonNode? child in a)
+                    Check(child);
+            }
+        }
+        Check(JsonNode.Parse(Host().DescribeHost()));
+
+        Assert.Empty(unknown);
+    }
+
+    [Fact]
     public void A_host_that_adds_nothing_describes_only_its_policy()
     {
         SmoltLang smolt = new(new StringWriter(), new StringWriter());
