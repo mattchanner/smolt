@@ -9,11 +9,13 @@ public enum OutlineKind
     Method,
     Field,
     Function,
-    Variable
+    Variable,
+    Enum,
+    EnumMember
 }
 
-/// <summary>A declaration in the outline: a class, method, field, function or global variable.</summary>
-/// <param name="Detail">Parameters "(a, b)", a superclass "&lt; Base", or a variable's inferred type.</param>
+/// <summary>A declaration in the outline: a class, method, field, function, global variable, enum or enum member.</summary>
+/// <param name="Detail">Parameters "(a, b)", a superclass "&lt; Base", a variable's inferred type, or an enum member's value.</param>
 /// <param name="Line">Where the name is, 1-based.</param>
 /// <param name="StartLine">The first line of the declaration, including its body.</param>
 /// <param name="EndLine">The last line of the declaration, including its body.</param>
@@ -45,7 +47,7 @@ public sealed record OutlineItem(
 
 public sealed partial class LanguageService
 {
-    /// <summary>The script's classes, functions and global variables, for an outline of the script.</summary>
+    /// <summary>The script's classes, enums, functions and global variables, for an outline of the script.</summary>
     public IReadOnlyList<OutlineItem> GetOutline() => OutlineOf(Analysis.Statements, topLevel: true);
 
     private List<OutlineItem> OutlineOf(IEnumerable<Stmt> statements, bool topLevel)
@@ -57,6 +59,11 @@ public sealed partial class LanguageService
             {
                 case ClassStmt @class:
                     items.Add(ClassItem(@class));
+                    break;
+                case EnumStmt @enum:
+                    items.Add(Item(@enum.Name, OutlineKind.Enum, "", @enum.Span, @enum.Members
+                        .Select(m => Item(m.Name, OutlineKind.EnumMember, $"= {m.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}", default, []))
+                        .ToList()));
                     break;
                 case FunctionStmt function:
                     items.Add(FunctionItem(function, OutlineKind.Function));
