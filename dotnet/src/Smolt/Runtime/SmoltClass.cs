@@ -5,17 +5,29 @@ public class SmoltClass : ISmoltCallable
     private readonly SmoltClass? superclass;
     private readonly Dictionary<string, SmoltFunction> methods;
     private readonly Dictionary<string, SmoltFunction> statics;
+    private readonly Dictionary<string, SmoltFunction> setters;
+    private readonly Dictionary<string, SmoltFunction> staticSetters;
     private readonly SmoltFunction? initializer;
 
     public SmoltClass(string name, SmoltClass? superclass, Dictionary<string, SmoltFunction> methods,
-        Dictionary<string, SmoltFunction>? statics = null)
+        Dictionary<string, SmoltFunction>? statics = null, Dictionary<string, SmoltFunction>? setters = null,
+        Dictionary<string, SmoltFunction>? staticSetters = null)
     {
         Name = name;
         this.superclass = superclass;
         this.methods = methods;
         this.statics = statics ?? new Dictionary<string, SmoltFunction>();
+        this.setters = setters ?? new Dictionary<string, SmoltFunction>();
+        this.staticSetters = staticSetters ?? new Dictionary<string, SmoltFunction>();
         initializer = FindMethod("init");
+        HasAccessors = this.setters.Count > 0 || methods.Values.Any(m => m.IsGetter) || superclass is { HasAccessors: true };
     }
+
+    /// <summary>
+    /// True when this class or a superclass has an instance getter or setter, so assigning a
+    /// field must check for one first. Most classes have none, which keeps their field writes fast.
+    /// </summary>
+    public bool HasAccessors { get; }
 
     public string Name { get; }
 
@@ -37,6 +49,20 @@ public class SmoltClass : ISmoltCallable
     /// <summary>A static method or getter, here or in a superclass.</summary>
     public SmoltFunction? FindStatic(string methodName) =>
         statics.GetValueOrDefault(methodName) ?? superclass?.FindStatic(methodName);
+
+    /// <summary>The instance setters this class declares, not those it inherits.</summary>
+    public IReadOnlyDictionary<string, SmoltFunction> Setters => setters;
+
+    /// <summary>The static setters this class declares, not those it inherits.</summary>
+    public IReadOnlyDictionary<string, SmoltFunction> StaticSetters => staticSetters;
+
+    /// <summary>An instance setter, here or in a superclass.</summary>
+    public SmoltFunction? FindSetter(string name) =>
+        setters.GetValueOrDefault(name) ?? superclass?.FindSetter(name);
+
+    /// <summary>A static setter, here or in a superclass.</summary>
+    public SmoltFunction? FindStaticSetter(string name) =>
+        staticSetters.GetValueOrDefault(name) ?? superclass?.FindStaticSetter(name);
 
     public int Arity => initializer?.Arity ?? 0;
 

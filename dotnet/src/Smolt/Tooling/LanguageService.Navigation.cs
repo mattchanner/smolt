@@ -197,10 +197,15 @@ public sealed partial class LanguageService
         bool imported = ServiceOf(symbol.Declaration) != this;
         if (symbol.Kind is SymbolKind.Method or SymbolKind.Field || imported)
         {
+            // A getter and its setter are one property: both declarations and every access.
+            IEnumerable<Token> declarations = symbol.Owner is { } owner && (symbol.IsGetter || symbol.IsSetter)
+                ? owner.Members.Where(m => SameProperty(m, symbol)).Select(m => m.Declaration!)
+                : [symbol.Declaration!];
             found = symbols.MemberAccesses
-                .Where(a => a.Name.Lexeme == symbol.Name && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) == symbol)
+                .Where(a => a.Name.Lexeme == symbol.Name && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) is { } member
+                            && SameProperty(member, symbol))
                 .Select(a => a.Name)
-                .Prepend(symbol.Declaration!);
+                .Concat(declarations);
         }
         else
         {

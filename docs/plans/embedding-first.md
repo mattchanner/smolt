@@ -383,6 +383,33 @@ ignored as the assignment's result (`c.area = 50` gives 50, as any assignment do
   section, a `samples/features/setters.smolt`, the VS Code grammar and `Smolt.xshd` colouring
   `set` before a name in a class body, `KeywordDocs`, the CHANGELOG and CLAUDE.md.
 
+Done. Decisions made along the way:
+
+- `base.area = v` is a new node, `SuperSetExpr`; `base.area += v` and `base.area++` take the
+  `SuperExpr` itself as their target, so they need no node of their own. Assigning through `base`
+  when the superclass has no setter is an error ("'area' has a getter but no setter." or "The
+  superclass has no setter 'area'."), never a field.
+- A static setter makes a class a valid assignment target for that name only; other static
+  assignments are still "Only instances and maps have fields."
+- The setter lookup is guarded by `SmoltClass.HasAccessors`, worked out once when the class is
+  made, so a class without getters or setters writes its fields as before (the `objects`
+  benchmark is unchanged).
+- Getters and setters are now called through `Interpreter.Invoke`, so they count towards
+  `MaxCallDepth`. Before, a getter that read its own property crashed the process with a real
+  stack overflow; now both end in "Stack overflow.".
+- `self.area = v` in a class that declares a getter or setter `area` doesn't record a field for
+  tooling, and the tooling ignores a field named like a property inherited from a superclass.
+- The editor problem for assigning a getter with no setter is an error, not a warning: when the
+  receiver's class is known the assignment fails every time it runs, as `m.count = ...` on a map
+  does, which is also an error. It covers `=`, compound assignment and `++`/`--`
+  (`MemberAccess.IsUpdate`), on `self`, `base` and known instances and classes.
+- Hover on a getter gives its inferred type and adds "Has a setter, so it can be assigned." or
+  "Read-only: it has no setter."; a setter alone is "Write-only". `help()` lists a property once,
+  as "area (getter and setter)", or "line (setter)" for one with no getter; `dir()` includes
+  setters.
+- Neither grammar knows it is in a class body, so both colour `set` when a name and `(` follow it,
+  which is only valid code in a class body; `set(` and `x.set(` stay plain.
+
 ## Not planned
 
 - Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These

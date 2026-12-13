@@ -80,17 +80,37 @@ public sealed partial class LanguageService
             .Where(f => f.Declaration != null)
             .Select(f => new OutlineItem(f.Name, OutlineKind.Field, "", f.Declaration!.Line, f.Declaration.Column,
                 f.Declaration.Line, f.Declaration.Line, []))
-            .Concat(@class.Methods.Select(MethodItem))
+            .Concat(SettersBesideGetters(@class.Methods).Select(MethodItem))
             .ToList();
 
         string detail = @class.Superclass is { } superclass ? $"< {superclass.Name.Lexeme}" : "";
         return Item(@class.Name, OutlineKind.Class, detail, @class.Span, children);
     }
 
-    /// <summary>A method, with "static" before its parameters, or "getter" in their place.</summary>
+    /// <summary>The methods in source order, except that a setter comes straight after its getter.</summary>
+    private static IEnumerable<FunctionStmt> SettersBesideGetters(List<FunctionStmt> methods)
+    {
+        foreach (FunctionStmt method in methods)
+        {
+            if (method.IsSetter && methods.Exists(m => m.IsGetter && SameProperty(m, method)))
+                continue;
+
+            yield return method;
+            if (method.IsGetter)
+            {
+                foreach (FunctionStmt setter in methods.Where(m => m.IsSetter && SameProperty(m, method)))
+                    yield return setter;
+            }
+        }
+
+        static bool SameProperty(FunctionStmt a, FunctionStmt b) => a.IsStatic == b.IsStatic && a.Name.Lexeme == b.Name.Lexeme;
+    }
+
+    /// <summary>A method, with "static" before its parameters, or "getter" in their place, or "setter" before them.</summary>
     private OutlineItem MethodItem(FunctionStmt method)
     {
-        string detail = (method.IsStatic ? "static " : "") + (method.IsGetter ? "getter" : Parameters(method.Parameters));
+        string detail = (method.IsStatic ? "static " : "")
+                        + (method.IsGetter ? "getter" : method.IsSetter ? "setter " + Parameters(method.Parameters) : Parameters(method.Parameters));
         return Item(method.Name, OutlineKind.Method, detail, method.Span, OutlineOf(method.Body, topLevel: false));
     }
 
