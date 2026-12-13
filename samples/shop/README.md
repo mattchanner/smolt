@@ -68,32 +68,45 @@ Read it in this order:
    its reasons to the order's own `reasons` list; `approve(order: Order)` returns an
    `Approval(Decision.Hold, "why")`; `events.smolt` runs once and subscribes with
    `orders.on("orderPlaced", e => ...)`, calling `shop.notify` and `shop.tag`. Each file ends with
-   its own tests, `fun test...()`, which make orders with `shop.order(customer, { sku: quantity })`.
+   its own tests, `fun test...()`, which make orders as the service does,
+   `Order("test", shop.customer("ada"), [Line(shop.product("BK-DUNE"), 2)])`. Each shop's folder
+   also has a `smolt-host.json` (below), so VS Code knows the service's names.
 3. **`ShopModule.cs`**: what the scripts may ask of their shop, given to them as the module
    `shop` (`shop.name`, `shop.codeIsLive(code)`, `shop.notify(to, message)`, `shop.tag(order,
-   tag)`, `shop.log(message)`, `shop.customer(id)`, `shop.product(sku)` and `shop.order(...)`).
+   tag)`, `shop.log(message)`, `shop.customer(id)` and `shop.product(sku)`).
 4. **`Scripting/ShopScripts.cs`**: everything Smolt. `Prepare` sets up a `SmoltLang` for a shop:
    `Builtins.Safe`, imports of the shop's own scripts only, the limits, the host's types
-   (`AddType`), the `shop` module (`AddModule`) and the shop's orders (`SetGlobal`). Each rules
-   file is compiled once (`SmoltLang.Compile`) when the shop's rules load. `PriceAsync`,
-   `ApproveAsync` and `PlaceAsync` borrow a `SmoltLang` from the pool, `CallAsync` the rule with
-   the request's cancellation token, and fall back (no discount, or Hold) when the rule fails,
-   logging where it failed and keeping the problem for the page. `Replace` makes a new version of a
-   file live: it compiles the shop's rules again, starts new pools and swaps the event handlers.
-   `ToolingFor` gives the editor help a `LanguageService` set up the same way.
-5. **`Scripting/SmoltPool.cs`**: the pool, a `ConcurrentBag` of `SmoltLang`s that each ran the file
-   once. A request takes one or makes one, and gives it back unless the call failed.
-6. **`Scripting/RulesCheck.cs`**: checking a new version before it goes live. It stages the
-   shop's files with the new version in place (`RulesStore.Stage`), then for the file, and for
-   every file importing it, collects the editor's problems, checks that it defines what the
-   service calls (`discount(order)`, `approve(order)`), that its imports stay in the shop, and runs
-   its tests with `TestRunner.RunAsync`, each set up by `Prepare` over a copy of the shop
-   (`Shop.Copy`). `AcceptAsync` calls `Replace` only when all pass. One check at a time per shop.
-7. **`Scripting/RulesStore.cs`**: the rules files on disk, with the check that no import leaves
-   the shop's folder; **`Scripting/LogWriter.cs`** sends what scripts print to the log.
-8. **`Program.cs`**: the endpoints; **`Shops.cs`**: the shops, loaded from `data/seed.json`;
+   (`AddType`), the `shop` module (`AddModule`) and the shop's orders (`SetGlobal`); `Create` makes
+   one whose output goes to the log a line at a time (`LineWriter`). Each rules file is compiled
+   once with its path (`SmoltLang.Compile(source, path)`) when the shop's rules load, and run in a
+   `SmoltPool` per file. `PriceAsync`, `ApproveAsync` and `PlaceAsync` call the rule through the
+   pool with the request's cancellation token, and fall back (no discount, or Hold) when the rule
+   fails, logging where it failed, with the script's stack, and keeping the problem for the page.
+   `events.smolt` runs once in a `SmoltLang` of its own, whose `HandlerFailed` reports a failing
+   handler without stopping the order or the other handlers. `Replace` makes a new version of a
+   file live: it compiles the shop's rules again, starts new pools, and drops the old handlers
+   with `Unsubscribe()`. `ToolingFor` gives the editor help a `LanguageService` set up the same
+   way, and `Describe` the `smolt-host.json` that `LoadAsync` writes into each shop's folder.
+5. **`Scripting/RulesCheck.cs`**: checking a new version before it goes live, without saving
+   anything. The draft is read in place of its file through `ScriptSources.Overlay`, given to the
+   tooling as `SmoltLang.Sources` and to the tests as `TestOptions.Sources`; then for the file, and
+   for every file importing it, it collects the editor's problems, checks that it defines what the
+   service calls (`discount(order)`, `approve(order)`, from `AnalysisResult.Functions`), that its
+   imports stay in the shop, and runs its tests with `TestRunner.RunAsync`, each set up by
+   `Prepare` over a copy of the shop (`Shop.Copy`). `AcceptAsync` calls `Replace` only when all
+   pass, one at a time per shop; checks alone run at once.
+6. **`Scripting/RulesStore.cs`**: the rules files on disk, with the check that no import leaves
+   the shop's folder.
+7. **`Program.cs`**: the endpoints; **`Shops.cs`**: the shops, loaded from `data/seed.json`;
    **`wwwroot/`**: the page. `editor.js` is the rules editor, CodeMirror 6 from esm.sh through the
    import map in `index.html` (no front-end build), with a small tokenizer for Smolt's colours.
+
+**`smolt-host.json`.** The service gives scripts names of its own (`Order`, `shop`, `orders`),
+which an editor outside it can't know. So at start-up it writes, into each shop's folder, a
+description of what it gives them (`SmoltLang.DescribeHost()`), which the Smolt language server
+and editor read: open `data/rules` in VS Code and the rules files complete and check as in the
+page. The copies in `data/rules` are committed, so they are there before the service has run, and
+a test fails when one no longer matches what the service writes.
 
 The limits are in `appsettings.json` under `Scripts` (a second, 200,000 steps, 20,000 characters
 of output, and eight idle `SmoltLang`s kept per file). The data and rules are read from `data/`

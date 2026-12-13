@@ -100,6 +100,15 @@ together under one version. The heading of each release is what its GitHub Relea
   snippet only to clients that take snippets), so VS Code adds the parentheses and sorts enum
   values in order. The Smolt editor still inserts the name.
 
+### Samples
+
+- **The host showcase is simpler.** `samples/shop` now uses the library's `SmoltPool`,
+  `LineWriter`, `Unsubscribe()` and `HandlerFailed`, `Compile(source, path)` and
+  `SmoltScript.Functions`, and checks a draft through `ScriptSources.Overlay` instead of copying
+  the shop's files to a staging folder. Its rules make orders with `Order(...)` and read a
+  customer's joining date as a `Date`, and each shop's folder has a `smolt-host.json`, so VS Code
+  knows the service's names. [The walkthrough](docs/showcase.md) follows.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:
