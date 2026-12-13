@@ -9,6 +9,14 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Smolt runs in a browser**, on .NET's WebAssembly runtime: `smolt-lang.org/play/` runs
+  scripts with the editors' checks, completion and help, from `Smolt.Playground`.
+- `SmoltLang.RunInPlace` runs scripts on the calling thread rather than a script thread of their
+  own, and is on by default in a browser. `SmoltLang.MaxCallDepth` sets how deep a script's calls
+  may go: 10,000 as before, or 250 in place, where the stack is far smaller.
+- A `SmoltLang` given no input reads nothing where there is no console, as in a browser, rather
+  than failing.
+
 ## 0.5.0
 
 What running scripts inside a real service needs, worked out by building

@@ -76,7 +76,10 @@ public sealed partial class SmoltLang
     public SmoltLang()
         : this(null, null) { }
 
-    /// <param name="input">Where input() reads from; Console.In when null.</param>
+    /// <param name="input">
+    /// Where input() reads from; when null, Console.In, or nothing (input() gives nil) where there
+    /// is no console input, as in a browser.
+    /// </param>
     public SmoltLang(TextWriter? output, TextWriter? errors, TextReader? input = null)
     {
         this.output = output;
@@ -84,7 +87,59 @@ public sealed partial class SmoltLang
         this.input = input;
         interpreter.CallWhenIdle = CallWhenIdle;
         interpreter.ReportHandlerFailure = ReportHandlerFailure;
+        interpreter.MaxCallDepth = MaxCallDepth;
     }
+
+    /// <summary>The deepest a script may call on a script thread, unless <see cref="MaxCallDepth"/> is set.</summary>
+    public const int DefaultMaxCallDepth = Interpreter.DefaultMaxCallDepth;
+
+    /// <summary>
+    /// The deepest a script may call when it runs in place (<see cref="RunInPlace"/>), unless
+    /// <see cref="MaxCallDepth"/> is set: what a browser's stack holds, with room to spare.
+    /// </summary>
+    public const int InPlaceMaxCallDepth = 250;
+
+    private bool runInPlace = OperatingSystem.IsBrowser();
+    private int? maxCallDepth;
+
+    /// <summary>
+    /// Whether runs, calls and evaluations happen on the caller's own thread, which they block,
+    /// instead of on one of the large-stack threads Smolt keeps for scripts; the async methods then
+    /// finish before they return. On by default in a browser, which has only the one thread. The
+    /// caller's stack is much smaller, so scripts can't call as deep: see <see cref="MaxCallDepth"/>.
+    /// </summary>
+    public bool RunInPlace
+    {
+        get => runInPlace;
+        set
+        {
+            runInPlace = value;
+            interpreter.MaxCallDepth = MaxCallDepth;
+        }
+    }
+
+    /// <summary>
+    /// How deep a script's calls may go before it stops with "Stack overflow.":
+    /// <see cref="DefaultMaxCallDepth"/> (10,000) unless it runs in place, where it is
+    /// <see cref="InPlaceMaxCallDepth"/>. A deeper limit than the thread's stack holds ends the
+    /// process instead of the script, so raise it in place only on a thread with a larger stack.
+    /// </summary>
+    public int MaxCallDepth
+    {
+        get => maxCallDepth ?? (runInPlace ? InPlaceMaxCallDepth : DefaultMaxCallDepth);
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            maxCallDepth = value;
+            interpreter.MaxCallDepth = value;
+        }
+    }
+
+    /// <summary>What input() reads when the host gave nothing: the console's input, where there is one.</summary>
+    private TextReader Input => input ?? (HasConsoleInput ? Console.In : TextReader.Null);
+
+    private static bool HasConsoleInput =>
+        !OperatingSystem.IsBrowser() && !OperatingSystem.IsWasi();
 
     /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
     public Debugger? Debugger
@@ -201,7 +256,7 @@ public sealed partial class SmoltLang
         // Warnings were reported above, and the script runs anyway.
         try
         {
-            interpreter.Input = input ?? Console.In;
+            interpreter.Input = Input;
             interpreter.BaseDirectory = BaseDirectory;
             interpreter.Interpret(script, Output, cancellationToken);
         }
@@ -408,7 +463,7 @@ public sealed partial class SmoltLang
 
         try
         {
-            RunWithLargeStack(action);
+            RunHere(action);
         }
         finally
         {
@@ -430,7 +485,7 @@ public sealed partial class SmoltLang
 
         try
         {
-            RunWithLargeStack(action);
+            RunHere(action);
         }
         finally
         {
@@ -452,6 +507,23 @@ public sealed partial class SmoltLang
             throw new InvalidOperationException(
                 "This SmoltLang is already running a script; use one per script that runs at the same time."
             );
+
+        if (runInPlace)
+        {
+            try
+            {
+                action();
+                return Task.CompletedTask;
+            }
+            catch (Exception e)
+            {
+                return Task.FromException(e);
+            }
+            finally
+            {
+                Release();
+            }
+        }
 
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Exception? failure = null;
@@ -495,7 +567,22 @@ public sealed partial class SmoltLang
     private static void StartScriptThread(Action action, Action then) =>
         ScriptThreads.Start(action, then);
 
-    private static void RunWithLargeStack(Action action) => ScriptThreads.Run(action);
+    // In a browser there is only the one thread, so the static work (analysis, compiling) runs in place.
+    private static void RunWithLargeStack(Action action)
+    {
+        if (OperatingSystem.IsBrowser())
+            action();
+        else
+            ScriptThreads.Run(action);
+    }
+
+    private void RunHere(Action action)
+    {
+        if (runInPlace)
+            action();
+        else
+            ScriptThreads.Run(action);
+    }
 
     internal sealed class DiagnosticCollector : IReporter
     {

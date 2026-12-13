@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- Smolt in the browser, for the website's playground (smolt-lang.org/play/): the library on
+       .NET's WebAssembly runtime, called from site/play/worker.js. The SDK needs no workload.
+       Publish it with: dotnet publish dotnet/src/Smolt.Playground -c Release -o site/.playground -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Smolt\Smolt.csproj" />
+  </ItemGroup>
+
+  <!-- Smolt finds host types, .NET namespaces and modules by reflection, which the playground never
+       uses but the trimmer can't tell: the library is kept whole, and the trimmer's warnings about
+       that reflection, which it gives even so, are left out. -->
+  <PropertyGroup>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Smolt" />
+    <TrimmerRootAssembly Include="Smolt.Modules" />
+  </ItemGroup>
+</Project>

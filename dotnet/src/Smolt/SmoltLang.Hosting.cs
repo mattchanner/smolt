@@ -497,7 +497,7 @@ public sealed partial class SmoltLang
     {
         try
         {
-            interpreter.Input = input ?? Console.In;
+            interpreter.Input = Input;
             interpreter.BaseDirectory = BaseDirectory;
             work(cancellationToken);
         }
