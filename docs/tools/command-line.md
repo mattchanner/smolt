@@ -6,16 +6,27 @@ The `smolt` command does everything that doesn't need an editor. [Installation](
 says how to build it and put it on your `PATH`.
 
 ```text
-smolt                      start the REPL
-smolt script.smolt [args]  run a script; it reads the arguments as Env.args
+smolt
+    start the REPL
+smolt script.smolt [args]
+    run a script; it reads the arguments
+    as Env.args
 smolt test [--json] script.smolt [test...]
-                           run the script's test functions, or those named;
-                           --json reports each as a line of JSON, for editors
-smolt fmt [--check] path   format scripts, or the .smolt files in a folder;
-                           --check lists those not formatted and changes nothing
-smolt lsp                  run the language server, for editors, over stdin and stdout
-smolt dap                  run the debug adapter, for editors, over stdin and stdout
-smolt --help               show this message
+    run the script's test functions, or
+    those named; --json reports each as a
+    line of JSON, for editors
+smolt fmt [--check] path
+    format scripts, or the .smolt files in
+    a folder; --check lists those not
+    formatted and changes nothing
+smolt lsp
+    run the language server, for editors,
+    over stdin and stdout
+smolt dap
+    run the debug adapter, for editors,
+    over stdin and stdout
+smolt --help
+    show this message
 ```
 
 ## Running a script
@@ -67,7 +78,9 @@ and the exit code is `1` when any test failed.
 fun add(a, b) { return a + b }
 
 fun testAdds() { assert(add(1, 2) == 3) }
-fun testAddsNegatives() { assert(add(1, -1) == 0, "1 + -1 should be 0") }
+fun testAddsNegatives() {
+    assert(add(1, -1) == 0, "should be 0")
+}
 ```
 
 Name tests after the script to run only those, still in the order they are written:
