@@ -21,15 +21,22 @@
       <h2>Inside your application</h2>
       <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
 <!--code:csharp-->
-SmoltLang smolt = new(output, Console.Error);
-smolt.SetGlobal("order", order);         // order.total, order.discounted(10)
-smolt.SetGlobal("log", (string text) => logger.Info(text));
-smolt.AddModule(typeof(TaxModule));      // a [SmoltModule] class: Tax.add(100)
-smolt.AddType<Discount>();               // Discount(10, "SUMMER"), d is Discount
-smolt.AddType<Tier>();                   // Tier.Gold, Tier.values()
+SmoltLang smolt = new(output, errors);
+// order.total, order.discounted(10)
+smolt.SetGlobal("order", order);
+smolt.SetGlobal("log",
+    (string text) => logger.Info(text));
+// a [SmoltModule] class: Tax.add(100)
+smolt.AddModule(typeof(TaxModule));
+// Discount(10, "SUMMER"), d is Discount
+smolt.AddType<Discount>();
+// Tier.Gold, Tier.values()
+smolt.AddType<Tier>();
 
-smolt.Run(File.ReadAllText("discounts.smolt"));
-double off = smolt.Call<double>("discount", order);
+smolt.Run(
+    File.ReadAllText("discounts.smolt"));
+double off = smolt.Call<double>(
+    "discount", order);
 <!--/code-->
       <p>And the script it runs, written by your users:</p>
 <!--code:js-->
@@ -51,10 +58,14 @@ fun discount(order) {
 <!--/code-->
       <p>When the scripts come from your users, decide what they may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.</p>
 <!--code:csharp-->
-smolt.UseBuiltins(Builtins.Safe);            // no File, Dir, Env, Http, OAuth or input
-smolt.Imports = ImportPolicy.Scripts;        // other scripts, but no .NET assemblies
-smolt.Timeout = TimeSpan.FromSeconds(2);     // stop a script that runs too long
-smolt.MaxSteps = 1_000_000;                  // or takes too many steps, on any machine
+// no File, Dir, Env, Http, OAuth or input
+smolt.UseBuiltins(Builtins.Safe);
+// other scripts, but no .NET assemblies
+smolt.Imports = ImportPolicy.Scripts;
+// stop a script that runs too long
+smolt.Timeout = TimeSpan.FromSeconds(2);
+// or takes too many steps, on any machine
+smolt.MaxSteps = 1_000_000;
 <!--/code-->
       <p><a href="docs/embedding.html">Embedding Smolt in an application</a></p>
     </section>

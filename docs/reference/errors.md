@@ -8,15 +8,17 @@ Mistakes are reported with a line number, and the parser keeps going after one, 
 
 ```js
 fun parse(text) {
-  let n = num(text)
-  if (n == nil) throw "not a number: " + text
-  return n
+    let n = num(text)
+    if (n == nil) {
+        throw "not a number: ${text}"
+    }
+    return n
 }
 
 try {
-  print(parse("12") + parse("abc"))
+    print(parse("12") + parse("abc"))
 } catch (problem) {
-  print(problem)                       // not a number: abc
+    print(problem) // not a number: abc
 }
 ```
 
@@ -24,12 +26,12 @@ A `finally` block, after the `catch` or in place of it, runs however the `try` e
 
 ```js
 fun report(path) {
-  File.write("report.lock", "busy")
-  try {
-    return build(path)
-  } finally {
-    File.delete("report.lock")
-  }
+    File.write("report.lock", "busy")
+    try {
+        return build(path)
+    } finally {
+        File.delete("report.lock")
+    }
 }
 ```
 

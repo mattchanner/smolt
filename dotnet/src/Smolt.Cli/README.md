@@ -10,10 +10,10 @@ dotnet tool install -g Smolt.Cli
 ```
 smolt                      start the REPL
 smolt script.smolt [args]  run a script
-smolt test script.smolt    run the script's test functions
+smolt test script.smolt    run its tests
 smolt fmt [--check] path   format scripts
-smolt lsp                  the language server, for editors
-smolt dap                  the debug adapter, for editors
+smolt lsp                  language server
+smolt dap                  debug adapter
 ```
 
 The [VS Code extension](https://smolt-lang.org/docs/tools/vscode.html)

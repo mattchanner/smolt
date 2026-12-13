@@ -9,13 +9,13 @@ details.
 ## Values
 
 ```js
-print(42)             // numbers are exact: 0.1 + 0.2 is 0.3
-print("text")         // strings, which never change
-print(true and nil)   // booleans and nil
-print([1, "two", 3])  // lists
+print(0.1 + 0.2)       // 0.3: exact
+print("text")          // strings: immutable
+print(true and nil)    // booleans and nil
+print([1, "two", 3])   // lists
 print({ name: "Ada" }) // maps
-print(Set([1, 1, 2])) // sets: Set {1, 2}
-print(type(3.5))      // number
+print(Set([1, 1, 2]))  // sets: Set {1, 2}
+print(type(3.5))       // number
 ```
 
 Only `nil` and `false` are false, so `0`, `""` and `[]` count as true. `==` compares lists, sets
@@ -28,8 +28,14 @@ let count = 0
 count += 1
 count++
 
-let [x, y] = [3, 4]                       // unpack a list by position
-let { name, email: address } = { name: "Ada", email: "ada@example.com" }   // or a map by key
+// unpack a list by position
+let [x, y] = [3, 4]
+// or a map by key
+let user = {
+    name: "Ada",
+    email: "ada@example.com"
+}
+let { name, email: address } = user
 print("${name} <${address}> at ${x},${y}")
 ```
 
@@ -41,10 +47,13 @@ and [Syntax](reference/syntax.md)
 
 ```js
 let item = "kettle"
-print("${item.upper()} costs ${(12.5 * 1.2).fixed(2)}")  // KETTLE costs 15.00
-print("a,b,c".split(",").join(" | "))                  // a | b | c
-print("7".padStart(3, "0"))                            // 007
-print(item[0] + item[-1])                              // ke
+let price = 12.5 * 1.2
+// KETTLE: 15.00
+print("${item.upper()}: ${price.fixed(2)}")
+// a | b | c
+print("a,b,c".split(",").join(" | "))
+print("7".padStart(3, "0")) // 007
+print(item[0] + item[-1])   // ke
 ```
 
 [Strings and numbers](reference/values.md#strings)
@@ -54,19 +63,29 @@ print(item[0] + item[-1])                              // ke
 ```js
 let scores = [72, 95, 88]
 scores.add(60)
-print(scores.filter((s) => s > 70).map((s) => s / 10))  // [7.2, 9.5, 8.8]
-print(scores.reduce((a, b) => a + b, 0))               // 315
+let high = scores.filter(s => s > 70)
+print(high.map(s => s / 10))
+// [7.2, 9.5, 8.8]
+print(scores.reduce((a, b) => a + b, 0))
+// 315
 
 let ages = { ada: 36, grace: 45 }
 ages["alan"] = 41
-print(ages["nobody"] ?? "unknown")                     // a missing key is nil
-for (let [person, age] in ages.entries()) print("${person}: ${age}")
+// a missing key is nil
+print(ages["nobody"] ?? "unknown")
+for (let [person, age] in ages.entries()) {
+    print("${person}: ${age}")
+}
 
-let user = { name: "Ada", address: { city: "London" } }
-print(user.address.city)                               // London: '.' reads a key too
+let user = {
+    name: "Ada",
+    address: { city: "London" }
+}
+// London: '.' reads a key too
+print(user.address.city)
 
 let tags = Set(["new", "sale"])
-print("sale" in tags)                                  // true
+print("sale" in tags)  // true
 ```
 
 [Lists, sets and maps](reference/collections.md)
@@ -75,18 +94,19 @@ print("sale" in tags)                                  // true
 
 ```js
 let n = 7
-if (n % 2 == 0) print("even"); else print("odd")
+if (n % 2 == 0) print("even")
+else print("odd")
 
 for (let i in range(3)) print(i)
 for (let i = 10; i > 0; i -= 4) print(i)
 
 let size = match (n) {
-  0 => "none"
-  1 => "one"
-  _ if n < 10 => "a few"
-  _ => "many"
+    0 => "none"
+    1 => "one"
+    _ if n < 10 => "a few"
+    _ => "many"
 }
-print(size)                                            // a few
+print(size)  // a few
 ```
 
 `match` also takes apart lists and maps and tells classes apart:
@@ -97,38 +117,43 @@ print(size)                                            // a few
 
 ```js
 fun greet(name, greeting = "Hello") {
-  return "${greeting}, ${name}!"
+    return "${greeting}, ${name}!"
 }
-print(greet("Ada"))                                    // Hello, Ada!
+print(greet("Ada"))    // Hello, Ada!
 
-let square = (x) => x * x                              // a lambda
-fun total(...amounts) { return amounts.reduce((a, b) => a + b, 0) }
-print(total(1, 2, 3))                                  // 6
+let square = x => x * x  // a lambda
+fun total(...nums) {
+    return nums.reduce((a, b) => a + b, 0)
+}
+print(total(1, 2, 3))  // 6
 
 fun counter() {
-  let count = 0
-  return () => { count++; return count }               // a closure keeps count
+    let count = 0
+    // a closure keeps count
+    return () => ++count
 }
 let next = counter()
 next()
-print(next())                                          // 2
+print(next())          // 2
 ```
 
 The pipeline `|>` passes a value as the first argument of the next call, so a chain reads in
 the order things happen:
 
 ```js
-fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
-print("12.5" |> num |> clamp(0, 10))                   // 10
+fun clamp(n, low, high) {
+    return Math.min(Math.max(n, low), high)
+}
+print("12.5" |> num |> clamp(0, 10)) // 10
 ```
 
 `print` is a function too: it prints its values separated by spaces, so it can be passed along or
 end a pipeline:
 
 ```js
-print("total:", 3 * 4)                                 // total: 12
-["a", "b"].forEach(print)                              // a, then b
-3 * 4 |> print                                         // 12
+print("total:", 3 * 4)    // total: 12
+["a", "b"].forEach(print) // a, then b
+3 * 4 |> print            // 12
 ```
 
 Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
@@ -140,27 +165,33 @@ was given a string." [Functions and lambdas](reference/functions.md) and
 
 ```js
 class Shape {
-  init(name) { self.name = name }
-  describe() { return "${self.name} with area ${self.area().fixed(1)}" }
+    init(name) { self.name = name }
+    describe() {
+        let a = self.area().fixed(1)
+        return "${self.name} with area ${a}"
+    }
 }
 
 class Circle < Shape {
-  init(radius) {
-    base.init("circle")
-    self.radius = radius
-  }
+    init(radius) {
+        base.init("circle")
+        self.radius = radius
+    }
 
-  area() { return Math.PI * self.radius ^ 2 }
-  diameter { return self.radius * 2 }                  // a getter
-  set diameter(d) { self.radius = d / 2 }              // and its setter
-  static unit() { return self(1) }
+    area() {
+        return Math.PI * self.radius ^ 2
+    }
+    // a getter and its setter
+    diameter { return self.radius * 2 }
+    set diameter(d) { self.radius = d / 2 }
+    static unit() { return self(1) }
 }
 
 let c = Circle(2)
-print(c.describe())                                    // circle with area 12.6
-print(c.diameter)                                      // 4
-c.diameter = 10                                        // runs the setter
-print(c.radius)                                        // 5
+print(c.describe()) // circle with area 12.6
+print(c.diameter)   // 4
+c.diameter = 10     // runs the setter
+print(c.radius)     // 5
 print(Circle.unit().area())
 ```
 
@@ -174,14 +205,16 @@ A getter with no setter is read-only: assigning it is an error.
 enum Status { Pending, Shipped, Delivered }
 
 let s = Status.Shipped
-print(s)                                               // Shipped
-print(s == "Shipped")                                  // false: members aren't strings
-print(s.value, Status.values())                        // 1 [Pending, Shipped, Delivered]
+print(s)              // Shipped
+// false: members aren't strings
+print(s == "Shipped")
+// 1 [Pending, Shipped, Delivered]
+print(s.value, Status.values())
 
 let label = match (s) {
-  Status.Pending => "waiting",
-  Status.Shipped => "on its way",
-  Status.Delivered => "here"
+    Status.Pending => "waiting",
+    Status.Shipped => "on its way",
+    Status.Delivered => "here"
 }
 ```
 
@@ -193,17 +226,19 @@ A misspelt member, `Status.Shiped`, is an error, and the editor offers the right
 
 ```js
 fun parse(text) {
-  let n = num(text)
-  if (n == nil) throw "not a number: " + text
-  return n
+    let n = num(text)
+    if (n == nil) {
+        throw "not a number: ${text}"
+    }
+    return n
 }
 
 try {
-  print(parse("12") + parse("abc"))
+    print(parse("12") + parse("abc"))
 } catch (problem) {
-  print(problem)                                       // not a number: abc
+    print(problem)  // not a number: abc
 } finally {
-  print("done")
+    print("done")
 }
 ```
 
@@ -215,7 +250,8 @@ Runtime errors, such as indexing past the end of a list, are caught the same way
 ```js
 // shapes.smolt
 fun square(n) { return n * n }
-fun _helper() {}                                       // a leading _ keeps it private
+// a leading _ keeps it private
+fun _helper() {}
 
 // main.smolt
 import "shapes" as shapes
@@ -230,7 +266,7 @@ its types directly:
 import dotnet "System.Text" as text
 let sb = text.StringBuilder("Hello")
 sb.append(", world")
-print(str(sb))                                         // Hello, world
+print(str(sb))  // Hello, world
 ```
 
 [Imports and modules](reference/modules.md)
@@ -238,14 +274,24 @@ print(str(sb))                                         // Hello, world
 ## The standard library
 
 ```js
-let data = Json.parse(File.read("orders.json"))
+let json = File.read("orders.json")
+let data = Json.parse(json)
 print(data.count())
 
-let response = Http.get("https://api.example.com/tickets", { query: { status: "open" } })
-if (response.ok) print(response.json().count())
+let response = Http.get(
+    "https://api.example.com/tickets",
+    { query: { status: "open" } }
+)
+if (response.ok) {
+    print(response.json().count())
+}
 
-print(Date.today().addDays(7).format("dd MMM yyyy"))
-print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1"))     // home: ada
+let week = Date.today().addDays(7)
+print(week.format("dd MMM yyyy"))
+let swapped = Regex.replace(
+    "(\\w+)@(\\w+)", "ada@home", "$2: $1"
+)
+print(swapped)  // home: ada
 ```
 
 Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`

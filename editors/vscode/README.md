@@ -7,11 +7,17 @@ navigation and formatting, a debugger, and your scripts' tests in the Test Explo
 ```js
 // orders.smolt
 fun total(orders) {
-    return orders.map((o) => o["qty"] * o["price"]).reduce((a, b) => a + b, 0)
+    return orders
+        .map(o => o.qty * o.price)
+        .reduce((a, b) => a + b, 0)
 }
 
 fun testTotal() {
-    assert(total([{ qty: 2, price: 3.5 }, { qty: 1, price: 4 }]) == 11)
+    let orders = [
+        { qty: 2, price: 3.5 },
+        { qty: 1, price: 4 }
+    ]
+    assert(total(orders) == 11)
 }
 
 print(total([{ qty: 3, price: 2 }]))
