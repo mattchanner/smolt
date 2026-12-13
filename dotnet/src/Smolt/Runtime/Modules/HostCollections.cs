@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace Smolt.Runtime;
@@ -11,12 +10,23 @@ namespace Smolt.Runtime;
 /// </summary>
 internal static class HostCollections
 {
-    // For each .NET type: how to wrap one, or null when it is copied instead.
-    private static readonly ConcurrentDictionary<Type, Func<object, SmoltObject?>?> Wrappers = new();
+    /// <summary>
+    /// How to wrap a collection of a type as a Smolt list or map used in place, giving null for one
+    /// that can't be changed; null when values of the type are never wrapped. Interop keeps it per type.
+    /// </summary>
+    public static Func<object, SmoltObject?>? WrapperOf(Type type)
+    {
+        if (type.IsArray)
+            return null;
 
-    /// <summary>The collection as a Smolt list or map used in place; null when it isn't one to wrap.</summary>
-    public static SmoltObject? Wrap(object value) =>
-        Wrappers.GetOrAdd(value.GetType(), WrapperFor) is { } wrap ? wrap(value) : null;
+        if (Generic(type, typeof(IDictionary<,>)) is [{ } key, { } value] && key == typeof(string))
+            return Factory(nameof(WrapMap), value);
+
+        if (Generic(type, typeof(IList<>)) is [{ } item])
+            return Factory(nameof(WrapList), item);
+
+        return null;
+    }
 
     private static readonly Type[] ListTypes =
         [typeof(List<>), typeof(IList<>), typeof(ICollection<>), typeof(IEnumerable<>), typeof(IReadOnlyList<>), typeof(IReadOnlyCollection<>)];
@@ -41,20 +51,6 @@ internal static class HostCollections
         type.IsGenericType && MapTypes.Contains(type.GetGenericTypeDefinition()) && type.GetGenericArguments() is [{ } key, { } value] && key == typeof(string)
             ? value
             : null;
-
-    private static Func<object, SmoltObject?>? WrapperFor(Type type)
-    {
-        if (type.IsArray)
-            return null;
-
-        if (Generic(type, typeof(IDictionary<,>)) is [{ } key, { } value] && key == typeof(string))
-            return Factory(nameof(WrapMap), value);
-
-        if (Generic(type, typeof(IList<>)) is [{ } item])
-            return Factory(nameof(WrapList), item);
-
-        return null;
-    }
 
     private static Type[]? Generic(Type type, Type definition) =>
         (type.IsGenericType && type.GetGenericTypeDefinition() == definition ? type : null)

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using Smolt.StandardLibrary;
@@ -15,12 +16,7 @@ namespace Smolt.Runtime;
 /// </summary>
 internal static class Interop
 {
-    private static readonly NullabilityInfoContext Nullability = new();
-
-    /// <summary>A Smolt value as a .NET value of a parameter's type; a RuntimeError if it can't be.</summary>
-    /// <param name="interpreter">The script's, so a function can become a delegate; none when null.</param>
-    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function, Interpreter? interpreter = null) =>
-        ToClr(value, parameter.ParameterType, AcceptsNull(parameter), function, parameter.Name ?? "argument", interpreter);
+    private static readonly ConcurrentDictionary<Type, Func<object, SmoltObject>> Converters = new();
 
     /// <summary>
     /// A Smolt value as a .NET value of a type: a parameter's or a property's. A RuntimeError if
@@ -29,6 +25,7 @@ internal static class Interop
     /// <param name="acceptsNull">Whether nil may go in as null.</param>
     /// <param name="function">Who expects it: a function's or a type's name.</param>
     /// <param name="what">The parameter's or property's name.</param>
+    /// <param name="interpreter">The script's, so a function can become a delegate; none when null.</param>
     public static object? ToClr(SmoltObject value, Type type, bool acceptsNull, string function, string what, Interpreter? interpreter = null)
     {
         if (value.IsNil)
@@ -279,14 +276,35 @@ internal static class Interop
             new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
         Enum e => new SmoltObject(e),
         DateTimeOffset or DateTime or DateOnly => Interop.FromClr(Dates.From(value)),
-        _ when HostCollections.Wrap(value) is { } wrapped => wrapped,
-        IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
-        IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
-        IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),
-        _ when IsSet(value.GetType()) => new SmoltObject(new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr))),
-        IEnumerable items => new SmoltObject(new SmoltList(items.Cast<object?>().Select(FromClr).ToList())),
-        _ => new SmoltObject(new NativeObject(value, NativeModules.TypeOfObject(value.GetType())))
+        _ => Converters.GetOrAdd(value.GetType(), ConverterFor)(value)
     };
+
+    /// <summary>
+    /// How a value of a type that isn't a plain value becomes a Smolt value, worked out once per
+    /// type: a host collection used in place, a map, set or list copied, or a .NET object.
+    /// </summary>
+    private static Func<object, SmoltObject> ConverterFor(Type type)
+    {
+        Func<object, SmoltObject> otherwise =
+            typeof(IDictionary).IsAssignableFrom(type) ? value => new SmoltObject(MapOf((IDictionary)value))
+            : typeof(IEnumerable<KeyValuePair<string, object?>>).IsAssignableFrom(type)
+                ? value => new SmoltObject(MapOf((IEnumerable<KeyValuePair<string, object?>>)value))
+            : typeof(IEnumerable<KeyValuePair<string, string>>).IsAssignableFrom(type)
+                ? value => new SmoltObject(MapOf(((IEnumerable<KeyValuePair<string, string>>)value).Select(p => KeyValuePair.Create(p.Key, (object?)p.Value))))
+            : IsSet(type) ? value => new SmoltObject(new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr)))
+            : typeof(IEnumerable).IsAssignableFrom(type) ? value => new SmoltObject(new SmoltList(((IEnumerable)value).Cast<object?>().Select(FromClr).ToList()))
+            : NativeObjectOf(type);
+
+        // A collection that can be changed is used in place; one that can't, at the time, is copied.
+        return HostCollections.WrapperOf(type) is { } wrap ? value => wrap(value) ?? otherwise(value) : otherwise;
+    }
+
+    private static Func<object, SmoltObject> NativeObjectOf(Type type)
+    {
+        // Looked up at the first value, as the type's members may themselves convert values.
+        NativeType? members = null;
+        return value => new SmoltObject(new NativeObject(value, members ??= NativeModules.TypeOfObject(type)));
+    }
 
     private static SmoltMap MapOf(IDictionary dictionary)
     {
@@ -357,13 +375,14 @@ internal static class Interop
             ? decimal.Parse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture)
             : null;
 
-    private static bool AcceptsNull(ParameterInfo parameter)
+    /// <summary>Whether a parameter takes null: as for a property, or a parameter whose default is null.</summary>
+    public static bool AcceptsNull(ParameterInfo parameter)
     {
         Type type = parameter.ParameterType;
         if (type.IsValueType)
             return Nullable.GetUnderlyingType(type) != null;
 
-        return Nullability.Create(parameter).WriteState != NullabilityState.NotNull
+        return new NullabilityInfoContext().Create(parameter).WriteState != NullabilityState.NotNull
                || parameter is { HasDefaultValue: true, DefaultValue: null };
     }
 
