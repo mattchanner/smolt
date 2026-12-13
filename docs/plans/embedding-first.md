@@ -1,6 +1,6 @@
 # Embedding first
 
-Status: proposed, not started.
+Status: done. Every step was released by 0.3.0, and the website and README lead with embedding.
 
 Smolt has been growing in two directions at once: a language a .NET application embeds, and a
 language people run on its own, as they would Python. This plan picks the first and lists what
@@ -507,6 +507,11 @@ Done. Decisions made along the way:
   (step 6) show a need.
 
 ## The website
+
+Done. The headline is "The scripting language for your .NET application", the hero's main
+button goes to the embedding guide, and the "Inside your application" section opens the page,
+pairing the host's C# with the script it runs (a `match` over the host's `Tier` enum). The
+README, the `Smolt` package's description and the site's title follow.
 
 The home page's pitch changes to match: "The scripting language for your .NET application",
 with the embedding section moved above the language examples, and the examples showing a
