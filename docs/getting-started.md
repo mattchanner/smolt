@@ -11,7 +11,7 @@ Make a file called `hello.smolt`:
 
 ```js
 let name = "world"
-print "Hello, ${name}!"
+print("Hello, ${name}!")
 ```
 
 and run it:
@@ -20,7 +20,7 @@ and run it:
 smolt hello.smolt
 ```
 
-`print` writes a value and a new line. `let` declares a variable, and `${...}` puts a value into a
+`print` writes its values and a new line. `let` declares a variable, and `${...}` puts a value into a
 string. Statements end at the end of the line, so there are no semicolons to type.
 
 ## Something more useful
@@ -39,7 +39,7 @@ for (let word in File.read(path).lower().split(" ")) {
 }
 
 let top = counts.entries().sort((a, b) => b[1] - a[1]).slice(0, 5)
-for (let [word, count] in top) print "${word.padEnd(12)} ${count}"
+for (let [word, count] in top) print("${word.padEnd(12)} ${count}")
 ```
 
 ```bash

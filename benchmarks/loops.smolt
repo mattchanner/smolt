@@ -14,5 +14,5 @@ fun run() {
 }
 
 let start = clock();
-print run();
-print clock() - start;
+print(run());
+print(clock() - start);

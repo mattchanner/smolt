@@ -20,7 +20,7 @@ let step = Vec(1, 2);
 for (let i = 0; i < 300000; i++) {
   v = v.add(step);
 }
-print v.lengthSquared();
+print(v.lengthSquared());
 
 let items = [];
 for (let i = 0; i < 100000; i++) {
@@ -30,5 +30,5 @@ let total = 0;
 for (let i = 0; i < items.count(); i++) {
   total = total + items.at(i);
 }
-print total;
-print clock() - start;
+print(total);
+print(clock() - start);

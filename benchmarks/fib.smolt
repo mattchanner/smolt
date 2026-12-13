@@ -5,5 +5,5 @@ fun fib(n) {
 }
 
 let start = clock();
-print fib(27);
-print clock() - start;
+print(fib(27));
+print(clock() - start);

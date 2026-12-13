@@ -71,28 +71,28 @@ fun add(list, words) {
     list.items.add(item)
     list.next = list.next + 1
     save(list)
-    print "Added ${item.id}: ${item.text}"
+    print("Added ${item.id}: ${item.text}")
 }
 
 fun mark(list, number, done) {
     let item = find(list, number)
     item.done = done
     save(list)
-    print "${done ? "Done" : "Not done"}: ${item.text}"
+    print("${done ? "Done" : "Not done"}: ${item.text}")
 }
 
 fun remove(list, number) {
     let item = find(list, number)
     list.items = list.items.filter((i) => i.id != item.id)
     save(list)
-    print "Removed ${item.id}: ${item.text}"
+    print("Removed ${item.id}: ${item.text}")
 }
 
 fun tidy(list) {
     let finished = list.items.filter((i) => i.done).count()
     list.items = list.items.filter((i) => !i.done)
     save(list)
-    print "Cleared ${finished} finished item${finished == 1 ? "" : "s"}."
+    print("Cleared ${finished} finished item${finished == 1 ? "" : "s"}.")
 }
 
 // Open items first, by due date (undated last), then finished ones.
@@ -107,7 +107,7 @@ fun show(list, showDone, tag = nil) {
         })
 
     if (items.isEmpty()) {
-        print tag == nil ? "Nothing to do." : "Nothing tagged #${tag}."
+        print(tag == nil ? "Nothing to do." : "Nothing tagged #${tag}.")
         return
     }
 
@@ -115,22 +115,22 @@ fun show(list, showDone, tag = nil) {
         let box = item.done ? "[x]" : "[ ]"
         let due = item.due == nil ? "" : "due ${item.due}"
         let tags = item.tags.map((t) => "#" + t).join(" ")
-        print "${padLeft(item.id, 3)} ${box} ${padRight(item.text, 34)} ${padRight(due, 14)} ${tags}"
+        print("${padLeft(item.id, 3)} ${box} ${padRight(item.text, 34)} ${padRight(due, 14)} ${tags}")
     }
 
     let open = list.items.filter((i) => !i.done).count()
-    print ""
-    print "${open} to do, ${list.items.count() - open} done."
+    print("")
+    print("${open} to do, ${list.items.count() - open} done.")
 }
 
 fun help() {
-    print "todo                       what is left to do"
-    print "todo all                   everything, finished items too"
-    print "todo add <text> [due 2026-12-31] [#tag]..."
-    print "todo done <n>, undo <n>    tick an item off, or back on"
-    print "todo remove <n>            delete an item"
-    print "todo tag <tag>             items with a tag"
-    print "todo tidy                  delete finished items"
+    print("todo                       what is left to do")
+    print("todo all                   everything, finished items too")
+    print("todo add <text> [due 2026-12-31] [#tag]...")
+    print("todo done <n>, undo <n>    tick an item off, or back on")
+    print("todo remove <n>            delete an item")
+    print("todo tag <tag>             items with a tag")
+    print("todo tidy                  delete finished items")
 }
 
 let args = Env.args
@@ -149,11 +149,11 @@ try {
         "tidy" => tidy(list)
         "help" => help()
         _ => {
-            print "Not a command: ${args.join(" ")}"
-            print ""
+            print("Not a command: ${args.join(" ")}")
+            print("")
             help()
         }
     }
 } catch (problem) {
-    print problem
+    print(problem)
 }

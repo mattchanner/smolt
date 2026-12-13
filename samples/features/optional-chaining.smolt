@@ -21,15 +21,15 @@ let people = [
 
 for (let person in people) {
     let town = person?.address?.town ?? "unknown"
-    print "${person?.name ?? "nobody"} lives in ${town}"
+    print("${person?.name ?? "nobody"} lives in ${town}")
 }
 
 // A call and an index after ?. are skipped too.
 let maybeName = nil
-print maybeName?.upper()           // nil, rather than an error
-print "ada"?.upper()               // ADA
+print(maybeName?.upper())          // nil, rather than an error
+print("ada"?.upper())              // ADA
 
 let settings = { colours: ["red", "green"] }
-print settings?.["colours"]?.[0]   // red
+print(settings?.["colours"]?.[0])  // red
 let missing = nil
-print missing?.["colours"]?.[0]    // nil
+print(missing?.["colours"]?.[0])   // nil

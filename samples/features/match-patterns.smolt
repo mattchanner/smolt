@@ -13,8 +13,8 @@ fun describe(value) {
     }
 }
 
-print describe(geometry.Circle(2))
-print describe(geometry.Circle(20))
-print describe(geometry.Rectangle(3, 3))
-print describe(geometry.Rectangle(2, 5))
-print describe("circle")
+print(describe(geometry.Circle(2)))
+print(describe(geometry.Circle(20)))
+print(describe(geometry.Rectangle(3, 3)))
+print(describe(geometry.Rectangle(2, 5)))
+print(describe("circle"))
