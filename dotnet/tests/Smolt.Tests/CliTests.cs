@@ -225,7 +225,7 @@ public class CliTests
                   in main (line 5)
                   in script (line 7)
 
-                """,
+                """.ReplaceLineEndings("\n"),
                 errors.Replace("\r\n", "\n")
             );
         }

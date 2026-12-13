@@ -347,10 +347,12 @@ public class ShopTests
         Shop shop = app.Shop(id);
 
         // Written at start-up, for a data folder anywhere.
+        // Line endings aside: a checkout on Windows may give the kept copies CRLF.
         string written = File.ReadAllText(
-            Path.Combine(app.Rules.FolderOf(shop), HostDescription.FileName)
-        );
-        Assert.Equal(app.Scripts.Describe(shop), written);
+                Path.Combine(app.Rules.FolderOf(shop), HostDescription.FileName)
+            )
+            .ReplaceLineEndings("\n");
+        Assert.Equal(app.Scripts.Describe(shop).ReplaceLineEndings("\n"), written);
 
         // And the copy kept with the sample's rules, for editors opening the repository, is the same.
         string kept = Path.Combine(
@@ -364,14 +366,15 @@ public class ShopTests
         Assert.True(
             written
                 == File.ReadAllText(
-                    Path.Combine(
-                        AppContext.BaseDirectory,
-                        "data",
-                        "rules",
-                        id,
-                        HostDescription.FileName
+                        Path.Combine(
+                            AppContext.BaseDirectory,
+                            "data",
+                            "rules",
+                            id,
+                            HostDescription.FileName
+                        )
                     )
-                ),
+                    .ReplaceLineEndings("\n"),
             $"{kept} is out of date: run the service once and copy its data/rules/{id}/{HostDescription.FileName} over it."
         );
     }
