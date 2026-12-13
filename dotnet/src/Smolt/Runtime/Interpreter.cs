@@ -309,6 +309,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// </summary>
     internal Func<SmoltObject, SmoltObject[], SmoltObject>? CallWhenIdle { get; set; }
 
+    /// <summary>
+    /// Given a handler's failure when it was called from outside the script's run; true when the
+    /// host took it (SmoltLang.HandlerFailed), false to throw it into the code that raised the event.
+    /// </summary>
+    internal Func<ScriptException, string?, bool>? ReportHandlerFailure { get; set; }
+
+    /// <summary>The event subscriptions this interpreter's scripts made with on.</summary>
+    internal ScriptSubscriptions Subscriptions { get; } = new();
+
     /// <summary>Calls a function from .NET code the running script called, on the script's thread.</summary>
     internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
         Invoke(function, HostCall, arguments.ToList());

@@ -74,6 +74,7 @@ public sealed partial class SmoltLang
         this.errors = errors;
         this.input = input;
         interpreter.CallWhenIdle = CallWhenIdle;
+        interpreter.ReportHandlerFailure = ReportHandlerFailure;
     }
 
     /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
@@ -123,9 +124,10 @@ public sealed partial class SmoltLang
 
     public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
 
-    /// <summary>Clears all global state and diagnostics.</summary>
+    /// <summary>Clears all global state and diagnostics, and removes the script's event handlers (<see cref="Unsubscribe"/>).</summary>
     public void Reset()
     {
+        Unsubscribe();
         interpreter.Reset();
         diagnostics.Clear();
     }

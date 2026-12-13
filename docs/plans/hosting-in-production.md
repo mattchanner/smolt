@@ -78,6 +78,25 @@ has to put the script's globals back.
   called from the host's code; when the host has subscribed to it, the failure goes there
   instead of being thrown into the code raising the event, so the event's other handlers run.
 
+Done: `SmoltLang.Unsubscribe()` (returns the count; `Reset` calls it) and
+`SmoltLang.HandlerFailed` (`HandlerFailedEventArgs`: `Error`, `EventName`), tested in
+`HostEventTests`. Decisions:
+
+- Subscriptions are kept per interpreter (`Interpreter.Subscriptions`, a `ScriptSubscriptions`)
+  instead of in one process-wide table, so `off` only finds its own `SmoltLang`'s handlers.
+  Targets are held weakly, so a subscription to a short-lived object doesn't keep it alive.
+- One lock covers changing the event and recording it, so `Unsubscribe` from another thread
+  while the script runs `on` never leaves a handler on the event unrecorded. A removed
+  subscription's callback is detached too, so a raise already under way on another thread (the
+  event copied its handlers first) doesn't run it.
+- `HandlerFailed` covers every script function standing in for a delegate that returns nothing,
+  not only those made by `on`: an `Action<T>` a script hands to host code is a handler in all but
+  name. A delegate that returns a value always throws, since swallowing the failure would mean
+  making up a result. A handler called inline (the script called the code raising the event)
+  still fails the script's run: the failure is the script's own.
+- It is raised on the raising thread after the `SmoltLang` is released, so the host's handler
+  may call into it; an exception from the host's handler propagates to the raiser.
+
 ## 6. Editor help outside the host
 
 A shop's developer editing rules in VS Code gets none of the host's names: `Order`, `shop` and
