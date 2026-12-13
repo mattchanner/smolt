@@ -69,6 +69,11 @@ New to the language? Start with
 - Run or debug one test, a script's tests or all of them. A failure shows its message at the
   line that failed, and the Test Results panel shows what each test printed.
 
+**Themes**
+
+- **Smolt Dark** and **Smolt Light**, in the colours of the website and the Smolt editor. Pick
+  one with **Preferences: Color Theme**.
+
 ## Settings
 
 The defaults work once `smolt` is installed; these are for using a build of your own.
