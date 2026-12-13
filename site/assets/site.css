@@ -319,11 +319,9 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
 }
 .prose blockquote p:last-child { margin: 0; }
 .prose hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+.prose .table-scroll { overflow-x: auto; margin: 1.25rem 0 1.5rem; }
 .prose table {
-  display: block;
-  overflow-x: auto;
   border-collapse: collapse;
-  margin: 1.25rem 0 1.5rem;
   font-size: 0.95rem;
 }
 .prose th, .prose td { padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -427,6 +425,8 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
   .bar-inner { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
   .bar nav { margin-left: -0.5rem; width: 100%; }
   .bar nav a { padding: 0.35rem 0.5rem; }
+  /* Long inline code in prose breaks rather than widening the page. */
+  .prose p > code, .prose li > code { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* On a phone every code block (at most 44 columns, which SiteExampleTests and

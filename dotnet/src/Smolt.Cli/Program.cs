@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using Smolt.Runtime;
 
@@ -19,8 +20,23 @@ public static class Program
                                      --check lists those not formatted and changes nothing
           smolt lsp                  run the language server, for editors, over stdin and stdout
           smolt dap                  run the debug adapter, for editors, over stdin and stdout
+          smolt --version            show the version
           smolt --help               show this message
         """;
+
+    /// <summary>
+    /// The version this command was built as: its informational version without the
+    /// "+commit" the SDK appends.
+    /// </summary>
+    public static string Version
+    {
+        get
+        {
+            string version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+            return version.Split('+')[0];
+        }
+    }
 
     public static int Main(string[] args)
     {
@@ -30,6 +46,12 @@ public static class Program
         if (args[0] is "-h" or "--help" or "/?")
         {
             Console.WriteLine(Usage);
+            return 0;
+        }
+
+        if (args is ["--version" or "-v"])
+        {
+            Console.WriteLine($"smolt {Version}");
             return 0;
         }
 

@@ -99,6 +99,10 @@ function markdown(file, linkFor) {
     return defaultLink(tokens, i, options, env, self);
   };
 
+  // A table scrolls sideways in its own box, so a wide one never widens the page on a phone.
+  md.renderer.rules.table_open = (tokens, i, options, env, self) => `<div class="table-scroll">\n${self.renderToken(tokens, i, options)}`;
+  md.renderer.rules.table_close = (tokens, i, options, env, self) => `${self.renderToken(tokens, i, options)}</div>\n`;
+
   const html = md.render(fs.readFileSync(file, "utf8"));
   return { html, headings };
 }
