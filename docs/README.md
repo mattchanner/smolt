@@ -44,6 +44,8 @@ application.
 
 - [Embedding Smolt in an application](embedding.md): give scripts your objects, call the
   functions they define, decide what they may touch, and stop them when they run too long.
+- [A showcase: rules your users write](showcase.md): a web service whose shops write their own
+  rules as scripts, check them before they go live, and edit them in a browser.
 
 ## About Smolt
 
