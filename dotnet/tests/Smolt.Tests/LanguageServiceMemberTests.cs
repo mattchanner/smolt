@@ -129,7 +129,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Hover_on_a_method_call_through_an_inferred_instance()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint c.ar|ea();");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(c.ar|ea());");
 
         Assert.Equal("method Circle.area()", service.GetHover(line, column)?.Title);
     }
@@ -137,7 +137,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Hover_on_an_inherited_method()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint c.descr|ibe();");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(c.descr|ibe());");
 
         Assert.Equal("method Shape.describe()", service.GetHover(line, column)?.Title);
     }
@@ -145,7 +145,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Hover_on_a_field()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint c.rad|ius;");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(c.rad|ius);");
 
         Assert.Equal("field Circle.radius", service.GetHover(line, column)?.Title);
     }
@@ -161,7 +161,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Hover_on_a_variable_shows_its_inferred_type()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint |c;");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(|c);");
 
         Assert.Equal("let c: Circle instance", service.GetHover(line, column)?.Title);
     }
@@ -169,7 +169,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Definition_of_a_method_through_an_instance()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint c.ar|ea();");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(c.ar|ea());");
 
         Assert.Equal(new SourceLocation(12, 5, 4), service.GetDefinition(line, column));
     }
@@ -177,7 +177,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Definition_of_a_field_is_its_first_assignment()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint c.rad|ius;");
+        var (service, line, column) = At(Shapes + "let c = Circle(2);\nprint(c.rad|ius);");
 
         Assert.Equal(new SourceLocation(9, 14, 6), service.GetDefinition(line, column));
     }
@@ -191,7 +191,7 @@ public class LanguageServiceMemberTests
             // Returns the nth Fibonacci number.
             // Slow: exponential time.
             fun fib(n) { return n; }
-            print fi|b(3);
+            print(fi|b(3));
             """);
 
         HoverInfo? hover = service.GetHover(line, column);
@@ -207,7 +207,7 @@ public class LanguageServiceMemberTests
 
             let a = 1; // trailing
             fun f() {}
-            print |f;
+            print(|f);
             """);
 
         Assert.DoesNotContain("trailing", service.GetHover(line, column)?.Documentation);
@@ -268,7 +268,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Signature_help_lists_math_overloads()
     {
-        var (service, line, column) = At("print Math.round(2.5, |");
+        var (service, line, column) = At("print(Math.round(2.5, |");
 
         SignatureHelp? help = service.GetSignatureHelp(line, column);
 
@@ -297,7 +297,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void No_signature_help_outside_a_call_or_after_it_closes()
     {
-        Assert.Null(At("print 1|").Service.GetSignatureHelp(1, 8));
+        Assert.Null(At("let a = 1|").Service.GetSignatureHelp(1, 10));
         var (service, line, column) = At("fun f(a) {}\nf(1)|");
         Assert.Null(service.GetSignatureHelp(line, column));
     }
@@ -340,9 +340,9 @@ public class LanguageServiceMemberTests
     {
         var (service, line, column) = At(Shapes + """
             let c = Circle(1);
-            print c.describe();
-            print Shape("x").describe();
-            print Shape("y").descr|ibe();
+            print(c.describe());
+            print(Shape("x").describe());
+            print(Shape("y").descr|ibe());
             """);
 
         IReadOnlyList<SourceLocation> references = service.FindReferences(line, column);
@@ -354,7 +354,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void References_to_a_field_include_every_access()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(1);\nprint c.radi|us;");
+        var (service, line, column) = At(Shapes + "let c = Circle(1);\nprint(c.radi|us);");
 
         // Assigned in init, read twice in area, once in grow, and once here.
         Assert.Equal(5, service.FindReferences(line, column).Count);
@@ -376,7 +376,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Rename_a_method_updates_declaration_and_calls()
     {
-        var (service, line, column) = At(Shapes + "let c = Circle(1);\nprint c.ar|ea();");
+        var (service, line, column) = At(Shapes + "let c = Circle(1);\nprint(c.ar|ea());");
 
         RenameResult result = service.Rename(line, column, "size");
 
@@ -406,7 +406,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Rename_of_a_builtin_is_refused()
     {
-        var (service, line, column) = At("print cl|ock();");
+        var (service, line, column) = At("print(cl|ock());");
 
         Assert.Contains("built-in", service.Rename(line, column, "time").Error);
     }
@@ -436,7 +436,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Folding_ignores_braces_left_unclosed()
     {
-        LanguageService service = LanguageService.Create("fun f() {\n  print 1;\n");
+        LanguageService service = LanguageService.Create("fun f() {\n  print(1);\n");
 
         Assert.Empty(service.GetFoldingRanges());
     }

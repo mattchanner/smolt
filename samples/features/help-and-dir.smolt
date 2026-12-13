@@ -34,6 +34,6 @@ let account = Account("Ada")
 account.deposit(10)
 help(account)
 
-print dir(account)
-print dir("text").slice(0, 5)
+print(dir(account))
+print(dir("text").slice(0, 5))
 help(Math.sqrt)

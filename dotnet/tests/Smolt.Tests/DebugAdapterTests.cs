@@ -132,7 +132,7 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task A_launched_script_runs_once_configuration_is_done_and_its_output_goes_to_the_client()
     {
-        string program = Script("hello.smolt", "print \"hello\"\nprint 1 + 2\n");
+        string program = Script("hello.smolt", "print(\"hello\")\nprint(1 + 2)\n");
         Client client = new();
         await client.Request("initialize");
         await client.Request("launch", new JsonObject { ["program"] = program });
@@ -150,7 +150,7 @@ public sealed class DebugAdapterTests : IDisposable
     public async Task The_script_reads_its_arguments_and_imports_from_its_own_folder()
     {
         Script("lib.smolt", "fun greet(name) { return \"hi \" + name }\n");
-        string program = Script("main.smolt", "import \"lib\" as lib\nprint lib.greet(Env.args[0])\n");
+        string program = Script("main.smolt", "import \"lib\" as lib\nprint(lib.greet(Env.args[0]))\n");
 
         Client client = await new Client().Launched(program, new JsonObject { ["args"] = new JsonArray("Sam") });
 
@@ -160,7 +160,7 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task A_runtime_error_goes_to_stderr_and_exits_with_70()
     {
-        string program = Script("fails.smolt", "print \"before\"\nprint nil.size\n");
+        string program = Script("fails.smolt", "print(\"before\")\nprint(nil.size)\n");
 
         Client client = await new Client().Launched(program);
 
@@ -172,7 +172,7 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task A_script_with_syntax_errors_doesnt_run_and_exits_with_65()
     {
-        string program = Script("broken.smolt", "print \"never\"\nlet = 3\n");
+        string program = Script("broken.smolt", "print(\"never\")\nlet = 3\n");
 
         Client client = await new Client().Launched(program);
 
@@ -210,7 +210,7 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task Disconnecting_stops_a_script_that_is_still_running()
     {
-        string program = Script("forever.smolt", "print \"started\"\nwhile (true) {}\n");
+        string program = Script("forever.smolt", "print(\"started\")\nwhile (true) {}\n");
         Client client = await new Client().Launched(program);
         client.WaitFor("output");
 

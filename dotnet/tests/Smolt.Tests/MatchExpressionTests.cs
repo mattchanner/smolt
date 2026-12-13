@@ -27,11 +27,11 @@ public class MatchExpressionTests
                 _ => "something else"
               }
             }
-            print describe(0)
-            print describe("hi")
-            print describe([7, 8])
-            print describe(12)
-            print describe(true)
+            print(describe(0))
+            print(describe("hi"))
+            print(describe([7, 8]))
+            print(describe(12))
+            print(describe(true))
             """, "zero", "a greeting", "a pair starting with 7", "the number 12", "something else");
     }
 
@@ -41,7 +41,7 @@ public class MatchExpressionTests
         AssertPrints("""
             let n = 2
             let word = match (n) { 1 => "one", 2 => "two", _ => "many" }
-            print word
+            print(word)
             """, "two");
     }
 
@@ -57,9 +57,9 @@ public class MatchExpressionTests
                 Square s => s.s ^ 2
               }, 2)
             }
-            print area(Circle(1))
-            print area(Square(2))
-            print [1, 2, 3].map((x) => match (x % 2) { 0 => "even", _ => "odd" })
+            print(area(Circle(1)))
+            print(area(Square(2)))
+            print([1, 2, 3].map((x) => match (x % 2) { 0 => "even", _ => "odd" }))
             """, "3.14", "4", "[\"odd\", \"even\", \"odd\"]");
     }
 
@@ -72,7 +72,7 @@ public class MatchExpressionTests
                 2
               _ => 0
             }
-            print total
+            print(total)
             """, "3");
     }
 
@@ -81,7 +81,7 @@ public class MatchExpressionTests
     {
         RunResult result = Run("""
             let x = match ([1, 2]) { [a, b] => a + b }
-            print a
+            print(a)
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -104,8 +104,8 @@ public class MatchExpressionTests
     {
         AssertPrints("""
             match (1) {
-              1 => print "one"
-              _ => print "other"
+              1 => print("one")
+              _ => print("other")
             }
             """, "one");
     }

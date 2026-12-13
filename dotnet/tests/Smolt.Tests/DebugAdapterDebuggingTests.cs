@@ -18,7 +18,7 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
         for (let i in items) {
           add(i);
         }
-        print total;
+        print(total);
         """;
 
     private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-dap-" + Guid.NewGuid().ToString("N"));
@@ -155,7 +155,7 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
     public async Task A_breakpoint_in_an_imported_file_stops_there()
     {
         string lib = File("lib.smolt", "fun shout(word) {\n  return word.upper()\n}\n");
-        string program = File("main.smolt", "import \"lib\" as lib\nprint lib.shout(\"hey\")\n");
+        string program = File("main.smolt", "import \"lib\" as lib\nprint(lib.shout(\"hey\"))\n");
         Client client = new();
         await client.Launched(program, configure: () => client.Request("setBreakpoints", Breakpoints(lib, 2)));
 
@@ -247,7 +247,7 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
               init(customer) { self.customer = customer; self.lines = ["tea"]; }
             }
             let order = Order(Customer("Ada"));
-            print order.customer.name;
+            print(order.customer.name);
             """);
         Client client = await Debug(program, 8);
         client.WaitFor("stopped");
@@ -294,7 +294,7 @@ public sealed class DebugAdapterDebuggingTests : IDisposable
           return result + nil;
         }
         try { throw "caught"; } catch (e) {}
-        print half(4);
+        print(half(4));
         """;
 
     private static Task<Client> DebugWithErrors(string program, params string[] filters)

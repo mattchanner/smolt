@@ -106,7 +106,7 @@ for (let i in range(path.count())) {
 grid.set(Grid.at(start), "S")
 grid.set(Grid.at(goal), "E")
 
-print grid.text
-print ""
-print "${width} by ${height} cells, shortest path ${path.count()} cells, " +
-    "made and solved in ${Math.round((clock() - started) * 1000)} ms"
+print(grid.text)
+print("")
+print("${width} by ${height} cells, shortest path ${path.count()} cells, " +
+        "made and solved in ${Math.round((clock() - started) * 1000)} ms")

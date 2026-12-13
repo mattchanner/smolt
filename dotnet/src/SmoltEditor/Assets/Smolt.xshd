@@ -54,7 +54,6 @@
       <Word>return</Word>
       <Word>break</Word>
       <Word>continue</Word>
-      <Word>print</Word>
       <Word>try</Word>
       <Word>catch</Word>
       <Word>finally</Word>
@@ -76,6 +75,7 @@
     </Keywords>
 
     <Keywords color="Builtin">
+      <Word>print</Word>
       <Word>clock</Word>
       <Word>str</Word>
       <Word>num</Word>

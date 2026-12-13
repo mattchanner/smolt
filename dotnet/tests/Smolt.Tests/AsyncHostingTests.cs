@@ -17,10 +17,10 @@ public class AsyncHostingTests
         TaskCompletionSource gate = new();
         smolt.SetGlobal("waitForHost", () => gate.Task.Wait());
 
-        Task run = smolt.RunAsync("waitForHost()\nprint \"done\"");
+        Task run = smolt.RunAsync("waitForHost()\nprint(\"done\")");
 
         Assert.False(run.IsCompleted);
-        Assert.Throws<InvalidOperationException>(() => smolt.Run("print 1"));
+        Assert.Throws<InvalidOperationException>(() => smolt.Run("print(1)"));
         gate.SetResult();
         await run;
 
@@ -88,9 +88,9 @@ public class AsyncHostingTests
         });
 
         smolt.Run("""
-            print lookup("abc")
-            print save("x")
-            try { broken() } catch (e) { print e }
+            print(lookup("abc"))
+            print(save("x"))
+            try { broken() } catch (e) { print(e) }
             """);
 
         Assert.False(smolt.HasRuntimeError, errors.ToString());

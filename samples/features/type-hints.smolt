@@ -31,10 +31,10 @@ let orders: list = [
     Order(2, [{ price: 10, quantity: 1 }, { price: 0.99, quantity: 3 }])
 ]
 
-for (let order in orders) print describe(order)
+for (let order in orders) print(describe(order))
 
 let total: number = orders.map((o: Order) => o.total()).reduce((a, b) => a + b, 0)
-print "all orders: £${total.fixed(2)}"
+print("all orders: £${total.fixed(2)}")
 
 help(describe)
 
@@ -43,9 +43,9 @@ fun lookup(id) {
     return id == 1 ? orders[0] : "no order ${id}"
 }
 
-print describe(lookup(1))
+print(describe(lookup(1)))
 try {
     describe(lookup(3))
 } catch (e) {
-    print e
+    print(e)
 }

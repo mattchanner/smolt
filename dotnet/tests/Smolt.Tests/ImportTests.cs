@@ -41,10 +41,10 @@ public sealed class ImportTests : IDisposable
                 _ => "not an error"
               }
             }
-            print describe(errors.NotFound());
-            print describe(errors.ApiError(503));
-            print describe(errors.ApiError(400));
-            print describe(5);
+            print(describe(errors.NotFound()));
+            print(describe(errors.ApiError(503)));
+            print(describe(errors.ApiError(400)));
+            print(describe(5));
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -54,7 +54,7 @@ public sealed class ImportTests : IDisposable
     [Fact]
     public void A_module_pattern_must_name_what_it_binds()
     {
-        RunResult result = Run("match (1) { errors.ApiError => print 1 }");
+        RunResult result = Run("match (1) { errors.ApiError => print(1) }");
 
         Assert.True(result.HasError);
         Assert.Contains("Expect a name or '_' after 'ApiError' in a pattern", result.Errors);
@@ -74,10 +74,10 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "shapes.smolt" as shapes;
-            print shapes.sides;
-            print shapes.square(3);
-            print shapes.Circle(2).area;
-            print shapes;
+            print(shapes.sides);
+            print(shapes.square(3));
+            print(shapes.Circle(2).area);
+            print(shapes);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -98,8 +98,8 @@ public sealed class ImportTests : IDisposable
             import "counter.smolt" as counter;
             counter.next();
             counter.bump();
-            print counter.next();
-            print count;
+            print(counter.next());
+            print(count);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -110,7 +110,7 @@ public sealed class ImportTests : IDisposable
     public void A_file_runs_once_however_often_it_is_imported()
     {
         Write("log.smolt", """
-            print "loading log";
+            print("loading log");
             let entries = [];
             """);
         Write("a.smolt", """
@@ -122,8 +122,8 @@ public sealed class ImportTests : IDisposable
             import "log.smolt" as log;
             import "a.smolt" as a;
             import "log.smolt" as again;
-            print log.entries;
-            print again.entries;
+            print(log.entries);
+            print(again.entries);
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -141,7 +141,7 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "lib/geometry.smolt" as geometry;
-            print geometry.describe(5);
+            print(geometry.describe(5));
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -155,7 +155,7 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "empty.smolt" as empty;
-            print empty.y;
+            print(empty.y);
             """);
 
         Assert.Contains("The module 'empty' has no 'y'.", result.Errors);
@@ -172,10 +172,10 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "money.smolt" as money
-            print money.convert(10)
-            print dir(money)
+            print(money.convert(10))
+            print(dir(money))
             help(money)
-            print money._rate
+            print(money._rate)
             """);
 
         Assert.Equal("12", result.Output[0]);
@@ -192,7 +192,7 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "empty.smolt" as empty;
-            print empty.str;
+            print(empty.str);
             """);
 
         Assert.Contains("The module 'empty' has no 'str'.", result.Errors);
@@ -222,7 +222,7 @@ public sealed class ImportTests : IDisposable
         SmoltRunner runner = new();
         runner.Smolt.BaseDirectory = folder;
         RunResult result = runner.Run("""
-            print "before";
+            print("before");
             import "broken.smolt" as broken;
             """);
 
@@ -247,7 +247,7 @@ public sealed class ImportTests : IDisposable
         runner.Smolt.BaseDirectory = folder;
         RunResult result = runner.Run("""
             import "maths.smolt" as maths;
-            print maths.half("ten");
+            print(maths.half("ten"));
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -273,7 +273,7 @@ public sealed class ImportTests : IDisposable
 
         RunResult result = Run("""
             import "thrower.smolt" as thrower;
-            try { thrower.fail(); } catch (e) { print e; }
+            try { thrower.fail(); } catch (e) { print(e); }
             """);
 
         Assert.False(result.HasError, result.Errors);
@@ -298,10 +298,10 @@ public sealed class ImportTests : IDisposable
         runner.Smolt.BaseDirectory = folder;
 
         Write("value.smolt", "let n = 1;");
-        Assert.Equal(["1"], runner.Run("""import "value.smolt" as value; print value.n;""").Output);
+        Assert.Equal(["1"], runner.Run("""import "value.smolt" as value; print(value.n);""").Output);
 
         Write("value.smolt", "let n = 2;");
-        Assert.Equal(["2"], runner.Run("""import "value.smolt" as value; print value.n;""").Output);
+        Assert.Equal(["2"], runner.Run("""import "value.smolt" as value; print(value.n);""").Output);
     }
 
     [Fact]

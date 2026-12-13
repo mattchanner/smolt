@@ -41,6 +41,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/match-patterns.smolt` | Match patterns naming a class from an imported module (`geometry.smolt`). |
 | `features/private-names.smolt` | Names starting with `_` kept private to their module. |
 | `features/type-hints.smolt` | Type hints on parameters, variables and results, and what the editor does with them. |
+| `features/print-function.smolt` | `print` as a function: several values, in a lambda, passed to `forEach` and at the end of a pipeline. |
 | `features/help-and-dir.smolt` | `help` and `dir`, and doc comments. |
 | `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
 | `features/parallel-requests.smolt` | `Http.all` fetching the weather in five cities at once. Needs an internet connection. |

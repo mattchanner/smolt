@@ -14,7 +14,7 @@ fun testTotal() {
     assert(total([{ qty: 2, price: 3.5 }, { qty: 1, price: 4 }]) == 11)
 }
 
-print total([{ qty: 3, price: 2 }])
+print(total([{ qty: 3, price: 2 }]))
 ```
 
 ## Getting started
@@ -38,7 +38,7 @@ New to the language? Start with
 
 **Editing**
 
-- Problems as you type, with quick fixes (**Ctrl+.**) for misspelt names and missing brackets.
+- Problems as you type, with quick fixes (**Ctrl+.**) for misspelt names, missing brackets and the old `print x` statement.
 - Completion, hover and signature help, for your own code, imported scripts and the standard
   library.
 - Go to definition (**F12**), find references (**Shift+F12**) and rename (**F2**).

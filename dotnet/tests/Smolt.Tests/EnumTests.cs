@@ -42,13 +42,13 @@ public class EnumTests
     {
         Assert.Equal(["Shipped", "true", "false", "false", "false", "Shipped", "enum"], Output(Host(), """
             let order = Order()
-            print order.status
-            print order.status == Status.Shipped
-            print order.status == Status.Pending
-            print order.status == Colour.Shipped
-            print order.status == "Shipped"
-            print str(order.status)
-            print type(order.status)
+            print(order.status)
+            print(order.status == Status.Shipped)
+            print(order.status == Status.Pending)
+            print(order.status == Colour.Shipped)
+            print(order.status == "Shipped")
+            print(str(order.status))
+            print(type(order.status))
             """));
     }
 
@@ -56,10 +56,10 @@ public class EnumTests
     public void Values_lists_an_enums_values_and_parse_finds_one_by_name()
     {
         Assert.Equal(["[Pending, Shipped, Delivered]", "Delivered", "nil", "3"], Output(Host(), """
-            print Status.values()
-            print Status.parse("delivered")
-            print Status.parse("lost")
-            print Status.values().count()
+            print(Status.values())
+            print(Status.parse("delivered"))
+            print(Status.parse("lost"))
+            print(Status.values().count())
             """));
     }
 
@@ -67,11 +67,11 @@ public class EnumTests
     public void An_enum_value_goes_back_to_net_and_a_name_still_converts()
     {
         Assert.Equal(["status Delivered", "status Pending", "Delivered"], Output(Host(), """
-            print Order.describe(Status.Delivered)
-            print Order.describe("Pending")
+            print(Order.describe(Status.Delivered))
+            print(Order.describe("Pending"))
             let order = Order()
             order.ship("delivered")
-            print order.status
+            print(order.status)
             """));
     }
 
@@ -90,10 +90,10 @@ public class EnumTests
     {
         Assert.Equal(["Read, Write", "true", "false", "true"], Output(Host(), """
             let access = Order().access
-            print access
-            print access.has(Access.Write)
-            print access.has(Access.Delete)
-            print access.has("read")
+            print(access)
+            print(access.has(Access.Write))
+            print(access.has(Access.Delete))
+            print(access.has("read"))
             """));
 
         Assert.Contains("has is for flags enums, and Status isn't one.", Host().Run("Status.Pending.has(Status.Shipped)").Errors);
@@ -104,14 +104,14 @@ public class EnumTests
     {
         Assert.Equal(["2", "true", "false", "shipped"], Output(Host(), """
             let counts = { [Status.Shipped]: 2 }
-            print counts[Order().status]
-            print Status.Shipped is Status
-            print Status.Shipped is Colour
-            print match (Order().status) {
+            print(counts[Order().status])
+            print(Status.Shipped is Status)
+            print(Status.Shipped is Colour)
+            print(match (Order().status) {
                 s if s == Status.Pending => "waiting",
                 s if s == Status.Shipped => "shipped",
                 _ => "done"
-            }
+            })
             """));
     }
 
@@ -122,8 +122,8 @@ public class EnumTests
         runner.Smolt.SetGlobal("status", Status.Delivered);
 
         Assert.Equal(["Delivered", "true"], Output(runner, """
-            print status
-            print status == status
+            print(status)
+            print(status == status)
             """));
         Assert.Equal(Status.Delivered, runner.Smolt.GetGlobal<Status>("status"));
         Assert.Equal(Status.Delivered, runner.Smolt.GetGlobal("status"));
@@ -132,13 +132,13 @@ public class EnumTests
     [Fact]
     public void Json_writes_an_enum_value_as_its_name()
     {
-        Assert.Equal(["{\"status\":\"Shipped\"}"], Output(Host(), "print Json.stringify({ status: Status.Shipped })"));
+        Assert.Equal(["{\"status\":\"Shipped\"}"], Output(Host(), "print(Json.stringify({ status: Status.Shipped }))"));
     }
 
     [Fact]
     public void Help_describes_an_enum()
     {
-        string[] lines = Output(Host(), "help(Status)\nprint Status");
+        string[] lines = Output(Host(), "help(Status)\nprint(Status)");
 
         Assert.Equal("enum Status (.NET Status)", lines[0]);
         Assert.Contains(lines, l => l.Contains("Status.Shipped"));

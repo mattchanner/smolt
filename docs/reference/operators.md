@@ -35,7 +35,7 @@ let result = "12.5"
   |> num               // num("12.5")
   |> square            // square(12.5)
   |> clamp(0, 150)     // clamp(156.25, 0, 150)
-print result           // 150
+print(result)          // 150
 ```
 
 This is the Elixir style of pipe rather than the F# one. F#'s `x |> f a` relies on every function being curried, which would clash with Smolt's argument-count checks and make errors much harder to understand. Putting the value first needs nothing new at runtime: the parser rewrites each pipe into an ordinary call. Methods already chain with `.`, so pipes are mostly for standalone functions. An arrow lambda on the right needs parentheses, `x |> ((n) => n + 1)`, or its body would take in the rest of the chain.
