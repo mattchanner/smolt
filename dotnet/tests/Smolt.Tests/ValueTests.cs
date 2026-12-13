@@ -14,7 +14,7 @@ public class ValueTests
     [InlineData("\"hi\" + \"!\"", "hi!")]
     public void Print_formats_values(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
     }
@@ -27,7 +27,7 @@ public class ValueTests
         {
             CultureInfo.CurrentCulture = new CultureInfo("de-DE");
 
-            RunResult result = SmoltRunner.RunOnce("print 2.5 + 1;");
+            RunResult result = SmoltRunner.RunOnce("print(2.5 + 1);");
 
             Assert.Equal(["3.5"], result.Output);
         }
@@ -42,8 +42,8 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let x;
-            print x == nil;
-            print x;
+            print(x == nil);
+            print(x);
             """);
 
         Assert.Equal(["true", "nil"], result.Output);
@@ -55,8 +55,8 @@ public class ValueTests
         RunResult result = SmoltRunner.RunOnce("""
             fun f() {}
             fun g() { return; }
-            print f() == nil;
-            print g() == nil;
+            print(f() == nil);
+            print(g() == nil);
             """);
 
         Assert.Equal(["true", "true"], result.Output);
@@ -67,7 +67,7 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let x;
-            print x + 1;
+            print(x + 1);
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -96,7 +96,7 @@ public class ValueTests
     [InlineData("1 + 2 * 3", "7")]
     public void Operator_precedence_and_associativity(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
         Assert.False(result.HasError, result.Errors);
@@ -107,11 +107,11 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let a = 1;
-            print a++;
-            print a;
+            print(a++);
+            print(a);
             let b = 5;
-            print b--;
-            print b;
+            print(b--);
+            print(b);
             """);
 
         Assert.Equal(["1", "2", "5", "4"], result.Output);
@@ -122,8 +122,8 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let a = 1;
-            print ++a;
-            print --a;
+            print(++a);
+            print(--a);
             """);
 
         Assert.Equal(["2", "1"], result.Output);
@@ -132,7 +132,7 @@ public class ValueTests
     [Fact]
     public void Increment_of_a_non_variable_is_a_parse_error()
     {
-        RunResult result = SmoltRunner.RunOnce("print ++1;");
+        RunResult result = SmoltRunner.RunOnce("print(++1);");
 
         Assert.True(result.HasError);
         Assert.Contains("Invalid increment target", result.Errors);
@@ -144,7 +144,7 @@ public class ValueTests
         RunResult result = SmoltRunner.RunOnce("""
             class A {}
             let a = A();
-            print a.x = 3;
+            print(a.x = 3);
             """);
 
         Assert.Equal(["3"], result.Output);
@@ -154,11 +154,11 @@ public class ValueTests
     public void Lambdas_and_natives_print_readably()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            print lambda () {};
-            print clock;
-            print Math.sqrt;
+            print(lambda () {});
+            print(clock);
+            print(Math.sqrt);
             fun f() {}
-            print f;
+            print(f);
             """);
 
         Assert.Equal(["<lambda>", "<native fn>", "<native fn>", "<fn f>"], result.Output);
@@ -167,7 +167,7 @@ public class ValueTests
     [Fact]
     public void Same_native_instance_is_equal_to_itself()
     {
-        RunResult result = SmoltRunner.RunOnce("print Math == Math;");
+        RunResult result = SmoltRunner.RunOnce("print(Math == Math);");
 
         Assert.Equal(["true"], result.Output);
     }
@@ -176,9 +176,9 @@ public class ValueTests
     public void Lists_compare_by_contents()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            print [1, 2] == [1, 2];
-            print [1, 2] == [1, 3];
-            print [1, 2] != [1, 2];
+            print([1, 2] == [1, 2]);
+            print([1, 2] == [1, 3]);
+            print([1, 2] != [1, 2]);
             """);
 
         Assert.Equal(["true", "false", "false"], result.Output);
@@ -195,7 +195,7 @@ public class ValueTests
     [InlineData("\"!\" + 1 + 2", "!12")]
     public void Plus_with_a_string_converts_the_other_operand(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
         Assert.False(result.HasRuntimeError, result.Errors);
@@ -206,8 +206,8 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             class Point {}
-            print "p: " + Point();
-            print "c: " + Point;
+            print("p: " + Point());
+            print("c: " + Point);
             """);
 
         Assert.Equal(["p: Point instance", "c: <class Point>"], result.Output);
@@ -216,7 +216,7 @@ public class ValueTests
     [Fact]
     public void Plus_without_strings_still_rejects_mismatched_types()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1 + true;");
+        RunResult result = SmoltRunner.RunOnce("print(1 + true);");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("Cannot apply operator '+'", result.Errors);
@@ -225,7 +225,7 @@ public class ValueTests
     [Fact]
     public void List_plus_string_appends_the_string()
     {
-        RunResult result = SmoltRunner.RunOnce("print [1] + \"a\";");
+        RunResult result = SmoltRunner.RunOnce("print([1] + \"a\");");
 
         Assert.Equal(["[1, \"a\"]"], result.Output);
     }
@@ -238,7 +238,7 @@ public class ValueTests
     [InlineData("0 == -0", "true")]
     public void Number_equality_is_exact(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
     }
@@ -246,7 +246,7 @@ public class ValueTests
     [Fact]
     public void Lists_with_nearly_equal_numbers_are_not_equal()
     {
-        RunResult result = SmoltRunner.RunOnce("print [1.000001] == [1.000002];");
+        RunResult result = SmoltRunner.RunOnce("print([1.000001] == [1.000002]);");
 
         Assert.Equal(["false"], result.Output);
     }
@@ -259,7 +259,7 @@ public class ValueTests
     [InlineData("[1.5]", "[1.5]")]
     public void Lists_print_as_their_contents(string expression, string expected)
     {
-        RunResult result = SmoltRunner.RunOnce($"print {expression};");
+        RunResult result = SmoltRunner.RunOnce($"print({expression});");
 
         Assert.Equal([expected], result.Output);
     }

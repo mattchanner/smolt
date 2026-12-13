@@ -48,11 +48,11 @@ public class TypeHintTests
             let label = lambda (s: string): string { return s.upper() }
             fun join(sep: string, ...parts: list) { return parts.join(sep) }
             fun same(n: number) { return n }
-            print area(Circle(1), 2)
-            print twice(names.count())
-            print label("a")
-            print join("-", 1, 2)
-            print same(nil)
+            print(area(Circle(1), 2))
+            print(twice(names.count()))
+            print(label("a"))
+            print(join("-", 1, 2))
+            print(same(nil))
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);

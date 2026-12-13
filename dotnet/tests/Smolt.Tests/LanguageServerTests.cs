@@ -91,7 +91,7 @@ public class LanguageServerTests
     {
         Client client = await new Client().Initialized();
 
-        await client.Open("let count = 1\nprint cuont");
+        await client.Open("let count = 1\nprint(cuont)");
 
         JsonNode problem = Assert.Single(client.LastDiagnostics())!;
         Assert.Equal("'cuont' isn't declared anywhere.", problem["message"]!.GetValue<string>());
@@ -105,9 +105,9 @@ public class LanguageServerTests
     public async Task Changing_a_document_publishes_its_problems_again()
     {
         Client client = await new Client().Initialized();
-        await client.Open("print cuont");
+        await client.Open("print(cuont)");
 
-        await client.Change("let cuont = 1\nprint cuont", version: 2);
+        await client.Change("let cuont = 1\nprint(cuont)", version: 2);
 
         Assert.Empty(client.LastDiagnostics());
         Assert.Equal(2, client.Sent[^1]["params"]!["version"]!.GetValue<int>());
@@ -127,7 +127,7 @@ public class LanguageServerTests
     public async Task Closing_a_document_clears_its_problems()
     {
         Client client = await new Client().Initialized();
-        await client.Open("print cuont");
+        await client.Open("print(cuont)");
 
         await client.Notify("textDocument/didClose", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } });
 
@@ -303,7 +303,7 @@ public class LanguageServerTests
             Notification("initialized", new JsonObject()),
             Notification("textDocument/didOpen", new JsonObject
             {
-                ["textDocument"] = new JsonObject { ["uri"] = Uri, ["languageId"] = "smolt", ["version"] = 1, ["text"] = "print nope" }
+                ["textDocument"] = new JsonObject { ["uri"] = Uri, ["languageId"] = "smolt", ["version"] = 1, ["text"] = "print(nope)" }
             }),
             Request(2, "no/such/method"),
             Request(3, "shutdown"),

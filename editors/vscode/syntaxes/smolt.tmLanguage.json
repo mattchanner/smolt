@@ -91,7 +91,7 @@
           "name": "keyword.control.smolt"
         },
         {
-          "match": "\\b(and|or|in|is|print)\\b",
+          "match": "\\b(and|or|in|is)\\b",
           "name": "keyword.operator.word.smolt"
         },
         {

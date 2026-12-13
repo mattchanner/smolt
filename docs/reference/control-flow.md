@@ -3,26 +3,26 @@
 [Documentation](../README.md) > Language reference
 
 ```js
-if (score > 90) print "great"; else print "ok"
+if (score > 90) print("great"); else print("ok")
 
 while (n < 100) n = n * 2
 
 for (let i = 0; i < 10; i++) {
   if (i % 2 == 0) continue
   if (i > 7) break
-  print i
+  print(i)
 }
 
-for (let name in ["ada", "grace"]) print name    // lists, sets, strings, and a map's keys
-for (let i in range(3)) print i                  // 0, 1, 2; also range(start, end, step)
-for (let [key, value] in ages.entries()) print key + ": " + value
+for (let name in ["ada", "grace"]) print(name)   // lists, sets, strings, and a map's keys
+for (let i in range(3)) print(i)                 // 0, 1, 2; also range(start, end, step)
+for (let [key, value] in ages.entries()) print(key + ": " + value)
 
 match (shape) {
-  0 => print "zero"
-  [a, b] => print "a pair"                       // a list of exactly two items
-  Circle c if c.radius > 10 => print "a big circle"
-  Circle c => print "a circle"                   // an instance of Circle or a subclass
-  _ => print "something else"
+  0 => print("zero")
+  [a, b] => print("a pair")                      // a list of exactly two items
+  Circle c if c.radius > 10 => print("a big circle")
+  Circle c => print("a circle")                  // an instance of Circle or a subclass
+  _ => print("something else")
 }
 
 let size = match (n) {                           // where a value is expected, match gives one

@@ -91,26 +91,26 @@ for (let task in ordered.slice(0).reverse()) {
 
 fun pad(text, width) { return text + " ".repeat(Math.max(0, width - text.length())) }
 
-print "Project: ${projectEnd} working days"
-print ""
-print pad("Task", 28) + pad("Days", 6) + pad("Start", 7) + pad("Slack", 7) + "Chart"
+print("Project: ${projectEnd} working days")
+print("")
+print(pad("Task", 28) + pad("Days", 6) + pad("Start", 7) + pad("Slack", 7) + "Chart")
 for (let task in ordered) {
     let chart = " ".repeat(task.start) + (task.critical ? "=" : "-").repeat(task.days) + ".".repeat(task.slack)
-    print pad(task.name, 28) + pad(str(task.days), 6) + pad(str(task.start), 7) + pad(task.critical ? "" : str(task.slack), 7) + chart
+    print(pad(task.name, 28) + pad(str(task.days), 6) + pad(str(task.start), 7) + pad(task.critical ? "" : str(task.slack), 7) + chart)
 }
 
-print ""
-print "Critical path: " + ordered.filter((t) => t.critical).map((t) => t.name).join(" > ")
-print "'=' is critical, '-' has slack, and '.' shows how far it can slip."
+print("")
+print("Critical path: " + ordered.filter((t) => t.critical).map((t) => t.name).join(" > "))
+print("'=' is critical, '-' has slack, and '.' shows how far it can slip.")
 
 // Only a critical task moves the end date when it runs late.
 let slips = ordered.filter((t) => !t.critical).sort((a, b) => b.slack - a.slack)
-print "Most room to slip: ${slips[0].name}, ${slips[0].slack} days."
+print("Most room to slip: ${slips[0].name}, ${slips[0].slack} days.")
 
 // A plan with a loop in it is refused with the tasks involved.
 try {
     inOrder([Task("a", "A", 1, ["c"]), Task("b", "B", 1, ["a"]), Task("c", "C", 1, ["b"])])
 } catch (problem) {
-    print ""
-    print "A bad plan: ${problem}"
+    print("")
+    print("A bad plan: ${problem}")
 }

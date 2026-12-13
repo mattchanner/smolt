@@ -552,22 +552,6 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         return Completion.Normal;
     }
 
-    public Completion VisitPrint(PrintStmt print)
-    {
-        string text = Evaluate(print.Expression).ToString();
-        try
-        {
-            output.WriteLine(text);
-        }
-        catch (RuntimeError error) when (error.Token == null)
-        {
-            // Writing too much: the error belongs to this line.
-            throw error.WithToken(new Token(TokenType.PRINT, "print", null, print.Line) { File = print.File });
-        }
-
-        return Completion.Normal;
-    }
-
     public Completion VisitVar(VarStmt var)
     {
         SmoltObject value = var.Initializer == null ? SmoltObject.Nil : Evaluate(var.Initializer);
@@ -796,7 +780,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         SmoltScript script = SmoltScript.ForImport(path, source);
         if (script.HasErrors)
-            throw new ImportError(import.Path, path, script.Diagnostics);
+            throw new ImportError(import.Path, path, script.Diagnostics.Where(d => !d.IsWarning).ToList());
 
         Globals moduleGlobals = new();
         DefineNatives(moduleGlobals);

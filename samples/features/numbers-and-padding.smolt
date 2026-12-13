@@ -17,17 +17,17 @@ let prices = [
 
 let total = 0
 for (let [item, price] in prices) {
-    print item.padEnd(12, ".") + price.fixed(2).padStart(8)
+    print(item.padEnd(12, ".") + price.fixed(2).padStart(8))
     total += price
 }
-print "Total".padEnd(12, ".") + total.fixed(2).padStart(8)
+print("Total".padEnd(12, ".") + total.fixed(2).padStart(8))
 
-print ""
-print 2.5.round()          // 3
-print (-2.5).round()       // -3
-print 1234.5678.round(2)   // 1234.57
-print 7.2.floor()          // 7
-print 7.2.ceiling()        // 8
-print (-4).abs()           // 4
-print (10 / 4).isWhole()   // false
-print "42".padStart(6, "0")   // 000042
+print("")
+print(2.5.round())         // 3
+print((-2.5).round())      // -3
+print(1234.5678.round(2))  // 1234.57
+print(7.2.floor())         // 7
+print(7.2.ceiling())       // 8
+print((-4).abs())          // 4
+print((10 / 4).isWhole())  // false
+print("42".padStart(6, "0"))  // 000042

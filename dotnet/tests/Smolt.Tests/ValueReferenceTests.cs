@@ -16,7 +16,7 @@ public class ValueReferenceTests
           total = total + p.x
           return p.show()
         }
-        print add(2)
+        print(add(2))
         """;
 
     private static ValueReference? At(string marked)
@@ -64,10 +64,10 @@ public class ValueReferenceTests
     [Fact]
     public void Functions_classes_and_calls_have_no_value_to_show()
     {
-        Assert.Null(At("print a|dd(2)"));
+        Assert.Null(At("print(a|dd(2))"));
         Assert.Null(At("Po|int(n)"));
         Assert.Null(At("le|t total"));
-        Assert.Null(At("print add(|2)"));
+        Assert.Null(At("print(add(|2))"));
     }
 
     [Fact]

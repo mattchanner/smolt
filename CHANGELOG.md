@@ -9,6 +9,16 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Breaking: `print` is now a function.** Write `print(x)`, or `print(a, b, c)` to print several
+  values separated by spaces (`print()` prints an empty line). As a function it works in an arrow
+  lambda (`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into
+  (`total |> print`), has `help(print)`, and a host can withhold or replace it like any other
+  built-in. `print` is no longer a keyword, so a script may declare its own. The old statement,
+  `print x`, still runs in this release, with a warning (shown in VS Code and the Smolt editor, and
+  written to standard error by `smolt`, which still exits 0) and a quick fix that rewrites it to
+  `print(x)`; the next minor release makes it an error. `print (a) + 1` is read the old way, printing
+  `a + 1`, and warned about, since as a call it would mean `print(a) + 1`. Hosts that list built-ins for `UseBuiltins` must now include `"print"` to keep
+  it; `Builtins.Safe` has it.
 - `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
   inherits from it. `is` is now a keyword, so it can't be a variable's name.
 - Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's

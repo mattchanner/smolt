@@ -27,7 +27,7 @@ public class OutlineTests
           return inner() + b;
         }
 
-        print outer(1, 2);
+        print(outer(1, 2));
         """;
 
     private static IReadOnlyList<OutlineItem> Outline(string source) => LanguageService.Create(source).GetOutline();

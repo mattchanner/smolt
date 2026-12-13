@@ -32,11 +32,11 @@ let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)]
 let spend = Map()
 orders.forEach((o) => { spend[o.item] = spend.get(o.item, 0) + o.total() })
 for (let [item, amount] in spend.entries()) {
-  print "${item}: ${amount.fixed(2)}"           // tea: 10.50, then cake: 4.00
+  print("${item}: ${amount.fixed(2)}")          // tea: 10.50, then cake: 4.00
 }
 
 let { item, qty } = orders[0]
-print "first order: ${qty} x ${item}"           // first order: 2 x tea
+print("first order: ${qty} x ${item}")          // first order: 2 x tea
 
 fun describe(order) {
   return match (order) {
@@ -49,8 +49,8 @@ fun describe(order) {
 fun cheaperThan(list, limit) { return list.filter((o) => o.total() < limit) }
 
 let cheap = orders |> cheaperThan(5) |> ((list) => list.map(describe))
-print Set(cheap)                                // Set {"one cake", "one tea"}
-print orders.map(describe).join(", ")           // 2 x tea, one cake, one tea
+print(Set(cheap))                               // Set {"one cake", "one tea"}
+print(orders.map(describe).join(", "))          // 2 x tea, one cake, one tea
 ```
 
 ## Why Smolt

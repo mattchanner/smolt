@@ -9,13 +9,13 @@ details.
 ## Values
 
 ```js
-print 42              // numbers are exact: 0.1 + 0.2 is 0.3
-print "text"          // strings, which never change
-print true and nil    // booleans and nil
-print [1, "two", 3]   // lists
-print { name: "Ada" } // maps
-print Set([1, 1, 2])  // sets: Set {1, 2}
-print type(3.5)       // number
+print(42)             // numbers are exact: 0.1 + 0.2 is 0.3
+print("text")         // strings, which never change
+print(true and nil)   // booleans and nil
+print([1, "two", 3])  // lists
+print({ name: "Ada" }) // maps
+print(Set([1, 1, 2])) // sets: Set {1, 2}
+print(type(3.5))      // number
 ```
 
 Only `nil` and `false` are false, so `0`, `""` and `[]` count as true. `==` compares lists, sets
@@ -30,7 +30,7 @@ count++
 
 let [x, y] = [3, 4]                       // unpack a list by position
 let { name, email: address } = { name: "Ada", email: "ada@example.com" }   // or a map by key
-print "${name} <${address}> at ${x},${y}"
+print("${name} <${address}> at ${x},${y}")
 ```
 
 A line ends a statement; `;` is only needed to put two on one line. Scope is checked before the
@@ -41,10 +41,10 @@ and [Syntax](reference/syntax.md)
 
 ```js
 let item = "kettle"
-print "${item.upper()} costs ${(12.5 * 1.2).fixed(2)}"   // KETTLE costs 15.00
-print "a,b,c".split(",").join(" | ")                   // a | b | c
-print "7".padStart(3, "0")                             // 007
-print item[0] + item[-1]                               // ke
+print("${item.upper()} costs ${(12.5 * 1.2).fixed(2)}")  // KETTLE costs 15.00
+print("a,b,c".split(",").join(" | "))                  // a | b | c
+print("7".padStart(3, "0"))                            // 007
+print(item[0] + item[-1])                              // ke
 ```
 
 [Strings and numbers](reference/values.md#strings)
@@ -54,19 +54,19 @@ print item[0] + item[-1]                               // ke
 ```js
 let scores = [72, 95, 88]
 scores.add(60)
-print scores.filter((s) => s > 70).map((s) => s / 10)   // [7.2, 9.5, 8.8]
-print scores.reduce((a, b) => a + b, 0)                // 315
+print(scores.filter((s) => s > 70).map((s) => s / 10))  // [7.2, 9.5, 8.8]
+print(scores.reduce((a, b) => a + b, 0))               // 315
 
 let ages = { ada: 36, grace: 45 }
 ages["alan"] = 41
-print ages["nobody"] ?? "unknown"                      // a missing key is nil
-for (let [person, age] in ages.entries()) print "${person}: ${age}"
+print(ages["nobody"] ?? "unknown")                     // a missing key is nil
+for (let [person, age] in ages.entries()) print("${person}: ${age}")
 
 let user = { name: "Ada", address: { city: "London" } }
-print user.address.city                                // London: '.' reads a key too
+print(user.address.city)                               // London: '.' reads a key too
 
 let tags = Set(["new", "sale"])
-print "sale" in tags                                   // true
+print("sale" in tags)                                  // true
 ```
 
 [Lists, sets and maps](reference/collections.md)
@@ -75,10 +75,10 @@ print "sale" in tags                                   // true
 
 ```js
 let n = 7
-if (n % 2 == 0) print "even"; else print "odd"
+if (n % 2 == 0) print("even"); else print("odd")
 
-for (let i in range(3)) print i
-for (let i = 10; i > 0; i -= 4) print i
+for (let i in range(3)) print(i)
+for (let i = 10; i > 0; i -= 4) print(i)
 
 let size = match (n) {
   0 => "none"
@@ -86,7 +86,7 @@ let size = match (n) {
   _ if n < 10 => "a few"
   _ => "many"
 }
-print size                                             // a few
+print(size)                                            // a few
 ```
 
 `match` also takes apart lists and maps and tells classes apart:
@@ -99,11 +99,11 @@ print size                                             // a few
 fun greet(name, greeting = "Hello") {
   return "${greeting}, ${name}!"
 }
-print greet("Ada")                                     // Hello, Ada!
+print(greet("Ada"))                                    // Hello, Ada!
 
 let square = (x) => x * x                              // a lambda
 fun total(...amounts) { return amounts.reduce((a, b) => a + b, 0) }
-print total(1, 2, 3)                                   // 6
+print(total(1, 2, 3))                                  // 6
 
 fun counter() {
   let count = 0
@@ -111,7 +111,7 @@ fun counter() {
 }
 let next = counter()
 next()
-print next()                                           // 2
+print(next())                                          // 2
 ```
 
 The pipeline `|>` passes a value as the first argument of the next call, so a chain reads in
@@ -119,7 +119,16 @@ the order things happen:
 
 ```js
 fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
-print "12.5" |> num |> clamp(0, 10)                    // 10
+print("12.5" |> num |> clamp(0, 10))                   // 10
+```
+
+`print` is a function too: it prints its values separated by spaces, so it can be passed along or
+end a pipeline:
+
+```js
+print("total:", 3 * 4)                                 // total: 12
+["a", "b"].forEach(print)                              // a, then b
+3 * 4 |> print                                         // 12
 ```
 
 Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
@@ -147,9 +156,9 @@ class Circle < Shape {
 }
 
 let c = Circle(2)
-print c.describe()                                     // circle with area 12.6
-print c.diameter                                       // 4
-print Circle.unit().area()
+print(c.describe())                                    // circle with area 12.6
+print(c.diameter)                                      // 4
+print(Circle.unit().area())
 ```
 
 [Classes](reference/classes.md)
@@ -164,11 +173,11 @@ fun parse(text) {
 }
 
 try {
-  print parse("12") + parse("abc")
+  print(parse("12") + parse("abc"))
 } catch (problem) {
-  print problem                                        // not a number: abc
+  print(problem)                                       // not a number: abc
 } finally {
-  print "done"
+  print("done")
 }
 ```
 
@@ -184,7 +193,7 @@ fun _helper() {}                                       // a leading _ keeps it p
 
 // main.smolt
 import "shapes" as shapes
-print shapes.square(3)
+print(shapes.square(3))
 ```
 
 A module can also be a .NET assembly, whose static methods become functions the script calls.
@@ -194,13 +203,13 @@ A module can also be a .NET assembly, whose static methods become functions the 
 
 ```js
 let data = Json.parse(File.read("orders.json"))
-print data.count()
+print(data.count())
 
 let response = Http.get("https://api.example.com/tickets", { query: { status: "open" } })
-if (response.ok) print response.json().count()
+if (response.ok) print(response.json().count())
 
-print Date.today().addDays(7).format("dd MMM yyyy")
-print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")      // home: ada
+print(Date.today().addDays(7).format("dd MMM yyyy"))
+print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1"))     // home: ada
 ```
 
 Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
