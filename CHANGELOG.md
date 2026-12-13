@@ -9,6 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.3.0
+
+Scripts can declare their own enums, and `match` can test a value against one of an enum's
+members directly. The Smolt editor's default themes now use the website's colours.
+
+### Language
+
 - **Enums declared in scripts.** `enum Status { Pending, Shipped, Delivered }` declares a set of
   named values, with members separated by commas or line breaks and an optional whole-number
   value (`Low = 1`; the rest count on from the one before, from 0). A member behaves as a host's
@@ -23,14 +30,18 @@ together under one version. The heading of each release is what its GitHub Relea
   guard was needed before. `Status s` is still a class pattern. A dotted name that was a mistake
   for a class pattern (`shapes.Circle =>`, with no name) is now this pattern rather than a syntax
   error.
+### Editors
+
 - The editor completes an enum's members, shows each one's value on hover, follows and renames
   them, lists the enum in the outline, reports a member the enum doesn't have (with a fix to the
   nearest name), and warns about a match expression over an enum that leaves a member out with no
   `_`. Both grammars colour `enum` declarations. The Variables panel shows a member as
   `Status.Shipped`.
-
 - The Smolt editor's Smolt Dark (the default) and Smolt Light themes now use the website's
   colours: navy, teal and coral, with code coloured as on smolt-lang.org.
+
+### Fixes
+
 - `smolt fmt` and Format Document indent a ternary's `: else` part on a line of its own like its
   `? then` part, where before it was pushed to the start of the line.
 
