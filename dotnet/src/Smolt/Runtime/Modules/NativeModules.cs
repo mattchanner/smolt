@@ -86,8 +86,12 @@ public static class NativeModules
 
         List<MethodInfo> values = instance ? [] : type.GetMethods(flags).Where(IsValue).ToList();
         List<NativeMethod> methods = type.GetMethods(flags)
-            .Where(m => IsCallable(m) && !values.Contains(m) && (!instance || m.GetBaseDefinition().DeclaringType != typeof(object)))
+            .Where(m => IsCallable(m) && !values.Contains(m))
             .GroupBy(m => CamelCase(m.Name))
+            // object's own methods (toString, equals, getHashCode) are left out, unless the type has
+            // overloads of its own by that name: then StringBuilder's toString() stays beside
+            // toString(startIndex, length).
+            .Where(group => !instance || group.Any(m => m.GetBaseDefinition().DeclaringType != typeof(object)))
             .Select(group => Method(name, group.Key, group.ToList()))
             .ToList();
 

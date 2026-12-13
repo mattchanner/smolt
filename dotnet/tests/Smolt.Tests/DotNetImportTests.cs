@@ -28,6 +28,23 @@ public class DotNetImportTests
         return result.Errors;
     }
 
+    [Fact]
+    public void A_types_own_overloads_keep_objects_method_of_the_same_name()
+    {
+        // StringBuilder has ToString() (object's, overridden) and ToString(int, int) of its own.
+        Assert.Equal(["Hello", "He"], Output("""
+            import dotnet "System.Text" as text
+            let sb = text.StringBuilder("Hello")
+            print(sb.toString())
+            print(sb.toString(0, 2))
+            """));
+        // A type with only object's methods still doesn't offer them.
+        Assert.Contains("toString", Error("""
+            import dotnet "System" as sys
+            sys.Random().toString()
+            """));
+    }
+
     // ---- The policy ----
 
     [Fact]
