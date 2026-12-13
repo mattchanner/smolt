@@ -12,14 +12,22 @@ namespace SmoltEditor.Tests;
 /// <summary>Colouring of files other than scripts: Markdown, HTML, JSON, CSV and XML.</summary>
 public sealed class FileHighlightingTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-markup-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-markup-{Guid.NewGuid():N}"
+    );
 
     public FileHighlightingTests() => Directory.CreateDirectory(folder);
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
     /// <summary>The name of the innermost colour at the first character of a part of the text.</summary>
-    private static string? ColourAt(IHighlightingDefinition definition, string text, string part, int occurrence = 0)
+    private static string? ColourAt(
+        IHighlightingDefinition definition,
+        string text,
+        string part,
+        int occurrence = 0
+    )
     {
         TextDocument document = new(text.Replace("\r\n", "\n"));
         int offset = -1;
@@ -30,10 +38,11 @@ public sealed class FileHighlightingTests : IDisposable
         DocumentHighlighter highlighter = new(document, definition);
         DocumentLine line = document.GetLineByOffset(offset);
         HighlightedLine highlighted = highlighter.HighlightLine(line.LineNumber);
-        return highlighted.Sections
-            .Where(s => s.Offset <= offset && offset < s.Offset + s.Length)
+        return highlighted
+            .Sections.Where(s => s.Offset <= offset && offset < s.Offset + s.Length)
             .OrderBy(s => s.Length)
-            .FirstOrDefault()?.Color.Name;
+            .FirstOrDefault()
+            ?.Color.Name;
     }
 
     private static string? Markdown(string text, string part, int occurrence = 0) =>
@@ -163,7 +172,7 @@ public sealed class FileHighlightingTests : IDisposable
         Assert.Equal("Function", Cs(text, "ToString"));
         Assert.Equal("String", Cs(text, "x{Qty"));
         Assert.Equal("Interpolation", Cs(text, "{Item"));
-        Assert.Equal("Type", Cs(text, "Item}"));            // code inside {...}, not the string
+        Assert.Equal("Type", Cs(text, "Item}")); // code inside {...}, not the string
         Assert.Equal("String", Cs(text, "{{braces"));
         Assert.Equal("String", Cs(text, "quoted"));
         Assert.Equal("String", Cs(text, "'x'"));
@@ -264,10 +273,17 @@ public sealed class FileHighlightingTests : IDisposable
 
         TextDocument document = new(text);
         HighlightedLine line = new DocumentHighlighter(document, html).HighlightLine(2);
-        HighlightingColor declaration = line.Sections.First(s => s.Offset == text.IndexOf("const")).Color;
+        HighlightingColor declaration = line
+            .Sections.First(s => s.Offset == text.IndexOf("const"))
+            .Color;
 
-        Assert.Equal(ThemedHighlighting.JavaScript.For(light).GetNamedColor("Declaration").Foreground.GetColor(null),
-            declaration.Foreground.GetColor(null));
+        Assert.Equal(
+            ThemedHighlighting
+                .JavaScript.For(light)
+                .GetNamedColor("Declaration")
+                .Foreground.GetColor(null),
+            declaration.Foreground.GetColor(null)
+        );
     }
 
     [AvaloniaFact]
@@ -300,9 +316,23 @@ public sealed class FileHighlightingTests : IDisposable
     {
         const string text = "a,b,c,d,e,f,g,h";
 
-        string[] colours = new[] { "a", "b", "c", "d", "e", "f", "g", "h" }.Select(part => Csv(text, part) ?? "none").ToArray();
+        string[] colours = new[] { "a", "b", "c", "d", "e", "f", "g", "h" }
+            .Select(part => Csv(text, part) ?? "none")
+            .ToArray();
 
-        Assert.Equal(["Column1", "Column2", "Column3", "Column4", "Column5", "Column6", "Column1", "Column2"], colours);
+        Assert.Equal(
+            [
+                "Column1",
+                "Column2",
+                "Column3",
+                "Column4",
+                "Column5",
+                "Column6",
+                "Column1",
+                "Column2",
+            ],
+            colours
+        );
         Assert.Equal("Separator", Csv(text, ","));
     }
 
@@ -377,7 +407,8 @@ public sealed class FileHighlightingTests : IDisposable
     [AvaloniaFact]
     public void Markdown_inline_marks_are_coloured()
     {
-        const string text = "Use **bold**, *italic*, `code`, [a link](https://example.com) and snake_case_names.";
+        const string text =
+            "Use **bold**, *italic*, `code`, [a link](https://example.com) and snake_case_names.";
 
         Assert.Equal("Bold", Markdown(text, "bold"));
         Assert.Equal("Italic", Markdown(text, "italic"));
@@ -484,7 +515,9 @@ public sealed class FileHighlightingTests : IDisposable
         ThemePalette light = new(new ThemeCatalog(null).Load("smolt-light"));
         IHighlightingDefinition definition = ThemedHighlighting.Markdown.For(light);
 
-        Color expected = ThemedHighlighting.Markdown.StyleOf(ThemedHighlighting.Markdown.Roles["Heading"], light).Foreground!.Value;
+        Color expected = ThemedHighlighting
+            .Markdown.StyleOf(ThemedHighlighting.Markdown.Roles["Heading"], light)
+            .Foreground!.Value;
         Assert.Equal(expected, definition.GetNamedColor("Heading").Foreground.GetColor(null));
     }
 }

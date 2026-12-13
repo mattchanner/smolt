@@ -39,14 +39,19 @@ public class ArrowFunctionTests
     [Fact]
     public void Block_body_uses_return()
     {
-        Assert.Equal(["big", "small"], Run("""
-            let size = (n) => {
-              if (n > 10) return "big";
-              return "small";
-            };
-            print(size(50));
-            print(size(1));
-            """));
+        Assert.Equal(
+            ["big", "small"],
+            Run(
+                """
+                let size = (n) => {
+                  if (n > 10) return "big";
+                  return "small";
+                };
+                print(size(50));
+                print(size(1));
+                """
+            )
+        );
     }
 
     [Fact]
@@ -58,25 +63,35 @@ public class ArrowFunctionTests
     [Fact]
     public void Arrow_functions_as_arguments_stop_at_the_comma()
     {
-        Assert.Equal(["10"], Run("""
-            fun apply(f, value) { return f(value); }
-            print(apply((x) => x * 2, 5));
-            """));
+        Assert.Equal(
+            ["10"],
+            Run(
+                """
+                fun apply(f, value) { return f(value); }
+                print(apply((x) => x * 2, 5));
+                """
+            )
+        );
     }
 
     [Fact]
     public void Arrow_functions_capture_variables_and_can_return_arrow_functions()
     {
-        Assert.Equal(["8", "3"], Run("""
-            let adder = (a) => (b) => a + b;
-            let addFive = adder(5);
-            print(addFive(3));
+        Assert.Equal(
+            ["8", "3"],
+            Run(
+                """
+                let adder = (a) => (b) => a + b;
+                let addFive = adder(5);
+                print(addFive(3));
 
-            let count = 0;
-            let bump = () => count = count + 1;
-            bump(); bump();
-            print(bump());
-            """));
+                let count = 0;
+                let bump = () => count = count + 1;
+                bump(); bump();
+                print(bump());
+                """
+            )
+        );
     }
 
     [Fact]
@@ -94,24 +109,34 @@ public class ArrowFunctionTests
     [Fact]
     public void Self_inside_an_arrow_function_is_the_enclosing_instance()
     {
-        Assert.Equal(["Box"], Run("""
-            class Box {
-              init() { self.name = "Box"; }
-              namer() { return () => self.name; }
-            }
-            print(Box().namer()());
-            """));
+        Assert.Equal(
+            ["Box"],
+            Run(
+                """
+                class Box {
+                  init() { self.name = "Box"; }
+                  namer() { return () => self.name; }
+                }
+                print(Box().namer()());
+                """
+            )
+        );
     }
 
     [Fact]
     public void Parentheses_still_group_expressions()
     {
-        Assert.Equal(["9", "4", "true"], Run("""
-            let x = 4;
-            print((1 + 2) * 3);
-            print(x);
-            print((x) == 4);
-            """));
+        Assert.Equal(
+            ["9", "4", "true"],
+            Run(
+                """
+                let x = 4;
+                print((1 + 2) * 3);
+                print(x);
+                print((x) == 4);
+                """
+            )
+        );
     }
 
     [Fact]
@@ -133,7 +158,10 @@ public class ArrowFunctionTests
     {
         AnalysisResult analysis = SmoltLang.Analyze("let f = (x) =>\nwhile (false) {}");
 
-        Assert.Equal(["[line 2] Error at 'while': Expect expression."], analysis.Diagnostics.Select(d => d.ToString()));
+        Assert.Equal(
+            ["[line 2] Error at 'while': Expect expression."],
+            analysis.Diagnostics.Select(d => d.ToString())
+        );
         Assert.Equal(["f"], analysis.Symbols!.Global.Symbols.Select(s => s.Name));
     }
 
@@ -160,7 +188,9 @@ public class ArrowFunctionTests
     {
         LanguageService service = LanguageService.Create("let f = (item) => item;");
 
-        Assert.Contains(service.GetCompletions(1, 19).Items, i => i.Label == "item" && i.Kind == CompletionKind.Parameter);
+        Assert.Contains(service.GetCompletions(1, 19).Items, i =>
+            i.Label == "item" && i.Kind == CompletionKind.Parameter
+        );
         Assert.Equal(new SourceLocation(1, 10, 4), service.GetDefinition(1, 20));
     }
 

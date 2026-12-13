@@ -3,7 +3,11 @@ namespace Smolt.Tests;
 /// <summary>File's copying and moving, Dir and Path. Relative paths start from the script's folder.</summary>
 public sealed class FileSystemTests : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "file-system-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "file-system-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public FileSystemTests() => Directory.CreateDirectory(folder);
 
@@ -28,18 +32,23 @@ public sealed class FileSystemTests : IDisposable
     [Fact]
     public void Files_are_copied_moved_and_deleted()
     {
-        Assert.Equal(["true", "true", "false", "true", "false"], Output("""
-            File.write("a.txt", "hello");
-            File.copy("a.txt", "b.txt");
-            print(File.exists("b.txt"));
-            File.move("b.txt", "c.txt");
-            print(File.exists("c.txt"));
-            print(File.exists("b.txt"));
-            File.delete("a.txt");
-            File.delete("a.txt");
-            print(File.exists("c.txt"));
-            print(File.exists("a.txt"));
-            """));
+        Assert.Equal(
+            ["true", "true", "false", "true", "false"],
+            Output(
+                """
+                File.write("a.txt", "hello");
+                File.copy("a.txt", "b.txt");
+                print(File.exists("b.txt"));
+                File.move("b.txt", "c.txt");
+                print(File.exists("c.txt"));
+                print(File.exists("b.txt"));
+                File.delete("a.txt");
+                File.delete("a.txt");
+                print(File.exists("c.txt"));
+                print(File.exists("a.txt"));
+                """
+            )
+        );
     }
 
     [Fact]
@@ -49,7 +58,10 @@ public sealed class FileSystemTests : IDisposable
         File.WriteAllText(At("b.txt"), "old");
 
         Assert.Contains("Can't copy 'a.txt'", Run("""File.copy("a.txt", "b.txt");""").Errors);
-        Assert.Equal(["new"], Output("""File.copy("a.txt", "b.txt", true); print(File.read("b.txt"));"""));
+        Assert.Equal(
+            ["new"],
+            Output("""File.copy("a.txt", "b.txt", true); print(File.read("b.txt"));""")
+        );
     }
 
     [Fact]
@@ -58,23 +70,34 @@ public sealed class FileSystemTests : IDisposable
         File.WriteAllText(At("a.txt"), "hello");
         File.SetLastWriteTimeUtc(At("a.txt"), new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc));
 
-        Assert.Equal(["5", "1767323045"], Output("""print(File.size("a.txt")); print(File.modified("a.txt"));"""));
-        Assert.Contains("Can't read 'none.txt': The file doesn't exist.", Run("""File.size("none.txt");""").Errors);
+        Assert.Equal(
+            ["5", "1767323045"],
+            Output("""print(File.size("a.txt")); print(File.modified("a.txt"));""")
+        );
+        Assert.Contains(
+            "Can't read 'none.txt': The file doesn't exist.",
+            Run("""File.size("none.txt");""").Errors
+        );
     }
 
     [Fact]
     public void Folders_are_made_listed_and_deleted()
     {
-        Assert.Equal(["true", "[\"b.txt\", \"inner\"]", "false", "true"], Output("""
-            Dir.create("top/inner");
-            File.write("top/b.txt", "");
-            print(Dir.exists("top/inner"));
-            print(Dir.list("top"));
-            Dir.delete("top", true);
-            print(Dir.exists("top"));
-            Dir.delete("top");
-            print(Dir.exists("."));
-            """));
+        Assert.Equal(
+            ["true", "[\"b.txt\", \"inner\"]", "false", "true"],
+            Output(
+                """
+                Dir.create("top/inner");
+                File.write("top/b.txt", "");
+                print(Dir.exists("top/inner"));
+                print(Dir.list("top"));
+                Dir.delete("top", true);
+                print(Dir.exists("top"));
+                Dir.delete("top");
+                print(Dir.exists("."));
+                """
+            )
+        );
     }
 
     [Fact]
@@ -95,13 +118,18 @@ public sealed class FileSystemTests : IDisposable
         File.WriteAllText(At("data", "notes.txt"), "");
         File.WriteAllText(At("data", "old", "c.json"), "");
 
-        Assert.Equal([3.ToString(), At("data", "a.json"), At("data", "b.json"), "3"], Output("""
-            print(Dir.files("data").count());
-            let json = Dir.files("data", "*.json");
-            print(json[0]);
-            print(json[1]);
-            print(Dir.files("data", "*.json", true).count());
-            """));
+        Assert.Equal(
+            [3.ToString(), At("data", "a.json"), At("data", "b.json"), "3"],
+            Output(
+                """
+                print(Dir.files("data").count());
+                let json = Dir.files("data", "*.json");
+                print(json[0]);
+                print(json[1]);
+                print(Dir.files("data", "*.json", true).count());
+                """
+            )
+        );
     }
 
     [Fact]
@@ -114,15 +142,29 @@ public sealed class FileSystemTests : IDisposable
     public void Paths_are_taken_apart_and_joined()
     {
         string sep = Path.DirectorySeparatorChar.ToString();
-        Assert.Equal([$"data{sep}in.csv", $"a{sep}b{sep}c{sep}d", "in.csv", ".csv", "true", "data", "nil", At("data", "in.csv")], Output("""
-            print(Path.join("data", "in.csv"));
-            print(Path.join("a", "b", "c", "d"));
-            print(Path.name("data/in.csv"));
-            print(Path.extension("data/in.csv"));
-            print(Path.extension("README") == "");
-            print(Path.folder("data/in.csv"));
-            print(Path.folder("in.csv"));
-            print(Path.full("data/in.csv"));
-            """));
+        Assert.Equal(
+            [
+                $"data{sep}in.csv",
+                $"a{sep}b{sep}c{sep}d",
+                "in.csv",
+                ".csv",
+                "true",
+                "data",
+                "nil",
+                At("data", "in.csv"),
+            ],
+            Output(
+                """
+                print(Path.join("data", "in.csv"));
+                print(Path.join("a", "b", "c", "d"));
+                print(Path.name("data/in.csv"));
+                print(Path.extension("data/in.csv"));
+                print(Path.extension("README") == "");
+                print(Path.folder("data/in.csv"));
+                print(Path.folder("in.csv"));
+                print(Path.full("data/in.csv"));
+                """
+            )
+        );
     }
 }

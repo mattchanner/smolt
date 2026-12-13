@@ -43,7 +43,10 @@ public class OptionalChainingTests
         if (expected.Length == 0)
         {
             RunResult result = SmoltRunner.RunOnce(source + $"\nprint({expression});");
-            Assert.True(result.HasRuntimeError, "a ?. inside brackets ends its chain at the bracket");
+            Assert.True(
+                result.HasRuntimeError,
+                "a ?. inside brackets ends its chain at the bracket"
+            );
             return;
         }
 
@@ -81,7 +84,9 @@ public class OptionalChainingTests
     [Fact]
     public void An_optional_chain_has_the_type_of_its_end()
     {
-        LanguageService service = LanguageService.Create("let s = \"abc\";\nlet t = s?.upper();\nt.");
+        LanguageService service = LanguageService.Create(
+            "let s = \"abc\";\nlet t = s?.upper();\nt."
+        );
         Assert.Contains(service.GetCompletions(3, 3).Items, i => i.Label == "lower");
     }
 }

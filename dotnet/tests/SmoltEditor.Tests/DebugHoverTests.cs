@@ -34,7 +34,9 @@ public sealed class DebugHoverTests
         Assert.True(condition());
     }
 
-    private static async Task<(MainWindow Window, MainWindowViewModel Vm, Task Run)> PausedAt(int line)
+    private static async Task<(MainWindow Window, MainWindowViewModel Vm, Task Run)> PausedAt(
+        int line
+    )
     {
         MainWindow window = new();
         window.Show();
@@ -57,11 +59,11 @@ public sealed class DebugHoverTests
     {
         var (_, vm, run) = await PausedAt(7);
 
-        Assert.Equal("3", vm.DebugValueAt(5, 10)?.Value);           // n
-        VariableNode box = vm.DebugValueAt(7, 11)!;                 // box
+        Assert.Equal("3", vm.DebugValueAt(5, 10)?.Value); // n
+        VariableNode box = vm.DebugValueAt(7, 11)!; // box
         Assert.Equal("box", box.Name);
         Assert.Contains(box.Children, c => c is { Name: "size", Value: "3" });
-        Assert.Equal("3", vm.DebugValueAt(1, 6)?.Value);            // count
+        Assert.Equal("3", vm.DebugValueAt(1, 6)?.Value); // count
 
         await Finish(vm, run);
     }
@@ -71,11 +73,11 @@ public sealed class DebugHoverTests
     {
         var (_, vm, run) = await PausedAt(7);
 
-        Assert.Null(vm.DebugValueAt(10, 10));                       // m, in a function not called
-        Assert.Null(vm.DebugValueAt(5, 6));                         // pack, a function
+        Assert.Null(vm.DebugValueAt(10, 10)); // m, in a function not called
+        Assert.Null(vm.DebugValueAt(5, 6)); // pack, a function
 
         await Finish(vm, run);
-        Assert.Null(vm.DebugValueAt(1, 6));                         // not paused
+        Assert.Null(vm.DebugValueAt(1, 6)); // not paused
     }
 
     [AvaloniaFact]
@@ -85,7 +87,7 @@ public sealed class DebugHoverTests
 
         Assert.Equal("packed.size", vm.DebugValueAt(13, 15)?.Name);
         Assert.Equal("3", vm.DebugValueAt(13, 15)?.Value);
-        Assert.Null(vm.DebugValueAt(7, 11));                        // box, its function has returned
+        Assert.Null(vm.DebugValueAt(7, 11)); // box, its function has returned
 
         await Finish(vm, run);
     }
@@ -110,7 +112,9 @@ public sealed class DebugHoverTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Editor.BreakpointMargin margin = window.Editor.TextArea.LeftMargins.OfType<Editor.BreakpointMargin>().Single();
+        Editor.BreakpointMargin margin = window
+            .Editor.TextArea.LeftMargins.OfType<Editor.BreakpointMargin>()
+            .Single();
         Assert.NotNull(margin.Cursor);
     }
 }

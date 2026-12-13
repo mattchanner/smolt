@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- The contract for Smolt modules written in .NET: reference this, and nothing else from Smolt. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
@@ -11,5 +10,4 @@
     <!-- Not every public member has a comment yet. -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
-
 </Project>

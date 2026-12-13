@@ -15,17 +15,29 @@ namespace SmoltEditor.Tests;
 /// <summary>Preferences: the colour theme and the code font, chosen live and kept between sessions.</summary>
 public sealed class PreferencesTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-prefs-" + Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-prefs-" + Guid.NewGuid().ToString("N")
+    );
 
     public PreferencesTests() => Directory.CreateDirectory(folder);
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
-    private static MainWindowViewModel Create(FakeDialogs dialogs, ISettingsStore? settings = null, ThemeCatalog? themes = null)
+    private static MainWindowViewModel Create(
+        FakeDialogs dialogs,
+        ISettingsStore? settings = null,
+        ThemeCatalog? themes = null
+    )
     {
-        MainWindowViewModel vm = new(dialogs, openWelcome: false, settings: settings, themes: themes)
+        MainWindowViewModel vm = new(
+            dialogs,
+            openWelcome: false,
+            settings: settings,
+            themes: themes
+        )
         {
-            FontFamilies = () => ["Cascadia Mono", "Consolas"]
+            FontFamilies = () => ["Cascadia Mono", "Consolas"],
         };
         return vm;
     }
@@ -105,13 +117,19 @@ public sealed class PreferencesTests : IDisposable
     public async Task A_theme_file_can_be_imported_chosen_and_removed()
     {
         string theme = Path.Combine(folder, "night.json");
-        File.WriteAllText(theme, """
+        File.WriteAllText(
+            theme,
+            """
             { "name": "Night Owlet", "type": "dark",
               "colors": { "editor.background": "#011627" },
               "tokenColors": [ { "scope": "keyword", "settings": { "foreground": "#C792EA" } } ] }
-            """);
+            """
+        );
         FakeDialogs dialogs = new() { ThemePath = theme };
-        MainWindowViewModel vm = Create(dialogs, themes: new ThemeCatalog(Path.Combine(folder, "Themes")));
+        MainWindowViewModel vm = Create(
+            dialogs,
+            themes: new ThemeCatalog(Path.Combine(folder, "Themes"))
+        );
         dialogs.Preferences = async p =>
         {
             Assert.True(p.CanImport);
@@ -139,7 +157,10 @@ public sealed class PreferencesTests : IDisposable
     {
         FakeDialogs dialogs = new() { ThemePath = Path.Combine(folder, "notes.json") };
         File.WriteAllText(dialogs.ThemePath, "these are notes");
-        MainWindowViewModel vm = Create(dialogs, themes: new ThemeCatalog(Path.Combine(folder, "Themes")));
+        MainWindowViewModel vm = Create(
+            dialogs,
+            themes: new ThemeCatalog(Path.Combine(folder, "Themes"))
+        );
         dialogs.Preferences = async p =>
         {
             await p.ImportThemeCommand.ExecuteAsync(null);
@@ -162,16 +183,23 @@ public sealed class PreferencesTests : IDisposable
         window.Show();
         try
         {
-            window.ViewModel.SelectedDocument!.Document.Text = "// a comment\nlet greeting = \"hello\"\nfun greet() { return greeting }\n";
+            window.ViewModel.SelectedDocument!.Document.Text =
+                "// a comment\nlet greeting = \"hello\"\nfun greet() { return greeting }\n";
             window.ViewModel.ThemeId = "light-plus";
             Dispatcher.UIThread.RunJobs();
 
             Application app = Application.Current!;
             Assert.Equal(ThemeVariant.Light, app.ActualThemeVariant);
-            Assert.Equal(Color.Parse("#FFFFFF"), ((ISolidColorBrush)app.Resources["GroundBrush"]!).Color);
+            Assert.Equal(
+                Color.Parse("#FFFFFF"),
+                ((ISolidColorBrush)app.Resources["GroundBrush"]!).Color
+            );
             TextEditor editor = window.FindControl<TextEditor>("Editor")!;
             Assert.Equal(Color.Parse("#FFFFFF"), ((ISolidColorBrush)editor.Background!).Color);
-            Assert.Equal(Color.Parse("#AF00DB"), editor.SyntaxHighlighting!.GetNamedColor("Keyword").Foreground.GetColor(null));
+            Assert.Equal(
+                Color.Parse("#AF00DB"),
+                editor.SyntaxHighlighting!.GetNamedColor("Keyword").Foreground.GetColor(null)
+            );
             window.SaveScreenshotForReview("theme-light-plus.png");
 
             window.ViewModel.ThemeId = "monokai";
@@ -206,7 +234,10 @@ public sealed class PreferencesTests : IDisposable
             Assert.Equal(9, themes.ItemCount);
             Assert.Equal("Smolt Dark", ((ThemeEntry)themes.SelectedItem!).Name);
             ComboBox fonts = dialog.FindControl<ComboBox>("FontList")!;
-            Assert.Equal([PreferencesViewModel.DefaultFont, "Cascadia Mono", "Consolas"], fonts.Items.Cast<string>());
+            Assert.Equal(
+                [PreferencesViewModel.DefaultFont, "Cascadia Mono", "Consolas"],
+                fonts.Items.Cast<string>()
+            );
 
             themes.SelectedItem = preferences.Themes.Single(t => t.Name == "Solarized Light");
             Dispatcher.UIThread.RunJobs();

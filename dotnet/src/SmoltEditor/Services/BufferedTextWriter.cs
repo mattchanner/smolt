@@ -15,17 +15,20 @@ public sealed class BufferedTextWriter : TextWriter
 
     public override void Write(char value)
     {
-        lock (gate) buffer.Append(value);
+        lock (gate)
+            buffer.Append(value);
     }
 
     public override void Write(string? value)
     {
-        lock (gate) buffer.Append(value);
+        lock (gate)
+            buffer.Append(value);
     }
 
     public override void WriteLine(string? value)
     {
-        lock (gate) buffer.Append(value).Append('\n');
+        lock (gate)
+            buffer.Append(value).Append('\n');
     }
 
     /// <summary>Returns complete lines written so far and keeps any partial line.</summary>

@@ -6,9 +6,8 @@ namespace SmoltEditor.Views;
 public partial class UnsavedChangesDialog : Window
 {
     // Required by the XAML loader and previewer.
-    public UnsavedChangesDialog() : this("this script")
-    {
-    }
+    public UnsavedChangesDialog()
+        : this("this script") { }
 
     public UnsavedChangesDialog(string documentName)
     {

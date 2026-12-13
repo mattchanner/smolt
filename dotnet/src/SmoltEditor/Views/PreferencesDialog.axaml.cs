@@ -12,7 +12,8 @@ public partial class PreferencesDialog : Window
         InitializeComponent();
     }
 
-    public PreferencesDialog(PreferencesViewModel preferences) : this()
+    public PreferencesDialog(PreferencesViewModel preferences)
+        : this()
     {
         DataContext = preferences;
         OkButton.Click += (_, _) => Close(true);

@@ -6,7 +6,10 @@ namespace SmoltEditor.Tests;
 /// <summary>Scripts that import other files: problems, navigation and running.</summary>
 public sealed class ImportEditorTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-import-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-import-{Guid.NewGuid():N}"
+    );
 
     public ImportEditorTests() => Directory.CreateDirectory(folder);
 
@@ -30,7 +33,10 @@ public sealed class ImportEditorTests : IDisposable
     [AvaloniaFact]
     public async Task A_missing_import_is_a_problem_underlined_in_the_script()
     {
-        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"nowhere.smolt\" as nowhere;");
+        MainWindowViewModel vm = await OpenAsync(
+            "main.smolt",
+            "import \"nowhere.smolt\" as nowhere;"
+        );
 
         ProblemItem problem = Assert.Single(vm.Problems);
         Assert.Equal("Can't find 'nowhere.smolt'.", problem.Message);
@@ -41,7 +47,10 @@ public sealed class ImportEditorTests : IDisposable
     public async Task Go_to_definition_opens_the_imported_file()
     {
         Write("shapes.smolt", "let sides = 4;\nfun square(n) { return n * n; }");
-        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"shapes.smolt\" as shapes;\nprint(shapes.square(2));");
+        MainWindowViewModel vm = await OpenAsync(
+            "main.smolt",
+            "import \"shapes.smolt\" as shapes;\nprint(shapes.square(2));"
+        );
         (int Line, int Column)? target = null;
         vm.NavigateRequested += (line, column) => target = (line, column);
         vm.CaretLine = 2;
@@ -71,7 +80,10 @@ public sealed class ImportEditorTests : IDisposable
     public async Task An_error_in_imported_code_is_listed_with_its_file_and_opens_it()
     {
         Write("maths.smolt", "fun half(n) {\n  return n / 2;\n}");
-        MainWindowViewModel vm = await OpenAsync("main.smolt", "import \"maths.smolt\" as maths;\nprint(maths.half(\"ten\"));");
+        MainWindowViewModel vm = await OpenAsync(
+            "main.smolt",
+            "import \"maths.smolt\" as maths;\nprint(maths.half(\"ten\"));"
+        );
 
         await vm.RunCommand.ExecuteAsync(null);
 

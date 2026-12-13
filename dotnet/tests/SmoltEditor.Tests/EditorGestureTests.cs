@@ -66,8 +66,13 @@ public class EditorGestureTests
         SearchPanel search = window.SearchPanel;
         Assert.True(search.IsOpened);
 
-        Click(window, search.GetVisualDescendants().OfType<Button>()
-            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+        Click(
+            window,
+            search
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel")
+        );
 
         Assert.False(search.IsOpened);
         window.Close();
@@ -83,8 +88,13 @@ public class EditorGestureTests
         SearchPanel search = window.SearchPanel;
         Assert.True(search.IsOpened);
 
-        Click(window, search.GetVisualDescendants().OfType<Button>()
-            .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel"));
+        Click(
+            window,
+            search
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => (b.Command as AvaloniaEdit.RoutedCommand)?.Name == "CloseSearchPanel")
+        );
 
         Assert.False(search.IsOpened);
         window.Close();
@@ -93,8 +103,13 @@ public class EditorGestureTests
     /// <summary>Clicks a control as a person would, so focus moves as it would for real.</summary>
     private static void Click(MainWindow window, Control control)
     {
-        Avalonia.Point centre = Avalonia.VisualExtensions.TranslatePoint(control,
-            new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        Avalonia.Point centre = Avalonia
+            .VisualExtensions.TranslatePoint(
+                control,
+                new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2),
+                window
+            )!
+            .Value;
         window.MouseDown(centre, MouseButton.Left);
         window.MouseUp(centre, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
@@ -169,7 +184,9 @@ public class EditorGestureTests
     [AvaloniaFact]
     public async Task Functions_and_blocks_can_be_folded()
     {
-        var (window, editor) = Open("fun f() {\n  print(1);\n}\nclass C {\n  m() {\n    return 1;\n  }\n}");
+        var (window, editor) = Open(
+            "fun f() {\n  print(1);\n}\nclass C {\n  m() {\n    return 1;\n  }\n}"
+        );
 
         await window.ViewModel.AnalyzeAsync();
         Dispatcher.UIThread.RunJobs();
@@ -219,7 +236,11 @@ public class EditorGestureTests
 
         ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
         Control selected = tabs.ContainerFromItem(window.ViewModel.SelectedDocument!)!;
-        Avalonia.Point? topLeft = Avalonia.VisualExtensions.TranslatePoint(selected, new Avalonia.Point(0, 0), tabs);
+        Avalonia.Point? topLeft = Avalonia.VisualExtensions.TranslatePoint(
+            selected,
+            new Avalonia.Point(0, 0),
+            tabs
+        );
         Assert.NotNull(topLeft);
         Assert.InRange(topLeft.Value.X + selected.Bounds.Width, 0, tabs.Bounds.Width + 1);
 
@@ -234,7 +255,9 @@ public class EditorGestureTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
-        Avalonia.Point tab = ((Avalonia.Visual)tabs.ContainerFromIndex(0)!).TranslatePoint(new Avalonia.Point(20, 10), window)!.Value;
+        Avalonia.Point tab = ((Avalonia.Visual)tabs.ContainerFromIndex(0)!)
+            .TranslatePoint(new Avalonia.Point(20, 10), window)!
+            .Value;
 
         // Ctrl is often still held from Ctrl+S or Ctrl+N; once this left no script, and the next click in the editor crashed.
         window.MouseDown(tab, MouseButton.Left, RawInputModifiers.Control);
@@ -261,7 +284,9 @@ public class EditorGestureTests
         ListBox tabs = window.FindControl<ListBox>("DocumentTabs")!;
         var documents = window.ViewModel.Documents.ToList();
         Avalonia.Point TabAt(int index) =>
-            ((Avalonia.Visual)tabs.ContainerFromIndex(index)!).TranslatePoint(new Avalonia.Point(20, 10), window)!.Value;
+            ((Avalonia.Visual)tabs.ContainerFromIndex(index)!)
+                .TranslatePoint(new Avalonia.Point(20, 10), window)!
+                .Value;
 
         // Pressed on one tab and let go over another: nothing closes.
         window.MouseDown(TabAt(0), MouseButton.Middle);

@@ -11,23 +11,33 @@ using Smolt.Modules;
 namespace Smolt.StandardLibrary;
 
 [SmoltModule("OAuth")]
-[Doc("""
-     Getting OAuth 2.0 access tokens. Each function returns a token to give Http as the "token" option;
-     it fetches a new access token by itself when the old one expires. The last argument is an optional
-     map of options: "secret" (the client secret), "scopes" (a list or a space-separated string),
-     "params" (a map of extra form fields, such as audience or resource) and "auth" ("basic" to send the
-     client id and secret as a Basic header rather than in the form).
-     """)]
+[Doc(
+    """
+    Getting OAuth 2.0 access tokens. Each function returns a token to give Http as the "token" option;
+    it fetches a new access token by itself when the old one expires. The last argument is an optional
+    map of options: "secret" (the client secret), "scopes" (a list or a space-separated string),
+    "params" (a map of extra form fields, such as audience or resource) and "auth" ("basic" to send the
+    client id and secret as a Basic header rather than in the form).
+    """
+)]
 public static class OAuthModule
 {
     private static readonly string[] CommonOptions = ["secret", "scopes", "params", "auth"];
 
     /// <summary>Opens the sign-in page; tests replace it with one that signs in without a browser.</summary>
-    internal static Action<string> OpenBrowser { get; set; } = url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    internal static Action<string> OpenBrowser { get; set; } =
+        url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-    [Doc("Gets a token for the client itself, with its id and secret (the client credentials grant).")]
-    public static OAuthToken ClientCredentials(IScriptContext script, string tokenUrl, string clientId, string secret,
-        IDictionary<string, object?>? options = null)
+    [Doc(
+        "Gets a token for the client itself, with its id and secret (the client credentials grant)."
+    )]
+    public static OAuthToken ClientCredentials(
+        IScriptContext script,
+        string tokenUrl,
+        string clientId,
+        string secret,
+        IDictionary<string, object?>? options = null
+    )
     {
         Dictionary<string, object?> settings = Checked(options, CommonOptions);
         settings["secret"] = secret;
@@ -35,39 +45,69 @@ public static class OAuthModule
         return request.Fetch(new() { ["grant_type"] = "client_credentials" }, regrant: true);
     }
 
-    [Doc("Gets a token for a user by sending their username and password to the token endpoint (the resource owner password grant). Give the client secret in the options if the client has one.")]
-    public static OAuthToken Password(IScriptContext script, string tokenUrl, string clientId, string username, string password,
-        IDictionary<string, object?>? options = null)
+    [Doc(
+        "Gets a token for a user by sending their username and password to the token endpoint (the resource owner password grant). Give the client secret in the options if the client has one."
+    )]
+    public static OAuthToken Password(
+        IScriptContext script,
+        string tokenUrl,
+        string clientId,
+        string username,
+        string password,
+        IDictionary<string, object?>? options = null
+    )
     {
         TokenRequest request = new(tokenUrl, clientId, Checked(options, CommonOptions), script);
-        return request.Fetch(new() { ["grant_type"] = "password", ["username"] = username, ["password"] = password }, regrant: true);
+        return request.Fetch(
+            new()
+            {
+                ["grant_type"] = "password",
+                ["username"] = username,
+                ["password"] = password,
+            },
+            regrant: true
+        );
     }
 
-    [Doc("""
-         Signs a user in through their browser (the authorization code grant, with PKCE), and returns their token.
-         The browser comes back to a page Smolt serves on this computer, by default http://127.0.0.1 on a free port
-         at /callback; give "redirectUri" in the options, such as "http://localhost:8400/callback", if the client
-         allows only certain ones. "timeout" is how many seconds to wait for the user (300 if not given).
-         """)]
-    public static OAuthToken AuthorizationCode(IScriptContext script, string authorizeUrl, string tokenUrl, string clientId,
-        IDictionary<string, object?>? options = null)
+    [Doc(
+        """
+        Signs a user in through their browser (the authorization code grant, with PKCE), and returns their token.
+        The browser comes back to a page Smolt serves on this computer, by default http://127.0.0.1 on a free port
+        at /callback; give "redirectUri" in the options, such as "http://localhost:8400/callback", if the client
+        allows only certain ones. "timeout" is how many seconds to wait for the user (300 if not given).
+        """
+    )]
+    public static OAuthToken AuthorizationCode(
+        IScriptContext script,
+        string authorizeUrl,
+        string tokenUrl,
+        string clientId,
+        IDictionary<string, object?>? options = null
+    )
     {
-        Dictionary<string, object?> settings = Checked(options, [.. CommonOptions, "redirectUri", "timeout"]);
+        Dictionary<string, object?> settings = Checked(
+            options,
+            [.. CommonOptions, "redirectUri", "timeout"]
+        );
         TokenRequest request = new(tokenUrl, clientId, settings, script);
         double timeout = settings.GetValueOrDefault("timeout") switch
         {
             null => 300,
             decimal seconds when seconds > 0 => (double)seconds,
             double seconds when seconds > 0 => seconds,
-            var other => throw new ScriptError($"The timeout must be a number of seconds above 0, not {FileModule.Printed(other)}.")
+            var other => throw new ScriptError(
+                $"The timeout must be a number of seconds above 0, not {FileModule.Printed(other)}."
+            ),
         };
 
-        using Callback callback = Callback.Listen(settings.GetValueOrDefault("redirectUri") switch
-        {
-            null => null,
-            string uri => uri,
-            _ => throw new ScriptError("The redirectUri must be a string.")
-        });
+        using Callback callback = Callback.Listen(
+            settings.GetValueOrDefault("redirectUri") switch
+            {
+                null => null,
+                string uri => uri,
+                _ => throw new ScriptError("The redirectUri must be a string."),
+            }
+        );
         string state = RandomText(16);
         string verifier = RandomText(32);
         string challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
@@ -79,7 +119,7 @@ public static class OAuthModule
             ["redirect_uri"] = callback.RedirectUri,
             ["state"] = state,
             ["code_challenge"] = challenge,
-            ["code_challenge_method"] = "S256"
+            ["code_challenge_method"] = "S256",
         };
         if (request.Scopes != null)
             query["scope"] = request.Scopes;
@@ -87,44 +127,63 @@ public static class OAuthModule
             query[name] = value;
 
         string signIn = AddQuery(authorizeUrl, query);
-        script.Output.WriteLine($"Opening the browser to sign in. If it doesn't open, go to {signIn}");
+        script.Output.WriteLine(
+            $"Opening the browser to sign in. If it doesn't open, go to {signIn}"
+        );
         script.Output.Flush();
         OpenBrowser(signIn);
 
-        Dictionary<string, string> answer = callback.Wait(TimeSpan.FromSeconds(timeout), script.Cancellation);
+        Dictionary<string, string> answer = callback.Wait(
+            TimeSpan.FromSeconds(timeout),
+            script.Cancellation
+        );
         if (answer.TryGetValue("error", out string? error))
-            throw new ScriptError($"Sign-in failed: {error}{(answer.TryGetValue("error_description", out string? why) ? $" ({why})" : "")}.");
+            throw new ScriptError(
+                $"Sign-in failed: {error}{(answer.TryGetValue("error_description", out string? why) ? $" ({why})" : "")}."
+            );
         if (answer.GetValueOrDefault("state") != state)
             throw new ScriptError("Sign-in failed: the reply was for a different request.");
         if (answer.GetValueOrDefault("code") is not { } code)
             throw new ScriptError("Sign-in failed: the reply had no code.");
 
-        return request.Fetch(new()
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = callback.RedirectUri,
-            ["code_verifier"] = verifier
-        }, regrant: false);
+        return request.Fetch(
+            new()
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = callback.RedirectUri,
+                ["code_verifier"] = verifier,
+            },
+            regrant: false
+        );
     }
 
-    private static Dictionary<string, object?> Checked(IDictionary<string, object?>? options, string[] allowed)
+    private static Dictionary<string, object?> Checked(
+        IDictionary<string, object?>? options,
+        string[] allowed
+    )
     {
         Dictionary<string, object?> copy = new(options ?? new Dictionary<string, object?>());
         if (copy.Keys.FirstOrDefault(k => !allowed.Contains(k)) is { } unknown)
-            throw new ScriptError($"OAuth has no option \"{unknown}\" here. The options are {string.Join(", ", allowed)}.");
+            throw new ScriptError(
+                $"OAuth has no option \"{unknown}\" here. The options are {string.Join(", ", allowed)}."
+            );
         return copy;
     }
 
     internal static string AddQuery(string url, IEnumerable<KeyValuePair<string, string>> query)
     {
-        string added = string.Join("&", query.Select(p => $"{Uri.EscapeDataString(p.Key)}={Uri.EscapeDataString(p.Value)}"));
+        string added = string.Join(
+            "&",
+            query.Select(p => $"{Uri.EscapeDataString(p.Key)}={Uri.EscapeDataString(p.Value)}")
+        );
         return url + (url.Contains('?') ? "&" : "?") + added;
     }
 
     private static string RandomText(int bytes) => Base64Url(RandomNumberGenerator.GetBytes(bytes));
 
-    private static string Base64Url(byte[] data) => Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    private static string Base64Url(byte[] data) =>
+        Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>How to ask a token endpoint for tokens: the client, its secret, scopes and extra fields.</summary>
     internal sealed class TokenRequest
@@ -135,7 +194,12 @@ public static class OAuthModule
         private readonly bool basic;
         private readonly IScriptContext script;
 
-        public TokenRequest(string tokenUrl, string clientId, Dictionary<string, object?> options, IScriptContext script)
+        public TokenRequest(
+            string tokenUrl,
+            string clientId,
+            Dictionary<string, object?> options,
+            IScriptContext script
+        )
         {
             this.tokenUrl = tokenUrl;
             this.clientId = clientId;
@@ -144,26 +208,31 @@ public static class OAuthModule
             {
                 null => null,
                 string text => text,
-                _ => throw new ScriptError("The secret must be a string.")
+                _ => throw new ScriptError("The secret must be a string."),
             };
             Scopes = options.GetValueOrDefault("scopes") switch
             {
                 null => null,
                 string text => text,
                 IEnumerable<object?> list => string.Join(" ", list.Select(FileModule.Printed)),
-                _ => throw new ScriptError("The scopes must be a list or a string.")
+                _ => throw new ScriptError("The scopes must be a list or a string."),
             };
             ExtraParams = options.GetValueOrDefault("params") switch
             {
                 null => [],
-                IDictionary<string, object?> map => map.Select(p => KeyValuePair.Create(p.Key, FileModule.Printed(p.Value))).ToList(),
-                _ => throw new ScriptError("The params must be a map.")
+                IDictionary<string, object?> map => map.Select(p =>
+                        KeyValuePair.Create(p.Key, FileModule.Printed(p.Value))
+                    )
+                    .ToList(),
+                _ => throw new ScriptError("The params must be a map."),
             };
             basic = options.GetValueOrDefault("auth") switch
             {
                 null or "post" => false,
                 "basic" => true,
-                var other => throw new ScriptError($"The auth option must be \"basic\" or \"post\", not {FileModule.Printed(other)}.")
+                var other => throw new ScriptError(
+                    $"The auth option must be \"basic\" or \"post\", not {FileModule.Printed(other)}."
+                ),
             };
         }
 
@@ -191,8 +260,12 @@ public static class OAuthModule
             using HttpRequestMessage request = new(HttpMethod.Post, tokenUrl);
             if (basic)
             {
-                string pair = $"{Uri.EscapeDataString(clientId)}:{Uri.EscapeDataString(secret ?? "")}";
-                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(pair)));
+                string pair =
+                    $"{Uri.EscapeDataString(clientId)}:{Uri.EscapeDataString(secret ?? "")}";
+                request.Headers.Authorization = new AuthenticationHeaderValue(
+                    "Basic",
+                    Convert.ToBase64String(Encoding.UTF8.GetBytes(pair))
+                );
             }
             else
             {
@@ -208,9 +281,15 @@ public static class OAuthModule
             HttpStatusCode status;
             try
             {
-                using HttpResponseMessage response = HttpModule.Client.Send(request, script.Cancellation);
+                using HttpResponseMessage response = HttpModule.Client.Send(
+                    request,
+                    script.Cancellation
+                );
                 status = response.StatusCode;
-                text = response.Content.ReadAsStringAsync(script.Cancellation).GetAwaiter().GetResult();
+                text = response
+                    .Content.ReadAsStringAsync(script.Cancellation)
+                    .GetAwaiter()
+                    .GetResult();
             }
             catch (HttpRequestException e)
             {
@@ -224,14 +303,22 @@ public static class OAuthModule
             }
             catch (JsonException)
             {
-                throw new ScriptError($"The token endpoint replied with {(int)status} and not JSON: {Shorten(text)}");
+                throw new ScriptError(
+                    $"The token endpoint replied with {(int)status} and not JSON: {Shorten(text)}"
+                );
             }
 
             if ((int)status is < 200 or > 299 || !reply.TryGetProperty("access_token", out _))
             {
-                string error = reply.TryGetProperty("error", out JsonElement code) ? code.ToString() : "no access token";
-                string description = reply.TryGetProperty("error_description", out JsonElement why) ? $" ({why})" : "";
-                throw new ScriptError($"The token request failed with {(int)status}: {error}{description}.");
+                string error = reply.TryGetProperty("error", out JsonElement code)
+                    ? code.ToString()
+                    : "no access token";
+                string description = reply.TryGetProperty("error_description", out JsonElement why)
+                    ? $" ({why})"
+                    : "";
+                throw new ScriptError(
+                    $"The token request failed with {(int)status}: {error}{description}."
+                );
             }
 
             return reply;
@@ -268,12 +355,21 @@ public static class OAuthModule
                 return new Callback([listener], $"http://127.0.0.1:{port}/callback", "/callback");
             }
 
-            if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out Uri? uri) || uri.Scheme != "http" || !uri.IsLoopback)
-                throw new ScriptError($"The redirectUri must be an http address on this computer, such as http://localhost:8400/callback, not {redirectUri}.");
+            if (
+                !Uri.TryCreate(redirectUri, UriKind.Absolute, out Uri? uri)
+                || uri.Scheme != "http"
+                || !uri.IsLoopback
+            )
+                throw new ScriptError(
+                    $"The redirectUri must be an http address on this computer, such as http://localhost:8400/callback, not {redirectUri}."
+                );
 
             // "localhost" can reach either loopback address, so listen on both.
             List<TcpListener> listeners = [];
-            IPAddress[] addresses = uri.HostNameType == UriHostNameType.Dns ? [IPAddress.Loopback, IPAddress.IPv6Loopback] : [IPAddress.Parse(uri.Host)];
+            IPAddress[] addresses =
+                uri.HostNameType == UriHostNameType.Dns
+                    ? [IPAddress.Loopback, IPAddress.IPv6Loopback]
+                    : [IPAddress.Parse(uri.Host)];
             foreach (IPAddress address in addresses)
             {
                 try
@@ -288,7 +384,10 @@ public static class OAuthModule
                 }
                 catch (SocketException e)
                 {
-                    throw new ScriptError($"Can't listen for the sign-in reply on {redirectUri}: {e.Message}", e);
+                    throw new ScriptError(
+                        $"Can't listen for the sign-in reply on {redirectUri}: {e.Message}",
+                        e
+                    );
                 }
             }
 
@@ -298,9 +397,13 @@ public static class OAuthModule
         /// <summary>The query of the request to the redirect path, once the browser makes it.</summary>
         public Dictionary<string, string> Wait(TimeSpan timeout, CancellationToken cancellation)
         {
-            using CancellationTokenSource timer = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            using CancellationTokenSource timer = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellation
+            );
             timer.CancelAfter(timeout);
-            TaskCompletionSource<Dictionary<string, string>> reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<Dictionary<string, string>> reply = new(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             foreach (TcpListener listener in listeners)
                 _ = Serve(listener, reply, timer.Token);
 
@@ -322,38 +425,54 @@ public static class OAuthModule
         /// Answers each connection on its own, since a browser may open one it never sends a
         /// request on, until one brings the reply.
         /// </summary>
-        private async Task Serve(TcpListener listener, TaskCompletionSource<Dictionary<string, string>> reply, CancellationToken cancellation)
+        private async Task Serve(
+            TcpListener listener,
+            TaskCompletionSource<Dictionary<string, string>> reply,
+            CancellationToken cancellation
+        )
         {
             try
             {
                 while (!reply.Task.IsCompleted)
                 {
                     TcpClient client = await listener.AcceptTcpClientAsync(cancellation);
-                    _ = Task.Run(async () =>
-                    {
-                        using (client)
+                    _ = Task.Run(
+                        async () =>
                         {
-                            try
+                            using (client)
                             {
-                                if (await Answer(client, cancellation) is { } query)
-                                    reply.TrySetResult(query);
+                                try
+                                {
+                                    if (await Answer(client, cancellation) is { } query)
+                                        reply.TrySetResult(query);
+                                }
+                                catch (Exception e)
+                                    when (e
+                                            is IOException
+                                                or OperationCanceledException
+                                                or SocketException
+                                    )
+                                {
+                                    // A connection that closed or never asked for anything.
+                                }
                             }
-                            catch (Exception e) when (e is IOException or OperationCanceledException or SocketException)
-                            {
-                                // A connection that closed or never asked for anything.
-                            }
-                        }
-                    }, CancellationToken.None);
+                        },
+                        CancellationToken.None
+                    );
                 }
             }
-            catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
+            catch (Exception e)
+                when (e is OperationCanceledException or SocketException or ObjectDisposedException)
             {
                 // Stopped listening.
             }
         }
 
         /// <summary>Reads one request and answers it; the query if it was for the redirect path.</summary>
-        private async Task<Dictionary<string, string>?> Answer(TcpClient client, CancellationToken cancellation)
+        private async Task<Dictionary<string, string>?> Answer(
+            TcpClient client,
+            CancellationToken cancellation
+        )
         {
             NetworkStream stream = client.GetStream();
             using StreamReader reader = new(stream, Encoding.ASCII, leaveOpen: true);
@@ -371,7 +490,8 @@ public static class OAuthModule
                 ? "<!DOCTYPE html><title>Signed in</title><p style=\"font-family:sans-serif\">Signed in. You can close this tab and go back to your script.</p>"
                 : "Not found";
             byte[] body = Encoding.UTF8.GetBytes(page);
-            string head = $"HTTP/1.1 {(ours ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
+            string head =
+                $"HTTP/1.1 {(ours ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellation);
             await stream.WriteAsync(body, cancellation);
             await stream.FlushAsync(cancellation);
@@ -419,7 +539,9 @@ public sealed class OAuthToken : IBearerToken
     [Doc("The access token, fetching a new one first if it has expired.")]
     public string AccessToken => Current();
 
-    [Doc("When the access token expires, in seconds since 1 January 1970 (UTC) as clock() gives; nil if the server didn't say.")]
+    [Doc(
+        "When the access token expires, in seconds since 1 January 1970 (UTC) as clock() gives; nil if the server didn't say."
+    )]
     public double? ExpiresAt => expires?.ToUnixTimeMilliseconds() / 1000.0;
 
     [Doc("Fetches a new access token now, whether or not the old one has expired.")]
@@ -445,28 +567,42 @@ public sealed class OAuthToken : IBearerToken
     internal void Update(JsonElement reply)
     {
         accessToken = reply.GetProperty("access_token").GetString() ?? "";
-        if (reply.TryGetProperty("refresh_token", out JsonElement refresh) && refresh.GetString() is { } newRefresh)
+        if (
+            reply.TryGetProperty("refresh_token", out JsonElement refresh)
+            && refresh.GetString() is { } newRefresh
+        )
             refreshToken = newRefresh;
-        expires = reply.TryGetProperty("expires_in", out JsonElement seconds) && ReadSeconds(seconds) is { } lifetime
-            ? Now() + TimeSpan.FromSeconds(lifetime)
-            : null;
+        expires =
+            reply.TryGetProperty("expires_in", out JsonElement seconds)
+            && ReadSeconds(seconds) is { } lifetime
+                ? Now() + TimeSpan.FromSeconds(lifetime)
+                : null;
     }
 
-    private static double? ReadSeconds(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.Number => value.GetDouble(),
-        JsonValueKind.String when double.TryParse(value.GetString(), out double parsed) => parsed,
-        _ => null
-    };
+    private static double? ReadSeconds(JsonElement value) =>
+        value.ValueKind switch
+        {
+            JsonValueKind.Number => value.GetDouble(),
+            JsonValueKind.String when double.TryParse(value.GetString(), out double parsed) =>
+                parsed,
+            _ => null,
+        };
 
     private void RefreshLocked()
     {
         if (refreshToken != null)
-            Update(request.Send(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken }, includeScopes: false));
+            Update(
+                request.Send(
+                    new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken },
+                    includeScopes: false
+                )
+            );
         else if (grant != null)
             Update(request.Send(grant, includeScopes: true));
         else
-            throw new ScriptError("The token has expired, and the server gave no refresh token to get another. Sign in again.");
+            throw new ScriptError(
+                "The token has expired, and the server gave no refresh token to get another. Sign in again."
+            );
     }
 
     public override string ToString() => "<OAuthToken>";

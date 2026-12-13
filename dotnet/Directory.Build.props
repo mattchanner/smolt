@@ -19,17 +19,24 @@
     <PackageProjectUrl>https://smolt-lang.org/</PackageProjectUrl>
     <Authors>mattchanner</Authors>
     <PackageIcon>smolt.png</PackageIcon>
-    <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)/README.md')">README.md</PackageReadmeFile>
+    <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)/README.md')"
+      >README.md</PackageReadmeFile>
     <!-- Source Link (in the SDK) points the symbols at the commit on GitHub, so users can step into Smolt. -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'"
+      >true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../logo/smolt-256.png" Pack="true" PackagePath="smolt.png" Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)../logo/smolt-256.png"
+      Pack="true"
+      PackagePath="smolt.png"
+      Visible="false"
+    />
     <None Include="README.md" Pack="true" PackagePath="" Condition="Exists('README.md')" />
   </ItemGroup>
 </Project>

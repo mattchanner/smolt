@@ -43,10 +43,15 @@ public class QuickFixEditorTests
     [AvaloniaFact]
     public async Task Fixes_at_the_caret_prefer_the_problem_under_it()
     {
-        MainWindowViewModel vm = await AnalysedAsync("let alpha = 1;\nlet beta = 2;\nprint(alpah + bteta);");
+        MainWindowViewModel vm = await AnalysedAsync(
+            "let alpha = 1;\nlet beta = 2;\nprint(alpah + bteta);"
+        );
 
         Assert.Equal(["Change to 'beta'"], vm.FixesAt(3, 16).Select(f => f.Title));
-        Assert.Equal(["Change to 'alpha'", "Change to 'beta'"], vm.FixesAt(3, 1).Select(f => f.Title));
+        Assert.Equal(
+            ["Change to 'alpha'", "Change to 'beta'"],
+            vm.FixesAt(3, 1).Select(f => f.Title)
+        );
         Assert.Empty(vm.FixesAt(1, 1));
     }
 
@@ -74,11 +79,17 @@ public class QuickFixEditorTests
     [AvaloniaFact]
     public void The_fix_menu_lists_each_fix()
     {
-        MainWindow window = new() { DataContext = new MainWindowViewModel(new FakeDialogs(), openWelcome: false) };
+        MainWindow window = new()
+        {
+            DataContext = new MainWindowViewModel(new FakeDialogs(), openWelcome: false),
+        };
         CodeFix[] fixes = [new("Add ';'", []), new("Change to 'count'", [])];
 
         ContextMenu menu = window.FixMenu(fixes);
 
-        Assert.Equal(["Add ';'", "Change to 'count'"], menu.ItemsSource!.Cast<MenuItem>().Select(i => i.Header));
+        Assert.Equal(
+            ["Add ';'", "Change to 'count'"],
+            menu.ItemsSource!.Cast<MenuItem>().Select(i => i.Header)
+        );
     }
 }

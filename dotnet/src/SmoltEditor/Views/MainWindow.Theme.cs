@@ -3,7 +3,6 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using AvaloniaEdit.Folding;
 using AvaloniaEdit.Rendering;
-
 using SmoltEditor.Editor;
 using SmoltEditor.Theming;
 using SmoltEditor.ViewModels;
@@ -15,16 +14,19 @@ public partial class MainWindow
 {
     private static readonly FilePickerFileType ThemeFiles = new("VS Code and TextMate themes")
     {
-        Patterns = ["*.json", "*.tmTheme"]
+        Patterns = ["*.json", "*.tmTheme"],
     };
 
     /// <summary>
     /// The rules that colour the selected file: Smolt for scripts (saved or not), Markdown or
     /// HTML by extension, and none for other files, which are shown as plain text.
     /// </summary>
-    internal ThemedHighlighting? SelectedHighlighting() => ViewModel.SelectedIsScript
-        ? ThemedHighlighting.Smolt
-        : ThemedHighlighting.ForExtension(Path.GetExtension(ViewModel.SelectedDocument?.FilePath));
+    internal ThemedHighlighting? SelectedHighlighting() =>
+        ViewModel.SelectedIsScript
+            ? ThemedHighlighting.Smolt
+            : ThemedHighlighting.ForExtension(
+                Path.GetExtension(ViewModel.SelectedDocument?.FilePath)
+            );
 
     /// <summary>Colours the window and the script from the view model's theme, and sets the code font.</summary>
     private void ApplyTheme()
@@ -44,11 +46,22 @@ public partial class MainWindow
         Editor.TextArea.Caret.CaretBrush = new SolidColorBrush(palette.Caret);
         SearchPanel.SetSearchResultsBrush(new SolidColorBrush(palette.FindMatch));
 
-        Editor.SetValue(FoldingMargin.FoldingMarkerBrushProperty, new SolidColorBrush(palette.Faint));
-        Editor.SetValue(FoldingMargin.FoldingMarkerBackgroundBrushProperty, new SolidColorBrush(palette.Ground));
-        Editor.SetValue(FoldingMargin.SelectedFoldingMarkerBrushProperty, new SolidColorBrush(palette.Accent));
-        Editor.SetValue(FoldingMargin.SelectedFoldingMarkerBackgroundBrushProperty,
-            new SolidColorBrush(ThemePalette.Opaque(palette.CurrentLine, palette.Ground)));
+        Editor.SetValue(
+            FoldingMargin.FoldingMarkerBrushProperty,
+            new SolidColorBrush(palette.Faint)
+        );
+        Editor.SetValue(
+            FoldingMargin.FoldingMarkerBackgroundBrushProperty,
+            new SolidColorBrush(palette.Ground)
+        );
+        Editor.SetValue(
+            FoldingMargin.SelectedFoldingMarkerBrushProperty,
+            new SolidColorBrush(palette.Accent)
+        );
+        Editor.SetValue(
+            FoldingMargin.SelectedFoldingMarkerBackgroundBrushProperty,
+            new SolidColorBrush(ThemePalette.Opaque(palette.CurrentLine, palette.Ground))
+        );
 
         bracketRenderer.Fill = new SolidColorBrush(palette.BracketFill);
         bracketRenderer.Outline = new Pen(new SolidColorBrush(palette.BracketBorder), 1);
@@ -67,12 +80,14 @@ public partial class MainWindow
 
     public async Task<string?> PickThemeFileAsync()
     {
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import theme",
-            AllowMultiple = false,
-            FileTypeFilter = [ThemeFiles, FilePickerFileTypes.All]
-        });
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Import theme",
+                AllowMultiple = false,
+                FileTypeFilter = [ThemeFiles, FilePickerFileTypes.All],
+            }
+        );
 
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }

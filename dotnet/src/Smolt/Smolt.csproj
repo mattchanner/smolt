@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- The language as a library: run scripts from any .NET application. The smolt command is Smolt.Cli. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
@@ -18,5 +17,23 @@
   <ItemGroup>
     <ProjectReference Include="..\Smolt.Modules\Smolt.Modules.csproj" />
   </ItemGroup>
-
+  <!-- Restoring installs the pre-commit hook (.husky), which formats staged files with CSharpier. Not in CI, or with HUSKY=0. -->
+  <Target
+    Name="Husky"
+    BeforeTargets="Restore;CollectPackageReferences"
+    Condition="'$(HUSKY)' != '0' and '$(CI)' != 'true'"
+  >
+    <Exec
+      Command="dotnet tool restore"
+      StandardOutputImportance="Low"
+      StandardErrorImportance="High"
+      WorkingDirectory="$(MSBuildThisFileDirectory)../../.."
+    />
+    <Exec
+      Command="dotnet husky install"
+      StandardOutputImportance="Low"
+      StandardErrorImportance="High"
+      WorkingDirectory="$(MSBuildThisFileDirectory)../../.."
+    />
+  </Target>
 </Project>

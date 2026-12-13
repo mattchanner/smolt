@@ -12,7 +12,10 @@ namespace Smolt.LanguageServer;
 public sealed class MessageStream(Stream input, Stream output)
 {
     // Text goes out as UTF-8 rather than \u escapes, as the protocol expects.
-    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     private readonly SemaphoreSlim writing = new(1, 1);
 
@@ -34,7 +37,10 @@ public sealed class MessageStream(Stream input, Stream output)
             }
 
             int colon = line.IndexOf(':');
-            if (colon > 0 && line[..colon].Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+            if (
+                colon > 0
+                && line[..colon].Trim().Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 if (!int.TryParse(line[(colon + 1)..].Trim(), out int value) || value < 0)
                     throw new InvalidDataException($"Bad Content-Length header: '{line}'.");
@@ -44,7 +50,8 @@ public sealed class MessageStream(Stream input, Stream output)
 
         byte[] body = new byte[length.Value];
         await input.ReadExactlyAsync(body, cancellationToken);
-        return JsonNode.Parse(body) as JsonObject ?? throw new InvalidDataException("A message must be a JSON object.");
+        return JsonNode.Parse(body) as JsonObject
+            ?? throw new InvalidDataException("A message must be a JSON object.");
     }
 
     public async Task WriteAsync(JsonObject message, CancellationToken cancellationToken = default)

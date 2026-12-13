@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-
 using Smolt.Ast;
 
 namespace Smolt;
@@ -17,7 +16,10 @@ public sealed class SmoltScript
     {
         Source = source;
         Path = path;
-        Diagnostics = path == null ? analysis.Diagnostics : analysis.Diagnostics.Select(d => d with { File = path }).ToList();
+        Diagnostics =
+            path == null
+                ? analysis.Diagnostics
+                : analysis.Diagnostics.Select(d => d with { File = path }).ToList();
         Statements = analysis.Statements;
         GlobalCount = analysis.GlobalCount;
     }
@@ -58,7 +60,9 @@ public sealed class SmoltScript
     // reuses the compiled script when the text hasn't changed. A few texts are kept for each path,
     // newest first, so runs that read one file differently (a host's draft through
     // SmoltLang.Sources, and the file on disk) each find their own without compiling again.
-    private static readonly ConcurrentDictionary<string, SmoltScript[]> Imports = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, SmoltScript[]> Imports = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     /// <summary>How many texts of one path <see cref="ForImport"/> keeps compiled.</summary>
     internal const int TextsKept = 4;
@@ -66,12 +70,16 @@ public sealed class SmoltScript
     /// <summary>An imported file's compiled script, compiled again only when its text is new.</summary>
     internal static SmoltScript ForImport(string path, string source)
     {
-        if (Imports.TryGetValue(path, out SmoltScript[]? cached) && Array.Find(cached, s => s.Source == source) is { } found)
+        if (
+            Imports.TryGetValue(path, out SmoltScript[]? cached)
+            && Array.Find(cached, s => s.Source == source) is { } found
+        )
             return found;
 
         SmoltScript script = new(source, SmoltLang.AnalyzeForRun(source, path));
-        Imports.AddOrUpdate(path, [script],
-            (_, kept) => [script, .. kept.Where(s => s.Source != source).Take(TextsKept - 1)]);
+        Imports.AddOrUpdate(path, [script], (_, kept) =>
+            [script, .. kept.Where(s => s.Source != source).Take(TextsKept - 1)]
+        );
         return script;
     }
 

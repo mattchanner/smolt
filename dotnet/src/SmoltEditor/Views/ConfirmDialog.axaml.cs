@@ -6,9 +6,8 @@ namespace SmoltEditor.Views;
 public partial class ConfirmDialog : Window
 {
     // Required by the XAML loader and previewer.
-    public ConfirmDialog() : this("Confirm", "Are you sure?", "OK", "Cancel")
-    {
-    }
+    public ConfirmDialog()
+        : this("Confirm", "Are you sure?", "OK", "Cancel") { }
 
     public ConfirmDialog(string title, string message, string confirm, string cancel)
     {

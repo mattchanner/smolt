@@ -44,8 +44,10 @@ public static class ThemeApplier
         SetSymbol(app, "ModuleSymbol", palette.KeywordSymbol, palette);
 
         ThemeVariant variant = palette.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
-        if (app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent
-            && fluent.Palettes.TryGetValue(variant, out ColorPaletteResources? controls))
+        if (
+            app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent
+            && fluent.Palettes.TryGetValue(variant, out ColorPaletteResources? controls)
+        )
         {
             controls.Accent = palette.Accent;
             controls.AltHigh = palette.Ground;
@@ -81,7 +83,11 @@ public static class ThemeApplier
         Set(app, "SystemControlHighlightListAccentHighBrush", palette.ListSelectionHover);
         foreach (string state in new[] { "", "PointerOver", "Pressed" })
         {
-            Set(app, "TreeViewItemBackgroundSelected" + state, state == "" ? palette.ListSelection : palette.ListSelectionHover);
+            Set(
+                app,
+                "TreeViewItemBackgroundSelected" + state,
+                state == "" ? palette.ListSelection : palette.ListSelectionHover
+            );
             Set(app, "TreeViewItemForegroundSelected" + state, palette.ListSelectionText);
         }
     }

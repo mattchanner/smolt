@@ -21,16 +21,29 @@ public class FeatureSampleTests
 
     // parallel-requests needs the internet, and geometry is a module the others import.
     public static TheoryData<string> Samples() =>
-        new(Directory.GetFiles(FindFolder(), "*.smolt")
-            .Select(Path.GetFileName)
-            .Where(name => name is not ("parallel-requests.smolt" or "geometry.smolt"))
-            .Order()!);
+        new(
+            Directory
+                .GetFiles(FindFolder(), "*.smolt")
+                .Select(Path.GetFileName)
+                .Where(name => name is not ("parallel-requests.smolt" or "geometry.smolt"))
+                .Order()!
+        );
 
     // What host-enums.smolt needs a host to give it.
-    public enum Status { Pending, Shipped, Delivered }
+    public enum Status
+    {
+        Pending,
+        Shipped,
+        Delivered,
+    }
 
     [Flags]
-    public enum Access { None = 0, Read = 1, Write = 2 }
+    public enum Access
+    {
+        None = 0,
+        Read = 1,
+        Write = 2,
+    }
 
     public sealed class Order
     {
@@ -73,21 +86,45 @@ public class FeatureSampleTests
         Host(host, name);
         LanguageService service = host.LanguageServiceFor(File.ReadAllText(path), path);
 
-        string[] problems = service.Analysis.Diagnostics.Concat(service.GetNameDiagnostics()).Concat(service.GetImportDiagnostics())
-            .Select(d => d.Message).ToArray();
+        string[] problems = service
+            .Analysis.Diagnostics.Concat(service.GetNameDiagnostics())
+            .Concat(service.GetImportDiagnostics())
+            .Select(d => d.Message)
+            .ToArray();
 
         // That sample reads a private name on purpose, to show the error.
-        string[] expected = name == "private-names.smolt" ? ["'_places' is private to the module 'geometry'."] : [];
+        string[] expected =
+            name == "private-names.smolt" ? ["'_places' is private to the module 'geometry'."] : [];
         Assert.Equal(expected, problems);
     }
 
     [Fact]
     public void The_enums_sample_prints_what_its_comments_say()
     {
-        RunResult result = SmoltRunner.RunOnce(File.ReadAllText(Path.Combine(Folder, "enums.smolt")));
+        RunResult result = SmoltRunner.RunOnce(
+            File.ReadAllText(Path.Combine(Folder, "enums.smolt"))
+        );
 
-        Assert.Equal(["Shipped", "true", "false", "enum", "Shipped 1", "2", "[Pending, Shipped, Delivered]", "Delivered", "nil", "true",
-            "Pending: waiting", "Shipped: on its way", "Delivered: here", "Map {Shipped: 2, Pending: 1}", "{\"status\":\"Shipped\"}"], result.Output);
+        Assert.Equal(
+            [
+                "Shipped",
+                "true",
+                "false",
+                "enum",
+                "Shipped 1",
+                "2",
+                "[Pending, Shipped, Delivered]",
+                "Delivered",
+                "nil",
+                "true",
+                "Pending: waiting",
+                "Shipped: on its way",
+                "Delivered: here",
+                "Map {Shipped: 2, Pending: 1}",
+                "{\"status\":\"Shipped\"}",
+            ],
+            result.Output
+        );
     }
 
     [Fact]
@@ -98,8 +135,25 @@ public class FeatureSampleTests
 
         RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "host-enums.smolt")));
 
-        Assert.Equal(["Shipped", "true", "false", "true", "enum", "  Pending", "* Shipped", "  Delivered",
-            "Delivered", "Read, Write", "true", "true", "Shipped 1", "Delivered"], result.Output);
+        Assert.Equal(
+            [
+                "Shipped",
+                "true",
+                "false",
+                "true",
+                "enum",
+                "  Pending",
+                "* Shipped",
+                "  Delivered",
+                "Delivered",
+                "Read, Write",
+                "true",
+                "true",
+                "Shipped 1",
+                "Delivered",
+            ],
+            result.Output
+        );
     }
 
     [Fact]
@@ -108,15 +162,21 @@ public class FeatureSampleTests
         SmoltRunner runner = new();
         Host(runner.Smolt, "dotnet-import.smolt");
 
-        RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "dotnet-import.smolt")));
+        RunResult result = runner.Run(
+            File.ReadAllText(Path.Combine(Folder, "dotnet-import.smolt"))
+        );
 
-        Assert.Equal(["Hello, world", "12", "true", "7", "01:30:00", "Friday", "0", "HELLO, WORLD"], result.Output);
+        Assert.Equal(
+            ["Hello, world", "12", "true", "7", "01:30:00", "Friday", "0", "HELLO, WORLD"],
+            result.Output
+        );
     }
 
     [Fact]
     public void The_testing_sample_passes_its_tests()
     {
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         Assert.Equal(0, TestRunner.Run(Path.Combine(Folder, "testing.smolt"), output, errors));
         Assert.EndsWith("4 passed", output.ToString().TrimEnd());
     }

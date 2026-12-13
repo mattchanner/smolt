@@ -9,9 +9,14 @@ public class SmoltClass : ISmoltCallable
     private readonly Dictionary<string, SmoltFunction> staticSetters;
     private readonly SmoltFunction? initializer;
 
-    public SmoltClass(string name, SmoltClass? superclass, Dictionary<string, SmoltFunction> methods,
-        Dictionary<string, SmoltFunction>? statics = null, Dictionary<string, SmoltFunction>? setters = null,
-        Dictionary<string, SmoltFunction>? staticSetters = null)
+    public SmoltClass(
+        string name,
+        SmoltClass? superclass,
+        Dictionary<string, SmoltFunction> methods,
+        Dictionary<string, SmoltFunction>? statics = null,
+        Dictionary<string, SmoltFunction>? setters = null,
+        Dictionary<string, SmoltFunction>? staticSetters = null
+    )
     {
         Name = name;
         this.superclass = superclass;
@@ -20,7 +25,10 @@ public class SmoltClass : ISmoltCallable
         this.setters = setters ?? new Dictionary<string, SmoltFunction>();
         this.staticSetters = staticSetters ?? new Dictionary<string, SmoltFunction>();
         initializer = FindMethod("init");
-        HasAccessors = this.setters.Count > 0 || methods.Values.Any(m => m.IsGetter) || superclass is { HasAccessors: true };
+        HasAccessors =
+            this.setters.Count > 0
+            || methods.Values.Any(m => m.IsGetter)
+            || superclass is { HasAccessors: true };
     }
 
     /// <summary>
@@ -69,7 +77,8 @@ public class SmoltClass : ISmoltCallable
     public int MinArity => initializer?.MinArity ?? 0;
 
     /// <summary>True for this class and the classes that inherit from it.</summary>
-    public bool IsOrInherits(SmoltClass other) => this == other || superclass != null && superclass.IsOrInherits(other);
+    public bool IsOrInherits(SmoltClass other) =>
+        this == other || superclass != null && superclass.IsOrInherits(other);
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {

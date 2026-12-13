@@ -8,12 +8,14 @@ using DotNetRegex = System.Text.RegularExpressions.Regex;
 namespace Smolt.StandardLibrary;
 
 [SmoltModule("Regex")]
-[Doc("""
+[Doc(
+    """
     Regular expressions, written as .NET writes them, in a string: Regex.test("^\\d+$", text).
     Each function takes optional flags last, a string of letters: i (ignore case), m (^ and $ match
     at each line), s (. matches a line break too) and x (spaces and # comments in the pattern are ignored).
     A match taking longer than a second is stopped with an error.
-    """)]
+    """
+)]
 public static class RegexModule
 {
     /// <summary>How long one match may take before it is stopped.</summary>
@@ -22,25 +24,41 @@ public static class RegexModule
     /// <summary>The most patterns kept compiled; past it the cache starts again.</summary>
     private const int CacheSize = 256;
 
-    private static readonly ConcurrentDictionary<(string Pattern, RegexOptions Options), DotNetRegex> Cache = new();
+    private static readonly ConcurrentDictionary<
+        (string Pattern, RegexOptions Options),
+        DotNetRegex
+    > Cache = new();
 
-    [Doc("Returns true if the pattern matches anywhere in the text: Regex.test(\"^[a-z]+$\", \"abc\") is true.")]
+    [Doc(
+        "Returns true if the pattern matches anywhere in the text: Regex.test(\"^[a-z]+$\", \"abc\") is true."
+    )]
     public static bool Test(string pattern, string text, string? flags = null) =>
         Run(pattern, () => Compile(pattern, flags).IsMatch(text));
 
-    [Doc("""
+    [Doc(
+        """
         Returns the first match in the text, or nil if there is none. A match has value (the text
         matched), index (where it starts), groups (the numbered groups' text, from group 1, nil for
         one that took no part) and named (a map of the named groups).
-        """)]
+        """
+    )]
     public static RegexMatch? Find(string pattern, string text, string? flags = null)
     {
         DotNetRegex regex = Compile(pattern, flags);
-        return Run(pattern, () => regex.Match(text) is { Success: true } match ? new RegexMatch(regex, match) : null);
+        return Run(pattern, () =>
+            regex.Match(text) is { Success: true } match ? new RegexMatch(regex, match) : null
+        );
     }
 
-    [Doc("Returns every match in the text, in order, as a list; empty if there are none. Each is as Regex.find gives.")]
-    public static List<RegexMatch> FindAll(IScriptContext script, string pattern, string text, string? flags = null)
+    [Doc(
+        "Returns every match in the text, in order, as a list; empty if there are none. Each is as Regex.find gives."
+    )]
+    public static List<RegexMatch> FindAll(
+        IScriptContext script,
+        string pattern,
+        string text,
+        string? flags = null
+    )
     {
         DotNetRegex regex = Compile(pattern, flags);
         return Run(pattern, () =>
@@ -55,19 +73,29 @@ public static class RegexModule
         });
     }
 
-    [Doc("""
+    [Doc(
+        """
         Returns the text with every match replaced. The replacement is a string, where $1 is group 1,
         $0 the whole match and \${name} a named group (write \$ so Smolt doesn't read ${ as
         interpolation), or a function given each match and returning its replacement.
-        """)]
-    public static string Replace(IScriptContext script, string pattern, string text, object replacement, string? flags = null)
+        """
+    )]
+    public static string Replace(
+        IScriptContext script,
+        string pattern,
+        string text,
+        object replacement,
+        string? flags = null
+    )
     {
         DotNetRegex regex = Compile(pattern, flags);
         return replacement switch
         {
             string with => Run(pattern, () => regex.Replace(text, with)),
             ScriptValue function => ReplaceEach(script, regex, pattern, text, function),
-            _ => throw new ScriptError("Regex.replace expects a string or a function for replacement.")
+            _ => throw new ScriptError(
+                "Regex.replace expects a string or a function for replacement."
+            ),
         };
     }
 
@@ -75,15 +103,26 @@ public static class RegexModule
     /// Replaces each match with what the function gives for it. Matches are found one at a time,
     /// so the time the function takes doesn't count towards a match's timeout.
     /// </summary>
-    private static string ReplaceEach(IScriptContext script, DotNetRegex regex, string pattern, string text, ScriptValue function)
+    private static string ReplaceEach(
+        IScriptContext script,
+        DotNetRegex regex,
+        string pattern,
+        string text,
+        ScriptValue function
+    )
     {
         StringBuilder result = new();
         int copied = 0;
-        for (Match match = Run(pattern, () => regex.Match(text)); match.Success; match = Run(pattern, match.NextMatch))
+        for (
+            Match match = Run(pattern, () => regex.Match(text));
+            match.Success;
+            match = Run(pattern, match.NextMatch)
+        )
         {
             script.Cancellation.ThrowIfCancellationRequested();
             object? replacement = script.Invoke(function, new RegexMatch(regex, match));
-            result.Append(text, copied, match.Index - copied)
+            result
+                .Append(text, copied, match.Index - copied)
                 .Append(replacement as string ?? Interop.FromClr(replacement).ToString());
             copied = match.Index + match.Length;
         }
@@ -91,11 +130,15 @@ public static class RegexModule
         return result.Append(text, copied, text.Length - copied).ToString();
     }
 
-    [Doc("Splits the text at each match and returns the pieces as a list. Groups in the pattern are kept in the list too: Regex.split(\"\\\\s*,\\\\s*\", \"a , b,c\") is [\"a\", \"b\", \"c\"].")]
+    [Doc(
+        "Splits the text at each match and returns the pieces as a list. Groups in the pattern are kept in the list too: Regex.split(\"\\\\s*,\\\\s*\", \"a , b,c\") is [\"a\", \"b\", \"c\"]."
+    )]
     public static string[] Split(string pattern, string text, string? flags = null) =>
         Run(pattern, () => Compile(pattern, flags).Split(text));
 
-    [Doc("Returns the text with every character that means something in a pattern escaped, so it matches only itself: Regex.escape(\"1+1\") is 1\\+1.")]
+    [Doc(
+        "Returns the text with every character that means something in a pattern escaped, so it matches only itself: Regex.escape(\"1+1\") is 1\\+1."
+    )]
     public static string Escape(string text) => DotNetRegex.Escape(text);
 
     /// <summary>The pattern compiled with these flags, from the cache when it was used before.</summary>
@@ -112,7 +155,10 @@ public static class RegexModule
         }
         catch (RegexParseException e)
         {
-            throw new ScriptError($"The pattern \"{pattern}\" isn't a valid regular expression: {Reason(e)}", e);
+            throw new ScriptError(
+                $"The pattern \"{pattern}\" isn't a valid regular expression: {Reason(e)}",
+                e
+            );
         }
 
         if (Cache.Count >= CacheSize)
@@ -131,7 +177,9 @@ public static class RegexModule
                 'm' => RegexOptions.Multiline,
                 's' => RegexOptions.Singleline,
                 'x' => RegexOptions.IgnorePatternWhitespace,
-                _ => throw new ScriptError($"'{flag}' isn't a regular expression flag. The flags are i, m, s and x.")
+                _ => throw new ScriptError(
+                    $"'{flag}' isn't a regular expression flag. The flags are i, m, s and x."
+                ),
             };
         }
         return options;
@@ -146,7 +194,10 @@ public static class RegexModule
         }
         catch (RegexMatchTimeoutException e)
         {
-            throw new ScriptError($"The pattern \"{pattern}\" took longer than {Timeout.TotalSeconds:0} second to match, so it was stopped.", e);
+            throw new ScriptError(
+                $"The pattern \"{pattern}\" took longer than {Timeout.TotalSeconds:0} second to match, so it was stopped.",
+                e
+            );
         }
     }
 
@@ -168,10 +219,18 @@ public sealed class RegexMatch
     {
         Value = match.Value;
         Index = match.Index;
-        Groups = match.Groups.Cast<Group>().Skip(1).Select(g => g.Success ? g.Value : null).ToList();
-        Named = regex.GetGroupNames()
+        Groups = match
+            .Groups.Cast<Group>()
+            .Skip(1)
+            .Select(g => g.Success ? g.Value : null)
+            .ToList();
+        Named = regex
+            .GetGroupNames()
             .Where(name => !int.TryParse(name, out _))
-            .ToDictionary(name => name, name => match.Groups[name] is { Success: true } g ? (object?)g.Value : null);
+            .ToDictionary(
+                name => name,
+                name => match.Groups[name] is { Success: true } g ? (object?)g.Value : null
+            );
     }
 
     [Doc("The text matched.")]
@@ -180,7 +239,9 @@ public sealed class RegexMatch
     [Doc("Where the match starts in the text, counting from 0.")]
     public int Index { get; }
 
-    [Doc("The text of each numbered group, from group 1 (groups[0] is $1), and nil for a group that took no part. Named groups are numbered after the others.")]
+    [Doc(
+        "The text of each numbered group, from group 1 (groups[0] is $1), and nil for a group that took no part. Named groups are numbered after the others."
+    )]
     public List<string?> Groups { get; }
 
     [Doc("The named groups, (?<name>...), by name: nil for one that took no part.")]

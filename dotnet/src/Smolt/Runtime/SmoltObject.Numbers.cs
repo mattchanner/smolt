@@ -30,13 +30,18 @@ public sealed partial class SmoltObject
     private static readonly SmoltObject One = new(1);
 
     /// <summary>A double: inexact, as .NET doubles are.</summary>
-    public SmoltObject(double num) : this(SmoltType.Num, num, DoubleForm) { }
+    public SmoltObject(double num)
+        : this(SmoltType.Num, num, DoubleForm) { }
 
     /// <summary>An exact number.</summary>
     public SmoltObject(decimal value)
     {
         SmoltType = SmoltType.Num;
-        if (value == decimal.Truncate(value) && value > -WholeLimitDecimal && value < WholeLimitDecimal)
+        if (
+            value == decimal.Truncate(value)
+            && value > -WholeLimitDecimal
+            && value < WholeLimitDecimal
+        )
             number = (long)value;
         else
             reference = value;
@@ -53,7 +58,8 @@ public sealed partial class SmoltObject
     }
 
     /// <summary>An exact whole number.</summary>
-    public SmoltObject(int value) : this(SmoltType.Num, value, null) { }
+    public SmoltObject(int value)
+        : this(SmoltType.Num, value, null) { }
 
     /// <summary>An exact whole number from a double known to be whole and below 2^53.</summary>
     private static SmoltObject Whole(double value) => new(SmoltType.Num, value + 0.0, null);
@@ -85,21 +91,35 @@ public sealed partial class SmoltObject
     /// </summary>
     public static SmoltObject? ParseNumber(ReadOnlySpan<char> text)
     {
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double asDouble))
+        if (
+            !double.TryParse(
+                text,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double asDouble
+            )
+        )
             return null;
 
-        return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal exact)
-               && (double)exact == asDouble
+        return
+            decimal.TryParse(
+                text,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out decimal exact
+            )
+            && (double)exact == asDouble
             ? new SmoltObject(exact)
             : new SmoltObject(asDouble);
     }
 
-    private string NumberText() => reference switch
-    {
-        null => ((long)number).ToString(CultureInfo.InvariantCulture),
-        decimal value => value.ToString("G29", CultureInfo.InvariantCulture),
-        _ => number.ToString(CultureInfo.InvariantCulture)
-    };
+    private string NumberText() =>
+        reference switch
+        {
+            null => ((long)number).ToString(CultureInfo.InvariantCulture),
+            decimal value => value.ToString("G29", CultureInfo.InvariantCulture),
+            _ => number.ToString(CultureInfo.InvariantCulture),
+        };
 
     // Arithmetic. Each takes two numbers.
 
@@ -108,7 +128,9 @@ public sealed partial class SmoltObject
         if (left.IsSmallWhole && right.IsSmallWhole)
         {
             double sum = left.number + right.number;
-            return sum is > -WholeLimit and < WholeLimit ? Whole(sum) : new SmoltObject((decimal)(long)left.number + (long)right.number);
+            return sum is > -WholeLimit and < WholeLimit
+                ? Whole(sum)
+                : new SmoltObject((decimal)(long)left.number + (long)right.number);
         }
 
         if (left.IsExact && right.IsExact)
@@ -117,9 +139,7 @@ public sealed partial class SmoltObject
             {
                 return new SmoltObject(left.ExactValue + right.ExactValue);
             }
-            catch (OverflowException)
-            {
-            }
+            catch (OverflowException) { }
         }
 
         return new SmoltObject(left.DoubleValue + right.DoubleValue);
@@ -141,9 +161,7 @@ public sealed partial class SmoltObject
             {
                 return new SmoltObject(left.ExactValue - right.ExactValue);
             }
-            catch (OverflowException)
-            {
-            }
+            catch (OverflowException) { }
         }
 
         return new SmoltObject(left.DoubleValue - right.DoubleValue);
@@ -161,19 +179,23 @@ public sealed partial class SmoltObject
 
         if (left.IsExact && right.IsExact)
         {
-            decimal a = left.ExactValue, b = right.ExactValue;
+            decimal a = left.ExactValue,
+                b = right.ExactValue;
             try
             {
                 decimal product = a * b;
                 // A decimal keeps 28 decimal places: a product of numbers with more between them is
                 // rounded, which loses most of its digits when it is tiny.
                 bool rounded = a.Scale + b.Scale > 28;
-                if (!rounded || product == 0 && a == 0 || product == 0 && b == 0 || Math.Abs(product) >= Tiny)
+                if (
+                    !rounded
+                    || product == 0 && a == 0
+                    || product == 0 && b == 0
+                    || Math.Abs(product) >= Tiny
+                )
                     return new SmoltObject(product);
             }
-            catch (OverflowException)
-            {
-            }
+            catch (OverflowException) { }
         }
 
         return new SmoltObject(left.DoubleValue * right.DoubleValue);
@@ -186,16 +208,15 @@ public sealed partial class SmoltObject
             if (left.IsSmallWhole && right.IsSmallWhole && left.number % right.number == 0)
                 return Whole(left.number / right.number);
 
-            decimal a = left.ExactValue, b = right.ExactValue;
+            decimal a = left.ExactValue,
+                b = right.ExactValue;
             try
             {
                 decimal quotient = a / b;
                 if (Math.Abs(quotient) >= Tiny || a == 0 || quotient * b == a)
                     return new SmoltObject(quotient);
             }
-            catch (OverflowException)
-            {
-            }
+            catch (OverflowException) { }
         }
 
         // Including division by zero, which gives an infinity or NaN as it always has.
@@ -209,14 +230,11 @@ public sealed partial class SmoltObject
 
         if (left.IsExact && right.IsExact && !(right.IsSmallWhole && right.number == 0))
         {
-
             try
             {
                 return new SmoltObject(left.ExactValue % right.ExactValue);
             }
-            catch (OverflowException)
-            {
-            }
+            catch (OverflowException) { }
         }
 
         return new SmoltObject(left.DoubleValue % right.DoubleValue);
@@ -225,11 +243,16 @@ public sealed partial class SmoltObject
     /// <summary>An exact number to a whole power stays exact, as long as a decimal holds it.</summary>
     internal static SmoltObject Pow(SmoltObject @base, SmoltObject exponent)
     {
-        if (@base.IsExact && exponent.IsSmallWhole && Math.Abs(exponent.number) <= int.MaxValue
-            && !(@base.IsSmallWhole && @base.number == 0 && exponent.number < 0))
+        if (
+            @base.IsExact
+            && exponent.IsSmallWhole
+            && Math.Abs(exponent.number) <= int.MaxValue
+            && !(@base.IsSmallWhole && @base.number == 0 && exponent.number < 0)
+        )
         {
             long remaining = (long)Math.Abs(exponent.number);
-            SmoltObject result = One, square = @base;
+            SmoltObject result = One,
+                square = @base;
             while (remaining > 0 && result.IsExact && square.IsExact)
             {
                 if ((remaining & 1) == 1)
@@ -253,12 +276,13 @@ public sealed partial class SmoltObject
         return new SmoltObject(Math.Pow(@base.DoubleValue, exponent.DoubleValue));
     }
 
-    internal static SmoltObject Negate(SmoltObject value) => value.reference switch
-    {
-        null => Whole(-value.number),
-        decimal exact => new SmoltObject(-exact),
-        _ => new SmoltObject(-value.number)
-    };
+    internal static SmoltObject Negate(SmoltObject value) =>
+        value.reference switch
+        {
+            null => Whole(-value.number),
+            decimal exact => new SmoltObject(-exact),
+            _ => new SmoltObject(-value.number),
+        };
 
     /// <summary>
     /// The order of two numbers: negative, 0 or positive, or null if either is NaN. Exact numbers are
@@ -272,7 +296,8 @@ public sealed partial class SmoltObject
         if (left.IsExact && right.IsExact)
             return left.ExactValue.CompareTo(right.ExactValue);
 
-        double a = left.DoubleValue, b = right.DoubleValue;
+        double a = left.DoubleValue,
+            b = right.DoubleValue;
         return double.IsNaN(a) || double.IsNaN(b) ? null : a.CompareTo(b);
     }
 
@@ -302,42 +327,50 @@ public sealed partial class SmoltObject
     }
 
     /// <summary>The number with exactly that many decimal places, as text.</summary>
-    internal string Fixed(int digits) => IsExact
-        ? Math.Round(ExactValue, digits, MidpointRounding.AwayFromZero).ToString("F" + digits, CultureInfo.InvariantCulture)
-        : Math.Round(number, digits, MidpointRounding.AwayFromZero).ToString("F" + digits, CultureInfo.InvariantCulture);
+    internal string Fixed(int digits) =>
+        IsExact
+            ? Math.Round(ExactValue, digits, MidpointRounding.AwayFromZero)
+                .ToString("F" + digits, CultureInfo.InvariantCulture)
+            : Math.Round(number, digits, MidpointRounding.AwayFromZero)
+                .ToString("F" + digits, CultureInfo.InvariantCulture);
 
-    internal SmoltObject Floor() => reference switch
-    {
-        null => this,
-        decimal exact => new SmoltObject(decimal.Floor(exact)),
-        _ => new SmoltObject(Math.Floor(number))
-    };
+    internal SmoltObject Floor() =>
+        reference switch
+        {
+            null => this,
+            decimal exact => new SmoltObject(decimal.Floor(exact)),
+            _ => new SmoltObject(Math.Floor(number)),
+        };
 
-    internal SmoltObject Ceiling() => reference switch
-    {
-        null => this,
-        decimal exact => new SmoltObject(decimal.Ceiling(exact)),
-        _ => new SmoltObject(Math.Ceiling(number))
-    };
+    internal SmoltObject Ceiling() =>
+        reference switch
+        {
+            null => this,
+            decimal exact => new SmoltObject(decimal.Ceiling(exact)),
+            _ => new SmoltObject(Math.Ceiling(number)),
+        };
 
-    internal SmoltObject Truncate() => reference switch
-    {
-        null => this,
-        decimal exact => new SmoltObject(decimal.Truncate(exact)),
-        _ => new SmoltObject(Math.Truncate(number))
-    };
+    internal SmoltObject Truncate() =>
+        reference switch
+        {
+            null => this,
+            decimal exact => new SmoltObject(decimal.Truncate(exact)),
+            _ => new SmoltObject(Math.Truncate(number)),
+        };
 
-    internal SmoltObject Abs() => reference switch
-    {
-        null => number < 0 ? Whole(-number) : this,
-        decimal exact => new SmoltObject(Math.Abs(exact)),
-        _ => new SmoltObject(Math.Abs(number))
-    };
+    internal SmoltObject Abs() =>
+        reference switch
+        {
+            null => number < 0 ? Whole(-number) : this,
+            decimal exact => new SmoltObject(Math.Abs(exact)),
+            _ => new SmoltObject(Math.Abs(number)),
+        };
 
-    internal bool IsWhole => reference switch
-    {
-        null => true,
-        decimal exact => exact == decimal.Truncate(exact),
-        _ => number == Math.Floor(number) && double.IsFinite(number)
-    };
+    internal bool IsWhole =>
+        reference switch
+        {
+            null => true,
+            decimal exact => exact == decimal.Truncate(exact),
+            _ => number == Math.Floor(number) && double.IsFinite(number),
+        };
 }

@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
 using SmoltEditor.Theming;
 
 namespace SmoltEditor.ViewModels;
@@ -29,7 +27,8 @@ public partial class PreferencesViewModel : ObservableObject
         formatOnSave = originalFormatOnSave;
 
         LoadThemes();
-        selectedTheme = Themes.FirstOrDefault(t => t.Id == owner.ThemeId) ?? Themes.FirstOrDefault();
+        selectedTheme = Themes.FirstOrDefault(t => t.Id == owner.ThemeId)
+            ?? Themes.FirstOrDefault();
 
         List<string> fonts = [DefaultFont, .. owner.FontFamilies()];
         if (originalFont != null && !fonts.Contains(originalFont, StringComparer.OrdinalIgnoreCase))
@@ -80,7 +79,8 @@ public partial class PreferencesViewModel : ObservableObject
     }
 
     partial void OnFontFamilyChanged(string value) =>
-        owner.CodeFontFamily = value == DefaultFont || string.IsNullOrWhiteSpace(value) ? null : value;
+        owner.CodeFontFamily =
+            value == DefaultFont || string.IsNullOrWhiteSpace(value) ? null : value;
 
     partial void OnFontSizeChanged(double value)
     {

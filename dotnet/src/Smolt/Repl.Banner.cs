@@ -85,16 +85,25 @@ public static partial class Repl
             [6] = "a small scripting language",
             [8] = "\e[2m" + QuitKeys + " to quit" + Reset,
         };
-        Dictionary<int, (int Column, char Bubble)> bubbles = new() { [0] = (7, 'o'), [1] = (4, 'O'), [2] = (6, 'o') };
+        Dictionary<int, (int Column, char Bubble)> bubbles = new()
+        {
+            [0] = (7, 'o'),
+            [1] = (4, 'O'),
+            [2] = (6, 'o'),
+        };
 
         StringBuilder text = new("\n");
         for (int row = 0; row * 2 < Pixels.Length; row++)
         {
-            string top = Pixels[row * 2], bottom = row * 2 + 1 < Pixels.Length ? Pixels[row * 2 + 1] : new string('.', top.Length);
+            string top = Pixels[row * 2],
+                bottom = row * 2 + 1 < Pixels.Length
+                    ? Pixels[row * 2 + 1]
+                    : new string('.', top.Length);
             StringBuilder line = new("    ");
             for (int x = 0; x < top.Length; x++)
             {
-                bool hasTop = Colors.TryGetValue(top[x], out var upper), hasBottom = Colors.TryGetValue(bottom[x], out var lower);
+                bool hasTop = Colors.TryGetValue(top[x], out var upper),
+                    hasBottom = Colors.TryGetValue(bottom[x], out var lower);
                 if (hasTop && hasBottom)
                     line.Append(Fore(upper)).Append(Back(lower)).Append('▀').Append(Reset);
                 else if (hasTop)
@@ -120,14 +129,20 @@ public static partial class Repl
             return string.Create(CultureInfo.InvariantCulture, $"2;{c.R};{c.G};{c.B}");
         // The nearest of the palette's 6x6x6 cube (levels 0, 95, 135, ... 255) and its 24 greys.
         int[] levels = [0, 95, 135, 175, 215, 255];
-        static int Nearest(int[] options, int v) => Array.IndexOf(options, options.MinBy(o => Math.Abs(o - v)));
-        int r = Nearest(levels, c.R), g = Nearest(levels, c.G), b = Nearest(levels, c.B);
-        int grey = Math.Clamp((c.R + c.G + c.B) / 3 - 8 + 5, 0, 239) / 10, greyValue = 8 + 10 * grey;
+        static int Nearest(int[] options, int v) =>
+            Array.IndexOf(options, options.MinBy(o => Math.Abs(o - v)));
+        int r = Nearest(levels, c.R),
+            g = Nearest(levels, c.G),
+            b = Nearest(levels, c.B);
+        int grey = Math.Clamp((c.R + c.G + c.B) / 3 - 8 + 5, 0, 239) / 10,
+            greyValue = 8 + 10 * grey;
         static int Distance(int r, int g, int b, (byte R, byte G, byte B) c) =>
             (r - c.R) * (r - c.R) + (g - c.G) * (g - c.G) + (b - c.B) * (b - c.B);
-        int code = Distance(levels[r], levels[g], levels[b], c) <= Distance(greyValue, greyValue, greyValue, c)
-            ? 16 + 36 * r + 6 * g + b
-            : 232 + grey;
+        int code =
+            Distance(levels[r], levels[g], levels[b], c)
+            <= Distance(greyValue, greyValue, greyValue, c)
+                ? 16 + 36 * r + 6 * g + b
+                : 232 + grey;
         return string.Create(CultureInfo.InvariantCulture, $"5;{code}");
     }
 }

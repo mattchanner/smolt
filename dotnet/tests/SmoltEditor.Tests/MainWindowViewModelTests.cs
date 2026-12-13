@@ -36,8 +36,8 @@ public class MainWindowViewModelTests
         string[] output = ProgramOutput(vm);
         Assert.Equal("--- Statements ---", output[0]);
         Assert.Contains("--- Values ---", output);
-        Assert.Contains("[1, 4, 9, 16, 25, 36]", output);   // lambdas and lists
-        Assert.Contains("Circle with area 7.07", output);   // classes and inheritance
+        Assert.Contains("[1, 4, 9, 16, 25, 36]", output); // lambdas and lists
+        Assert.Contains("Circle with area 7.07", output); // classes and inheritance
         Assert.Contains("fib(25) = 75025", output);
         Assert.StartsWith("Finished in", vm.Status);
     }
@@ -60,7 +60,9 @@ public class MainWindowViewModelTests
 
         await vm.RunCommand.ExecuteAsync(null);
 
-        Assert.Contains(vm.Output, l => l.Kind == OutputKind.Error && l.Text.Contains("Undefined variable 'missing'"));
+        Assert.Contains(vm.Output, l =>
+            l.Kind == OutputKind.Error && l.Text.Contains("Undefined variable 'missing'")
+        );
         ProblemItem problem = Assert.Single(vm.Problems);
         Assert.True(problem.IsRuntime);
         Assert.Equal(2, problem.Diagnostic.Line);
@@ -104,7 +106,9 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Input_is_typed_in_the_output_panel()
     {
-        MainWindowViewModel vm = CreateWithScript("print(\"start\");\nlet name = input(\"Name? \");\nprint(\"Hi \" + name);");
+        MainWindowViewModel vm = CreateWithScript(
+            "print(\"start\");\nlet name = input(\"Name? \");\nprint(\"Hi \" + name);"
+        );
 
         Task run = vm.RunCommand.ExecuteAsync(null);
         await WaitUntil(() => vm.IsWaitingForInput);
@@ -140,7 +144,11 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Files_are_relative_to_the_saved_script()
     {
-        string folder = Path.Combine(AppContext.BaseDirectory, "relative-files", Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            AppContext.BaseDirectory,
+            "relative-files",
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
@@ -188,7 +196,8 @@ public class MainWindowViewModelTests
         Assert.Equal(1, function.Line);
     }
 
-    private const string Shapes = "let count = 1;\nclass Shape {\n  area() {\n    return 0;\n  }\n}\nprint(count);";
+    private const string Shapes =
+        "let count = 1;\nclass Shape {\n  area() {\n    return 0;\n  }\n}\nprint(count);";
 
     [AvaloniaFact]
     public async Task The_modules_panel_follows_the_caret_in_the_script()
@@ -227,7 +236,9 @@ public class MainWindowViewModelTests
         MainWindowViewModel vm = CreateWithScript("let x = 1;");
         await vm.AnalyzeAsync();
 
-        ModuleEntry http = vm.Modules.Single(m => m.Kind == ModuleItemKind.Section).Children.Single(m => m.Name == "Http");
+        ModuleEntry http = vm
+            .Modules.Single(m => m.Kind == ModuleItemKind.Section)
+            .Children.Single(m => m.Name == "Http");
         Assert.False(http.IsExpanded);
         ModuleEntry get = http.Children.Single(m => m.Name == "get");
         Assert.True(get.HasHelp);
@@ -238,7 +249,11 @@ public class MainWindowViewModelTests
         vm.SelectedDocument!.Document.Text = "let y = 2;";
         await vm.AnalyzeAsync();
 
-        Assert.True(vm.Modules.Single(m => m.Kind == ModuleItemKind.Section).Children.Single(m => m.Name == "Http").IsExpanded);
+        Assert.True(
+            vm.Modules.Single(m => m.Kind == ModuleItemKind.Section)
+                .Children.Single(m => m.Name == "Http")
+                .IsExpanded
+        );
         Assert.Equal(["y"], vm.ScriptEntries.Select(e => e.Name));
     }
 
@@ -249,7 +264,10 @@ public class MainWindowViewModelTests
         Directory.CreateDirectory(folder);
         string main = Path.Combine(folder, "main.smolt");
         string library = Path.Combine(folder, "library.smolt");
-        await File.WriteAllTextAsync(main, "import \"library.smolt\" as library;\nprint(library.twice(2));");
+        await File.WriteAllTextAsync(
+            main,
+            "import \"library.smolt\" as library;\nprint(library.twice(2));"
+        );
         await File.WriteAllTextAsync(library, "let unused = 0;\nfun twice(n) { return n * 2; }");
         MainWindowViewModel vm = new(new FakeDialogs(), openWelcome: false);
         try
@@ -288,7 +306,9 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Variables_after_a_runtime_error_are_those_at_the_error()
     {
-        MainWindowViewModel vm = CreateWithScript("let i = 0;\nwhile (true) {\n  i++;\n  if (i == 3) print(nil + 1);\n}");
+        MainWindowViewModel vm = CreateWithScript(
+            "let i = 0;\nwhile (true) {\n  i++;\n  if (i == 3) print(nil + 1);\n}"
+        );
 
         await vm.RunCommand.ExecuteAsync(null);
 
@@ -328,8 +348,9 @@ public class MainWindowViewModelTests
         (int Line, int Column)? target = null;
         vm.NavigateRequested += (line, column) => target = (line, column);
 
-        vm.GoToProblemCommand.Execute(new ProblemItem(
-            new Smolt.Diagnostic(Smolt.DiagnosticKind.Syntax, 3, 7, 1, "x")));
+        vm.GoToProblemCommand.Execute(
+            new ProblemItem(new Smolt.Diagnostic(Smolt.DiagnosticKind.Syntax, 3, 7, 1, "x"))
+        );
 
         Assert.Equal((3, 7), target);
     }
@@ -466,13 +487,18 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public void Find_references_lists_every_use_and_shows_the_panel()
     {
-        MainWindowViewModel vm = CreateWithScript("let total = 1;\ntotal = total + 2;\nprint(total);");
+        MainWindowViewModel vm = CreateWithScript(
+            "let total = 1;\ntotal = total + 2;\nprint(total);"
+        );
         vm.CaretLine = 3;
         vm.CaretColumn = 8;
 
         vm.FindReferencesCommand.Execute(null);
 
-        Assert.Equal([(1, 5), (2, 1), (2, 9), (3, 7)], vm.References.Select(r => (r.Line, r.Column)));
+        Assert.Equal(
+            [(1, 5), (2, 1), (2, 9), (3, 7)],
+            vm.References.Select(r => (r.Line, r.Column))
+        );
         Assert.Equal("print(total);", vm.References[3].Preview);
         Assert.Equal(MainWindowViewModel.ReferencesPanel, vm.SelectedPanel);
         Assert.Equal("References (4)", vm.ReferencesHeader);
@@ -567,7 +593,8 @@ public class MainWindowViewModelTests
     [AvaloniaFact]
     public async Task Modules_and_completion_keep_working_while_a_function_is_typed()
     {
-        const string typed = "fun area(w, h) {\n  let a = w * h;\n  return a;\n}\nprint(area(2, 3));";
+        const string typed =
+            "fun area(w, h) {\n  let a = w * h;\n  return a;\n}\nprint(area(2, 3));";
         MainWindowViewModel vm = CreateWithScript("fun helper() {}\n");
         AvaloniaEdit.Document.TextDocument document = vm.SelectedDocument!.Document;
 
@@ -577,7 +604,10 @@ public class MainWindowViewModelTests
             await vm.AnalyzeAsync();
 
             Assert.Contains(vm.ScriptEntries, e => e.Name == "helper");
-            Assert.True(vm.Problems.Count <= 2, $"{vm.Problems.Count} problems after typing:\n{document.Text}");
+            Assert.True(
+                vm.Problems.Count <= 2,
+                $"{vm.Problems.Count} problems after typing:\n{document.Text}"
+            );
         }
 
         Assert.Empty(vm.Problems);

@@ -3,7 +3,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
-
 using SmoltEditor.ViewModels;
 using SmoltEditor.Views;
 
@@ -40,7 +39,10 @@ public class ReplPanelTests
         await Enter(vm, "fun triple(n) {\n    return n * 3;\n}");
         await Enter(vm, "triple(x)");
 
-        Assert.Equal(["> let x = 2", "> fun triple(n) {", "...     return n * 3;", "... }", "> triple(x)"], Lines(vm, OutputKind.Entry));
+        Assert.Equal(
+            ["> let x = 2", "> fun triple(n) {", "...     return n * 3;", "... }", "> triple(x)"],
+            Lines(vm, OutputKind.Entry)
+        );
         Assert.Equal(["6"], Lines(vm, OutputKind.Program));
         Assert.Equal("", vm.ReplText);
     }
@@ -148,7 +150,9 @@ public class ReplPanelTests
         box.Text = "help(Math.abs)";
         box.CaretIndex = box.Text.Length;
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        await WaitUntil(() => !window.ViewModel.IsReplRunning && window.ViewModel.ReplLines.Count > 1);
+        await WaitUntil(() =>
+            !window.ViewModel.IsReplRunning && window.ViewModel.ReplLines.Count > 1
+        );
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("> help(Math.abs)", window.ViewModel.ReplLines[0].Text);

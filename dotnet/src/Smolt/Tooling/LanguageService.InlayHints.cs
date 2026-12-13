@@ -9,7 +9,7 @@ public enum InlayHintKind
     Type,
 
     /// <summary>"x: " before an argument.</summary>
-    Parameter
+    Parameter,
 }
 
 /// <summary>Text the editor shows in the code without it being there: a 1-based position and what to show.</summary>
@@ -37,10 +37,27 @@ public sealed partial class LanguageService
     {
         foreach (Symbol symbol in scope.Symbols)
         {
-            if (symbol is { Kind: SymbolKind.Variable, Hint: null, Initializer: { } initializer, Declaration: { } name }
-                && name.Line >= startLine && name.Line <= endLine && !SaysItsType(initializer)
-                && TypeLabel(TypeOfSymbol(symbol)) is { } label)
-                hints.Add(new InlayHint(name.Line, name.Column + name.Lexeme.Length, ": " + label, InlayHintKind.Type));
+            if (
+                symbol
+                    is {
+                        Kind: SymbolKind.Variable,
+                        Hint: null,
+                        Initializer: { } initializer,
+                        Declaration: { } name
+                    }
+                && name.Line >= startLine
+                && name.Line <= endLine
+                && !SaysItsType(initializer)
+                && TypeLabel(TypeOfSymbol(symbol)) is { } label
+            )
+                hints.Add(
+                    new InlayHint(
+                        name.Line,
+                        name.Column + name.Lexeme.Length,
+                        ": " + label,
+                        InlayHintKind.Type
+                    )
+                );
         }
 
         foreach (SymbolScope child in scope.Children)
@@ -51,15 +68,18 @@ public sealed partial class LanguageService
         type.Kind == TypeKind.Instance ? type.Symbol!.Name : type.Description;
 
     /// <summary>A value whose type can be seen at a glance: a literal, a string with ${}, a lambda, a constructor call or an enum member.</summary>
-    private bool SaysItsType(Expr value) => value switch
-    {
-        LiteralExpr or ListExpr or MapExpr or LambdaExpression => true,
-        GetExpr get => TypeOf(get.Object) is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum },
-        BinaryExpr { Operator.Type: TokenType.PLUS } plus => SaysItsType(plus.Left) && TypeOf(plus.Left).Kind == TypeKind.String,
-        CallExpr call => TypeOf(call.Callee).Kind == TypeKind.Class,
-        GroupingExpr grouping => SaysItsType(grouping.Expression),
-        _ => false
-    };
+    private bool SaysItsType(Expr value) =>
+        value switch
+        {
+            LiteralExpr or ListExpr or MapExpr or LambdaExpression => true,
+            GetExpr get => TypeOf(get.Object)
+                is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum },
+            BinaryExpr { Operator.Type: TokenType.PLUS } plus => SaysItsType(plus.Left)
+                && TypeOf(plus.Left).Kind == TypeKind.String,
+            CallExpr call => TypeOf(call.Callee).Kind == TypeKind.Class,
+            GroupingExpr grouping => SaysItsType(grouping.Expression),
+            _ => false,
+        };
 
     // ---- Parameter names ----
 
@@ -72,14 +92,26 @@ public sealed partial class LanguageService
                 continue;
 
             List<(int Start, int End)> arguments = ArgumentsOf(paren);
-            if (!arguments.Any(a => IsLiteralArgument(a.Start, a.End) && tokens[a.Start].Line >= startLine && tokens[a.Start].Line <= endLine))
+            if (
+                !arguments.Any(a =>
+                    IsLiteralArgument(a.Start, a.End)
+                    && tokens[a.Start].Line >= startLine
+                    && tokens[a.Start].Line <= endLine
+                )
+            )
                 continue;
 
             int chainStart = ChainStart(paren - 1);
             int piped = chainStart > 0 && tokens[chainStart - 1].Type == TokenType.PIPE ? 1 : 0;
-            IReadOnlyList<SignatureInfo> signatures = SignaturesOf(ParseChain(paren - 1), tokens[paren - 1]);
-            SignatureInfo? signature = signatures.Where(s => s.Parameters.Count >= arguments.Count + piped)
-                .OrderBy(s => s.Parameters.Count).FirstOrDefault() ?? signatures.LastOrDefault();
+            IReadOnlyList<SignatureInfo> signatures = SignaturesOf(
+                ParseChain(paren - 1),
+                tokens[paren - 1]
+            );
+            SignatureInfo? signature = signatures
+                .Where(s => s.Parameters.Count >= arguments.Count + piped)
+                .OrderBy(s => s.Parameters.Count)
+                .FirstOrDefault()
+                ?? signatures.LastOrDefault();
             // With one parameter the call says what its argument is, as in xs.join(", ") or File.read("a.txt").
             if (signature == null || signatures.All(s => s.Parameters.Count <= 1))
                 continue;
@@ -87,7 +119,10 @@ public sealed partial class LanguageService
             for (int i = 0; i < arguments.Count; i++)
             {
                 var (start, end) = arguments[i];
-                if (tokens[start].Type == TokenType.ELLIPSIS || i + piped >= signature.Parameters.Count)
+                if (
+                    tokens[start].Type == TokenType.ELLIPSIS
+                    || i + piped >= signature.Parameters.Count
+                )
                     break;
 
                 string parameter = signature.Parameters[i + piped];
@@ -97,8 +132,20 @@ public sealed partial class LanguageService
                 // A one-letter name, such as Math.max's a and b, tells the reader nothing.
                 string name = ParameterName(parameter);
                 Token first = tokens[start];
-                if (name.Length > 1 && IsLiteralArgument(start, end) && first.Line >= startLine && first.Line <= endLine)
-                    hints.Add(new InlayHint(first.Line, first.Column, name + ": ", InlayHintKind.Parameter));
+                if (
+                    name.Length > 1
+                    && IsLiteralArgument(start, end)
+                    && first.Line >= startLine
+                    && first.Line <= endLine
+                )
+                    hints.Add(
+                        new InlayHint(
+                            first.Line,
+                            first.Column,
+                            name + ": ",
+                            InlayHintKind.Parameter
+                        )
+                    );
             }
         }
     }
@@ -108,15 +155,19 @@ public sealed partial class LanguageService
     {
         Token callee = tokens[paren - 1];
         return callee.Type is TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.THIS
-               && !(paren >= 2 && tokens[paren - 2].Type == TokenType.FUN)
-               && !(callee.Type == TokenType.IDENTIFIER && ReferenceEquals(symbols.SymbolAt(callee)?.Declaration, callee));
+            && !(paren >= 2 && tokens[paren - 2].Type == TokenType.FUN)
+            && !(
+                callee.Type == TokenType.IDENTIFIER
+                && ReferenceEquals(symbols.SymbolAt(callee)?.Declaration, callee)
+            );
     }
 
     /// <summary>The token ranges of a call's arguments, first and last index inclusive; empty when the call isn't closed.</summary>
     private List<(int Start, int End)> ArgumentsOf(int paren)
     {
         List<(int, int)> arguments = [];
-        int depth = 0, start = paren + 1;
+        int depth = 0,
+            start = paren + 1;
         for (int i = paren + 1; i < tokens.Count && tokens[i].Type != TokenType.EOF; i++)
         {
             switch (tokens[i].Type)
@@ -150,8 +201,13 @@ public sealed partial class LanguageService
         if (start < end && tokens[start].Type == TokenType.MINUS)
             start++;
 
-        return start == end && tokens[start].Type is TokenType.NUMBER or TokenType.STRING or TokenType.TRUE
-            or TokenType.FALSE or TokenType.NIL;
+        return start == end
+            && tokens[start].Type
+                is TokenType.NUMBER
+                    or TokenType.STRING
+                    or TokenType.TRUE
+                    or TokenType.FALSE
+                    or TokenType.NIL;
     }
 
     /// <summary>"by" from a parameter as signatures show it: "by", "by: number" or "by = 1".</summary>

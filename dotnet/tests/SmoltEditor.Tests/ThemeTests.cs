@@ -8,7 +8,10 @@ namespace SmoltEditor.Tests;
 /// <summary>Reading VS Code and TextMate themes, matching scopes, and the theme catalog.</summary>
 public sealed class ThemeTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-themes-" + Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-themes-" + Guid.NewGuid().ToString("N")
+    );
 
     public ThemeTests() => Directory.CreateDirectory(folder);
 
@@ -107,8 +110,14 @@ public sealed class ThemeTests : IDisposable
 
         // Comma-separated selectors, the theme's default colour, and a selector with a parent scope.
         Assert.Equal(Color.FromRgb(0, 0, 0xFF), theme.Style("constant.numeric.smolt").Foreground);
-        Assert.Equal(Color.FromRgb(0xCC, 0xCC, 0xCC), theme.Style("variable.other.smolt").Foreground);
-        Assert.Equal(Color.FromRgb(0x77, 0x77, 0x77), theme.Style("comment.line.double-slash.smolt").Foreground);
+        Assert.Equal(
+            Color.FromRgb(0xCC, 0xCC, 0xCC),
+            theme.Style("variable.other.smolt").Foreground
+        );
+        Assert.Equal(
+            Color.FromRgb(0x77, 0x77, 0x77),
+            theme.Style("comment.line.double-slash.smolt").Foreground
+        );
         Assert.False(theme.Style("string.quoted.double.smolt").Bold);
     }
 
@@ -116,14 +125,17 @@ public sealed class ThemeTests : IDisposable
     public void A_vs_code_theme_can_include_a_base_theme_and_override_it()
     {
         Write("base.json", VsCodeTheme);
-        string child = Write("child.json", """
+        string child = Write(
+            "child.json",
+            """
             {
               "name": "Child",
               "include": "./base.json",
               "colors": { "editor.background": "#FFFFFF" },
               "tokenColors": [ { "scope": "keyword", "settings": { "foreground": "#123456" } } ]
             }
-            """);
+            """
+        );
 
         ColorTheme theme = ThemeReader.Read(child);
 
@@ -152,10 +164,14 @@ public sealed class ThemeTests : IDisposable
     [Fact]
     public void A_file_that_is_not_a_theme_says_why()
     {
-        ThemeFormatException json = Assert.Throws<ThemeFormatException>(() => ThemeReader.Read(Write("bad.json", "{ not json")));
+        ThemeFormatException json = Assert.Throws<ThemeFormatException>(() =>
+            ThemeReader.Read(Write("bad.json", "{ not json"))
+        );
         Assert.StartsWith("This isn't valid JSON", json.Message);
 
-        ThemeFormatException plist = Assert.Throws<ThemeFormatException>(() => ThemeReader.Read(Write("bad.tmTheme", "<plist><dict /></plist>")));
+        ThemeFormatException plist = Assert.Throws<ThemeFormatException>(() =>
+            ThemeReader.Read(Write("bad.tmTheme", "<plist><dict /></plist>"))
+        );
         Assert.Equal("A .tmTheme file needs a list of settings.", plist.Message);
     }
 
@@ -165,8 +181,20 @@ public sealed class ThemeTests : IDisposable
         ThemeCatalog catalog = new(null);
         IReadOnlyList<ThemeEntry> themes = catalog.List();
 
-        Assert.Equal(["Smolt Dark", "Smolt Light", "Dark+", "Light+", "Monokai", "One Dark", "Dracula", "Solarized Dark", "Solarized Light"],
-            themes.Select(t => t.Name));
+        Assert.Equal(
+            [
+                "Smolt Dark",
+                "Smolt Light",
+                "Dark+",
+                "Light+",
+                "Monokai",
+                "One Dark",
+                "Dracula",
+                "Solarized Dark",
+                "Solarized Light",
+            ],
+            themes.Select(t => t.Name)
+        );
         foreach (ThemeEntry entry in themes)
         {
             ThemePalette palette = new(catalog.Load(entry.Id));
@@ -175,7 +203,14 @@ public sealed class ThemeTests : IDisposable
 
             // Keywords, strings and comments look different from plain code in every theme.
             Color code = palette.EditorText;
-            foreach (string scope in new[] { "keyword.control.smolt", "string.quoted.double.smolt", "comment.line.double-slash.smolt" })
+            foreach (
+                string scope in new[]
+                {
+                    "keyword.control.smolt",
+                    "string.quoted.double.smolt",
+                    "comment.line.double-slash.smolt",
+                }
+            )
                 Assert.NotEqual(code, palette.Style(scope).Foreground);
         }
     }
@@ -193,8 +228,14 @@ public sealed class ThemeTests : IDisposable
         Assert.Equal(Color.Parse("#5FC6B4"), palette.Accent);
         Assert.Equal(Color.Parse("#0F2C28"), palette.RunForeground);
         Assert.Equal(Color.Parse("#5FC6B4"), palette.Style("keyword.control.smolt").Foreground);
-        Assert.Equal(Color.Parse("#FFA58F"), palette.Style("string.quoted.double.smolt").Foreground);
-        Assert.Equal(Color.Parse("#BDEBE2"), palette.Style("entity.name.function.smolt").Foreground);
+        Assert.Equal(
+            Color.Parse("#FFA58F"),
+            palette.Style("string.quoted.double.smolt").Foreground
+        );
+        Assert.Equal(
+            Color.Parse("#BDEBE2"),
+            palette.Style("entity.name.function.smolt").Foreground
+        );
         Assert.True(palette.Style("entity.name.type.class.smolt").Bold);
     }
 
@@ -205,11 +246,20 @@ public sealed class ThemeTests : IDisposable
         foreach (ThemeEntry entry in catalog.List())
         {
             ThemePalette palette = new(catalog.Load(entry.Id));
-            double ratio = ThemePalette.ContrastRatio(palette.ListSelectionText, palette.ListSelection);
+            double ratio = ThemePalette.ContrastRatio(
+                palette.ListSelectionText,
+                palette.ListSelection
+            );
             Assert.True(ratio >= ThemePalette.MinimumContrast, $"{entry.Name}: {ratio:0.00} to 1");
-            Assert.True(ThemePalette.ContrastRatio(palette.ListSelectionText, palette.ListSelectionHover) >= ThemePalette.MinimumContrast,
-                $"{entry.Name}, hovered");
-            Assert.True(ThemePalette.ContrastRatio(palette.ListSelectionDetail, palette.ListSelection) >= 3, $"{entry.Name}, detail");
+            Assert.True(
+                ThemePalette.ContrastRatio(palette.ListSelectionText, palette.ListSelectionHover)
+                    >= ThemePalette.MinimumContrast,
+                $"{entry.Name}, hovered"
+            );
+            Assert.True(
+                ThemePalette.ContrastRatio(palette.ListSelectionDetail, palette.ListSelection) >= 3,
+                $"{entry.Name}, detail"
+            );
             Assert.NotEqual(palette.Chrome, palette.ListSelection);
         }
     }
@@ -220,7 +270,10 @@ public sealed class ThemeTests : IDisposable
         ThemePalette palette = new(new ThemeCatalog(null).Load(ThemeCatalog.DefaultId));
 
         Assert.Equal(palette.Text, palette.ListSelectionText);
-        Assert.True(ThemePalette.ContrastRatio(palette.Text, palette.ListSelection) >= 7, "comfortably past the minimum");
+        Assert.True(
+            ThemePalette.ContrastRatio(palette.Text, palette.ListSelection) >= 7,
+            "comfortably past the minimum"
+        );
     }
 
     [AvaloniaFact]
@@ -231,8 +284,14 @@ public sealed class ThemeTests : IDisposable
 
         var definition = ThemedHighlighting.Smolt.For(light);
 
-        Assert.Equal(Color.Parse("#AF00DB"), definition.GetNamedColor("Keyword").Foreground.GetColor(null));
-        Assert.Equal(Color.Parse("#A31515"), definition.GetNamedColor("String").Foreground.GetColor(null));
+        Assert.Equal(
+            Color.Parse("#AF00DB"),
+            definition.GetNamedColor("Keyword").Foreground.GetColor(null)
+        );
+        Assert.Equal(
+            Color.Parse("#A31515"),
+            definition.GetNamedColor("String").Foreground.GetColor(null)
+        );
         Assert.Same(definition, ThemedHighlighting.Smolt.For(new ThemePalette(light.Theme)));
     }
 

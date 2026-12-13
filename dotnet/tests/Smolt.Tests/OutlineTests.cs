@@ -30,7 +30,8 @@ public class OutlineTests
         print(outer(1, 2));
         """;
 
-    private static IReadOnlyList<OutlineItem> Outline(string source) => LanguageService.Create(source).GetOutline();
+    private static IReadOnlyList<OutlineItem> Outline(string source) =>
+        LanguageService.Create(source).GetOutline();
 
     private static string Describe(OutlineItem item) =>
         $"{item.Kind} {item.Name}{(item.Detail.Length > 0 ? " " + item.Detail : "")}";
@@ -39,8 +40,16 @@ public class OutlineTests
     public void Lists_top_level_declarations_in_order()
     {
         Assert.Equal(
-            ["Variable total number", "Variable names list", "Function twice (x)", "Class Shape", "Class Circle < Shape", "Function outer (a, b)"],
-            Outline(Script).Select(Describe));
+            [
+                "Variable total number",
+                "Variable names list",
+                "Function twice (x)",
+                "Class Shape",
+                "Class Circle < Shape",
+                "Function outer (a, b)",
+            ],
+            Outline(Script).Select(Describe)
+        );
     }
 
     [Fact]
@@ -48,7 +57,10 @@ public class OutlineTests
     {
         OutlineItem circle = Outline(Script).Single(i => i.Name == "Circle");
 
-        Assert.Equal(["Field radius", "Method init (r)", "Method area ()"], circle.Children.Select(Describe));
+        Assert.Equal(
+            ["Field radius", "Method init (r)", "Method area ()"],
+            circle.Children.Select(Describe)
+        );
     }
 
     [Fact]
@@ -85,7 +97,9 @@ public class OutlineTests
     [Fact]
     public void A_script_being_typed_still_has_an_outline()
     {
-        IReadOnlyList<OutlineItem> outline = Outline("class A {\n  go() {\n    let x = \n  }\n}\nfun b(");
+        IReadOnlyList<OutlineItem> outline = Outline(
+            "class A {\n  go() {\n    let x = \n  }\n}\nfun b("
+        );
 
         Assert.Equal(["Class A", "Function b ()"], outline.Select(Describe));
         Assert.Equal(["Method go ()"], outline[0].Children.Select(Describe));

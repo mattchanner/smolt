@@ -2,8 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using AvaloniaEdit;
 using Avalonia.VisualTree;
+using AvaloniaEdit;
 using SmoltEditor.Views;
 
 namespace SmoltEditor.Tests;
@@ -29,7 +29,8 @@ public class MainWindowTests
         // Saved for visual review; set SMOLT_SCREENSHOT_DIR to choose where.
         WriteableBitmap? frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
-        string directory = Environment.GetEnvironmentVariable("SMOLT_SCREENSHOT_DIR") ?? AppContext.BaseDirectory;
+        string directory = Environment.GetEnvironmentVariable("SMOLT_SCREENSHOT_DIR")
+            ?? AppContext.BaseDirectory;
         using FileStream file = File.Create(Path.Combine(directory, "main-window.png"));
         frame.Save(file, PngBitmapEncoderOptions.Default);
 
@@ -65,7 +66,9 @@ public class MainWindowTests
         editor.TextArea.PerformTextInput(".");
 
         Assert.NotNull(window.ActiveCompletionWindow);
-        Assert.Contains(window.ActiveCompletionWindow.CompletionList.CompletionData, d => d.Text == "sqrt");
+        Assert.Contains(window.ActiveCompletionWindow.CompletionList.CompletionData, d =>
+            d.Text == "sqrt"
+        );
 
         SaveScreenshot(window, "completion.png");
         window.Close();
@@ -77,7 +80,8 @@ public class MainWindowTests
         MainWindow window = new();
         window.Show();
         TextEditor editor = window.FindControl<TextEditor>("Editor")!;
-        editor.Document.Text = "// Area of a rectangle.\nfun area(width, height) { return width * height; }\n";
+        editor.Document.Text =
+            "// Area of a rectangle.\nfun area(width, height) { return width * height; }\n";
         editor.TextArea.Caret.Offset = editor.Document.TextLength;
 
         editor.TextArea.PerformTextInput("let a = area");
@@ -85,7 +89,10 @@ public class MainWindowTests
         editor.TextArea.PerformTextInput("(");
 
         Assert.NotNull(window.ActiveSignatureProvider);
-        Assert.Equal("area(width, height)", window.ActiveSignatureProvider.Help.Signatures[0].Label);
+        Assert.Equal(
+            "area(width, height)",
+            window.ActiveSignatureProvider.Help.Signatures[0].Label
+        );
         Assert.Equal(0, window.ActiveSignatureProvider.Help.ActiveParameter);
 
         editor.TextArea.PerformTextInput("2, ");
@@ -107,18 +114,36 @@ public class MainWindowTests
         editor.Focus();
         double start = editor.FontSize;
 
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Equal, Avalonia.Input.RawInputModifiers.Control);
+        window.KeyPressQwerty(
+            Avalonia.Input.PhysicalKey.Equal,
+            Avalonia.Input.RawInputModifiers.Control
+        );
         Assert.Equal(start + 1, editor.FontSize);
 
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Minus, Avalonia.Input.RawInputModifiers.Control);
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Minus, Avalonia.Input.RawInputModifiers.Control);
+        window.KeyPressQwerty(
+            Avalonia.Input.PhysicalKey.Minus,
+            Avalonia.Input.RawInputModifiers.Control
+        );
+        window.KeyPressQwerty(
+            Avalonia.Input.PhysicalKey.Minus,
+            Avalonia.Input.RawInputModifiers.Control
+        );
         Assert.Equal(start - 1, editor.FontSize);
 
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Digit0, Avalonia.Input.RawInputModifiers.Control);
+        window.KeyPressQwerty(
+            Avalonia.Input.PhysicalKey.Digit0,
+            Avalonia.Input.RawInputModifiers.Control
+        );
         Assert.Equal(start, editor.FontSize);
 
-        Avalonia.Point middle = Avalonia.VisualExtensions.TranslatePoint(editor, new Avalonia.Point(200, 100), window)!.Value;
-        window.MouseWheel(middle, new Avalonia.Vector(0, 1), Avalonia.Input.RawInputModifiers.Control);
+        Avalonia.Point middle = Avalonia
+            .VisualExtensions.TranslatePoint(editor, new Avalonia.Point(200, 100), window)!
+            .Value;
+        window.MouseWheel(
+            middle,
+            new Avalonia.Vector(0, 1),
+            Avalonia.Input.RawInputModifiers.Control
+        );
         Assert.Equal(start + 1, editor.FontSize);
 
         window.Close();
@@ -127,7 +152,11 @@ public class MainWindowTests
     [AvaloniaFact]
     public async Task Recent_scripts_menu_lists_opened_scripts()
     {
-        string folder = Path.Combine(AppContext.BaseDirectory, "recent-ui", Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            AppContext.BaseDirectory,
+            "recent-ui",
+            Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         try
         {
@@ -144,7 +173,10 @@ public class MainWindowTests
             recent.Flyout!.ShowAt(recent);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(["fib.smolt", "shapes.smolt"], window.ViewModel.RecentFiles.Select(r => r.FileName));
+            Assert.Equal(
+                ["fib.smolt", "shapes.smolt"],
+                window.ViewModel.RecentFiles.Select(r => r.FileName)
+            );
             SaveScreenshot(window, "recent.png");
             window.Close();
         }
@@ -197,7 +229,8 @@ public class MainWindowTests
     {
         MainWindow window = new();
         window.Show();
-        window.ViewModel.SelectedDocument!.Document.Text = "print(\"Guess a number\");\nlet guess = input(\"Your guess: \");\nprint(\"You said \" + guess);";
+        window.ViewModel.SelectedDocument!.Document.Text =
+            "print(\"Guess a number\");\nlet guess = input(\"Your guess: \");\nprint(\"You said \" + guess);";
 
         Task run = window.ViewModel.RunCommand.ExecuteAsync(null);
         for (int i = 0; i < 500 && !window.ViewModel.IsWaitingForInput; i++)
@@ -228,14 +261,24 @@ public class MainWindowTests
         TextEditor editor = window.FindControl<TextEditor>("Editor")!;
 
         await window.ViewModel.AnalyzeAsync();
-        editor.TextArea.Caret.Line = editor.Document.Text.Split('\n').ToList().FindIndex(l => l.Contains("area() {")) + 2;
+        editor.TextArea.Caret.Line =
+            editor.Document.Text.Split('\n').ToList().FindIndex(l => l.Contains("area() {")) + 2;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         TreeView outline = window.FindControl<TreeView>("ModulesTree")!;
         Assert.Equal("area", (outline.SelectedItem as SmoltEditor.ViewModels.ModuleEntry)?.Name);
-        TreeViewItem selected = outline.GetVisualDescendants().OfType<TreeViewItem>().Single(i => i.IsSelected);
-        TextBlock detail = selected.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("symbolDetail"));
-        Assert.Equal(Avalonia.Application.Current!.FindResource("ListSelectionDetailBrush"), detail.Foreground);
+        TreeViewItem selected = outline
+            .GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .Single(i => i.IsSelected);
+        TextBlock detail = selected
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(t => t.Classes.Contains("symbolDetail"));
+        Assert.Equal(
+            Avalonia.Application.Current!.FindResource("ListSelectionDetailBrush"),
+            detail.Foreground
+        );
         SaveScreenshot(window, "outline.png");
 
         await window.ViewModel.RunCommand.ExecuteAsync(null);
@@ -254,8 +297,9 @@ public class MainWindowTests
         await window.ViewModel.AnalyzeAsync();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        SmoltEditor.ViewModels.ModuleEntry http = window.ViewModel.Modules
-            .Single(m => m.Kind == Smolt.Tooling.ModuleItemKind.Section).Children.Single(m => m.Name == "Http");
+        SmoltEditor.ViewModels.ModuleEntry http = window
+            .ViewModel.Modules.Single(m => m.Kind == Smolt.Tooling.ModuleItemKind.Section)
+            .Children.Single(m => m.Name == "Http");
         http.IsExpanded = true;
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         TreeView tree = window.FindControl<TreeView>("ModulesTree")!;
@@ -264,7 +308,11 @@ public class MainWindowTests
 
         Border help = window.FindControl<Border>("ModuleHelp")!;
         Assert.True(help.IsVisible);
-        string[] shown = help.GetVisualDescendants().OfType<SelectableTextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text!).ToArray();
+        string[] shown = help.GetVisualDescendants()
+            .OfType<SelectableTextBlock>()
+            .Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Text!)
+            .ToArray();
         Assert.Equal("Http.get(url)\nHttp.get(url, options)", shown[0]);
         Assert.Equal("Sends a GET request and returns the response.", shown[1]);
         Assert.StartsWith("Returns a HttpResponse:", shown[2]);
@@ -274,5 +322,6 @@ public class MainWindowTests
     }
 
     /// <summary>Renders the window, including open popups, for visual review.</summary>
-    private static void SaveScreenshot(Window window, string fileName) => window.SaveScreenshotForReview(fileName);
+    private static void SaveScreenshot(Window window, string fileName) =>
+        window.SaveScreenshotForReview(fileName);
 }

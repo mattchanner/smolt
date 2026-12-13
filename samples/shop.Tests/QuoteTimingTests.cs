@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
-using Smolt;
 using ShopRules.Scripting;
+using Smolt;
 using Xunit.Abstractions;
 
 namespace ShopRules.Tests;
@@ -22,15 +22,43 @@ public class QuoteTimingTests(ITestOutputHelper output)
         using ShopApp app = new();
         Shop shop = app.Shop("harbour-books");
         HttpClient client = app.CreateClient();
-        var request = new { customer = "ada", lines = new[] { new { sku = "BK-DUNE", quantity = 5 }, new { sku = "BK-SICP", quantity = 1 } }, code = "READMORE" };
-        Order NewOrder() => new("quote", shop.Customers["ada"], [new Line(shop.Products["BK-DUNE"], 5), new Line(shop.Products["BK-SICP"], 1)], "READMORE");
+        var request = new
+        {
+            customer = "ada",
+            lines = new[]
+            {
+                new { sku = "BK-DUNE", quantity = 5 },
+                new { sku = "BK-SICP", quantity = 1 },
+            },
+            code = "READMORE",
+        };
+        Order NewOrder() =>
+            new(
+                "quote",
+                shop.Customers["ada"],
+                [new Line(shop.Products["BK-DUNE"], 5), new Line(shop.Products["BK-SICP"], 1)],
+                "READMORE"
+            );
 
-        double http = await Time(async () => (await client.PostAsJsonAsync("/shops/harbour-books/quote", request)).EnsureSuccessStatusCode());
-        double scripts = await Time(async () => Assert.Null(await app.Scripts.PriceAsync(shop, NewOrder(), CancellationToken.None)));
+        double http = await Time(async () =>
+            (
+                await client.PostAsJsonAsync("/shops/harbour-books/quote", request)
+            ).EnsureSuccessStatusCode()
+        );
+        double scripts = await Time(async () =>
+            Assert.Null(await app.Scripts.PriceAsync(shop, NewOrder(), CancellationToken.None))
+        );
 
         SmoltLang smolt = app.Scripts.Create(shop, RulesStore.Pricing);
-        await smolt.RunAsync(SmoltLang.Compile(app.Rules.Read(shop, RulesStore.Pricing)!, app.Rules.PathOf(shop, RulesStore.Pricing)));
-        double callAsync = await Time(async () => await smolt.CallAsync("discount", CancellationToken.None, NewOrder()));
+        await smolt.RunAsync(
+            SmoltLang.Compile(
+                app.Rules.Read(shop, RulesStore.Pricing)!,
+                app.Rules.PathOf(shop, RulesStore.Pricing)
+            )
+        );
+        double callAsync = await Time(async () =>
+            await smolt.CallAsync("discount", CancellationToken.None, NewOrder())
+        );
         double call = await Time(() =>
         {
             smolt.Call("discount", NewOrder());

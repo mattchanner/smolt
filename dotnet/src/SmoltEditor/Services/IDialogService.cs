@@ -33,5 +33,5 @@ public enum UnsavedChangesChoice
 {
     Save,
     Discard,
-    Cancel
+    Cancel,
 }

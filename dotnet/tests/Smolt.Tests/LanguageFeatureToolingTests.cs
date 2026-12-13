@@ -56,8 +56,10 @@ public class LanguageFeatureToolingTests
     {
         Assert.Contains("range", Labels("|"));
         var (service, line, column) = At("range(|");
-        Assert.Equal(["range(end)", "range(start, end)", "range(start, end, step)"],
-            service.GetSignatureHelp(line, column)?.Signatures.Select(s => s.Label));
+        Assert.Equal(
+            ["range(end)", "range(start, end)", "range(start, end, step)"],
+            service.GetSignatureHelp(line, column)?.Signatures.Select(s => s.Label)
+        );
     }
 
     [Fact]
@@ -69,7 +71,10 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Completion_inside_an_interpolation_with_braces_of_its_own()
     {
-        Assert.Contains("count", Labels("let count = 1;\nprint(\"n: ${[1].map((x) => { return x; }).len() + co|}\");"));
+        Assert.Contains(
+            "count",
+            Labels("let count = 1;\nprint(\"n: ${[1].map((x) => { return x; }).len() + co|}\");")
+        );
     }
 
     [Fact]
@@ -89,14 +94,19 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Signature_help_shows_default_values()
     {
-        Assert.Equal("greet(name, greeting = \"Hello\")",
-            SignatureLabel("fun greet(name, greeting = \"Hello\") {}\ngreet(|"));
+        Assert.Equal(
+            "greet(name, greeting = \"Hello\")",
+            SignatureLabel("fun greet(name, greeting = \"Hello\") {}\ngreet(|")
+        );
     }
 
     [Fact]
     public void Signature_help_for_a_lambda_shows_default_values()
     {
-        Assert.Equal("scale(x, by = 2)", SignatureLabel("let scale = (x, by = 2) => x * by;\nscale(|"));
+        Assert.Equal(
+            "scale(x, by = 2)",
+            SignatureLabel("let scale = (x, by = 2) => x * by;\nscale(|")
+        );
     }
 
     [Fact]
@@ -121,11 +131,16 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Match_arm_bindings_are_completed_in_their_arm()
     {
-        Assert.Contains("radius", Labels("""
-            match ([1, 2]) {
-              [radius, _] => print(ra|);
-            }
-            """));
+        Assert.Contains(
+            "radius",
+            Labels(
+                """
+                match ([1, 2]) {
+                  [radius, _] => print(ra|);
+                }
+                """
+            )
+        );
     }
 
     [Fact]
@@ -137,7 +152,9 @@ public class LanguageFeatureToolingTests
     [Fact]
     public void Outline_lists_destructured_globals()
     {
-        IReadOnlyList<OutlineItem> outline = LanguageService.Create("let [width, height] = [3, 4];").GetOutline();
+        IReadOnlyList<OutlineItem> outline = LanguageService
+            .Create("let [width, height] = [3, 4];")
+            .GetOutline();
 
         Assert.Equal(["width", "height"], outline.Select(i => i.Name));
         Assert.All(outline, i => Assert.Equal(OutlineKind.Variable, i.Kind));

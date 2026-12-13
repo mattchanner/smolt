@@ -21,40 +21,43 @@ public sealed class LspException(int code, string message) : Exception(message)
 /// </summary>
 internal static partial class Lsp
 {
-    public static JsonObject Position(int line, int column) => new()
-    {
-        ["line"] = Math.Max(line - 1, 0),
-        ["character"] = Math.Max(column - 1, 0)
-    };
+    public static JsonObject Position(int line, int column) =>
+        new() { ["line"] = Math.Max(line - 1, 0), ["character"] = Math.Max(column - 1, 0) };
 
     /// <summary>A range on one line, from a 1-based line and column and a length.</summary>
-    public static JsonObject Range(int line, int column, int length) => new()
-    {
-        ["start"] = Position(line, column),
-        ["end"] = Position(line, column + Math.Max(length, 0))
-    };
+    public static JsonObject Range(int line, int column, int length) =>
+        new()
+        {
+            ["start"] = Position(line, column),
+            ["end"] = Position(line, column + Math.Max(length, 0)),
+        };
 
-    public static JsonObject Range(int line, int column, int endLine, int endColumn) => new()
-    {
-        ["start"] = Position(line, column),
-        ["end"] = Position(endLine, endColumn)
-    };
+    public static JsonObject Range(int line, int column, int endLine, int endColumn) =>
+        new() { ["start"] = Position(line, column), ["end"] = Position(endLine, endColumn) };
 
     /// <summary>A 1-based line and column from an LSP position.</summary>
     public static (int Line, int Column) FromPosition(JsonNode? position)
     {
-        if (position?["line"]?.GetValue<int>() is not { } line || position["character"]?.GetValue<int>() is not { } character)
-            throw new LspException(LspException.InvalidParams, "Expected a position with a line and a character.");
+        if (
+            position?["line"]?.GetValue<int>() is not { } line
+            || position["character"]?.GetValue<int>() is not { } character
+        )
+            throw new LspException(
+                LspException.InvalidParams,
+                "Expected a position with a line and a character."
+            );
         return (line + 1, character + 1);
     }
 
     public static string Text(JsonNode? node, string name) =>
-        node?[name]?.GetValue<string>() ?? throw new LspException(LspException.InvalidParams, $"Expected '{name}'.");
+        node?[name]?.GetValue<string>()
+        ?? throw new LspException(LspException.InvalidParams, $"Expected '{name}'.");
 
     /// <summary>The file a document's URI names; null for one that isn't a file, such as an unsaved one.</summary>
     /// <remarks>VS Code escapes a drive's colon, as in file:///c%3A/Users, which Uri leaves in the path, so it is unescaped first.</remarks>
     public static string? PathOf(string uri) =>
-        Uri.TryCreate(EscapedDrive().Replace(uri, "file:///$1:"), UriKind.Absolute, out Uri? parsed) && parsed.IsFile
+        Uri.TryCreate(EscapedDrive().Replace(uri, "file:///$1:"), UriKind.Absolute, out Uri? parsed)
+        && parsed.IsFile
             ? Path.GetFullPath(parsed.LocalPath)
             : null;
 

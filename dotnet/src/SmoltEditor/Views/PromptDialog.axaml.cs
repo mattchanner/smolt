@@ -6,9 +6,8 @@ namespace SmoltEditor.Views;
 public partial class PromptDialog : Window
 {
     // Required by the XAML loader and previewer.
-    public PromptDialog() : this("Rename", "New name:", "", "Rename")
-    {
-    }
+    public PromptDialog()
+        : this("Rename", "New name:", "", "Rename") { }
 
     public PromptDialog(string title, string message, string defaultValue, string action)
     {

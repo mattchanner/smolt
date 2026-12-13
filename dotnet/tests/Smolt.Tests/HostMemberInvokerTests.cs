@@ -17,7 +17,14 @@ public class HostMemberInvokerTests
         public int Level
         {
             get => level;
-            set => level = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), "A level can't be below 0.");
+            set =>
+                level =
+                    value >= 0
+                        ? value
+                        : throw new ArgumentOutOfRangeException(
+                            nameof(value),
+                            "A level can't be below 0."
+                        );
         }
 
         public int Broken => throw new InvalidOperationException("No reading.");
@@ -71,34 +78,44 @@ public class HostMemberInvokerTests
     public void Properties_and_methods_read_set_and_call_the_object()
     {
         string[] once = ["3", "7", "8", "10", "0", "nil", "on", "5"];
-        Assert.Equal([.. once, .. once, .. once], Output("""
-            for (let i in range(3)) {
-                gauge.level = 3
-                gauge.label = nil
-                print(gauge.level)
-                gauge.level = 7
-                print(gauge.level)
-                print(gauge.raise())
-                print(gauge.raise(2))
-                gauge.reset()
-                print(gauge.level)
-                print(gauge.label)
-                gauge.label = "on"
-                print(gauge.label)
-                print(Gauge.make(5).level)
-            }
-            """));
+        Assert.Equal(
+            [.. once, .. once, .. once],
+            Output(
+                """
+                for (let i in range(3)) {
+                    gauge.level = 3
+                    gauge.label = nil
+                    print(gauge.level)
+                    gauge.level = 7
+                    print(gauge.level)
+                    print(gauge.raise())
+                    print(gauge.raise(2))
+                    gauge.reset()
+                    print(gauge.level)
+                    print(gauge.label)
+                    gauge.label = "on"
+                    print(gauge.label)
+                    print(Gauge.make(5).level)
+                }
+                """
+            )
+        );
     }
 
     [Fact]
     public void An_overload_is_still_chosen_by_its_arguments()
     {
-        Assert.Equal(["int 2", "string two", "int 2", "string two", "int 2", "string two"], Output("""
-            for (let i in range(3)) {
-                print(gauge.describe(2))
-                print(gauge.describe("two"))
-            }
-            """));
+        Assert.Equal(
+            ["int 2", "string two", "int 2", "string two", "int 2", "string two"],
+            Output(
+                """
+                for (let i in range(3)) {
+                    print(gauge.describe(2))
+                    print(gauge.describe("two"))
+                }
+                """
+            )
+        );
     }
 
     [Fact]
@@ -106,35 +123,53 @@ public class HostMemberInvokerTests
     {
         Assert.Contains("Gauge.broken failed: No reading.", Error("print(gauge.broken)"));
         Assert.Contains("The gauge is off.", Error("print(gauge.refused)"));
-        Assert.Equal(Enumerable.Repeat("caught Gauge.broken failed: No reading.", 3), Output("""
-            for (let i in range(3)) {
-                try { print(gauge.broken) } catch (e) { print("caught ${e}") }
-            }
-            """));
+        Assert.Equal(
+            Enumerable.Repeat("caught Gauge.broken failed: No reading.", 3),
+            Output(
+                """
+                for (let i in range(3)) {
+                    try { print(gauge.broken) } catch (e) { print("caught ${e}") }
+                }
+                """
+            )
+        );
     }
 
     [Fact]
     public void What_a_setter_throws_reaches_the_script_with_its_message()
     {
         Assert.Contains("Gauge.level failed: A level can't be below 0.", Error("gauge.level = -1"));
-        Assert.Equal(Enumerable.Repeat("caught Gauge.level failed: A level can't be below 0. (Parameter 'value')", 3), Output("""
-            for (let i in range(3)) {
-                try { gauge.level = -1 } catch (e) { print("caught ${e}") }
-            }
-            """));
+        Assert.Equal(
+            Enumerable.Repeat(
+                "caught Gauge.level failed: A level can't be below 0. (Parameter 'value')",
+                3
+            ),
+            Output(
+                """
+                for (let i in range(3)) {
+                    try { gauge.level = -1 } catch (e) { print("caught ${e}") }
+                }
+                """
+            )
+        );
     }
 
     [Fact]
     public void A_struct_is_changed_in_place()
     {
-        Assert.Equal(["5", "7", "5", "7", "5", "7"], Output("""
-            for (let i in range(3)) {
-                let c = Counter()
-                c.count = 5
-                print(c.count)
-                c.add(2)
-                print(c.count)
-            }
-            """));
+        Assert.Equal(
+            ["5", "7", "5", "7", "5", "7"],
+            Output(
+                """
+                for (let i in range(3)) {
+                    let c = Counter()
+                    c.count = 5
+                    print(c.count)
+                    c.add(2)
+                    print(c.count)
+                }
+                """
+            )
+        );
     }
 }

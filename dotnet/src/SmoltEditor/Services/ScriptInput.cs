@@ -5,7 +5,8 @@ namespace SmoltEditor.Services;
 /// <paramref name="requestLine"/> (which shows the input box) and the script's thread
 /// waits for the answer. Stopping the run ends the wait with no line.
 /// </summary>
-public sealed class ScriptInput(Func<Task<string?>> requestLine, CancellationToken cancellation) : TextReader
+public sealed class ScriptInput(Func<Task<string?>> requestLine, CancellationToken cancellation)
+    : TextReader
 {
     public override string? ReadLine()
     {

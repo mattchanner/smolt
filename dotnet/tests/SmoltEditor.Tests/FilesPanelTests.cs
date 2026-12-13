@@ -12,7 +12,10 @@ namespace SmoltEditor.Tests;
 /// <summary>The Files panel: the scripts in a folder, following changes on disk.</summary>
 public sealed class FilesPanelTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-files-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-files-{Guid.NewGuid():N}"
+    );
 
     public FilesPanelTests() => Directory.CreateDirectory(folder);
 
@@ -37,7 +40,8 @@ public sealed class FilesPanelTests : IDisposable
         Assert.True(condition());
     }
 
-    private static string[] Names(IEnumerable<FileNode> nodes) => nodes.Select(n => n.Name).ToArray();
+    private static string[] Names(IEnumerable<FileNode> nodes) =>
+        nodes.Select(n => n.Name).ToArray();
 
     [AvaloniaFact]
     public async Task Lists_folders_then_files_leaving_out_hidden_ones()
@@ -53,7 +57,10 @@ public sealed class FilesPanelTests : IDisposable
 
         await vm.ShowFolderAsync(folder);
 
-        Assert.Equal(["data", "empty", "lib", "apple.smolt", "notes.txt", "zebra.smolt"], Names(vm.Files));
+        Assert.Equal(
+            ["data", "empty", "lib", "apple.smolt", "notes.txt", "zebra.smolt"],
+            Names(vm.Files)
+        );
         // A folder's contents are read when it is first opened.
         await vm.Files[2].LoadAsync();
         Assert.Equal(["shapes.smolt"], Names(vm.Files[2].Children));
@@ -109,7 +116,9 @@ public sealed class FilesPanelTests : IDisposable
         Assert.True(vm.Files[0].IsExpanded);
 
         File.Delete(Path.Combine(folder, "lib", "shapes.smolt"));
-        await WaitUntil(() => vm.Files.Count == 1 && Names(vm.Files[0].Children) is ["colours.smolt"]);
+        await WaitUntil(() =>
+            vm.Files.Count == 1 && Names(vm.Files[0].Children) is ["colours.smolt"]
+        );
         vm.CloseFolderCommand.Execute(null);
     }
 
@@ -118,12 +127,20 @@ public sealed class FilesPanelTests : IDisposable
     {
         Write("main.smolt");
         MemorySettingsStore settings = new();
-        MainWindowViewModel vm = new(new FakeDialogs { FolderPath = folder }, openWelcome: false, settings: settings);
+        MainWindowViewModel vm = new(
+            new FakeDialogs { FolderPath = folder },
+            openWelcome: false,
+            settings: settings
+        );
 
         await vm.OpenFolderCommand.ExecuteAsync(null);
         Assert.Equal(folder, settings.Current.FilesFolder);
 
-        MainWindowViewModel reopened = new(new FakeDialogs(), openWelcome: false, settings: settings);
+        MainWindowViewModel reopened = new(
+            new FakeDialogs(),
+            openWelcome: false,
+            settings: settings
+        );
         await WaitUntil(() => reopened.Files.Count == 1);
         Assert.Equal(folder, reopened.FolderPath);
 

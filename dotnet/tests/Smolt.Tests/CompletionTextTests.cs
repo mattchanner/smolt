@@ -7,7 +7,12 @@ namespace Smolt.Tests;
 /// <summary>CompletionItem.SortText and InsertText, and the language server passing them on.</summary>
 public class CompletionTextTests
 {
-    public enum Tier { Silver = 1, Gold = 2, Bronze = 3 }
+    public enum Tier
+    {
+        Silver = 1,
+        Gold = 2,
+        Bronze = 3,
+    }
 
     /// <summary>Completions at the last '|' in the text, from a host that added <see cref="Tier"/>.</summary>
     private static IReadOnlyList<CompletionItem> Complete(string marked)
@@ -23,14 +28,18 @@ public class CompletionTextTests
         return smolt.LanguageServiceFor(marked.Remove(index, 1)).GetCompletions(line, column).Items;
     }
 
-    private static CompletionItem Item(string marked, string label) => Complete(marked).Single(i => i.Label == label);
+    private static CompletionItem Item(string marked, string label) =>
+        Complete(marked).Single(i => i.Label == label);
 
     [Fact]
     public void Sort_text_keeps_the_order_completions_are_listed_in()
     {
         IReadOnlyList<CompletionItem> items = Complete("let s = \"a\"\ns.|");
 
-        Assert.Equal(items.Select(i => i.Label), items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label));
+        Assert.Equal(
+            items.Select(i => i.Label),
+            items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label)
+        );
         Assert.All(items, i => Assert.NotNull(i.SortText));
     }
 
@@ -39,17 +48,23 @@ public class CompletionTextTests
     {
         IReadOnlyList<CompletionItem> items = Complete("Tier.|");
 
-        Assert.Equal(["Silver", "Gold", "Bronze", "parse", "values"],
-            items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label));
+        Assert.Equal(
+            ["Silver", "Gold", "Bronze", "parse", "values"],
+            items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label)
+        );
     }
 
     [Fact]
     public void A_script_enums_members_sort_in_declaration_order()
     {
-        IReadOnlyList<CompletionItem> items = Complete("enum Size { Small, Large, Medium }\nSize.|");
+        IReadOnlyList<CompletionItem> items = Complete(
+            "enum Size { Small, Large, Medium }\nSize.|"
+        );
 
-        Assert.Equal(["Small", "Large", "Medium", "parse", "values"],
-            items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label));
+        Assert.Equal(
+            ["Small", "Large", "Medium", "parse", "values"],
+            items.OrderBy(i => i.SortText, StringComparer.Ordinal).Select(i => i.Label)
+        );
     }
 
     [Fact]
@@ -103,19 +118,39 @@ public class CompletionTextTests
         Assert.Equal("total($0)", Item(Script + "print(tot|)", "total").InsertText);
     }
 
-    private static async Task<JsonNode> LspItem(bool snippets, string text, int line, int character, string label)
+    private static async Task<JsonNode> LspItem(
+        bool snippets,
+        string text,
+        int line,
+        int character,
+        string label
+    )
     {
         Client client = new();
-        JsonObject completion = snippets ? new() { ["completionItem"] = new JsonObject { ["snippetSupport"] = true } } : [];
-        await client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject { ["textDocument"] = new JsonObject { ["completion"] = completion } } });
+        JsonObject completion = snippets
+            ? new() { ["completionItem"] = new JsonObject { ["snippetSupport"] = true } }
+            : [];
+        await client.Request(
+            "initialize",
+            new JsonObject
+            {
+                ["capabilities"] = new JsonObject
+                {
+                    ["textDocument"] = new JsonObject { ["completion"] = completion },
+                },
+            }
+        );
         await client.Notify("initialized", new JsonObject());
         await client.Open(text);
 
-        JsonNode? result = await client.Request("textDocument/completion", new JsonObject
-        {
-            ["textDocument"] = new JsonObject { ["uri"] = "untitled:Untitled-1" },
-            ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
-        });
+        JsonNode? result = await client.Request(
+            "textDocument/completion",
+            new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = "untitled:Untitled-1" },
+                ["position"] = new JsonObject { ["line"] = line, ["character"] = character },
+            }
+        );
         return result!["items"]!.AsArray().Single(i => i!["label"]!.GetValue<string>() == label)!;
     }
 
@@ -145,14 +180,21 @@ public class CompletionTextTests
         Client client = await new Client().Initialized();
         await client.Open("enum Size { Small, Large, Medium }\nSize.");
 
-        JsonNode? result = await client.Request("textDocument/completion", new JsonObject
-        {
-            ["textDocument"] = new JsonObject { ["uri"] = "untitled:Untitled-1" },
-            ["position"] = new JsonObject { ["line"] = 1, ["character"] = 5 }
-        });
+        JsonNode? result = await client.Request(
+            "textDocument/completion",
+            new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = "untitled:Untitled-1" },
+                ["position"] = new JsonObject { ["line"] = 1, ["character"] = 5 },
+            }
+        );
 
-        Assert.Equal(["Small", "Large", "Medium", "parse", "values"], result!["items"]!.AsArray()
-            .OrderBy(i => i!["sortText"]!.GetValue<string>(), StringComparer.Ordinal)
-            .Select(i => i!["label"]!.GetValue<string>()));
+        Assert.Equal(
+            ["Small", "Large", "Medium", "parse", "values"],
+            result!["items"]!
+                .AsArray()
+                .OrderBy(i => i!["sortText"]!.GetValue<string>(), StringComparer.Ordinal)
+                .Select(i => i!["label"]!.GetValue<string>())
+        );
     }
 }

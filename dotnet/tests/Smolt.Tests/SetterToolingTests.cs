@@ -53,7 +53,9 @@ public class SetterToolingTests
     public void Set_is_offered_where_a_class_member_can_start(string marked)
     {
         var (service, line, column) = At(marked);
-        CompletionItem set = service.GetCompletions(line, column).Items.Single(i => i.Label == "set");
+        CompletionItem set = service
+            .GetCompletions(line, column)
+            .Items.Single(i => i.Label == "set");
 
         Assert.Equal(CompletionKind.Keyword, set.Kind);
         Assert.Equal(KeywordDocs.For("set"), set.Documentation);
@@ -85,10 +87,13 @@ public class SetterToolingTests
     [Fact]
     public void A_setter_alone_is_offered_as_a_property()
     {
-        CompletionItem log = Members("""
-            class Log { set line(text) { } }
-            Log().|
-            """).Single();
+        CompletionItem log = Members(
+                """
+                class Log { set line(text) { } }
+                Log().|
+                """
+            )
+            .Single();
 
         Assert.Equal(("line", CompletionKind.Field), (log.Label, log.Kind));
     }
@@ -120,17 +125,30 @@ public class SetterToolingTests
     [Fact]
     public void Outline_lists_the_setter_beside_its_getter()
     {
-        OutlineItem circle = LanguageService.Create("""
-            class Circle {
-              set area(value) { }
-              init(radius) { self.radius = radius; }
-              area { return 1; }
-              static set count(n) { }
-            }
-            """).GetOutline().Single();
+        OutlineItem circle = LanguageService
+            .Create(
+                """
+                class Circle {
+                  set area(value) { }
+                  init(radius) { self.radius = radius; }
+                  area { return 1; }
+                  static set count(n) { }
+                }
+                """
+            )
+            .GetOutline()
+            .Single();
 
-        Assert.Equal(["radius", "init (radius)", "area getter", "area setter (value)", "count static setter (n)"],
-            circle.Children.Select(c => c.Detail.Length > 0 ? $"{c.Name} {c.Detail}" : c.Name));
+        Assert.Equal(
+            [
+                "radius",
+                "init (radius)",
+                "area getter",
+                "area setter (value)",
+                "count static setter (n)",
+            ],
+            circle.Children.Select(c => c.Detail.Length > 0 ? $"{c.Name} {c.Detail}" : c.Name)
+        );
     }
 
     [Fact]
@@ -138,7 +156,8 @@ public class SetterToolingTests
     {
         string source = Circle + "let c = Circle(1);\nc.area = 12;\nprint(c.area);\n";
         LanguageService service = LanguageService.Create(source);
-        int write = LineOf(source, "c.area = 12"), read = LineOf(source, "print(c.area)");
+        int write = LineOf(source, "c.area = 12"),
+            read = LineOf(source, "print(c.area)");
 
         Assert.Equal(LineOf(source, "set area"), service.GetDefinition(write, 3)?.Line);
         Assert.Equal(LineOf(source, "area { return"), service.GetDefinition(read, 9)?.Line);
@@ -157,25 +176,38 @@ public class SetterToolingTests
         Assert.Equal(5, references.Count);
         Assert.Contains(references, r => r.Line == LineOf(source, "set area"));
         Assert.Null(rename.Error);
-        Assert.Equal(references.Select(r => (r.Line, r.Column)), rename.Locations.Select(r => (r.Line, r.Column)));
+        Assert.Equal(
+            references.Select(r => (r.Line, r.Column)),
+            rename.Locations.Select(r => (r.Line, r.Column))
+        );
     }
 
     [Fact]
     public void Assigning_a_getter_with_no_setter_is_an_editor_problem()
     {
-        string source = Circle + """
-            let c = Circle(1);
-            c.area = 12;
-            c.diameter = 4;
-            c.diameter += 1;
-            c.diameter++;
-            """;
+        string source =
+            Circle
+            + """
+                let c = Circle(1);
+                c.area = 12;
+                c.diameter = 4;
+                c.diameter += 1;
+                c.diameter++;
+                """;
 
         Diagnostic[] problems = LanguageService.Create(source).GetNameDiagnostics().ToArray();
 
-        Assert.Equal([LineOf(source, "c.diameter = 4"), LineOf(source, "c.diameter += 1"), LineOf(source, "c.diameter++")],
-            problems.Select(p => p.Line));
-        Assert.All(problems, p => Assert.Equal("'diameter' has a getter but no setter.", p.Message));
+        Assert.Equal(
+            [
+                LineOf(source, "c.diameter = 4"),
+                LineOf(source, "c.diameter += 1"),
+                LineOf(source, "c.diameter++"),
+            ],
+            problems.Select(p => p.Line)
+        );
+        Assert.All(problems, p =>
+            Assert.Equal("'diameter' has a getter but no setter.", p.Message)
+        );
         Assert.All(problems, p => Assert.False(p.IsWarning));
     }
 
@@ -200,14 +232,16 @@ public class SetterToolingTests
     [Fact]
     public void A_setter_assigning_through_self_makes_no_field()
     {
-        CompletionItem[] items = Members("""
+        CompletionItem[] items = Members(
+            """
             class Temperature {
               init() { self.celsius = 0; }
               celsius { return self._c; }
               set celsius(value) { self._c = value; }
             }
             Temperature().|
-            """);
+            """
+        );
 
         Assert.Equal(["celsius", "_c"], items.Select(i => i.Label));
         Assert.Equal(CompletionKind.Field, items[0].Kind);
@@ -217,13 +251,15 @@ public class SetterToolingTests
     [Fact]
     public void The_set_keyword_and_a_method_named_set_are_not_problems()
     {
-        string source = Circle + """
-            class Store {
-              set(key, value) { return self; }
-            }
-            Store().set("a", 1);
-            print(Set([1]));
-            """;
+        string source =
+            Circle
+            + """
+                class Store {
+                  set(key, value) { return self; }
+                }
+                Store().set("a", 1);
+                print(Set([1]));
+                """;
 
         Assert.Empty(LanguageService.Create(source).GetNameDiagnostics());
     }

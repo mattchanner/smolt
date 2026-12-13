@@ -11,7 +11,11 @@ public sealed class ModuleTests : IDisposable
 {
     private const string AssemblyName = "Smolt.Tests.Modules.dll";
 
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "module-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "module-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public ModuleTests() => Directory.CreateDirectory(folder);
 
@@ -25,7 +29,11 @@ public sealed class ModuleTests : IDisposable
     }
 
     private static void CopyModule(string to) =>
-        File.Copy(Path.Combine(AppContext.BaseDirectory, AssemblyName), Path.Combine(to, AssemblyName), overwrite: true);
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, AssemblyName),
+            Path.Combine(to, AssemblyName),
+            overwrite: true
+        );
 
     private static void Write(string path, string source)
     {
@@ -52,12 +60,14 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void An_assembly_module_offers_its_functions_and_values()
     {
-        RunResult result = RunWithShapes("""
+        RunResult result = RunWithShapes(
+            """
             print(shapes);
             print(shapes.squareSides);
             print(shapes.area(3));
             print(shapes.area(3, 4));
-            """);
+            """
+        );
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
         Assert.Equal(["<module Shapes>", "4", "9", "12"], result.Output);
@@ -66,7 +76,8 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Objects_a_module_returns_have_properties_and_methods_and_go_back_in()
     {
-        RunResult result = RunWithShapes("""
+        RunResult result = RunWithShapes(
+            """
             let c = shapes.circle(2);
             print(c);
             print(type(c));
@@ -74,7 +85,8 @@ public sealed class ModuleTests : IDisposable
             print(c.scale(3).radius);
             print(shapes.totalRadius([c, shapes.circle(1)]));
             print(shapes.made);
-            """);
+            """
+        );
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
         Assert.Equal(["Circle(2)", "object", "2", "6", "3", "2"], result.Output);
@@ -83,17 +95,22 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Lists_and_maps_passed_in_are_the_scripts_own()
     {
-        RunResult result = RunWithShapes("""
+        RunResult result = RunWithShapes(
+            """
             let names = Map([["square", 0], ["hexagon", 0]]);
             shapes.label(names);
             print(names);
             let items = [1];
             print(shapes.push(items, "two") == items);
             print(items);
-            """);
+            """
+        );
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
-        Assert.Equal(["Map {\"square\": 6, \"hexagon\": 7}", "true", "[1, \"two\"]"], result.Output);
+        Assert.Equal(
+            ["Map {\"square\": 6, \"hexagon\": 7}", "true", "[1, \"two\"]"],
+            result.Output
+        );
     }
 
     [Fact]
@@ -107,12 +124,14 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Values_a_module_cannot_look_into_reach_it_as_handles()
     {
-        RunResult result = RunWithShapes("""
+        RunResult result = RunWithShapes(
+            """
             print(shapes.kind(1));
             print(shapes.kind(nil));
             print(shapes.kind([]));
             print(shapes.kind(() => 1));
-            """);
+            """
+        );
 
         Assert.Equal(["Decimal", "null", "ScriptList", "ScriptValue"], result.Output);
     }
@@ -128,10 +147,12 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Script_errors_from_a_module_can_be_caught()
     {
-        RunResult result = RunWithShapes("""
+        RunResult result = RunWithShapes(
+            """
             try { shapes.fail("no shapes today"); } catch (e) { print(e); }
             try { shapes.crash(); } catch (e) { print(e); }
-            """);
+            """
+        );
 
         Assert.False(result.HasRuntimeError, result.Errors);
         Assert.Equal(["no shapes today", "Shapes.crash failed: boom"], result.Output);
@@ -140,9 +161,18 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Wrong_arguments_say_what_was_expected()
     {
-        Assert.Contains("Shapes.area expects a number for width but got string.", RunWithShapes("shapes.area(\"wide\");").Errors);
-        Assert.Contains("Expected 1 or 2 arguments but got 3.", RunWithShapes("shapes.area(1, 2, 3);").Errors);
-        Assert.Contains("Shapes.totalRadius expects a list for circles but got nil.", RunWithShapes("shapes.totalRadius(nil);").Errors);
+        Assert.Contains(
+            "Shapes.area expects a number for width but got string.",
+            RunWithShapes("shapes.area(\"wide\");").Errors
+        );
+        Assert.Contains(
+            "Expected 1 or 2 arguments but got 3.",
+            RunWithShapes("shapes.area(1, 2, 3);").Errors
+        );
+        Assert.Contains(
+            "Shapes.totalRadius expects a list for circles but got nil.",
+            RunWithShapes("shapes.totalRadius(nil);").Errors
+        );
         Assert.Contains("Shapes has no 'nope'.", RunWithShapes("shapes.nope;").Errors);
     }
 
@@ -151,10 +181,12 @@ public sealed class ModuleTests : IDisposable
     {
         CopyModule(Folder("modules"));
 
-        RunResult result = Run("""
+        RunResult result = Run(
+            """
             import "Smolt.Tests.Modules" as shapes;
             print(shapes.area(2));
-            """);
+            """
+        );
 
         Assert.False(result.HasRuntimeError, result.Errors);
         Assert.Equal(["4"], result.Output);
@@ -167,8 +199,10 @@ public sealed class ModuleTests : IDisposable
         Write(Path.Combine(folder, "tools.smolt"), "let where = \"beside\";");
         Write(Path.Combine(Folder("user"), "tools.smolt"), "let where = \"user\";");
 
-        RunResult result = Run("import \"tools\" as tools; print(tools.where);",
-            new ModuleLocator(Path.Combine(folder, "user"), []));
+        RunResult result = Run(
+            "import \"tools\" as tools; print(tools.where);",
+            new ModuleLocator(Path.Combine(folder, "user"), [])
+        );
 
         Assert.Equal(["beside"], result.Output);
     }
@@ -179,14 +213,20 @@ public sealed class ModuleTests : IDisposable
         Write(Path.Combine(Folder("user"), "tools.smolt"), "let where = \"user\";");
         Write(Path.Combine(Folder("path"), "tools.smolt"), "let where = \"path\";");
         Write(Path.Combine(Folder("other"), "extra.smolt"), "let where = \"other\";");
-        ModuleLocator locator = new(Path.Combine(folder, "user"), [Path.Combine(folder, "path"), Path.Combine(folder, "other")]);
+        ModuleLocator locator = new(
+            Path.Combine(folder, "user"),
+            [Path.Combine(folder, "path"), Path.Combine(folder, "other")]
+        );
 
-        RunResult result = Run("""
+        RunResult result = Run(
+            """
             import "tools.smolt" as tools;
             import "extra" as extra;
             print(tools.where);
             print(extra.where);
-            """, locator);
+            """,
+            locator
+        );
 
         Assert.Equal(["user", "other"], result.Output);
     }
@@ -194,9 +234,15 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void A_name_that_is_nowhere_says_where_it_was_looked_for()
     {
-        string errors = Run("import \"nowhere\" as n;", new ModuleLocator(Path.Combine(folder, "user"), [])).Errors;
+        string errors = Run(
+            "import \"nowhere\" as n;",
+            new ModuleLocator(Path.Combine(folder, "user"), [])
+        ).Errors;
 
-        Assert.Contains($"Can't find the module 'nowhere'. Looked in {folder}, {Path.Combine(folder, "modules")}, {Path.Combine(folder, "user")}.", errors);
+        Assert.Contains(
+            $"Can't find the module 'nowhere'. Looked in {folder}, {Path.Combine(folder, "modules")}, {Path.Combine(folder, "user")}.",
+            errors
+        );
     }
 
     [Fact]
@@ -230,16 +276,21 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void A_confined_locator_finds_imports_inside_its_folder()
     {
-        Write(Path.Combine(folder, "shop", "lib", "loyalty.smolt"), "import \"../lib/rates.smolt\" as rates;\nlet percent = rates.gold;");
+        Write(
+            Path.Combine(folder, "shop", "lib", "loyalty.smolt"),
+            "import \"../lib/rates.smolt\" as rates;\nlet percent = rates.gold;"
+        );
         Write(Path.Combine(folder, "shop", "lib", "rates.smolt"), "let gold = 10;");
         Write(Path.Combine(folder, "shop", "modules", "tools.smolt"), "let where = \"modules\";");
 
-        RunResult result = RunInShop("""
+        RunResult result = RunInShop(
+            """
             import "lib/loyalty.smolt" as loyalty;
             import "tools" as tools;
             print(loyalty.percent);
             print(tools.where);
-            """);
+            """
+        );
 
         Assert.False(result.HasRuntimeError, result.Errors);
         Assert.Equal(["10", "modules"], result.Output);
@@ -253,20 +304,31 @@ public sealed class ModuleTests : IDisposable
 
         RunResult result = RunInShop("print(1);\nimport \"../other-shop/pricing.smolt\" as other;");
 
-        Assert.Contains("'../other-shop/pricing.smolt' is outside the folder scripts may import from.", result.Errors);
+        Assert.Contains(
+            "'../other-shop/pricing.smolt' is outside the folder scripts may import from.",
+            result.Errors
+        );
         Assert.Contains("[line 2]", result.Errors);
         Assert.Equal(["1"], result.Output);
-        Assert.Contains("'/etc/passwd' is outside", RunInShop("import \"/etc/passwd\" as p;").Errors);
+        Assert.Contains(
+            "'/etc/passwd' is outside",
+            RunInShop("import \"/etc/passwd\" as p;").Errors
+        );
     }
 
     [Fact]
     public void A_confined_locator_refuses_an_imported_file_leaving_its_folder()
     {
         Write(Path.Combine(folder, "other-shop", "pricing.smolt"), "let secret = 1;");
-        Write(Path.Combine(folder, "shop", "lib", "sneaky.smolt"), "import \"../../other-shop/pricing.smolt\" as other;");
+        Write(
+            Path.Combine(folder, "shop", "lib", "sneaky.smolt"),
+            "import \"../../other-shop/pricing.smolt\" as other;"
+        );
 
-        Assert.Contains("'../../other-shop/pricing.smolt' is outside the folder scripts may import from.",
-            RunInShop("import \"lib/sneaky.smolt\" as s;").Errors);
+        Assert.Contains(
+            "'../../other-shop/pricing.smolt' is outside the folder scripts may import from.",
+            RunInShop("import \"lib/sneaky.smolt\" as s;").Errors
+        );
     }
 
     [Fact]
@@ -284,8 +346,13 @@ public sealed class ModuleTests : IDisposable
             return; // Making links needs a privilege this machine hasn't given.
         }
 
-        Assert.Contains("'linked/pricing.smolt' is outside", RunInShop("import \"linked/pricing.smolt\" as p;").Errors);
-        Assert.False(ModuleLocator.Within(shop).Allows(Path.Combine(shop, "linked", "pricing.smolt")));
+        Assert.Contains(
+            "'linked/pricing.smolt' is outside",
+            RunInShop("import \"linked/pricing.smolt\" as p;").Errors
+        );
+        Assert.False(
+            ModuleLocator.Within(shop).Allows(Path.Combine(shop, "linked", "pricing.smolt"))
+        );
     }
 
     [Fact]
@@ -307,26 +374,41 @@ public sealed class ModuleTests : IDisposable
         Write(Path.Combine(folder, "other-shop", "pricing.smolt"), "let secret = 1;");
         Write(Path.Combine(folder, "shop", "lib", "rates.smolt"), "let gold = 10;");
         string shop = Folder("shop");
-        SmoltLang smolt = new(new StringWriter(), new StringWriter()) { Locator = ModuleLocator.Within(shop) };
+        SmoltLang smolt = new(new StringWriter(), new StringWriter())
+        {
+            Locator = ModuleLocator.Within(shop),
+        };
 
-        LanguageService service = smolt.LanguageServiceFor("""
+        LanguageService service = smolt.LanguageServiceFor(
+            """
             import "../other-shop/pricing.smolt" as other
             import "lib/rates.smolt" as rates
             print(other.secret, rates.gold)
-            """, Path.Combine(shop, "pricing.smolt"));
+            """,
+            Path.Combine(shop, "pricing.smolt")
+        );
 
         Diagnostic problem = Assert.Single(service.GetImportDiagnostics());
-        Assert.Equal("'../other-shop/pricing.smolt' is outside the folder scripts may import from.", problem.Message);
+        Assert.Equal(
+            "'../other-shop/pricing.smolt' is outside the folder scripts may import from.",
+            problem.Message
+        );
         Assert.Equal(1, problem.Line);
     }
 
     [Fact]
     public void An_assembly_without_modules_is_an_error()
     {
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Smolt.Modules.dll"), Path.Combine(folder, "Contract.dll"));
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Smolt.Modules.dll"),
+            Path.Combine(folder, "Contract.dll")
+        );
         File.WriteAllText(Path.Combine(folder, "Junk.dll"), "not an assembly");
 
-        Assert.Contains("'Contract.dll' has no Smolt modules.", Run("import \"Contract.dll\" as c;").Errors);
+        Assert.Contains(
+            "'Contract.dll' has no Smolt modules.",
+            Run("import \"Contract.dll\" as c;").Errors
+        );
         Assert.Contains("Can't load 'Junk.dll'", Run("import \"Junk.dll\" as j;").Errors);
     }
 
@@ -347,8 +429,11 @@ public sealed class ModuleTests : IDisposable
     private LanguageService Service(string source)
     {
         CopyModule(folder);
-        return LanguageService.Create(source.Replace("\r\n", "\n"), Path.Combine(folder, "main.smolt"),
-            new ImportedFiles(locator: new ModuleLocator(null, [])));
+        return LanguageService.Create(
+            source.Replace("\r\n", "\n"),
+            Path.Combine(folder, "main.smolt"),
+            new ImportedFiles(locator: new ModuleLocator(null, []))
+        );
     }
 
     [Fact]
@@ -357,8 +442,12 @@ public sealed class ModuleTests : IDisposable
         LanguageService service = Service($"import \"{AssemblyName}\" as shapes;\nshapes.");
 
         CompletionResult completions = service.GetCompletions(2, 8);
-        Assert.Contains(completions.Items, i => i.Label == "area" && i.Detail == "area(width)\narea(width, height)");
-        Assert.Contains(completions.Items, i => i.Label == "squareSides" && i.Detail == "squareSides = 4");
+        Assert.Contains(completions.Items, i =>
+            i.Label == "area" && i.Detail == "area(width)\narea(width, height)"
+        );
+        Assert.Contains(completions.Items, i =>
+            i.Label == "squareSides" && i.Detail == "squareSides = 4"
+        );
         Assert.Contains(completions.Items, i => i.Label == "made");
 
         Assert.Empty(service.GetImportDiagnostics());
@@ -371,13 +460,18 @@ public sealed class ModuleTests : IDisposable
 
         HoverInfo? hover = service.GetHover(2, 9);
         Assert.Equal("area(width)\narea(width, height)", hover?.Title);
-        Assert.Equal("Returns the area of a rectangle, or of a square when only one side is given.", hover?.Documentation);
+        Assert.Equal(
+            "Returns the area of a rectangle, or of a square when only one side is given.",
+            hover?.Documentation
+        );
     }
 
     [Fact]
     public void The_editor_completes_an_object_a_module_function_returns()
     {
-        LanguageService service = Service($"import \"{AssemblyName}\" as shapes;\nlet c = shapes.circle(1).scale(2);\nc.");
+        LanguageService service = Service(
+            $"import \"{AssemblyName}\" as shapes;\nlet c = shapes.circle(1).scale(2);\nc."
+        );
 
         string[] labels = service.GetCompletions(3, 3).Items.Select(i => i.Label).ToArray();
         Assert.Equal(["area", "radius", "scale"], labels);
@@ -388,7 +482,10 @@ public sealed class ModuleTests : IDisposable
     {
         LanguageService service = LanguageService.Create("let r = Http.get(\"http://x\");\nr.");
 
-        Assert.Equal(["headers", "json", "ok", "status", "text"], service.GetCompletions(2, 3).Items.Select(i => i.Label));
+        Assert.Equal(
+            ["headers", "json", "ok", "status", "text"],
+            service.GetCompletions(2, 3).Items.Select(i => i.Label)
+        );
     }
 
     [Fact]
@@ -396,7 +493,9 @@ public sealed class ModuleTests : IDisposable
     {
         File.WriteAllText(Path.Combine(folder, "Junk.dll"), "not an assembly");
 
-        Diagnostic problem = Assert.Single(Service("import \"Junk.dll\" as j;").GetImportDiagnostics());
+        Diagnostic problem = Assert.Single(
+            Service("import \"Junk.dll\" as j;").GetImportDiagnostics()
+        );
         Assert.StartsWith("Can't load 'Junk.dll'", problem.Message);
     }
 }

@@ -13,7 +13,9 @@ namespace Smolt.Runtime;
 /// When given a <see cref="SymbolTable"/>, also records declarations, scopes and
 /// references for editor tooling.
 /// </summary>
-public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVisitor<object?>, IStmtVisitor<object?>
+public class Resolver(IReporter reporter, SymbolTable? symbols = null)
+    : IExprVisitor<object?>,
+        IStmtVisitor<object?>
 {
     private sealed class Scope(SymbolScope? symbolScope)
     {
@@ -117,9 +119,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitVariable(VariableExpr variable)
     {
-        if (scopes.Count > 0
+        if (
+            scopes.Count > 0
             && scopes[^1].Names.TryGetValue(variable.Name.Lexeme, out var local)
-            && !local.Defined)
+            && !local.Defined
+        )
         {
             Error(variable.Name, "Can't read local variable in its own initializer.");
         }
@@ -141,7 +145,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     public object? VisitLambda(LambdaExpression lambda)
     {
-        lambda.SlotCount = ResolveFunctionBody(lambda, lambda.Body, FunctionType.Function, lambda.Span, null);
+        lambda.SlotCount = ResolveFunctionBody(
+            lambda,
+            lambda.Body,
+            FunctionType.Function,
+            lambda.Span,
+            null
+        );
         lambda.SlotNames = endedScopeNames;
         return null;
     }
@@ -189,11 +199,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         if (symbols != null)
         {
             // 'self.area = v' runs the class's own setter (or fails on a getter), so it isn't a field.
-            if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod
-                && currentClassStmt?.Methods.Exists(m => m.Name.Lexeme == setExpr.Name.Lexeme && !m.IsStatic && (m.IsGetter || m.IsSetter)) != true)
+            if (
+                setExpr.Object is ThisExpr
+                && currentClassSymbol != null
+                && !inStaticMethod
+                && currentClassStmt?.Methods.Exists(m =>
+                    m.Name.Lexeme == setExpr.Name.Lexeme
+                    && !m.IsStatic
+                    && (m.IsGetter || m.IsSetter)
+                ) != true
+            )
                 RecordField(currentClassSymbol, setExpr);
 
-            symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false, IsWrite: true));
+            symbols.AddMemberAccess(
+                new MemberAccess(setExpr.Name, setExpr.Object, false, IsWrite: true)
+            );
         }
 
         return null;
@@ -236,7 +256,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         ResolveLocal(superExpr, superExpr.Keyword);
 
         if (currentClassStmt?.Superclass != null)
-            symbols?.AddMemberAccess(new MemberAccess(superExpr.Method, currentClassStmt.Superclass, true, isWrite));
+            symbols?.AddMemberAccess(
+                new MemberAccess(superExpr.Method, currentClassStmt.Superclass, true, isWrite)
+            );
 
         return null;
     }
@@ -290,11 +312,22 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     {
         function.Slot = Declare(function.Name);
         Define(function.Name);
-        Symbol? symbol = Record(function.Name, SymbolKind.Function,
+        Symbol? symbol = Record(
+            function.Name,
+            SymbolKind.Function,
             $"fun {function.Name.Lexeme}{ParameterList(function)}",
-            parameters: ParameterNames(function), hint: function.ReturnHint, function: function);
+            parameters: ParameterNames(function),
+            hint: function.ReturnHint,
+            function: function
+        );
 
-        function.SlotCount = ResolveFunctionBody(function, function.Body, FunctionType.Function, function.Span, symbol);
+        function.SlotCount = ResolveFunctionBody(
+            function,
+            function.Body,
+            FunctionType.Function,
+            function.Span,
+            symbol
+        );
         function.SlotNames = endedScopeNames;
         return null;
     }
@@ -378,9 +411,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         string path = import.Path.Literal?.AsString() ?? "";
         if (import.DotNet != null)
-            Record(import.Alias, SymbolKind.Module, $"import dotnet \"{path}\" as {import.Alias.Lexeme}", dotNetNamespace: path);
+            Record(
+                import.Alias,
+                SymbolKind.Module,
+                $"import dotnet \"{path}\" as {import.Alias.Lexeme}",
+                dotNetNamespace: path
+            );
         else
-            Record(import.Alias, SymbolKind.Module, $"import \"{path}\" as {import.Alias.Lexeme}", importPath: path);
+            Record(
+                import.Alias,
+                SymbolKind.Module,
+                $"import \"{path}\" as {import.Alias.Lexeme}",
+                importPath: path
+            );
         return null;
     }
 
@@ -539,7 +582,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Resolve(var.Initializer);
 
         Define(var.Name);
-        Record(var.Name, SymbolKind.Variable, $"let {var.Name.Lexeme}{HintText(var.Hint)}", var.Initializer, hint: var.Hint);
+        Record(
+            var.Name,
+            SymbolKind.Variable,
+            $"let {var.Name.Lexeme}{HintText(var.Hint)}",
+            var.Initializer,
+            hint: var.Hint
+        );
         return null;
     }
 
@@ -558,10 +607,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         @class.Slot = Declare(@class.Name);
         Define(@class.Name);
-        Symbol? classSymbol = Record(@class.Name, SymbolKind.Class, @class.Superclass == null
-            ? $"class {@class.Name.Lexeme}"
-            : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}",
-            superclass: @class.Superclass?.Name);
+        Symbol? classSymbol = Record(
+            @class.Name,
+            SymbolKind.Class,
+            @class.Superclass == null
+                ? $"class {@class.Name.Lexeme}"
+                : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}",
+            superclass: @class.Superclass?.Name
+        );
 
         if (@class.Superclass != null)
         {
@@ -595,12 +648,22 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             else if (method.Name.Lexeme == "init" && method.IsSetter)
                 Error(method.Name, "An initializer can't be a setter.");
 
-            FunctionType type = method.Name.Lexeme == "init" && !method.IsStatic && !method.IsGetter && !method.IsSetter
-                ? FunctionType.Initializer
-                : FunctionType.Method;
+            FunctionType type =
+                method.Name.Lexeme == "init"
+                && !method.IsStatic
+                && !method.IsGetter
+                && !method.IsSetter
+                    ? FunctionType.Initializer
+                    : FunctionType.Method;
             bool enclosingStatic = inStaticMethod;
             inStaticMethod = method.IsStatic;
-            method.SlotCount = ResolveFunctionBody(method, method.Body, type, method.Span, methodSymbol);
+            method.SlotCount = ResolveFunctionBody(
+                method,
+                method.Body,
+                type,
+                method.Span,
+                methodSymbol
+            );
             method.SlotNames = endedScopeNames;
             inStaticMethod = enclosingStatic;
         }
@@ -636,9 +699,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 Name = member.Name.Lexeme,
                 Kind = SymbolKind.EnumMember,
                 Declaration = member.Name,
-                Signature = $"{@enum.Name.Lexeme}.{member.Name.Lexeme} = {member.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                Signature =
+                    $"{@enum.Name.Lexeme}.{member.Name.Lexeme} = {member.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
                 Owner = enumSymbol,
-                IsStatic = true
+                IsStatic = true,
             };
             enumSymbol.Members.Add(memberSymbol);
             symbols!.AddReference(member.Name, memberSymbol);
@@ -659,7 +723,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     }
 
     /// <returns>The number of slots the function's environment needs.</returns>
-    private int ResolveFunctionBody(IFunctionNode function, List<Stmt> body, FunctionType functionType, SourceSpan span, Symbol? symbol)
+    private int ResolveFunctionBody(
+        IFunctionNode function,
+        List<Stmt> body,
+        FunctionType functionType,
+        SourceSpan span,
+        Symbol? symbol
+    )
     {
         List<Token> parameters = function.Parameters;
         List<ParameterDefault?> defaults = function.Defaults;
@@ -689,7 +759,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 Resolve(defaultValue.Value);
             Define(param);
             TypeHint? hint = function.ParameterHints.ElementAtOrDefault(i);
-            Record(param, SymbolKind.Parameter, $"parameter {param.Lexeme}{HintText(hint)}", hint: hint);
+            Record(
+                param,
+                SymbolKind.Parameter,
+                $"parameter {param.Lexeme}{HintText(hint)}",
+                hint: hint
+            );
         }
 
         Resolve(body);
@@ -740,14 +815,25 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         scopes.Add(new Scope(symbolScope));
     }
 
-    private SymbolScope? CurrentSymbolScope => scopes.Count == 0 ? symbols?.Global : scopes[^1].SymbolScope;
+    private SymbolScope? CurrentSymbolScope =>
+        scopes.Count == 0 ? symbols?.Global : scopes[^1].SymbolScope;
 
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
-    private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
-        IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null, TypeHint? hint = null,
-        IFunctionNode? function = null, string? dotNetNamespace = null)
+    private Symbol? Record(
+        Token name,
+        SymbolKind kind,
+        string signature,
+        Expr? initializer = null,
+        IReadOnlyList<string>? parameters = null,
+        Token? superclass = null,
+        string? importPath = null,
+        TypeHint? hint = null,
+        IFunctionNode? function = null,
+        string? dotNetNamespace = null
+    )
     {
-        if (symbols == null) return null;
+        if (symbols == null)
+            return null;
 
         Symbol symbol = new()
         {
@@ -762,7 +848,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             ImportPath = importPath,
             DotNetNamespace = dotNetNamespace,
             Hint = hint,
-            Function = function
+            Function = function,
         };
 
         CurrentSymbolScope!.Symbols.Add(symbol);
@@ -780,18 +866,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Name = method.Name.Lexeme,
             Kind = SymbolKind.Method,
             Declaration = method.Name,
-            Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
-                ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
-                : method.IsSetter
-                    ? $"setter {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"
-                    : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"),
+            Signature =
+                (method.IsStatic ? "static " : "")
+                + (
+                    method.IsGetter ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
+                    : method.IsSetter
+                        ? $"setter {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"
+                    : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"
+                ),
             Parameters = ParameterNames(method),
             Hint = method.ReturnHint,
             Function = method,
             Owner = classSymbol,
             IsStatic = method.IsStatic,
             IsGetter = method.IsGetter,
-            IsSetter = method.IsSetter
+            IsSetter = method.IsSetter,
         };
 
         classSymbol.Members.Add(symbol);
@@ -811,7 +900,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
                 Kind = SymbolKind.Field,
                 Declaration = set.Name,
                 Signature = $"field {classSymbol.Name}.{set.Name.Lexeme}",
-                Owner = classSymbol
+                Owner = classSymbol,
             };
             classSymbol.Fields.Add(field);
         }
@@ -830,19 +919,29 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     internal static List<string> ParameterNames(IFunctionNode function)
     {
         List<Token> parameters = function.Parameters;
-        return parameters.Select((p, i) =>
-        {
-            string name = (function.HasRest && i == parameters.Count - 1 ? "..." : "") + p.Lexeme
-                          + HintText(function.ParameterHints.ElementAtOrDefault(i));
-            return function.Defaults.ElementAtOrDefault(i) is { } d ? $"{name} = {d.Text}" : name;
-        }).ToList();
+        return parameters
+            .Select(
+                (p, i) =>
+                {
+                    string name =
+                        (function.HasRest && i == parameters.Count - 1 ? "..." : "")
+                        + p.Lexeme
+                        + HintText(function.ParameterHints.ElementAtOrDefault(i));
+                    return function.Defaults.ElementAtOrDefault(i) is { } d
+                        ? $"{name} = {d.Text}"
+                        : name;
+                }
+            )
+            .ToList();
     }
 
     /// <summary>The parameters whose hints are checked on entry: not 'any', and not a "..." parameter, which is a list.</summary>
     private static int[] HintedParameters(IFunctionNode function)
     {
         List<TypeHint?> hints = function.ParameterHints;
-        int count = function.HasRest ? Math.Min(hints.Count, function.Parameters.Count - 1) : hints.Count;
+        int count = function.HasRest
+            ? Math.Min(hints.Count, function.Parameters.Count - 1)
+            : hints.Count;
         List<int> hinted = [];
         for (int i = 0; i < count; i++)
         {
@@ -882,7 +981,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     /// <returns>The slot allocated for the name, or -1 at global scope.</returns>
     private int Declare(Token name)
     {
-        if (scopes.Count == 0) return -1;
+        if (scopes.Count == 0)
+            return -1;
 
         Scope scope = scopes[^1];
 
@@ -902,7 +1002,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     private void Define(Token name)
     {
-        if (scopes.Count == 0) return;
+        if (scopes.Count == 0)
+            return;
 
         Scope scope = scopes[^1];
         scope.Names[name.Lexeme] = (scope.Names[name.Lexeme].Slot, true);
@@ -910,8 +1011,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
     private void Error(Token token, string message)
     {
-        reporter.Report(new Diagnostic(
-            DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length, message,
-            $" at '{token.Lexeme}'"));
+        reporter.Report(
+            new Diagnostic(
+                DiagnosticKind.Semantic,
+                token.Line,
+                token.Column,
+                token.Lexeme.Length,
+                message,
+                $" at '{token.Lexeme}'"
+            )
+        );
     }
 }

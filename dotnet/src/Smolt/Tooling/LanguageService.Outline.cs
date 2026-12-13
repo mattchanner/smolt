@@ -11,7 +11,7 @@ public enum OutlineKind
     Function,
     Variable,
     Enum,
-    EnumMember
+    EnumMember,
 }
 
 /// <summary>A declaration in the outline: a class, method, field, function, global variable, enum or enum member.</summary>
@@ -27,13 +27,14 @@ public sealed record OutlineItem(
     int Column,
     int StartLine,
     int EndLine,
-    IReadOnlyList<OutlineItem> Children)
+    IReadOnlyList<OutlineItem> Children
+)
 {
     /// <summary>The innermost item whose lines include a line, or null.</summary>
     public static OutlineItem? At(IReadOnlyList<OutlineItem> items, int line)
     {
         OutlineItem? found = null;
-        for (IReadOnlyList<OutlineItem> level = items; ;)
+        for (IReadOnlyList<OutlineItem> level = items; ; )
         {
             OutlineItem? inner = level.LastOrDefault(i => i.StartLine <= line && line <= i.EndLine);
             if (inner == null)
@@ -48,7 +49,8 @@ public sealed record OutlineItem(
 public sealed partial class LanguageService
 {
     /// <summary>The script's classes, enums, functions and global variables, for an outline of the script.</summary>
-    public IReadOnlyList<OutlineItem> GetOutline() => OutlineOf(Analysis.Statements, topLevel: true);
+    public IReadOnlyList<OutlineItem> GetOutline() =>
+        OutlineOf(Analysis.Statements, topLevel: true);
 
     private List<OutlineItem> OutlineOf(IEnumerable<Stmt> statements, bool topLevel)
     {
@@ -61,9 +63,25 @@ public sealed partial class LanguageService
                     items.Add(ClassItem(@class));
                     break;
                 case EnumStmt @enum:
-                    items.Add(Item(@enum.Name, OutlineKind.Enum, "", @enum.Span, @enum.Members
-                        .Select(m => Item(m.Name, OutlineKind.EnumMember, $"= {m.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}", default, []))
-                        .ToList()));
+                    items.Add(
+                        Item(
+                            @enum.Name,
+                            OutlineKind.Enum,
+                            "",
+                            @enum.Span,
+                            @enum
+                                .Members.Select(m =>
+                                    Item(
+                                        m.Name,
+                                        OutlineKind.EnumMember,
+                                        $"= {m.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                                        default,
+                                        []
+                                    )
+                                )
+                                .ToList()
+                        )
+                    );
                     break;
                 case FunctionStmt function:
                     items.Add(FunctionItem(function, OutlineKind.Function));
@@ -72,7 +90,10 @@ public sealed partial class LanguageService
                     items.Add(VariableItem(variable));
                     break;
                 case LetPatternStmt let when topLevel:
-                    items.AddRange(Bindings(let.Pattern).Select(name => Item(name, OutlineKind.Variable, "", default, [])));
+                    items.AddRange(
+                        Bindings(let.Pattern)
+                            .Select(name => Item(name, OutlineKind.Variable, "", default, []))
+                    );
                     break;
             }
         }
@@ -85,8 +106,16 @@ public sealed partial class LanguageService
         Symbol? symbol = SymbolFor(@class.Name);
         List<OutlineItem> children = (symbol?.Fields ?? [])
             .Where(f => f.Declaration != null)
-            .Select(f => new OutlineItem(f.Name, OutlineKind.Field, "", f.Declaration!.Line, f.Declaration.Column,
-                f.Declaration.Line, f.Declaration.Line, []))
+            .Select(f => new OutlineItem(
+                f.Name,
+                OutlineKind.Field,
+                "",
+                f.Declaration!.Line,
+                f.Declaration.Column,
+                f.Declaration.Line,
+                f.Declaration.Line,
+                []
+            ))
             .Concat(SettersBesideGetters(@class.Methods).Select(MethodItem))
             .ToList();
 
@@ -105,51 +134,100 @@ public sealed partial class LanguageService
             yield return method;
             if (method.IsGetter)
             {
-                foreach (FunctionStmt setter in methods.Where(m => m.IsSetter && SameProperty(m, method)))
+                foreach (
+                    FunctionStmt setter in methods.Where(m => m.IsSetter && SameProperty(m, method))
+                )
                     yield return setter;
             }
         }
 
-        static bool SameProperty(FunctionStmt a, FunctionStmt b) => a.IsStatic == b.IsStatic && a.Name.Lexeme == b.Name.Lexeme;
+        static bool SameProperty(FunctionStmt a, FunctionStmt b) =>
+            a.IsStatic == b.IsStatic && a.Name.Lexeme == b.Name.Lexeme;
     }
 
     /// <summary>A method, with "static" before its parameters, or "getter" in their place, or "setter" before them.</summary>
     private OutlineItem MethodItem(FunctionStmt method)
     {
-        string detail = (method.IsStatic ? "static " : "")
-                        + (method.IsGetter ? "getter" : method.IsSetter ? "setter " + Parameters(method.Parameters) : Parameters(method.Parameters));
-        return Item(method.Name, OutlineKind.Method, detail, method.Span, OutlineOf(method.Body, topLevel: false));
+        string detail =
+            (method.IsStatic ? "static " : "")
+            + (
+                method.IsGetter ? "getter"
+                : method.IsSetter ? "setter " + Parameters(method.Parameters)
+                : Parameters(method.Parameters)
+            );
+        return Item(
+            method.Name,
+            OutlineKind.Method,
+            detail,
+            method.Span,
+            OutlineOf(method.Body, topLevel: false)
+        );
     }
 
     private OutlineItem FunctionItem(FunctionStmt function, OutlineKind kind) =>
-        Item(function.Name, kind, Parameters(function.Parameters), function.Span, OutlineOf(function.Body, topLevel: false));
+        Item(
+            function.Name,
+            kind,
+            Parameters(function.Parameters),
+            function.Span,
+            OutlineOf(function.Body, topLevel: false)
+        );
 
     private OutlineItem VariableItem(VarStmt variable)
     {
         if (variable.Initializer is LambdaExpression lambda)
-            return Item(variable.Name, OutlineKind.Function, Parameters(lambda.Parameters), lambda.Span, []);
+            return Item(
+                variable.Name,
+                OutlineKind.Function,
+                Parameters(lambda.Parameters),
+                lambda.Span,
+                []
+            );
 
-        string detail = SymbolFor(variable.Name) is { } symbol ? TypeOfSymbol(symbol).Description ?? "" : "";
+        string detail = SymbolFor(variable.Name) is { } symbol
+            ? TypeOfSymbol(symbol).Description ?? ""
+            : "";
         return Item(variable.Name, OutlineKind.Variable, detail, default, []);
     }
 
     /// <summary>The names a pattern binds, in source order.</summary>
-    private static IEnumerable<Token> Bindings(Pattern pattern) => pattern switch
-    {
-        BindingPattern binding => [binding.Name],
-        ListPattern list => list.Items.Append(list.Rest).OfType<Pattern>().SelectMany(Bindings),
-        MapPattern map => map.Entries.Select(e => e.Value).Append(map.Rest).OfType<Pattern>().SelectMany(Bindings),
-        ClassPattern @class => Bindings(@class.Inner),
-        _ => []
-    };
+    private static IEnumerable<Token> Bindings(Pattern pattern) =>
+        pattern switch
+        {
+            BindingPattern binding => [binding.Name],
+            ListPattern list => list.Items.Append(list.Rest).OfType<Pattern>().SelectMany(Bindings),
+            MapPattern map => map
+                .Entries.Select(e => e.Value)
+                .Append(map.Rest)
+                .OfType<Pattern>()
+                .SelectMany(Bindings),
+            ClassPattern @class => Bindings(@class.Inner),
+            _ => [],
+        };
 
-    private static string Parameters(IEnumerable<Token> parameters) => $"({string.Join(", ", parameters.Select(p => p.Lexeme))})";
+    private static string Parameters(IEnumerable<Token> parameters) =>
+        $"({string.Join(", ", parameters.Select(p => p.Lexeme))})";
 
     /// <param name="span">The body's extent; a default span means just the name's line.</param>
-    private static OutlineItem Item(Token name, OutlineKind kind, string detail, SourceSpan span, IReadOnlyList<OutlineItem> children)
+    private static OutlineItem Item(
+        Token name,
+        OutlineKind kind,
+        string detail,
+        SourceSpan span,
+        IReadOnlyList<OutlineItem> children
+    )
     {
         int start = span.StartLine > 0 ? Math.Min(span.StartLine, name.Line) : name.Line;
         int end = Math.Max(span.EndLine, name.Line);
-        return new OutlineItem(name.Lexeme, kind, detail, name.Line, name.Column, start, end, children);
+        return new OutlineItem(
+            name.Lexeme,
+            kind,
+            detail,
+            name.Line,
+            name.Column,
+            start,
+            end,
+            children
+        );
     }
 }

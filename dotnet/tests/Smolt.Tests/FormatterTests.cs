@@ -12,46 +12,59 @@ public class FormatterTests
     [Fact]
     public void Indents_each_block_four_spaces()
     {
-        Formats("""
+        Formats(
+            """
             fun f(x) {
               if (x) {
             print(x)
                     }
             }
-            """, """
+            """,
+            """
             fun f(x) {
                 if (x) {
                     print(x)
                 }
             }
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Puts_one_space_around_operators_and_after_commas()
     {
-        Formats("let x=a+b*c-  d\nprint(f( 1 ,2,  [3,4] ))\n", "let x = a + b * c - d\nprint(f(1, 2, [3, 4]))\n");
+        Formats(
+            "let x=a+b*c-  d\nprint(f( 1 ,2,  [3,4] ))\n",
+            "let x = a + b * c - d\nprint(f(1, 2, [3, 4]))\n"
+        );
     }
 
     [Fact]
     public void Keeps_prefix_and_postfix_operators_on_their_operand()
     {
-        Formats("let a = - x\nlet b = ! done\ni ++\n-- j\nprint(a - -b)\nreturn -1\n",
-            "let a = -x\nlet b = !done\ni++\n--j\nprint(a - -b)\nreturn -1\n");
+        Formats(
+            "let a = - x\nlet b = ! done\ni ++\n-- j\nprint(a - -b)\nreturn -1\n",
+            "let a = -x\nlet b = !done\ni++\n--j\nprint(a - -b)\nreturn -1\n"
+        );
     }
 
     [Fact]
     public void Separates_keywords_from_their_brackets_but_not_calls()
     {
-        Formats("if(x){print(f (1))}\nwhile(go) step()\nlet y = xs [0]\n", "if (x) { print(f(1)) }\nwhile (go) step()\nlet y = xs[0]\n");
+        Formats(
+            "if(x){print(f (1))}\nwhile(go) step()\nlet y = xs [0]\n",
+            "if (x) { print(f(1)) }\nwhile (go) step()\nlet y = xs[0]\n"
+        );
     }
 
     [Fact]
     public void Spaces_a_ternarys_colon_but_not_a_map_keys_or_a_hints()
     {
-        Formats("let m = {a:1, b : x?1:2}\nfun f(n : number) : string { return n>0?\"+\":\"-\" }\n",
-            "let m = { a: 1, b: x ? 1 : 2 }\nfun f(n: number): string { return n > 0 ? \"+\" : \"-\" }\n");
+        Formats(
+            "let m = {a:1, b : x?1:2}\nfun f(n : number) : string { return n>0?\"+\":\"-\" }\n",
+            "let m = { a: 1, b: x ? 1 : 2 }\nfun f(n: number): string { return n > 0 ? \"+\" : \"-\" }\n"
+        );
     }
 
     [Fact]
@@ -63,7 +76,8 @@ public class FormatterTests
     [Fact]
     public void Indents_a_statement_under_if_or_else_without_braces()
     {
-        Formats("""
+        Formats(
+            """
             if (x)
             print(1)
             else
@@ -72,7 +86,8 @@ public class FormatterTests
             if (i)
             print(i)
             print("done")
-            """, """
+            """,
+            """
             if (x)
                 print(1)
             else
@@ -82,13 +97,15 @@ public class FormatterTests
                     print(i)
             print("done")
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Indents_lines_that_continue_an_expression()
     {
-        Formats("""
+        Formats(
+            """
             let total = a +
             b +
             c
@@ -96,7 +113,8 @@ public class FormatterTests
             .filter((p) => p.active)
             |> sorted
             print(total)
-            """, """
+            """,
+            """
             let total = a +
                 b +
                 c
@@ -105,13 +123,15 @@ public class FormatterTests
                 |> sorted
             print(total)
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Indents_a_ternarys_branches_on_lines_of_their_own()
     {
-        Formats("""
+        Formats(
+            """
             let settings = File.exists(path)
             ? Json.parse(File.read(path))
             : {}
@@ -126,7 +146,8 @@ public class FormatterTests
             ? 1
             : 2
             }
-            """, """
+            """,
+            """
             let settings = File.exists(path)
                 ? Json.parse(File.read(path))
                 : {}
@@ -142,20 +163,23 @@ public class FormatterTests
                     : 2
             }
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Indents_brackets_opened_on_one_line_once()
     {
-        Formats("""
+        Formats(
+            """
             run({
             name: "a",
             items: [
             1, 2
             ]
             })
-            """, """
+            """,
+            """
             run({
                 name: "a",
                 items: [
@@ -163,13 +187,17 @@ public class FormatterTests
                 ]
             })
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Keeps_strings_and_interpolations_as_written()
     {
-        Formats("print(\"a  b ${ x+1 } c\"+\"${f( \"y\" )}\")\n", "print(\"a  b ${ x+1 } c\" + \"${f( \"y\" )}\")\n");
+        Formats(
+            "print(\"a  b ${ x+1 } c\"+\"${f( \"y\" )}\")\n",
+            "print(\"a  b ${ x+1 } c\" + \"${f( \"y\" )}\")\n"
+        );
     }
 
     [Fact]
@@ -181,14 +209,16 @@ public class FormatterTests
     [Fact]
     public void Keeps_comments_and_the_columns_they_line_up_in()
     {
-        Formats("""
+        Formats(
+            """
             // Totals.
               let a = 1      // one
             let bb = 22    // two
             fun f() {
             // inside
             }
-            """, """
+            """,
+            """
             // Totals.
             let a = 1      // one
             let bb = 22    // two
@@ -196,19 +226,26 @@ public class FormatterTests
                 // inside
             }
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Keeps_items_lined_up_after_commas()
     {
-        Formats("let rows = [\n    [\"a\",   1],\n    [\"bbb\", 22]\n]\n", "let rows = [\n    [\"a\",   1],\n    [\"bbb\", 22]\n]\n");
+        Formats(
+            "let rows = [\n    [\"a\",   1],\n    [\"bbb\", 22]\n]\n",
+            "let rows = [\n    [\"a\",   1],\n    [\"bbb\", 22]\n]\n"
+        );
     }
 
     [Fact]
     public void Keeps_one_blank_line_at_most_and_none_inside_the_ends_of_a_block()
     {
-        Formats("\n\nlet a = 1\n\n\n\nlet b = 2\nfun f() {\n\n    print(a)\n\n}\n\n\n", "let a = 1\n\nlet b = 2\nfun f() {\n    print(a)\n}\n");
+        Formats(
+            "\n\nlet a = 1\n\n\n\nlet b = 2\nfun f() {\n\n    print(a)\n\n}\n\n\n",
+            "let a = 1\n\nlet b = 2\nfun f() {\n    print(a)\n}\n"
+        );
     }
 
     [Fact]
@@ -220,13 +257,17 @@ public class FormatterTests
     [Fact]
     public void Keeps_the_files_line_endings()
     {
-        Assert.Equal("if (x) {\r\n    print(1)\r\n}\r\n", Formatter.Format("if (x) {\r\nprint(1)\r\n}"));
+        Assert.Equal(
+            "if (x) {\r\n    print(1)\r\n}\r\n",
+            Formatter.Format("if (x) {\r\nprint(1)\r\n}")
+        );
     }
 
     [Fact]
     public void Lays_out_setters_as_methods()
     {
-        Formats("""
+        Formats(
+            """
             class Circle {
               area { return self._area }
                 set   area( value ){
@@ -235,7 +276,8 @@ public class FormatterTests
               static   set  count(n){ print(n) }
               set(k,v){ return k }
             }
-            """, """
+            """,
+            """
             class Circle {
                 area { return self._area }
                 set area(value) {
@@ -245,25 +287,35 @@ public class FormatterTests
                 set(k, v) { return k }
             }
 
-            """);
+            """
+        );
     }
 
     [Fact]
     public void Lays_out_an_enum_on_one_line_as_written()
     {
-        Formats("enum Status {Pending,Shipped ,  Delivered}\nenum   E{}\n", "enum Status { Pending, Shipped, Delivered }\nenum E {}\n");
+        Formats(
+            "enum Status {Pending,Shipped ,  Delivered}\nenum   E{}\n",
+            "enum Status { Pending, Shipped, Delivered }\nenum E {}\n"
+        );
     }
 
     [Fact]
     public void Lays_out_an_enum_one_member_a_line_as_written()
     {
-        Formats("enum Level {\n  Low=1\n      Mid,\n  High = -3,\n}\n", "enum Level {\n    Low = 1\n    Mid,\n    High = -3,\n}\n");
+        Formats(
+            "enum Level {\n  Low=1\n      Mid,\n  High = -3,\n}\n",
+            "enum Level {\n    Low = 1\n    Mid,\n    High = -3,\n}\n"
+        );
     }
 
     [Fact]
     public void Indents_value_patterns_like_other_arms()
     {
-        Formats("let x = match (s) {\nStatus.Pending => 1,\n    _ => 2\n}\n", "let x = match (s) {\n    Status.Pending => 1,\n    _ => 2\n}\n");
+        Formats(
+            "let x = match (s) {\nStatus.Pending => 1,\n    _ => 2\n}\n",
+            "let x = match (s) {\n    Status.Pending => 1,\n    _ => 2\n}\n"
+        );
     }
 
     [Fact]
@@ -276,7 +328,9 @@ public class FormatterTests
     [Fact]
     public void Formatting_twice_changes_nothing_more()
     {
-        string once = Format("class A < B {\ninit(x){base.init(x)\nself.items=[...x]}\nstatic make(){return A(1)}\n}\n");
+        string once = Format(
+            "class A < B {\ninit(x){base.init(x)\nself.items=[...x]}\nstatic make(){return A(1)}\n}\n"
+        );
 
         Assert.Equal(once, Formatter.Format(once));
         Assert.True(Formatter.IsFormatted(once));
@@ -288,12 +342,17 @@ public class FormatterTests
         while (!Directory.Exists(Path.Combine(root, "samples")))
             root = Path.GetDirectoryName(root)!;
 
-        return new(Directory.GetFiles(Path.Combine(root, "samples"), "*.smolt", SearchOption.AllDirectories)
-            .Concat(Directory.GetFiles(Path.Combine(root, "benchmarks"), "*.smolt"))
-            .Append(Path.Combine(root, "dotnet", "src", "SmoltEditor", "Assets", "welcome.smolt"))
-            .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("bin"))
-            .Select(path => Path.GetRelativePath(root, path))
-            .Order());
+        return new(
+            Directory
+                .GetFiles(Path.Combine(root, "samples"), "*.smolt", SearchOption.AllDirectories)
+                .Concat(Directory.GetFiles(Path.Combine(root, "benchmarks"), "*.smolt"))
+                .Append(
+                    Path.Combine(root, "dotnet", "src", "SmoltEditor", "Assets", "welcome.smolt")
+                )
+                .Where(path => !path.Split(Path.DirectorySeparatorChar).Contains("bin"))
+                .Select(path => Path.GetRelativePath(root, path))
+                .Order()
+        );
     }
 
     [Theory]

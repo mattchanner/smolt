@@ -20,7 +20,9 @@ public sealed partial class SmoltDebugAdapter
     public const int RuntimeErrorExit = 70;
 
     private readonly Func<JsonObject, Task> send;
-    private readonly TaskCompletionSource configured = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource configured = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
     private readonly CancellationTokenSource stopping = new();
     private int sequence;
 
@@ -39,7 +41,11 @@ public sealed partial class SmoltDebugAdapter
 
     /// <summary>Runs an adapter over a pair of streams, such as standard input and output, until the client disconnects.</summary>
     /// <returns>0 after a disconnect; 1 if the input ends first.</returns>
-    public static async Task<int> RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
+    public static async Task<int> RunAsync(
+        Stream input,
+        Stream output,
+        CancellationToken cancellationToken = default
+    )
     {
         MessageStream stream = new(input, output);
         SmoltDebugAdapter adapter = new(message => stream.WriteAsync(message, cancellationToken));
@@ -65,7 +71,7 @@ public sealed partial class SmoltDebugAdapter
         {
             ["type"] = "response",
             ["request_seq"] = request["seq"]?.GetValue<int>() ?? 0,
-            ["command"] = command
+            ["command"] = command,
         };
 
         Func<Task>? after = null;
@@ -80,7 +86,10 @@ public sealed partial class SmoltDebugAdapter
         {
             response["success"] = false;
             response["message"] = e.Message;
-            response["body"] = new JsonObject { ["error"] = new JsonObject { ["id"] = 1, ["format"] = e.Message } };
+            response["body"] = new JsonObject
+            {
+                ["error"] = new JsonObject { ["id"] = 1, ["format"] = e.Message },
+            };
         }
 
         await SendAsync(response);
@@ -88,7 +97,10 @@ public sealed partial class SmoltDebugAdapter
             await after();
     }
 
-    private async Task<(JsonNode? Body, Func<Task>? After)> AnswerAsync(string command, JsonNode? arguments)
+    private async Task<(JsonNode? Body, Func<Task>? After)> AnswerAsync(
+        string command,
+        JsonNode? arguments
+    )
     {
         switch (command)
         {
@@ -104,7 +116,15 @@ public sealed partial class SmoltDebugAdapter
                     return Task.CompletedTask;
                 });
             case "threads":
-                return (new JsonObject { ["threads"] = new JsonArray(new JsonObject { ["id"] = ThreadId, ["name"] = "script" }) }, null);
+                return (
+                    new JsonObject
+                    {
+                        ["threads"] = new JsonArray(
+                            new JsonObject { ["id"] = ThreadId, ["name"] = "script" }
+                        ),
+                    },
+                    null
+                );
             case "terminate":
                 return (null, StopAsync);
             case "disconnect":
@@ -112,7 +132,10 @@ public sealed partial class SmoltDebugAdapter
                 Disconnected = true;
                 return (null, null);
             default:
-                return Answer(command, arguments) ?? throw new DebugAdapterException($"The Smolt debugger doesn't do '{command}'.");
+                return Answer(command, arguments)
+                    ?? throw new DebugAdapterException(
+                        $"The Smolt debugger doesn't do '{command}'."
+                    );
         }
     }
 
@@ -121,7 +144,10 @@ public sealed partial class SmoltDebugAdapter
     private static partial JsonObject Capabilities();
 
     /// <summary>The debugging requests, with anything to do after the response; null for a command the adapter doesn't have.</summary>
-    private partial (JsonNode? Body, Func<Task>? After)? Answer(string command, JsonNode? arguments);
+    private partial (JsonNode? Body, Func<Task>? After)? Answer(
+        string command,
+        JsonNode? arguments
+    );
 
     // ---- Running ----
 
@@ -132,7 +158,9 @@ public sealed partial class SmoltDebugAdapter
 
         string path = arguments?["program"]?.GetValue<string>() is { Length: > 0 } given
             ? Path.GetFullPath(given)
-            : throw new DebugAdapterException("The launch configuration needs a 'program': the script to run.");
+            : throw new DebugAdapterException(
+                "The launch configuration needs a 'program': the script to run."
+            );
         if (!File.Exists(path))
             throw new DebugAdapterException($"Can't find the script '{path}'.");
 
@@ -144,7 +172,10 @@ public sealed partial class SmoltDebugAdapter
         program = path;
         if (arguments?["tests"] is JsonArray named)
         {
-            List<string> tests = TestsToRun(path, named.Select(t => t?.GetValue<string>() ?? "").ToList());
+            List<string> tests = TestsToRun(
+                path,
+                named.Select(t => t?.GetValue<string>() ?? "").ToList()
+            );
             run = RunTestsAsync(path, tests, debugging);
             return;
         }
@@ -155,7 +186,9 @@ public sealed partial class SmoltDebugAdapter
     // The script starts once the client has sent its breakpoints and said configurationDone.
     private async Task RunScriptAsync(string path, string[] arguments, bool debugging)
     {
-        await configured.Task.WaitAsync(stopping.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        await configured
+            .Task.WaitAsync(stopping.Token)
+            .ContinueWith(_ => { }, TaskScheduler.Default);
         if (stopping.IsCancellationRequested)
         {
             await EventAsync("terminated");
@@ -171,7 +204,7 @@ public sealed partial class SmoltDebugAdapter
             BaseDirectory = Path.GetDirectoryName(path),
             Arguments = arguments,
             // As on the command line, which this runs scripts for.
-            Imports = ImportPolicy.DotNet
+            Imports = ImportPolicy.DotNet,
         };
         if (debugging)
             Attach(smolt);
@@ -190,7 +223,10 @@ public sealed partial class SmoltDebugAdapter
             errors.Flush();
         }
 
-        int exitCode = smolt.HasError ? ErrorsBeforeRunning : smolt.HasRuntimeError ? RuntimeErrorExit : 0;
+        int exitCode =
+            smolt.HasError ? ErrorsBeforeRunning
+            : smolt.HasRuntimeError ? RuntimeErrorExit
+            : 0;
         await EventAsync("exited", new JsonObject { ["exitCode"] = exitCode });
         await EventAsync("terminated");
     }
@@ -200,9 +236,14 @@ public sealed partial class SmoltDebugAdapter
     /// <summary>The tests to run, in the file's order: those named, or all of them when none are.</summary>
     private static List<string> TestsToRun(string path, List<string> named)
     {
-        List<string> tests = TestRunner.Find(SmoltLang.Analyze(File.ReadAllText(path), path)).Select(f => f.Name.Lexeme).ToList();
+        List<string> tests = TestRunner
+            .Find(SmoltLang.Analyze(File.ReadAllText(path), path))
+            .Select(f => f.Name.Lexeme)
+            .ToList();
         if (named.FirstOrDefault(name => !tests.Contains(name)) is { } missing)
-            throw new DebugAdapterException($"{Path.GetFileName(path)} has no test named '{missing}'.");
+            throw new DebugAdapterException(
+                $"{Path.GetFileName(path)} has no test named '{missing}'."
+            );
         return named.Count == 0 ? tests : tests.Where(named.Contains).ToList();
     }
 
@@ -213,7 +254,9 @@ public sealed partial class SmoltDebugAdapter
     /// </summary>
     private async Task RunTestsAsync(string path, List<string> tests, bool debugging)
     {
-        await configured.Task.WaitAsync(stopping.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        await configured
+            .Task.WaitAsync(stopping.Token)
+            .ContinueWith(_ => { }, TaskScheduler.Default);
 
         OutputEventWriter output = new(text => Output("stdout", text));
         OutputEventWriter errors = new(text => Output("stderr", text));
@@ -226,14 +269,24 @@ public sealed partial class SmoltDebugAdapter
                 if (stopping.IsCancellationRequested)
                     break;
 
-                await EventAsync("smoltTest", new JsonObject { ["test"] = test, ["state"] = "started" });
-                TestOutcome outcome = await TestRunner.RunTestAsync(source, path, test, output, errors,
+                await EventAsync(
+                    "smoltTest",
+                    new JsonObject { ["test"] = test, ["state"] = "started" }
+                );
+                TestOutcome outcome = await TestRunner.RunTestAsync(
+                    source,
+                    path,
+                    test,
+                    output,
+                    errors,
                     smolt =>
                     {
                         smolt.Imports = ImportPolicy.DotNet;
                         if (debugging)
                             Attach(smolt);
-                    }, stopping.Token);
+                    },
+                    stopping.Token
+                );
                 if (stopping.IsCancellationRequested)
                     break;
 
@@ -241,7 +294,7 @@ public sealed partial class SmoltDebugAdapter
                 {
                     ["test"] = test,
                     ["state"] = outcome.Passed ? "passed" : "failed",
-                    ["duration"] = outcome.Duration.TotalMilliseconds
+                    ["duration"] = outcome.Duration.TotalMilliseconds,
                 };
                 if (outcome.Error is { } error)
                 {
@@ -252,7 +305,7 @@ public sealed partial class SmoltDebugAdapter
                     report["file"] = error.File ?? path;
                 }
 
-                Output("console", $"{(outcome.Passed ? "ok" : "FAILED"),-8}{test}\n");
+                Output("console", $"{(outcome.Passed ? "ok" : "FAILED"), -8}{test}\n");
                 await EventAsync("smoltTest", report);
             }
         }
@@ -287,7 +340,9 @@ public sealed partial class SmoltDebugAdapter
     }
 
     private void Output(string category, string text) =>
-        EventAsync("output", new JsonObject { ["category"] = category, ["output"] = text }).GetAwaiter().GetResult();
+        EventAsync("output", new JsonObject { ["category"] = category, ["output"] = text })
+            .GetAwaiter()
+            .GetResult();
 
     // ---- Messages ----
 
