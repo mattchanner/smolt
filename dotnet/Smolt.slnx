@@ -14,5 +14,7 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="../samples/host/PricingHost.csproj" />
+    <Project Path="../samples/shop/ShopRules.csproj" />
+    <Project Path="../samples/shop.Tests/ShopRules.Tests.csproj" />
   </Folder>
 </Solution>
