@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using Smolt;
-using Smolt.Ast;
-using Smolt.Parser;
 using Smolt.Runtime;
 using Smolt.Tooling;
 
@@ -41,33 +39,18 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
         [RulesStore.Approval] = ("approve", "approve(order)"),
     };
 
-    // One check at a time per shop: a check stages the shop's files in a folder of its own, and a
-    // PUT's check and the change going live must not interleave with another PUT's.
+    // A PUT's check and the change going live must not interleave with another PUT's. Checks
+    // alone write nothing, so they run at once.
     private readonly ConcurrentDictionary<string, SemaphoreSlim> gates = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Checks a new version without saving it, for the editor's problems as you type.</summary>
-    public async Task<CheckResult> CheckAsync(Shop shop, string file, string source, CancellationToken cancellationToken)
-    {
-        SemaphoreSlim gate = GateOf(shop);
-        await gate.WaitAsync(cancellationToken);
-        try
-        {
-            return await CheckStagedAsync(shop, file, source, cancellationToken);
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
 
     /// <summary>Checks a new version and, if it passes, makes it live; otherwise the old one keeps running.</summary>
     public async Task<CheckResult> AcceptAsync(Shop shop, string file, string source, CancellationToken cancellationToken)
     {
-        SemaphoreSlim gate = GateOf(shop);
+        SemaphoreSlim gate = gates.GetOrAdd(shop.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken);
         try
         {
-            CheckResult result = await CheckStagedAsync(shop, file, source, cancellationToken);
+            CheckResult result = await CheckAsync(shop, file, source, cancellationToken);
             if (!result.Passed)
                 return result;
 
@@ -80,30 +63,34 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
         }
     }
 
-    private SemaphoreSlim GateOf(Shop shop) => gates.GetOrAdd(shop.Id, _ => new SemaphoreSlim(1, 1));
-
-    private async Task<CheckResult> CheckStagedAsync(Shop shop, string file, string source, CancellationToken cancellationToken)
+    /// <summary>Checks a new version without saving it, for the editor's problems as you type.</summary>
+    public async Task<CheckResult> CheckAsync(Shop shop, string file, string source, CancellationToken cancellationToken)
     {
-        string staged = rules.Stage(shop, file, source);
+        // The shop's files as they would be with the draft saved: imports of the changed file,
+        // by the check's tooling and its tests alike, read the draft. Nothing is written.
+        string root = rules.FolderOf(shop);
+        string path = rules.PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
+        Func<string, string?> sources = ScriptSources.Overlay([new(path, source)]);
 
         // Tests run against a copy of the shop, so one that places an order or sends a message
         // doesn't touch the real shop, and events.smolt's tests don't subscribe to its orders.
         Shop copy = shop.Copy();
         List<CheckProblem> problems = [];
         List<CheckedTest> tests = [];
-        foreach (string checking in Affected(staged, file))
-            await CheckFileAsync(shop, copy, staged, checking, problems, tests, cancellationToken);
+        foreach (string checking in Affected(shop, path, sources))
+            await CheckFileAsync(copy, root, checking, sources, problems, tests, cancellationToken);
 
         return new CheckResult(!problems.Any(p => p.IsError), false, problems, tests);
     }
 
-    /// <summary>The changed file, then every staged file that imports it, directly or not.</summary>
-    private static List<string> Affected(string staged, string file)
+    /// <summary>The changed file, then every one of the shop's files that imports it, directly or not.</summary>
+    private List<string> Affected(Shop shop, string changed, Func<string, string?> sources)
     {
-        Dictionary<string, string[]> imports = Directory.GetFiles(staged, "*.smolt", SearchOption.AllDirectories)
-            .ToDictionary(path => path, path => RulesStore.ImportsOf(path, File.ReadAllText(path)).ToArray(), StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string[]> imports = rules.Files(shop)
+            .Select(file => rules.PathOf(shop, file)!)
+            .ToDictionary(path => path, path => RulesStore.ImportsOf(path, sources(path) ?? "", sources).ToArray(), StringComparer.OrdinalIgnoreCase);
 
-        List<string> affected = [Path.GetFullPath(Path.Combine(staged, file))];
+        List<string> affected = [changed];
         for (bool more = true; more;)
         {
             more = false;
@@ -117,26 +104,28 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
             }
         }
 
-        return [.. affected.Select(path => Relative(staged, path))];
+        return affected;
     }
 
-    private async Task CheckFileAsync(Shop shop, Shop copy, string staged, string file, List<CheckProblem> problems, List<CheckedTest> tests,
-        CancellationToken cancellationToken)
+    private async Task CheckFileAsync(Shop copy, string root, string path, Func<string, string?> sources,
+        List<CheckProblem> problems, List<CheckedTest> tests, CancellationToken cancellationToken)
     {
-        string path = Path.Combine(staged, file);
-        string source = await File.ReadAllTextAsync(path, cancellationToken);
+        string file = Relative(root, path);
+        string source = sources(path) ?? "";
+        string folder = Path.GetDirectoryName(path)!;
         int before = problems.Count;
 
         // The problems the editor shows, for the shop's real setup: syntax, scope, names that aren't
         // declared, imports that can't be found or leave the shop's folder, and values that don't
         // fit a hint (warnings).
         SmoltLang setUp = new(TextWriter.Null, TextWriter.Null);
-        scripts.Prepare(setUp, copy, Path.GetDirectoryName(path)!, staged);
+        scripts.Prepare(setUp, copy, folder, root);
+        setUp.Sources = sources;
         LanguageService tooling = setUp.LanguageServiceFor(source, path);
         problems.AddRange(tooling.Analysis.Diagnostics
             .Concat(tooling.GetImportDiagnostics())
             .Concat(tooling.GetNameDiagnostics())
-            .Select(d => Problem(staged, file, d)));
+            .Select(d => Problem(root, file, d)));
 
         if (Contracts.TryGetValue(file, out var contract) && Missing(tooling.Analysis, contract.Function) is { } missing)
             problems.Add(new CheckProblem(file, missing.Line, missing.Column, missing.Length, $"The service calls {contract.Call}: {missing.Message}", "error"));
@@ -149,52 +138,31 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
         TestOptions options = new()
         {
             Imports = ImportPolicy.Scripts,
-            Prepare = smolt => scripts.Prepare(smolt, copy, Path.GetDirectoryName(path)!, staged),
+            Sources = sources,
+            Prepare = smolt => scripts.Prepare(smolt, copy, folder, root),
         };
-        TestResults results = await TestRunner.RunAsync(source, Path.GetDirectoryName(path), options, cancellationToken);
-        Dictionary<string, Token> names = TestRunner.Find(tooling.Analysis).DistinctBy(f => f.Name.Lexeme).ToDictionary(f => f.Name.Lexeme, f => f.Name);
+        TestResults results = await TestRunner.RunAsync(source, folder, options, cancellationToken);
         foreach (TestOutcome test in results.Tests)
         {
             tests.Add(new CheckedTest(file, test.Name, test.Passed, test.Duration.TotalMilliseconds));
-            if (test.Error is not { } error)
-                continue;
-
-            // A limit's error has no line; put it on the test's name.
-            Token name = names[test.Name];
-            CheckProblem problem = error.Line > 0
-                ? Problem(staged, file, error)
-                : new CheckProblem(file, name.Line, name.Column, name.Lexeme.Length, error.Message, "error");
-            problems.Add(problem with { Message = $"{test.Name} failed: {error.Message}" });
+            if (test.Error is { } error)
+                problems.Add(Problem(root, file, error) with { Message = $"{test.Name} failed: {error.Message}" });
         }
     }
 
     /// <summary>Why the file doesn't define a function the host can call with one argument, or null if it does.</summary>
-    private static (int Line, int Column, int Length, string Message)? Missing(AnalysisResult analysis, string function)
-    {
-        IFunctionNode? found = null;
-        Token? name = null;
-        foreach (Stmt statement in analysis.Statements)
+    private static (int Line, int Column, int Length, string Message)? Missing(AnalysisResult analysis, string function) =>
+        analysis.Functions.FirstOrDefault(f => f.Name == function) switch
         {
-            (found, name) = statement switch
-            {
-                FunctionStmt f when f.Name.Lexeme == function => (f, f.Name),
-                VarStmt { Initializer: LambdaExpression lambda } v when v.Name.Lexeme == function => (lambda, v.Name),
-                _ => (found, name),
-            };
-        }
+            null => (1, 1, 0, $"there's no top-level fun {function}."),
+            { } found when found.Accepts(1) => null,
+            { } found => (found.Line, found.Column, function.Length, $"{function} takes {found.Parameters.Count} parameters."),
+        };
 
-        if (found == null || name == null)
-            return (1, 1, 0, $"there's no top-level fun {function}.");
-
-        int required = found.Defaults.Count(d => d == null) - (found.HasRest ? 1 : 0);
-        bool fits = required <= 1 && (found.HasRest || found.Parameters.Count >= 1);
-        return fits ? null : (name.Line, name.Column, name.Lexeme.Length, $"{function} takes {found.Parameters.Count} parameters.");
-    }
-
-    private static CheckProblem Problem(string staged, string file, Diagnostic d) => new(
-        d.File is { } other ? Relative(staged, other) : file,
+    private static CheckProblem Problem(string root, string file, Diagnostic d) => new(
+        d.File is { } other ? Relative(root, other) : file,
         d.Line, d.Column, d.Length, d.Message, d.IsWarning ? "warning" : "error");
 
-    private static string Relative(string staged, string path) =>
-        Path.GetRelativePath(staged, path).Replace('\\', '/');
+    private static string Relative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace('\\', '/');
 }

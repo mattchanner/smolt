@@ -21,11 +21,11 @@ fun approve(order: Order): Approval {
 // Tests, run before a new version of this file goes live.
 
 fun testATradeSizedOrderIsRejected() {
-    let order = shop.order("ada", { "BK-TAOCP": 6 })
+    let order = Order("test", shop.customer("ada"), [Line(shop.product("BK-TAOCP"), 6)])
     assert(approve(order).decision == Decision.Reject, "an order over 1000 is rejected")
 }
 
 fun testABigFirstOrderIsHeld() {
-    let order = shop.order("alan", { "BK-TAOCP": 1 })
+    let order = Order("test", shop.customer("alan"), [Line(shop.product("BK-TAOCP"), 1)])
     assert(approve(order).decision == Decision.Hold, "a first order over 150 is held")
 }

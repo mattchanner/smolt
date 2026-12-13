@@ -11,13 +11,11 @@ fun tierPercent(tier): number {
 }
 
 // How many whole years a customer has been with the shop. customer.joined is
-// the host's DateOnly, so it is read by its parts.
+// the host's DateOnly, which scripts get as a Date.
 fun yearsWithUs(customer: Customer): number {
-    let joined = customer.joined
-    let today = Date.today()
-    let years = today.year - joined.year
-    let early = today.month < joined.month or (today.month == joined.month and today.day < joined.day)
-    return early ? years - 1 : years
+    let now = Date.now()
+    let years = now.year - customer.joined.year
+    return customer.joined.addMonths(12 * years).isAfter(now) ? years - 1 : years
 }
 
 // Tests, run before a new version of this file goes live, along with those of

@@ -53,7 +53,7 @@ public class RulesEditingTests
             }
 
             fun testSeven() {
-                assert(discount(shop.order("mo", {})) == 7, "seven")
+                assert(discount(Order("test", shop.customer("mo"), [])) == 7, "seven")
             }
             """);
 
@@ -107,7 +107,7 @@ public class RulesEditingTests
             }
 
             fun testBigOrdersAreHeld() {
-                let order = shop.order("alan", { "BK-TAOCP": 6 })
+                let order = Order("test", shop.customer("alan"), [Line(shop.product("BK-TAOCP"), 6)])
                 assert(approve(order).decision == Decision.Hold, "a big order is held")
             }
 

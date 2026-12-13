@@ -29,7 +29,7 @@ public class QuoteTimingTests(ITestOutputHelper output)
         double scripts = await Time(async () => Assert.Null(await app.Scripts.PriceAsync(shop, NewOrder(), CancellationToken.None)));
 
         SmoltLang smolt = app.Scripts.Create(shop, RulesStore.Pricing);
-        await smolt.RunAsync(SmoltLang.Compile(app.Rules.Read(shop, RulesStore.Pricing)!));
+        await smolt.RunAsync(SmoltLang.Compile(app.Rules.Read(shop, RulesStore.Pricing)!, app.Rules.PathOf(shop, RulesStore.Pricing)));
         double callAsync = await Time(async () => await smolt.CallAsync("discount", CancellationToken.None, NewOrder()));
         double call = await Time(() =>
         {
