@@ -410,6 +410,65 @@ Done. Decisions made along the way:
 - Neither grammar knows it is in a class body, so both colour `set` when a name and `(` follow it,
   which is only valid code in a class body; `set(` and `x.set(` stay plain.
 
+## 13. Enums declared in scripts
+
+Today only a host can give a script an enum (step 4), so a script's own sets of named values are
+strings or map entries, where a misspelt name is just `nil` and nothing tells one set from another.
+A script declares its own:
+
+```js
+enum Status { Pending, Shipped, Delivered }
+
+let s = Status.Shipped
+print(s)                        // Shipped
+print(s == Status.Shipped)      // true
+print(s == "Shipped")           // false, as for a host's enum
+print(Status.values())          // [Pending, Shipped, Delivered]
+print(Status.parse("pending"))  // Pending
+
+let label = match (s) {
+  Status.Pending => "waiting",
+  Status.Shipped => "on its way",
+  Status.Delivered => "here"
+}
+```
+
+Decision: a script enum is the same kind of value as a host's (step 4): it prints as its name,
+`type()` gives `"enum"`, `==` is true only for the same member of the same enum, it hashes so it
+works as a map key and in a set, `Json.stringify` writes its name, and `values()`, `parse(name)`
+and `is` work the same. Methods and data attached to members are not planned: that is what a class
+is for.
+
+- Syntax: `enum Name { A, B, C }`, members separated by commas or line breaks, a trailing comma
+  allowed, wherever a class may be declared. A member may give a whole number, `Low = 1`; the rest
+  count on from the one before, from 0, as in C#. Each member has `name` and `value`, and host
+  enums gain them too.
+- `enum` is matched by its lexeme, like `set`: it starts an enum only before a name and `{` at the
+  start of a statement, so a variable or function called `enum` keeps working.
+- Runtime: a `ScriptEnum` (members in order, by name and by value) and its member values share
+  the host enum's `SmoltType`, so printing, equality, hashing, `values()`, `parse`, `is` and hints
+  have one implementation. Members are made once, when the declaration runs; the declaration binds
+  the enum like a class (global or local, exported from a module unless its name starts with
+  `_`).
+- `match` gains value patterns: a dotted name not followed by a binding name, `Status.Shipped`
+  (or `shapes.Status.Shipped`), fits a value equal to it. `Status s` and `shapes.Circle c` stay
+  class patterns. This works for host enums too, so the guard the embedding docs show today
+  becomes unnecessary.
+- Hints: `s: Status` is checked at run time like a class (step 7).
+- Hosting: a script enum value goes to the host as its name for a `string`, its value for an
+  `int` or `long`, and a `ScriptValue` otherwise; `GetGlobal<string>("status")` reads its name.
+- Tooling: completion after `Status.` (members, then `values`, `parse`), hover with the member's
+  value, go to definition and rename of members and the enum, the outline (the enum with its
+  members), type inference (`let s = Status.Shipped` is a `Status`), `GetNameDiagnostics`
+  reporting `Status.Shiped` as a member the enum doesn't have (with a "did you mean" fix), and a
+  warning on a `match` expression over an enum whose arms leave a member out with no `_`. The
+  formatter lays out an enum on one line or one member a line, as written.
+- Debugger and Variables panel: a member shows as `Status.Shipped`.
+- Docs, samples and extension in the same change: a reference page section (classes.md or a new
+  enums.md, linked from the index and the website's sidebar), the tour, `samples/features/enums.smolt`
+  reworked to declare its own enum first and then show a host's, the VS Code grammar and
+  `Smolt.xshd` colouring `enum` before a name, `KeywordDocs`, the CHANGELOG and CLAUDE.md.
+
 ## Not planned
 
 - Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These
