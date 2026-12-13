@@ -53,6 +53,7 @@ public class Parser
     private readonly Dictionary<int, int> lineIndent = new();
 
     private readonly SortedSet<int> statementLines = [];
+    private readonly List<OldFormPrint> oldFormPrints = [];
 
     private int current;
 
@@ -80,6 +81,9 @@ public class Parser
     /// </summary>
     public IReadOnlyCollection<int> StatementLines => statementLines;
 
+    /// <summary>Each "print x" written the old way, for the quick fix that rewrites it as a call.</summary>
+    public IReadOnlyList<OldFormPrint> OldFormPrints => oldFormPrints;
+
     public List<Stmt> Parse()
     {
         List<Stmt> statements = [];
@@ -103,7 +107,7 @@ public class Parser
     /// <code>
     /// fun a() {
     ///   if (x) {
-    ///     print 1;
+    ///     print(1);
     /// }
     /// </code>
     /// it is the 'if' that is missing its '}', not the function.
@@ -443,7 +447,7 @@ public class Parser
         if (Match(TokenType.FOR)) return ForStatement();
         if (Match(TokenType.IF)) return IfStatement();
         if (Match(TokenType.WHILE)) return WhileStatement();
-        if (Match(TokenType.PRINT)) return PrintStatement();
+        if (IsOldFormPrint()) return OldFormPrintStatement();
         if (Match(TokenType.RETURN)) return ReturnStatement();
         if (Match(TokenType.BREAK)) return BreakStatement();
         if (Match(TokenType.CONTINUE)) return ContinueStatement();
@@ -875,11 +879,88 @@ public class Parser
             Error(open, $"Expect a matching '}}' for this {what}.");
     }
 
-    private Stmt PrintStatement()
+    /// <summary>
+    /// Whether the statement starting here is the old form, "print x": the name print followed on
+    /// its line by the start of an expression other than '(', or by a '(' whose ')' more of an
+    /// expression follows on the same line, as in "print (a) + 1".
+    /// </summary>
+    private bool IsOldFormPrint()
     {
+        Token print = Peek();
+        if (print.Type != TokenType.IDENTIFIER || print.Lexeme != "print")
+            return false;
+
+        Token next = PeekAt(1);
+        if (next.Type == TokenType.EOF || next.Line != print.Line)
+            return false;
+
+        if (next.Type == TokenType.LEFT_PAREN)
+        {
+            int close = MatchingParen(current + 1);
+            if (close < 0)
+                return false;
+
+            Token after = tokens[Math.Min(close + 1, tokens.Count - 1)];
+            return after.Line == tokens[close].Line && ContinuesExpression(after.Type);
+        }
+
+        // "print ++x" is the old form; "print++" on its own isn't.
+        if (next.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+            return PeekAt(2) is { Type: TokenType.IDENTIFIER } operand && operand.Line == print.Line;
+
+        return next.Type is TokenType.IDENTIFIER or TokenType.STRING or TokenType.NUMBER or TokenType.INTERPOLATION
+            or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE or TokenType.MINUS or TokenType.BANG
+            or TokenType.NIL or TokenType.TRUE or TokenType.FALSE or TokenType.THIS or TokenType.SUPER
+            or TokenType.LAMBDA or TokenType.MATCH;
+    }
+
+    /// <summary>The index of the ')' closing the '(' at an index, or -1 when it isn't closed.</summary>
+    private int MatchingParen(int open)
+    {
+        int depth = 0;
+        for (int i = open; i < tokens.Count; i++)
+        {
+            switch (tokens[i].Type)
+            {
+                case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
+                    depth++;
+                    break;
+                case TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE:
+                    depth--;
+                    if (depth == 0)
+                        return tokens[i].Type == TokenType.RIGHT_PAREN ? i : -1;
+                    if (depth < 0)
+                        return -1;
+                    break;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Tokens that carry on an expression after a ')': operators, a call, an index or a member.</summary>
+    private static bool ContinuesExpression(TokenType type) => type is TokenType.DOT or TokenType.QUESTION_DOT
+        or TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.PLUS or TokenType.MINUS or TokenType.STAR
+        or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL
+        or TokenType.GREATER or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL
+        or TokenType.AND or TokenType.OR or TokenType.IN or TokenType.IS or TokenType.QUESTION
+        or TokenType.QUESTION_QUESTION or TokenType.PIPE or TokenType.ARROW;
+
+    /// <summary>
+    /// "print x": a call of print with the one value, as the statement printed it, and a warning.
+    /// The parser accepts it for one release; the next makes it an error.
+    /// </summary>
+    private Stmt OldFormPrintStatement()
+    {
+        Token print = Advance();
+        Token first = Peek();
+        Report(print, new Diagnostic(DiagnosticKind.Syntax, print.Line, print.Column, print.Lexeme.Length,
+            OldFormPrint.Message, $" at '{print.Lexeme}'") { IsWarning = true });
+
         Expr value = Expression();
+        oldFormPrints.Add(new OldFormPrint(print, first, Previous()));
         ConsumeSemicolon("Expect ';' after value.");
-        return new PrintStmt(value);
+        return new ExpressionStmt(new CallExpr(new VariableExpr(print), print, [value]));
     }
 
     private Stmt ExpressionStatement()
@@ -1287,7 +1368,7 @@ public class Parser
         || current > 0 && Peek().Line > Previous().Line && StartsStatement(Peek().Type);
 
     private static bool StartsStatement(TokenType type) => type is TokenType.CLASS or TokenType.FUN
-        or TokenType.VAR or TokenType.FOR or TokenType.IF or TokenType.WHILE or TokenType.PRINT
+        or TokenType.VAR or TokenType.FOR or TokenType.IF or TokenType.WHILE
         or TokenType.RETURN or TokenType.BREAK or TokenType.CONTINUE or TokenType.THROW or TokenType.TRY
         or TokenType.MATCH or TokenType.IMPORT;
 
@@ -1468,7 +1549,6 @@ public class Parser
                 case TokenType.FOR:
                 case TokenType.IF:
                 case TokenType.WHILE:
-                case TokenType.PRINT:
                 case TokenType.RETURN:
                 case TokenType.BREAK:
                 case TokenType.CONTINUE:

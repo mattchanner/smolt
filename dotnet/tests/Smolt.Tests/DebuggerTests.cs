@@ -15,7 +15,7 @@ public class DebuggerTests
         for (let i in [1, 2]) {
           add(i);
         }
-        print total;
+        print(total);
         """;
 
     /// <summary>Runs a script, pausing where the debugger says, answering each pause from the list.</summary>
@@ -88,8 +88,8 @@ public class DebuggerTests
     {
         var (pauses, _) = Debug("""
             let n = 0;
-            if (n == 0) print "zero";
-            print "done";
+            if (n == 0) print("zero");
+            print("done");
             """, [2], DebugAction.StepOver, DebugAction.Continue);
 
         Assert.Equal([2, 3], Lines(pauses));
@@ -119,7 +119,7 @@ public class DebuggerTests
         SmoltRunner runner = new();
         runner.Smolt.Debugger = debugger;
         debugger.RequestPause();
-        runner.Run("print 1;\nprint 2;");
+        runner.Run("print(1);\nprint(2);");
 
         Assert.Equal([1], Lines(pauses));
         Assert.Equal("Paused", pauses[0].Reason);
@@ -169,7 +169,7 @@ public class DebuggerTests
               2
             ];
             if (a) {
-              print b;
+              print(b);
             }
             """);
 
@@ -215,10 +215,10 @@ public class DebuggerTests
         try {
           check(5);
         } catch (e) {
-          print e;
+          print(e);
         }
         let total = 1 + nil;
-        print "never";
+        print("never");
         """;
 
     [Fact]
@@ -271,9 +271,9 @@ public class DebuggerTests
             try {
               let x = 1 + nil;
             } catch (e) {
-              print "caught";
+              print("caught");
             }
-            print "after";
+            print("after");
             """, [], PauseOnErrors.All, DebugAction.Stop);
 
         Assert.Single(pauses);
@@ -285,11 +285,11 @@ public class DebuggerTests
     {
         var (_, result) = Debug("""
             try {
-              print "inside";
+              print("inside");
             } catch (e) {
-              print "caught";
+              print("caught");
             }
-            print "after";
+            print("after");
             """, [2], DebugAction.Stop);
 
         Assert.Empty(result.Output);

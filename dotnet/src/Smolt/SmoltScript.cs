@@ -23,10 +23,14 @@ public sealed class SmoltScript
     /// <summary>The source text it was compiled from.</summary>
     public string Source { get; }
 
-    /// <summary>Its syntax and scope errors; a script with any doesn't run, and running it reports them.</summary>
+    /// <summary>
+    /// Its syntax and scope errors, and warnings: a script with any errors doesn't run, and
+    /// running it reports them; warnings are reported and the script runs.
+    /// </summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
-    public bool HasErrors => Diagnostics.Count > 0;
+    /// <summary>Whether it has errors, not counting warnings.</summary>
+    public bool HasErrors => Diagnostics.Any(d => !d.IsWarning);
 
     internal List<Stmt> Statements { get; }
 

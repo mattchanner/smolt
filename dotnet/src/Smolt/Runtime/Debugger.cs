@@ -94,7 +94,7 @@ public sealed class Debugger(Func<PauseInfo, DebugAction> onPause)
     internal void Before(Interpreter interpreter, Stmt stmt, Stmt? parent)
     {
         // A statement inside another that starts on the same line, such as the body of
-        // "if (x) print x;", belongs to that line's pause, so it doesn't pause again.
+        // "if (x) print(x)", belongs to that line's pause, so it doesn't pause again.
         bool sameLine = parent != null && parent.Line == stmt.Line && PathEquals(parent.File, stmt.File);
         int depth = interpreter.FrameDepth;
 

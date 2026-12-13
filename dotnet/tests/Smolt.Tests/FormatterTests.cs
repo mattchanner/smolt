@@ -15,13 +15,13 @@ public class FormatterTests
         Formats("""
             fun f(x) {
               if (x) {
-            print x
+            print(x)
                     }
             }
             """, """
             fun f(x) {
                 if (x) {
-                    print x
+                    print(x)
                 }
             }
 
@@ -31,20 +31,20 @@ public class FormatterTests
     [Fact]
     public void Puts_one_space_around_operators_and_after_commas()
     {
-        Formats("let x=a+b*c-  d\nprint f( 1 ,2,  [3,4] )\n", "let x = a + b * c - d\nprint f(1, 2, [3, 4])\n");
+        Formats("let x=a+b*c-  d\nprint(f( 1 ,2,  [3,4] ))\n", "let x = a + b * c - d\nprint(f(1, 2, [3, 4]))\n");
     }
 
     [Fact]
     public void Keeps_prefix_and_postfix_operators_on_their_operand()
     {
-        Formats("let a = - x\nlet b = ! done\ni ++\n-- j\nprint a - -b\nreturn -1\n",
-            "let a = -x\nlet b = !done\ni++\n--j\nprint a - -b\nreturn -1\n");
+        Formats("let a = - x\nlet b = ! done\ni ++\n-- j\nprint(a - -b)\nreturn -1\n",
+            "let a = -x\nlet b = !done\ni++\n--j\nprint(a - -b)\nreturn -1\n");
     }
 
     [Fact]
     public void Separates_keywords_from_their_brackets_but_not_calls()
     {
-        Formats("if(x){print f (1)}\nwhile(go) step()\nlet y = xs [0]\n", "if (x) { print f(1) }\nwhile (go) step()\nlet y = xs[0]\n");
+        Formats("if(x){print(f (1))}\nwhile(go) step()\nlet y = xs [0]\n", "if (x) { print(f(1)) }\nwhile (go) step()\nlet y = xs[0]\n");
     }
 
     [Fact]
@@ -65,22 +65,22 @@ public class FormatterTests
     {
         Formats("""
             if (x)
-            print 1
+            print(1)
             else
-            print 2
+            print(2)
             for (let i in xs)
             if (i)
-            print i
-            print "done"
+            print(i)
+            print("done")
             """, """
             if (x)
-                print 1
+                print(1)
             else
-                print 2
+                print(2)
             for (let i in xs)
                 if (i)
-                    print i
-            print "done"
+                    print(i)
+            print("done")
 
             """);
     }
@@ -95,7 +95,7 @@ public class FormatterTests
             let names = people
             .filter((p) => p.active)
             |> sorted
-            print total
+            print(total)
             """, """
             let total = a +
                 b +
@@ -103,7 +103,7 @@ public class FormatterTests
             let names = people
                 .filter((p) => p.active)
                 |> sorted
-            print total
+            print(total)
 
             """);
     }
@@ -132,13 +132,13 @@ public class FormatterTests
     [Fact]
     public void Keeps_strings_and_interpolations_as_written()
     {
-        Formats("print \"a  b ${ x+1 } c\"+\"${f( \"y\" )}\"\n", "print \"a  b ${ x+1 } c\" + \"${f( \"y\" )}\"\n");
+        Formats("print(\"a  b ${ x+1 } c\"+\"${f( \"y\" )}\")\n", "print(\"a  b ${ x+1 } c\" + \"${f( \"y\" )}\")\n");
     }
 
     [Fact]
     public void Keeps_a_string_that_spans_lines()
     {
-        Formats("if (x) {\nprint \"one\n  two\"\n}\n", "if (x) {\n    print \"one\n  two\"\n}\n");
+        Formats("if (x) {\nprint(\"one\n  two\")\n}\n", "if (x) {\n    print(\"one\n  two\")\n}\n");
     }
 
     [Fact]
@@ -171,25 +171,25 @@ public class FormatterTests
     [Fact]
     public void Keeps_one_blank_line_at_most_and_none_inside_the_ends_of_a_block()
     {
-        Formats("\n\nlet a = 1\n\n\n\nlet b = 2\nfun f() {\n\n    print a\n\n}\n\n\n", "let a = 1\n\nlet b = 2\nfun f() {\n    print a\n}\n");
+        Formats("\n\nlet a = 1\n\n\n\nlet b = 2\nfun f() {\n\n    print(a)\n\n}\n\n\n", "let a = 1\n\nlet b = 2\nfun f() {\n    print(a)\n}\n");
     }
 
     [Fact]
     public void Ends_with_one_line_break_and_no_trailing_spaces()
     {
-        Formats("print 1   \nprint 2", "print 1\nprint 2\n");
+        Formats("print(1)   \nprint(2)", "print(1)\nprint(2)\n");
     }
 
     [Fact]
     public void Keeps_the_files_line_endings()
     {
-        Assert.Equal("if (x) {\r\n    print 1\r\n}\r\n", Formatter.Format("if (x) {\r\nprint 1\r\n}"));
+        Assert.Equal("if (x) {\r\n    print(1)\r\n}\r\n", Formatter.Format("if (x) {\r\nprint(1)\r\n}"));
     }
 
     [Fact]
     public void Leaves_a_script_with_syntax_errors_alone()
     {
-        string broken = "fun f( {\n  print 1\n";
+        string broken = "fun f( {\n  print(1)\n";
         Assert.Equal(broken, Formatter.Format(broken));
     }
 

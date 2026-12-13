@@ -13,7 +13,7 @@ public sealed class WorkspaceTests : IDisposable
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
-    private string Script(string name, string text = "print 1;")
+    private string Script(string name, string text = "print(1);")
     {
         string path = Path.Combine(folder, name);
         File.WriteAllText(path, text);
@@ -30,7 +30,7 @@ public sealed class WorkspaceTests : IDisposable
     {
         MemorySettingsStore settings = new();
         MainWindowViewModel first = Create(settings);
-        string a = Script("a.smolt"), b = Script("b.smolt", "print 2;");
+        string a = Script("a.smolt"), b = Script("b.smolt", "print(2);");
         await first.OpenFileAsync(a);
         await first.OpenFileAsync(b);
         first.SelectedDocument = first.Documents[0];
@@ -61,7 +61,7 @@ public sealed class WorkspaceTests : IDisposable
     {
         MemorySettingsStore settings = new();
         MainWindowViewModel vm = Create(settings);
-        vm.SelectedDocument!.Document.Text = "print 1;";
+        vm.SelectedDocument!.Document.Text = "print(1);";
 
         vm.RememberSession(null);
 
@@ -92,7 +92,7 @@ public sealed class WorkspaceTests : IDisposable
     public async Task Clicking_a_runtime_error_in_the_output_goes_to_its_line()
     {
         MainWindowViewModel vm = Create();
-        vm.SelectedDocument!.Document.Text = "print 1;\nprint 2;\nprint missing;";
+        vm.SelectedDocument!.Document.Text = "print(1);\nprint(2);\nprint(missing);";
         await vm.RunCommand.ExecuteAsync(null);
         List<(int, int)> targets = [];
         vm.NavigateRequested += (line, column) => targets.Add((line, column));
@@ -120,14 +120,14 @@ public sealed class WorkspaceTests : IDisposable
     {
         FakeDialogs dialogs = new();
         MainWindowViewModel vm = Create(dialogs: dialogs);
-        string path = Script("a.smolt", "print 1;");
+        string path = Script("a.smolt", "print(1);");
         await vm.OpenFileAsync(path);
 
-        File.WriteAllText(path, "print 2;");
+        File.WriteAllText(path, "print(2);");
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
         await vm.CheckForExternalChangesAsync();
 
-        Assert.Equal("print 2;", vm.SelectedDocument!.Text);
+        Assert.Equal("print(2);", vm.SelectedDocument!.Text);
         Assert.False(vm.SelectedDocument.IsDirty);
         Assert.Equal(0, dialogs.Confirmations);
         Assert.Equal("Reloaded a.smolt, which changed on disk", vm.Status);
@@ -138,23 +138,23 @@ public sealed class WorkspaceTests : IDisposable
     {
         FakeDialogs dialogs = new() { ConfirmAnswer = false };
         MainWindowViewModel vm = Create(dialogs: dialogs);
-        string path = Script("a.smolt", "print 1;");
+        string path = Script("a.smolt", "print(1);");
         await vm.OpenFileAsync(path);
-        vm.SelectedDocument!.Document.Text = "print 1; // mine";
+        vm.SelectedDocument!.Document.Text = "print(1); // mine";
 
-        File.WriteAllText(path, "print 2;");
+        File.WriteAllText(path, "print(2);");
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
         await vm.CheckForExternalChangesAsync();
         await vm.CheckForExternalChangesAsync(); // asks once per change, not on every check
 
         Assert.Equal(1, dialogs.Confirmations);
-        Assert.Equal("print 1; // mine", vm.SelectedDocument.Text);
+        Assert.Equal("print(1); // mine", vm.SelectedDocument.Text);
 
         dialogs.ConfirmAnswer = true;
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(2));
         await vm.CheckForExternalChangesAsync();
 
-        Assert.Equal("print 2;", vm.SelectedDocument.Text);
+        Assert.Equal("print(2);", vm.SelectedDocument.Text);
     }
 
     [AvaloniaFact]
@@ -163,7 +163,7 @@ public sealed class WorkspaceTests : IDisposable
         FakeDialogs dialogs = new();
         MainWindowViewModel vm = Create(dialogs: dialogs);
         await vm.OpenFileAsync(Script("a.smolt"));
-        vm.SelectedDocument!.Document.Text = "print 3;";
+        vm.SelectedDocument!.Document.Text = "print(3);";
 
         await vm.SaveCommand.ExecuteAsync(null);
         await vm.CheckForExternalChangesAsync();

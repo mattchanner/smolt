@@ -61,10 +61,10 @@ public class HostTypeTests
     {
         Assert.Equal(["10% SUMMER", "90", "5%", "Discount"], Output(Host(), """
             let d = Discount(10, "SUMMER")
-            print d
-            print d.apply(100)
-            print Discount(5)
-            print type(d) == "object" ? "Discount" : type(d)
+            print(d)
+            print(d.apply(100))
+            print(Discount(5))
+            print(type(d) == "object" ? "Discount" : type(d))
             """));
     }
 
@@ -72,9 +72,9 @@ public class HostTypeTests
     public void Static_members_are_read_through_the_type()
     {
         Assert.Equal(["0%", "5% VIP", "1"], Output(Host(), """
-            print Discount.none
-            print Discount.of("VIP")
-            print Discount.created
+            print(Discount.none)
+            print(Discount.of("VIP"))
+            print(Discount.created)
             """));
     }
 
@@ -82,12 +82,12 @@ public class HostTypeTests
     public void Is_tests_a_host_types_values_including_derived_ones()
     {
         Assert.Equal(["true", "true", "true", "false", "false", "false"], Output(Host(), """
-            print Discount(1) is Discount
-            print Seasonal(1, "winter") is Discount
-            print Seasonal(1, "winter") is Seasonal
-            print Discount(1) is Seasonal
-            print "text" is Discount
-            print nil is Discount
+            print(Discount(1) is Discount)
+            print(Seasonal(1, "winter") is Discount)
+            print(Seasonal(1, "winter") is Seasonal)
+            print(Discount(1) is Seasonal)
+            print("text" is Discount)
+            print(nil is Discount)
             """));
     }
 
@@ -99,11 +99,11 @@ public class HostTypeTests
             class Circle < Shape {}
             class Square < Shape {}
             let c = Circle()
-            print c is Circle
-            print c is Shape
-            print c is Square
-            print 3 is Shape
-            print !(c is Square) and c is Shape
+            print(c is Circle)
+            print(c is Shape)
+            print(c is Square)
+            print(3 is Shape)
+            print(!(c is Square) and c is Shape)
             """));
     }
 
@@ -112,7 +112,7 @@ public class HostTypeTests
     {
         RunResult result = new SmoltRunner().Run("""
             let n = 3
-            print n is "number"
+            print(n is "number")
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -139,9 +139,9 @@ public class HostTypeTests
                     _ => "text"
                 }
             }
-            print describe(Seasonal(1, "winter"))
-            print describe(Discount(10))
-            print describe("x")
+            print(describe(Seasonal(1, "winter")))
+            print(describe(Discount(10)))
+            print(describe("x"))
             """));
     }
 
@@ -169,8 +169,8 @@ public class HostTypeTests
 
         Assert.Equal(["0", "true"], Output(runner, """
             let p = Point()
-            print p.x
-            print p is Point
+            print(p.x)
+            print(p is Point)
             """));
     }
 
@@ -184,7 +184,7 @@ public class HostTypeTests
 
         Assert.Equal(["true"], Output(runner, """
             import "rules" as rules
-            print rules.summer() is Discount
+            print(rules.summer() is Discount)
             """));
     }
 
@@ -192,10 +192,10 @@ public class HostTypeTests
     public void A_host_type_prints_and_helps()
     {
         string[] lines = Output(Host(), """
-            print Discount
-            print type(Discount)
+            print(Discount)
+            print(type(Discount))
             help(Discount)
-            print dir(Discount)
+            print(dir(Discount))
             """);
 
         Assert.Equal("<class Discount>", lines[0]);
@@ -222,9 +222,9 @@ public class HostTypeTests
         SmoltRunner runner = Host();
         Assert.Equal(["90", "95", "nil"], Output(runner, """
             fun price(total, d: Discount) { return d == nil ? nil : d.apply(total) }
-            print price(100, Discount(10))
-            print price(100, Seasonal(5, "winter"))
-            print price(100, nil)
+            print(price(100, Discount(10)))
+            print(price(100, Seasonal(5, "winter")))
+            print(price(100, nil))
             """));
 
         RunResult wrong = runner.Run("price(100, \"ten\")");
@@ -315,9 +315,9 @@ public class HostTypeTests
         smolt.AddType<Discount>();
         LanguageService service = smolt.LanguageServiceFor("""
             let d = Discount(1)
-            print d is Discount
+            print(d is Discount)
             match (d) {
-                Discount x => print x
+                Discount x => print(x)
             }
             """);
 

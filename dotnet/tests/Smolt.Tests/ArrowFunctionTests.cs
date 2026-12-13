@@ -15,25 +15,25 @@ public class ArrowFunctionTests
     [Fact]
     public void Expression_body_returns_its_value()
     {
-        Assert.Equal(["14"], Run("let twice = (x) => x * 2; print twice(7);"));
+        Assert.Equal(["14"], Run("let twice = (x) => x * 2; print(twice(7));"));
     }
 
     [Fact]
     public void Several_parameters()
     {
-        Assert.Equal(["5"], Run("let add = (a, b) => a + b; print add(2, 3);"));
+        Assert.Equal(["5"], Run("let add = (a, b) => a + b; print(add(2, 3));"));
     }
 
     [Fact]
     public void No_parameters()
     {
-        Assert.Equal(["42"], Run("let answer = () => 42; print answer();"));
+        Assert.Equal(["42"], Run("let answer = () => 42; print(answer());"));
     }
 
     [Fact]
     public void One_parameter_without_parentheses()
     {
-        Assert.Equal(["9"], Run("let square = x => x * x; print square(3);"));
+        Assert.Equal(["9"], Run("let square = x => x * x; print(square(3));"));
     }
 
     [Fact]
@@ -44,15 +44,15 @@ public class ArrowFunctionTests
               if (n > 10) return "big";
               return "small";
             };
-            print size(50);
-            print size(1);
+            print(size(50));
+            print(size(1));
             """));
     }
 
     [Fact]
     public void Block_body_without_return_gives_nil()
     {
-        Assert.Equal(["hi", "nil"], Run("let f = () => { print \"hi\"; }; print f();"));
+        Assert.Equal(["hi", "nil"], Run("let f = () => { print(\"hi\"); }; print(f());"));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class ArrowFunctionTests
     {
         Assert.Equal(["10"], Run("""
             fun apply(f, value) { return f(value); }
-            print apply((x) => x * 2, 5);
+            print(apply((x) => x * 2, 5));
             """));
     }
 
@@ -70,25 +70,25 @@ public class ArrowFunctionTests
         Assert.Equal(["8", "3"], Run("""
             let adder = (a) => (b) => a + b;
             let addFive = adder(5);
-            print addFive(3);
+            print(addFive(3));
 
             let count = 0;
             let bump = () => count = count + 1;
             bump(); bump();
-            print bump();
+            print(bump());
             """));
     }
 
     [Fact]
     public void Immediately_called_arrow_function()
     {
-        Assert.Equal(["6"], Run("print ((x) => x * 3)(2);"));
+        Assert.Equal(["6"], Run("print(((x) => x * 3)(2));"));
     }
 
     [Fact]
     public void Arrow_functions_print_like_lambdas()
     {
-        Assert.Equal(["<lambda>"], Run("print (x) => x;"));
+        Assert.Equal(["<lambda>"], Run("print((x) => x);"));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class ArrowFunctionTests
               init() { self.name = "Box"; }
               namer() { return () => self.name; }
             }
-            print Box().namer()();
+            print(Box().namer()());
             """));
     }
 
@@ -108,16 +108,16 @@ public class ArrowFunctionTests
     {
         Assert.Equal(["9", "4", "true"], Run("""
             let x = 4;
-            print (1 + 2) * 3;
-            print (x);
-            print (x) == 4;
+            print((1 + 2) * 3);
+            print(x);
+            print((x) == 4);
             """));
     }
 
     [Fact]
     public void The_lambda_keyword_still_works()
     {
-        Assert.Equal(["4"], Run("let f = lambda (x) { return x + 1; }; print f(3);"));
+        Assert.Equal(["4"], Run("let f = lambda (x) { return x + 1; }; print(f(3));"));
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public class ArrowFunctionTests
     [Fact]
     public void Arrow_with_no_body_yet_keeps_the_variable()
     {
-        AnalysisResult analysis = SmoltLang.Analyze("let f = (x) =>\nprint 1;");
+        AnalysisResult analysis = SmoltLang.Analyze("let f = (x) =>\nwhile (false) {}");
 
-        Assert.Equal(["[line 2] Error at 'print': Expect expression."], analysis.Diagnostics.Select(d => d.ToString()));
+        Assert.Equal(["[line 2] Error at 'while': Expect expression."], analysis.Diagnostics.Select(d => d.ToString()));
         Assert.Equal(["f"], analysis.Symbols!.Global.Symbols.Select(s => s.Name));
     }
 

@@ -8,11 +8,11 @@ public class PatternTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let [a, b] = [1, 2];
-            print a + b;
+            print(a + b);
             fun swap(pair) { let [x, y] = pair; return [y, x]; }
-            print swap(["l", "r"]);
+            print(swap(["l", "r"]));
             let [first, [second, _]] = [1, [2, 3]];
-            print second;
+            print(second);
             """);
 
         Assert.Equal(["3", "[\"r\", \"l\"]", "2"], result.Output);
@@ -35,7 +35,7 @@ public class PatternTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let ages = Map([["ada", 36], ["alan", 41]]);
-            for (let [name, age] in ages.entries()) print "${name} is ${age}";
+            for (let [name, age] in ages.entries()) print("${name} is ${age}");
             """);
 
         Assert.Equal(["ada is 36", "alan is 41"], result.Output);
@@ -58,7 +58,7 @@ public class PatternTests
                     _ => return "other";
                 }
             }
-            for (let v in [0, -1, "hi", nil, [1, 2], [], 500, 7]) print describe(v);
+            for (let v in [0, -1, "hi", nil, [1, 2], [], 500, 7]) print(describe(v));
             """);
 
         Assert.Equal(["zero", "minus one", "greeting", "nothing", "pair of 1 and 2", "empty list", "big", "other"],
@@ -75,10 +75,10 @@ public class PatternTests
             class Square < Shape { init(s) { self.s = s; } }
             fun area(shape) {
                 match (shape) {
-                    Circle c => print 3 * c.r * c.r;
-                    Square sq => print sq.s * sq.s;
-                    Shape _ => print "some shape";
-                    _ => print "not a shape";
+                    Circle c => print(3 * c.r * c.r);
+                    Square sq => print(sq.s * sq.s);
+                    Shape _ => print("some shape");
+                    _ => print("not a shape");
                 }
             }
             area(Circle(2)); area(Square(3)); area(Shape()); area(5);
@@ -92,11 +92,11 @@ public class PatternTests
     public void No_matching_arm_does_nothing_and_arms_can_be_blocks()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            match (3) { 1 => print "one"; }
+            match (3) { 1 => print("one"); }
             match ([1, [2, 3]]) {
-                [a, [b, c]] => { let sum = a + b + c; print sum; }
+                [a, [b, c]] => { let sum = a + b + c; print(sum); }
             }
-            print "done";
+            print("done");
             """);
 
         Assert.Equal(["6", "done"], result.Output);
@@ -110,7 +110,7 @@ public class PatternTests
                 match (i) {
                     1 => continue;
                     3 => break;
-                    _ => print i;
+                    _ => print(i);
                 }
             }
             """);
@@ -122,8 +122,8 @@ public class PatternTests
     public void Bindings_are_scoped_to_their_arm()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            match (1) { x => print x; }
-            print x;
+            match (1) { x => print(x); }
+            print(x);
             """);
 
         Assert.Equal(["1"], result.Output);
@@ -135,7 +135,7 @@ public class PatternTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let notAClass = 1;
-            match (2) { notAClass x => print x; }
+            match (2) { notAClass x => print(x); }
             """);
 
         Assert.True(result.HasRuntimeError);
@@ -147,8 +147,8 @@ public class PatternTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             match (1) {
-                0 print "zero";
-                1 => print "one";
+                0 print("zero");
+                1 => print("one");
             }
             """);
 

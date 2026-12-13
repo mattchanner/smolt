@@ -445,7 +445,7 @@ public sealed partial class LanguageService
         SmoltLang.DiagnosticCollector errors = new();
         List<Stmt> statements = new Parser.Parser(chain, errors).Parse();
 
-        return errors.Diagnostics.Count == 0 && statements is [ExpressionStmt { Expr: var expr }] ? expr : null;
+        return !errors.Diagnostics.Any(d => !d.IsWarning) && statements is [ExpressionStmt { Expr: var expr }] ? expr : null;
     }
 
     /// <returns>The index of the chain's first token, or -1 if the token can't end one.</returns>

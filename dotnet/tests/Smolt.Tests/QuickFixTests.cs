@@ -42,9 +42,9 @@ public class QuickFixTests
     {
         LanguageService service = Service("""
             let count = 1;
-            print cuont;
+            print(cuont);
             fun f(n) { return n + missing; }
-            print later;
+            print(later);
             let later = 2;
             """);
 
@@ -60,11 +60,11 @@ public class QuickFixTests
             class Shape { static make() { return self(); } area { return 0; } }
             class Circle < Shape { init(r) { base.init(); self.r = r; } }
             let [a, b] = [1, 2];
-            for (let x in range(3)) print x;
-            try { throw 1; } catch (e) { print e; }
-            match (Circle(1)) { Circle c => print c.r; _ => print a + b; }
+            for (let x in range(3)) print(x);
+            try { throw 1; } catch (e) { print(e); }
+            match (Circle(1)) { Circle c => print(c.r); _ => print(a + b); }
             let twice = (n, m = n) => n * m;
-            print str(twice(2)) + clock();
+            print(str(twice(2)) + clock());
             """);
 
         Assert.Empty(service.GetNameDiagnostics());
@@ -73,7 +73,7 @@ public class QuickFixTests
     [Fact]
     public void Nothing_is_reported_while_the_script_has_syntax_errors()
     {
-        Assert.Empty(Service("print missing\nlet = ;").GetNameDiagnostics());
+        Assert.Empty(Service("print(missing)\nlet = ;").GetNameDiagnostics());
     }
 
     [Fact]
@@ -83,24 +83,50 @@ public class QuickFixTests
             let count = 1;
             let counts = [];
             let total = 0;
-            print cuont;
+            print(cuont);
             """));
-        Assert.Equal("let count = 1;\nprint count;", Fixed("let count = 1;\nprint cuont;"));
+        Assert.Equal("let count = 1;\nprint(count);", Fixed("let count = 1;\nprint(cuont);"));
     }
 
     [Fact]
     public void Built_ins_and_locals_are_suggested_but_later_locals_are_not()
     {
-        Assert.Equal(["Change to 'clock'"], FixTitles("print clokc();"));
-        Assert.Equal(["Change to 'value'"], FixTitles("fun f(value) { print valeu; }"));
-        Assert.Empty(FixTitles("fun f() { print valeu; let value = 1; }"));
+        Assert.Equal(["Change to 'clock'"], FixTitles("print(clokc());"));
+        Assert.Equal(["Change to 'value'"], FixTitles("fun f(value) { print(valeu); }"));
+        Assert.Empty(FixTitles("fun f() { print(valeu); let value = 1; }"));
+    }
+
+    [Theory]
+    [InlineData("print x", "print(x)")]
+    [InlineData("let x = 1\nprint x + 1 // total", "let x = 1\nprint(x + 1) // total")]
+    [InlineData("print   \"a ${1 + 2} b\";", "print(\"a ${1 + 2} b\");")]
+    [InlineData("print (a) + 1", "print((a) + 1)")]
+    [InlineData("if (x) print [1,\n    2]", "if (x) print([1,\n    2])")]
+    [InlineData("print \"one\n  two\"", "print(\"one\n  two\")")]
+    public void The_old_print_statement_is_a_warning_fixed_by_a_call(string source, string expected)
+    {
+        LanguageService service = Service(source);
+        Diagnostic warning = Assert.Single(service.Analysis.Diagnostics);
+
+        Assert.True(warning.IsWarning);
+        Assert.Equal("'print x' is deprecated: write print(x).", warning.Message);
+        Assert.Equal(["Write print(...)"], service.GetFixes(warning).Select(f => f.Title));
+        Assert.Equal(expected, Fixed(source));
+    }
+
+    [Fact]
+    public void The_old_print_statement_doesnt_hide_other_problems()
+    {
+        LanguageService service = Service("print cuont");
+
+        Assert.Equal(["'cuont' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
     }
 
     [Fact]
     public void Missing_semicolons_between_statements_on_one_line_and_closers_are_added()
     {
-        Assert.Equal("let a = 1; print a;", Fixed("let a = 1 print a;"));
-        Assert.Equal("print max(1, 2);", Fixed("print max(1, 2;"));
+        Assert.Equal("let a = 1; print(a);", Fixed("let a = 1 print(a);"));
+        Assert.Equal("let m = max(1, 2);", Fixed("let m = max(1, 2;"));
         Assert.Equal("let xs = [1, 2];", Fixed("let xs = [1, 2;"));
     }
 
@@ -109,15 +135,15 @@ public class QuickFixTests
     {
         Assert.Equal("""
             fun f() {
-              print 1;
-              print 2;
+              print(1);
+              print(2);
             }
-            print 3;
+            print(3);
             """.Replace("\r\n", "\n"), Fixed("""
             fun f() {
-              print 1;
-              print 2;
-            print 3;
+              print(1);
+              print(2);
+            print(3);
             """));
     }
 
@@ -132,7 +158,7 @@ public class QuickFixTests
     {
         string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-fix"));
         ImportedFiles imports = new(path => path == Path.Combine(folder, "shapes.smolt") ? "fun square(n) { return n * n; }" : null);
-        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint shapes.sqaure(2);",
+        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint(shapes.sqaure(2));",
             Path.Combine(folder, "main.smolt"), imports);
 
         Diagnostic missing = Assert.Single(service.GetNameDiagnostics());
@@ -148,7 +174,7 @@ public class QuickFixTests
             ? "fun _sqaure(n) { return n * n; }\nfun square(n) { return _sqaure(n); }"
             : null);
         string main = Path.Combine(folder, "main.smolt");
-        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint shapes._sqaure(2);", main, imports);
+        LanguageService service = LanguageService.Create("import \"shapes.smolt\" as shapes;\nprint(shapes._sqaure(2));", main, imports);
 
         Diagnostic hidden = Assert.Single(service.GetNameDiagnostics());
         Assert.Equal("'_sqaure' is private to the module 'shapes'.", hidden.Message);
@@ -160,7 +186,7 @@ public class QuickFixTests
     [Fact]
     public void Problems_without_a_fix_offer_none()
     {
-        Assert.Empty(FixTitles("print xyzzy;"));
+        Assert.Empty(FixTitles("print(xyzzy);"));
         Assert.Empty(FixTitles("return 1;"));
     }
 }

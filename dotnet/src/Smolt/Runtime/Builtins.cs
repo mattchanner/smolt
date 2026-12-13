@@ -55,6 +55,7 @@ public static class Builtins
     [
         new("clock", "clock()", "Returns the number of seconds since 1 January 1970 (UTC), with a fractional part.",
             new SmoltObject(new Clock())),
+        Builtin.For(Library.Print),
         Builtin.For(Library.Str),
         Builtin.For(Library.Num),
         Builtin.For(Library.Type),
@@ -81,12 +82,13 @@ public static class Builtins
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
 
     /// <summary>
-    /// The built-ins that reach nothing outside the script: the functions, Math, Random, Path, Json,
+    /// The built-ins that reach nothing outside the script: the functions (print writes only to the
+    /// output the host gave), Math, Random, Path, Json,
     /// Regex and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
-        ["clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Regex", "Date"];
+        ["print", "clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Regex", "Date"];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>
