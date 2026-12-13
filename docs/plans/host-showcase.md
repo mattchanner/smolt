@@ -1,6 +1,6 @@
 # A host showcase
 
-Status: proposed, not started.
+Status: in progress. Steps 1, 2, 3 and 6 are built (`samples/shop`), with their tests; see **Findings**.
 
 Smolt's pitch is now "the scripting language for your .NET application", and 0.2.0 and 0.3.0
 built what a host needs: its own types, enums, collections and events used directly, compiling
@@ -178,3 +178,112 @@ one in this plan only when the sample can't be written sensibly without it (as w
 - Publishing the sample as a hosted demo. Possible later, but running untrusted scripts on a
   public server needs the memory limit first.
 - Fixing the findings, apart from the `TestRunner` hook.
+
+## Findings
+
+From building steps 1, 2, 3 and 6 (`samples/shop`, tested by `samples/shop.Tests`). Each guess
+above is marked found or not, with what fixing it would take; nothing here was fixed in the
+library. The sample's workarounds are small and marked where they are.
+
+**Pooling: found.** The pool is `Scripting/SmoltPool.cs`, about 40 lines over a
+`ConcurrentBag`: take one or make one, give it back unless the call failed, keep at most a few
+idle, and remember a file that fails as it loads so each request doesn't run it again. Three
+things made it more than the obvious page:
+
+- One `SmoltLang` can't hold several rules files. Running `pricing.smolt` then `approval.smolt`
+  into one puts both in one set of globals, so a `let limit` in each would silently become one
+  variable, and pricing would read approval's value. The sample keeps a pool per shop *and file*.
+- There is no way back to the state just after set-up. A call stopped part way by a limit, or a
+  script that changes its own globals, leaves that `SmoltLang` unlike a fresh one; `Reset` clears
+  the script too, so it would have to run again. The sample drops a `SmoltLang` after any failed
+  call, and a script that keeps state in globals still sees it differ between pooled copies.
+- Event handlers can't be pooled: each pooled copy of `events.smolt` would subscribe again, and
+  every handler would run once per copy. The sample runs it once in a `SmoltLang` of its own.
+
+What it would take: a `SmoltPool` in the library (a set-up callback, `RentAsync`/`Return`, a size,
+dropping one whose call failed), and a cheap `Snapshot()`/`Restore()` of a `SmoltLang`'s globals
+after set-up, or a `Clone()`, so a pool can hand out a clean copy without running the file again.
+
+**Errors for APIs: found.** `ScriptException.Diagnostics` turns into a problem response easily
+(`ShopScripts.Report`), but:
+
+- `SmoltLang.Compile(source)` takes no file name, so an error in the compiled file has a null
+  `File` while one in a file it imports has a full path. The host fills in the name it compiled.
+  `Compile(source, path)` would fix it (and let imports resolve against the file's own folder).
+- A limit's error ("took more than 200,000 steps", "wrote more than 20,000 characters", the
+  timeout) has line 0: it doesn't say where the script was. `Stop` could take the token of the
+  statement or call being run.
+- There is no script stack trace, only the line of the innermost error. A list of the frames
+  (function, file, line), which the interpreter already keeps for the debugger, on `Diagnostic`
+  or `ScriptException` would do.
+- `CallAsync<T>` has no `CancellationToken` overload, so passing `HttpContext.RequestAborted`
+  means the untyped `CallAsync(name, token, args)` and converting the result by hand (the
+  library's own conversion, `Interop.To`, is internal). Add `CallAsync<T>(name, token, args)`.
+
+**Logging: found.** `SmoltLang` writes to `TextWriter`s, so the sample has a `LogWriter` that
+turns writes into one `ILogger` entry a line (`Scripting/LogWriter.cs`, 40 lines), one per
+`SmoltLang` so each line names its shop and file. Warnings reach the error writer as text, not as
+`Diagnostic`s with a level. A line sink (`Action<string>`) or a small `Smolt.Extensions` package
+with an `ILogger` writer would remove the adapter; the library itself shouldn't depend on
+`Microsoft.Extensions.Logging`.
+
+**Editor help outside the host: not reached** in these steps (it is about VS Code and the browser
+editor, steps 5 and later). Nothing built here changes the guess: the shops' scripts use `Order`,
+`Approval`, `Decision`, `shop` and `orders`, all of which `smolt lsp` would report as undeclared.
+
+**Cost per request: measured.** A warm quote of Harbour Books' pricing (a two-line order with a
+code; the rule imports `lib/loyalty.smolt`, reads the customer's tier and joining date, filters
+and sums the lines, and adds four reasons), Release build, mean of 2,000 after a warm-up, from
+`QuoteTimingTests`:
+
+| What | Time |
+|---|---|
+| The whole `POST /quote` through the in-memory test server (routing, JSON both ways) | 160 to 215 µs |
+| `ShopScripts.PriceAsync`: borrow from the pool, `CallAsync`, give back, clamp | 40 to 57 µs |
+| `SmoltLang.CallAsync` on a `SmoltLang` already set up | 29 to 40 µs |
+| `SmoltLang.Call` on the same | 27 to 37 µs |
+| `Call` of a function that does nothing with the order | about 4.5 µs |
+
+So the rule itself is most of Smolt's share (about 25 to 30 µs), and ASP.NET's own work is most
+of the request. Within the rule, each member read of a host object (`order.customer.tier`) costs
+about a microsecond, through reflection, as do `Date.today()` and a host module call; a
+`filter`/`reduce` over two lines about 4 µs. Going to the script thread (`CallAsync` over `Call`)
+adds 2 to 3 µs, and the pool and the host's bookkeeping about 10 to 15 µs. Compiled delegates
+for host members would be the first place to look for speed.
+
+**Memory: found.** One call under a 200,000-step limit ran `range(10000000)` and
+`"x".repeat(100000000)`, each a single step, and allocated about 1.5 GB. Nothing stops it. What it
+would take: a `MaxMemory` limit checked at each step with `GC.GetAllocatedBytesForCurrentThread()`
+(cheap, and exact enough since each run has its own thread), plus size checks in the natives
+that build large values in one go (`range`, `repeat`, `padStart`, `+` on long lists).
+
+**Host type friction: found, small.** Ordinary records, enums, a class with `List<string>`
+properties and an event all worked as written, including `Approval(Decision.Hold, "why")` from a
+script coming back to the host as the record. What didn't:
+
+- A hint naming a host enum, `fun tierPercent(tier: Tier)`, is an editor error ("'Tier' isn't a
+  type") although it runs and is checked at run time. The sample leaves that hint out. The
+  editor's `HostTypeOfHint` should accept an enum added with `AddType`.
+- A `DateOnly` (or `DateTime`) from the host is an opaque object, not a Smolt `Date`, so a script
+  can't compare it with `Date.today()` or use `daysUntil`; `lib/loyalty.smolt` reads it by parts.
+  Converting `DateOnly`, `DateTime` and `DateTimeOffset` to `Date` (and back for parameters) in
+  `Interop` would fix it.
+- Read-only collections (`order.lines` is an `IReadOnlyList<Line>`) are copied at each read, as
+  documented. It costs about a microsecond for a short list and caused no trouble here.
+- There is no way for the host to drop a script's event subscriptions. When a shop's
+  `events.smolt` is replaced, the old handlers must go, but only the script's `off` can remove
+  one. The sample compares the event's invocation list before and after running the file, which
+  needs an internal `OrderPlacedHandlers` on `OrderBook`: a Smolt-specific member on a host type.
+  What it would take: `SmoltLang` keeping the subscriptions its scripts made, with an
+  `Unsubscribe()` (or `Dispose()`) that removes them all.
+- A handler that fails (or hits a limit) throws `ScriptException` into the code that raised the
+  event, `OrderBook.Place`, which stops the event's other handlers, and the raising thread waits
+  for the handler's whole timeout. The host catches around the raise. A way to have handlers
+  called from other threads report failures to the host (an event on `SmoltLang`) instead of
+  throwing into the raiser would suit event sources the host doesn't control.
+
+**Imports leaving the folder: found.** `ImportPolicy.Scripts` refuses assemblies and .NET
+namespaces but not paths: `import "../other-shop/pricing.smolt"` reads another shop's rules. The
+sample checks every file's imports when a shop's rules load (`RulesStore.ImportsOutside`) and runs
+none of them if one leaves the shop's folder. What it would take: a `ModuleLocator` confined to a
+root folder, refusing any import that resolves outside it.
