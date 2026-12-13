@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Smolt;
+using Smolt.Tooling;
 using ShopRules.Scripting;
 
 namespace ShopRules.Tests;
@@ -104,8 +105,8 @@ public class ShopTests
         Assert.Equal("Hold", placed.GetProperty("order").Text("decision"));
         JsonElement problem = Assert.Single(placed.GetProperty("problems").EnumerateArray());
         Assert.Equal("approval.smolt", problem.Text("file"));
-        // A limit's error doesn't say where the script was when it stopped.
-        Assert.Equal(0, problem.GetProperty("line").GetInt32());
+        // A limit's error says where the script was when it stopped: the loop.
+        Assert.Equal(2, problem.GetProperty("line").GetInt32());
     }
 
     [Theory]
@@ -207,11 +208,36 @@ public class ShopTests
             foreach (string file in app.Rules.Files(shop))
             {
                 string path = app.Rules.PathOf(shop, file)!;
+                string source = File.ReadAllText(path);
+
+                // As the service sees them, and as VS Code does, from the shop's smolt-host.json.
                 SmoltLang smolt = app.Scripts.Create(shop, file);
-                var tooling = smolt.LanguageServiceFor(File.ReadAllText(path), path);
-                var problems = tooling.Analysis.Diagnostics.Concat(tooling.GetNameDiagnostics()).Concat(tooling.GetImportDiagnostics());
-                Assert.True(!problems.Any(), $"{id}/{file}: {string.Join("; ", problems)}");
+                LanguageService host = smolt.LanguageServiceFor(source, path);
+                LanguageService described = LanguageService.Create(source, path, new HostDescriptions().For(path).Files);
+                foreach (LanguageService tooling in new[] { host, described })
+                {
+                    var problems = tooling.Analysis.Diagnostics.Concat(tooling.GetNameDiagnostics()).Concat(tooling.GetImportDiagnostics());
+                    Assert.True(!problems.Any(), $"{id}/{file}: {string.Join("; ", problems)}");
+                }
             }
         }
+    }
+
+    [Theory]
+    [InlineData("harbour-books")]
+    [InlineData("kiln-coffee")]
+    public void Each_shops_folder_has_an_up_to_date_host_description(string id)
+    {
+        using ShopApp app = new();
+        Shop shop = app.Shop(id);
+
+        // Written at start-up, for a data folder anywhere.
+        string written = File.ReadAllText(Path.Combine(app.Rules.FolderOf(shop), HostDescription.FileName));
+        Assert.Equal(app.Scripts.Describe(shop), written);
+
+        // And the copy kept with the sample's rules, for editors opening the repository, is the same.
+        string kept = Path.Combine("samples", "shop", "data", "rules", id, HostDescription.FileName);
+        Assert.True(written == File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "rules", id, HostDescription.FileName)),
+            $"{kept} is out of date: run the service once and copy its data/rules/{id}/{HostDescription.FileName} over it.");
     }
 }

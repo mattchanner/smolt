@@ -44,6 +44,15 @@ public record AnalysisResult(
 
     /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
     internal int GlobalCount { get; init; }
+
+    /// <summary>
+    /// The functions declared at the top level, with "fun" or as a "let" holding a lambda, in the
+    /// order they are declared: their parameters, defaults, rest parameter and hints. With syntax
+    /// errors, those that parsed.
+    /// </summary>
+    public IReadOnlyList<ScriptFunction> Functions => functions ??= ScriptFunction.Of(Statements);
+
+    private IReadOnlyList<ScriptFunction>? functions;
 }
 
 /// <summary>
@@ -52,7 +61,7 @@ public record AnalysisResult(
 /// every error in <see cref="Diagnostics"/>.
 /// Global state persists between <see cref="Run(string, CancellationToken)"/> calls (REPL style) until <see cref="Reset"/>.
 /// One run, call or evaluation at a time per instance: use one SmoltLang per script running at
-/// the same time. A <see cref="SmoltScript"/> from <see cref="Compile"/> can be run by any of them.
+/// the same time. A <see cref="SmoltScript"/> from <see cref="Compile(string)"/> can be run by any of them.
 /// </summary>
 public sealed partial class SmoltLang
 {
@@ -74,6 +83,7 @@ public sealed partial class SmoltLang
         this.errors = errors;
         this.input = input;
         interpreter.CallWhenIdle = CallWhenIdle;
+        interpreter.ReportHandlerFailure = ReportHandlerFailure;
     }
 
     /// <summary>Pauses runs at breakpoints and steps; null when not debugging.</summary>
@@ -110,6 +120,19 @@ public sealed partial class SmoltLang
         set => interpreter.Locator = value;
     }
 
+    /// <summary>
+    /// Reads the scripts imports name, by full path: the text, or null when there is no such
+    /// file. Null (the default) reads them from disk. A host sets it to run a script against
+    /// drafts that aren't saved, such as <see cref="ScriptSources.Overlay"/> gives, without
+    /// copying files; <see cref="LanguageServiceFor"/> reads imports through it too. Assemblies
+    /// are always loaded from disk.
+    /// </summary>
+    public Func<string, string?>? Sources
+    {
+        get => interpreter.Sources;
+        set => interpreter.Sources = value;
+    }
+
     private TextWriter Output => output ?? Console.Out;
     private TextWriter Errors => errors ?? Console.Error;
 
@@ -123,9 +146,10 @@ public sealed partial class SmoltLang
 
     public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
 
-    /// <summary>Clears all global state and diagnostics.</summary>
+    /// <summary>Clears all global state and diagnostics, and removes the script's event handlers (<see cref="Unsubscribe"/>).</summary>
     public void Reset()
     {
+        Unsubscribe();
         interpreter.Reset();
         diagnostics.Clear();
     }
@@ -240,15 +264,24 @@ public sealed partial class SmoltLang
     /// Mistakes don't throw: they are the script's <see cref="SmoltScript.Diagnostics"/>, as
     /// <see cref="Check"/> gives them, and running it reports them instead of running.
     /// </summary>
-    public static SmoltScript Compile(string source)
+    public static SmoltScript Compile(string source) => Compile(source, null);
+
+    /// <summary>
+    /// As <see cref="Compile(string)"/>, for a script saved at <paramref name="path"/>: its errors,
+    /// at compile time and at run time, name the file (<see cref="Diagnostic.File"/>), as errors in
+    /// the files it imports do, and its imports are found from its own folder.
+    /// </summary>
+    /// <param name="path">Where the script is saved; null for none, as <see cref="Compile(string)"/>.</param>
+    public static SmoltScript Compile(string source, string? path)
     {
+        string? file = path == null ? null : System.IO.Path.GetFullPath(path);
         SmoltScript? script = null;
-        RunWithLargeStack(() => script = CompileOnCurrentThread(source));
+        RunWithLargeStack(() => script = CompileOnCurrentThread(source, file));
         return script!;
     }
 
-    private static SmoltScript CompileOnCurrentThread(string source) =>
-        new(source, AnalyzeOnCurrentThread(source, collectSymbols: false));
+    private static SmoltScript CompileOnCurrentThread(string source, string? file = null) =>
+        new(source, AnalyzeOnCurrentThread(source, collectSymbols: false, file), file);
 
     /// <summary>Reports syntax and scope errors without running anything.</summary>
     public IReadOnlyList<Diagnostic> Check(string source) => Analyze(source).Diagnostics;
@@ -318,12 +351,13 @@ public sealed partial class SmoltLang
         }
 
         Token? token = error.Token;
+        (IReadOnlyList<ScriptStackFrame> trace, int omitted) = ScriptStackFrame.Trimmed(error.ScriptFrames());
         yield return new Diagnostic(
             DiagnosticKind.Runtime,
             token?.Line ?? 0,
             token?.Column ?? 0,
             token?.Lexeme.Length ?? 0,
-            error.Message) { File = token?.File };
+            error.Message) { File = token?.File, StackTrace = trace, OmittedFrames = omitted };
     }
 
     // 1 while a run, call or evaluation is in progress: a SmoltLang does one thing at a time.

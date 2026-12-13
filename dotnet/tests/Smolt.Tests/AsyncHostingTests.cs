@@ -63,7 +63,8 @@ public class AsyncHostingTests
 
         ScriptException error = await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync("spin", stop.Token));
 
-        Assert.Equal("Execution cancelled.", error.Message);
+        Assert.Equal("Execution cancelled.", error.Diagnostics.Single().Message);
+        Assert.Equal(1, error.Diagnostics.Single().Line);
     }
 
     [Fact]
@@ -119,5 +120,36 @@ public class AsyncHostingTests
 
         Assert.Equal(ResultKind.String, method.Returns);
         Assert.Null(method.ReturnsObject);
+    }
+
+    [Fact]
+    public async Task A_typed_call_can_be_cancelled_and_converts_its_result()
+    {
+        SmoltLang smolt = Create();
+        await smolt.RunAsync("fun total(a, b) { return a + b }\nfun spin() { while (true) {} }");
+
+        Assert.Equal(7, await smolt.CallAsync<int>("total", CancellationToken.None, 3, 4));
+
+        using CancellationTokenSource stop = new(100);
+        ScriptException error = await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync<int>("spin", stop.Token));
+        Assert.Equal("Execution cancelled.", error.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public async Task A_function_the_script_gave_can_be_called_without_blocking()
+    {
+        SmoltLang smolt = Create();
+        ScriptValue? handler = null, spinner = null;
+        smolt.SetGlobal("onSave", (ScriptValue function) => handler = function);
+        smolt.SetGlobal("onSpin", (ScriptValue function) => spinner = function);
+        await smolt.RunAsync("onSave(name => \"saved ${name}\")\nonSpin(() => { while (true) {} })");
+
+        Assert.Equal("saved a", await smolt.CallAsync(handler!, "a"));
+        Assert.Equal("saved b", await smolt.CallAsync<string>(handler!, "b"));
+        Assert.Equal("saved c", smolt.Call<string>(handler!, "c"));
+        Assert.Equal("saved d", await smolt.CallAsync<string>(handler!, CancellationToken.None, "d"));
+
+        using CancellationTokenSource stop = new(100);
+        await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync(spinner!, stop.Token));
     }
 }

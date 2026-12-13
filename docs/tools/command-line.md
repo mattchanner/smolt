@@ -45,6 +45,21 @@ The exit code says how it went, so scripts can be used from build tools and othe
 | `65` | A syntax or scope error: nothing ran. Every such error in the script is listed. |
 | `70` | A runtime error stopped the script. The message says what and on which line. |
 
+A runtime error inside a function is followed by the calls that led to it, innermost first, so
+you can see how the script got there:
+
+```text
+Undefined variable 'missing'.
+[line 2]
+  in half (line 2)
+  in main (line 5)
+  in script (line 7)
+```
+
+A function in an imported file shows the file's name (`in area (shapes.smolt line 3)`), and a
+run of the same call, as in a recursion that went too deep, is shown once with a count
+(`... 39 more times`). An error at the top level of the script has no trace: its line says it all.
+
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
 
 Scripts run by `smolt` may import .NET namespaces (`import dotnet "System.Text" as text`; see
@@ -91,6 +106,12 @@ Name tests after the script to run only those, still in the order they are writt
 the `output` it printed), `failed` (those, and the error's `message`, `line`, `column` and
 `file`, which is `null` for the script itself), or `error` (the script doesn't compile: the
 `message`, `line` and `column`). The [VS Code extension](vscode.md) uses it.
+
+`smolt test` and `smolt script.smolt` give scripts the standard built-ins only. A script written
+for an application that embeds Smolt uses names only that application gives it, so the
+`smolt-host.json` such an application may write beside its scripts helps the editor, not these:
+the application runs those scripts' tests itself (see
+[Running a script's tests](../embedding.md#running-a-scripts-tests)).
 
 ## Formatting
 

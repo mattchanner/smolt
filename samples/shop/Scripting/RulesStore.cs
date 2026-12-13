@@ -2,13 +2,15 @@ using System.Text.RegularExpressions;
 using Smolt;
 using Smolt.Ast;
 using Smolt.Runtime;
+using Smolt.Tooling;
 
 namespace ShopRules.Scripting;
 
 /// <summary>
 /// Each shop's rules files, in a folder of their own under data/rules: pricing.smolt,
-/// approval.smolt, events.smolt and any helpers (lib/*.smolt) those import. Imports are read
-/// from disk when a script runs, which is why the rules live in files rather than only in memory.
+/// approval.smolt, events.smolt and any helpers (lib/*.smolt) those import, and the
+/// smolt-host.json that tells editors what the service gives them. Imports are read from disk
+/// when a script runs; a check reads a draft in place of its file instead (RulesCheck).
 /// </summary>
 public sealed partial class RulesStore(string folder)
 {
@@ -59,37 +61,26 @@ public sealed partial class RulesStore(string folder)
     }
 
     /// <summary>
-    /// Copies the shop's rules to a folder of their own with one file changed, so a new version can
-    /// be checked as the shop would be with it (its own tests, and those of the files importing it)
-    /// before it replaces the live one. The folder is the same for each check of a shop, so callers
-    /// check one at a time per shop; it is emptied first.
+    /// Saves the shop's smolt-host.json (<see cref="ShopRules.Scripting.ShopScripts.Describe"/>),
+    /// which editors read for the names the service gives its scripts; only when it has changed.
     /// </summary>
-    /// <returns>The staged folder, laid out as the shop's.</returns>
-    public string Stage(Shop shop, string file, string source)
+    public void WriteHostDescription(Shop shop, string description)
     {
-        string staged = Path.GetFullPath(Path.Combine(folder, "..", "checks", shop.Id));
-        if (Directory.Exists(staged))
-            Directory.Delete(staged, recursive: true);
-
-        foreach (string existing in Files(shop))
+        string path = Path.Combine(FolderOf(shop), HostDescription.FileName);
+        if (!File.Exists(path) || File.ReadAllText(path) != description)
         {
-            string target = Path.Combine(staged, existing);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(PathOf(shop, existing)!, target);
+            Directory.CreateDirectory(FolderOf(shop));
+            File.WriteAllText(path, description);
         }
-
-        _ = PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
-        string changed = Path.Combine(staged, file);
-        Directory.CreateDirectory(Path.GetDirectoryName(changed)!);
-        File.WriteAllText(changed, source);
-        return staged;
     }
 
-    /// <summary>The full paths of the scripts a rules file imports, where they can be found.</summary>
-    public static IEnumerable<string> ImportsOf(string path, string source) =>
+    /// <summary>The full paths of the scripts a rules file imports, where <paramref name="sources"/> has them.</summary>
+    public static IEnumerable<string> ImportsOf(string path, string source, Func<string, string?> sources) =>
         SmoltLang.Analyze(source).Statements.OfType<ImportStmt>()
             .Where(i => i.DotNet == null)
-            .Select(i => i.Path.Literal?.AsString() is { } written ? Locator.Find(written, Path.GetDirectoryName(path)) : null)
+            .Select(i => i.Path.Literal?.AsString() is { } written
+                ? Locator.Find(written, Path.GetDirectoryName(path), found => sources(found) != null)
+                : null)
             .OfType<string>();
 
     [GeneratedRegex(@"^([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.smolt$")]

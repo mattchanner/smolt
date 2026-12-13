@@ -68,6 +68,30 @@ public sealed class SmoltMap
             host!.Clear();
     }
 
+    /// <summary>A copy of a script's own map's entries, for a snapshot; null for a host's dictionary, which is the host's to keep.</summary>
+    internal KeyValuePair<SmoltObject, SmoltObject>[]? CopyEntries() => entries == null ? null : [.. entries];
+
+    /// <summary>Puts a script's own map's entries back as a snapshot copied them, unless they are still the same.</summary>
+    internal void PutBack(KeyValuePair<SmoltObject, SmoltObject>[] copied)
+    {
+        if (entries!.Count == copied.Length)
+        {
+            bool same = true;
+            for (int i = 0; i < copied.Length && same; i++)
+            {
+                KeyValuePair<SmoltObject, SmoltObject> entry = entries.GetAt(i);
+                same = ReferenceEquals(entry.Key, copied[i].Key) && ReferenceEquals(entry.Value, copied[i].Value);
+            }
+
+            if (same)
+                return;
+        }
+
+        entries.Clear();
+        foreach ((SmoltObject key, SmoltObject value) in copied)
+            entries.Add(key, value);
+    }
+
     public bool ContentEquals(SmoltMap other) =>
         ReferenceEquals(this, other)
         || Count == other.Count && Entries.All(e => other.Has(e.Key) && other.Get(e.Key) == e.Value);

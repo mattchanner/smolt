@@ -17,7 +17,9 @@ what VS Code reports is exactly what the script will do.
 - Quick fixes (Ctrl+.): change a mistyped name to a close one in scope, add a missing `)`,
   `]` or `}`, or rewrite an old `print x` as `print(x)`.
 - Completion as you type a name and after `.`, using the types the tooling infers and any type
-  hints, with documentation from the `//` comments above a declaration.
+  hints, with documentation from the `//` comments above a declaration. Choosing a function or
+  method adds its parentheses, with the cursor between them when it takes arguments (not before
+  a `(` already there, or after `|>`), and an enum's values are listed in order.
 - Hover for what a name is, and signature help as you type a call's arguments.
 - Inlay hints: the type a `let` was worked out to hold, such as `let total: number = sum(xs)`,
   when the value doesn't make it plain, and the parameter name before an argument that is a
@@ -32,6 +34,18 @@ what VS Code reports is exactly what the script will do.
 Imported files that are open with unsaved changes are checked as they are in the editor. When
 an imported file changes, whether you edit it or something else changes it on disk, the
 problems of the scripts that import it update straight away.
+
+**Scripts an application runs**
+
+A script written for a .NET application that embeds Smolt uses names the application gives it,
+such as its `Order` type or a `shop` module. When the application writes a `smolt-host.json`
+beside its scripts (see [Editor help outside the host](../embedding.md#editor-help-outside-the-host)),
+the extension uses the nearest one in the script's folder or a folder above it: completion,
+hover, signature help, type hint warnings and undeclared names then know the application's
+names, built-ins it took away are reported as "'File' isn't available to this script.", and
+imports it refuses are problems. When the file changes, open scripts are checked again. VS Code
+checks the file itself against its schema, and if the language server can't read it, it says so
+once and uses the standard built-ins.
 
 **Debugging**
 

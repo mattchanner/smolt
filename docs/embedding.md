@@ -37,6 +37,23 @@ if (smolt.HasError || smolt.HasRuntimeError)
 started and then failed. Each `Diagnostic` has the line, column, length and message, and `File`
 when the problem is in a file the script imported.
 
+To send what a script prints, and its errors, to a log, give `LineWriter`s, which call a
+function once for each line written, without its line break:
+
+```csharp
+SmoltLang smolt = new(
+    new LineWriter(line =>
+        logger.LogInformation(
+            "{Name}: {Line}", name, line)),
+    new LineWriter(line =>
+        logger.LogWarning(
+            "{Name}: {Line}", name, line)));
+```
+
+Text after the last line break waits for the rest of its line, or for `Flush` or `Dispose`. A
+`LineWriter` can be shared by several `SmoltLang`s on different threads: each line goes out whole.
+The library has no logging dependency, so any logger will do.
+
 A `SmoltLang` keeps its globals between runs, as the REPL does, so a second `Run` sees what the
 first defined. `Reset()` clears them and keeps what the host added.
 
@@ -69,8 +86,9 @@ smolt.SetGlobal("log",
 | a `Dictionary<string, T>` or other `IDictionary<string, T>` | a map, the host's own |
 | an array, a read-only list or dictionary, any other collection | a list or map, copied |
 | an enum value | an [enum value](#enums) |
+| a `DateOnly`, `DateTime` or `DateTimeOffset` | a `Date` (see [Dates](#dates)) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
-| any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)` |
+| any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)`, and `order.note = "gift"` for a property with a public setter (see [Setting properties](#setting-properties)) |
 
 A module groups functions and values under one name. Mark a static class with `[SmoltModule]`
 and its public static members are the module's; mark an ordinary class and pass an instance, and
@@ -106,6 +124,14 @@ smolt.AddModule(
 What the host adds is a built-in of that `SmoltLang`: files the script imports see it too,
 `Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
 `ArgumentException`.
+
+A script reads, sets and calls the host's objects (and modules and types) quickly: each property
+and method goes through reflection the first time it is used and through a delegate compiled for
+it from then on, kept for the life of the process, so the compile is paid once, at the second use,
+and a member used only once costs none. In a Release build, reading `order.customer.tier` costs
+about 25 ns a member and calling `order.share(0.5)` about 80 ns. What a property or method throws
+reaches the script as an error it can catch: a `ScriptError` (from `Smolt.Modules`) as its
+message, anything else as "Order.total failed: " and the message.
 
 ## Types scripts can create
 
@@ -165,6 +191,23 @@ smolt.CheckHints = false;
 At run time a hint is checked against a type the host added with `AddType`; a hint naming only
 the class of an object the host gives (with no `AddType`) is checked by the editor alone.
 
+### Setting properties
+
+A script sets an object's property that has a public setter, converting the value as an
+argument is converted, and `+=`, `-=`, `++` and `--` work as they do on a field:
+
+```js
+order.decision = Decision.Approve
+order.tags = ["gift", "rush"]
+order.points += 10
+order.attempts++
+```
+
+A property with no public setter, or an `init` one, is read-only: `order.id = "B2"` stops with
+"'id' is a read-only property of Order.", and the editor reports it where it knows the object's
+type. A value that doesn't convert names the property: "Order expects a Decision for decision but
+got number." Static properties and a module's properties are read-only to scripts.
+
 ## Collections
 
 A list or dictionary the host gives a script, or a .NET method or property returns, is used in
@@ -180,6 +223,26 @@ put into the host's collection is converted to its item type, and one that doesn
 error that says so: adding `1.5` to a `List<int>` is "The item must be a whole number, not 1.5.",
 an exact number goes into a `List<decimal>` without loss, and a map key must be a string. Passed
 back to a .NET parameter of its own type, such a list or dictionary is the host's object itself.
+
+A script's own list goes to a parameter or property of a typed collection as a new one, with each
+item converted as an argument is: a `List<T>`, a `T[]`, or an `IList<T>`, `ICollection<T>`,
+`IEnumerable<T>`, `IReadOnlyList<T>` or `IReadOnlyCollection<T>`. A map does the same for a
+`Dictionary<string, T>`, `IDictionary<string, T>` or `IReadOnlyDictionary<string, T>`. So a
+script can make the host's own objects:
+
+```csharp
+public sealed record Order(string Id,
+    IReadOnlyList<Line> Lines);
+```
+
+```js
+let o = Order("B2", [Line("tea", 2)])
+```
+
+An item that doesn't fit is named: `Order("B2", [line, "cake"])` stops with "Order expects a list
+of Line for lines, but lines[1] is a string.", and nested collections name the path
+(`rows[0][1]`). The copy is the host's from then on: the script's list doesn't change with it.
+A collection of `object` still gets the script's own list or map, live, as before.
 
 ## Enums
 
@@ -214,6 +277,31 @@ Scripts can declare enums of their own, `enum Status { Pending, Shipped }` (see
 a `string` as its name and to an `int` or `long` as its value, and is a `ScriptValue` otherwise:
 `smolt.GetGlobal<string>("status")` gives `"Shipped"`.
 
+## Dates
+
+A `DateOnly`, `DateTime` or `DateTimeOffset` the host gives a script is a `Date`, the same as
+`Date.today()` gives (see the [standard library](reference/standard-library.md)), so a script
+can compare it and do arithmetic with it:
+
+```js
+let joined = customer.joined   // DateOnly
+let years = joined.daysUntil(
+    Date.today()) / 365
+if (order.due.isBefore(Date.now())) { ... }
+```
+
+A `Date` goes back to a parameter or property of any of the three types:
+
+| .NET type | Becomes a Date | A Date becomes |
+|---|---|---|
+| `DateOnly` | midnight UTC that day, as `Date.of(y, m, d)` | the day it shows, in its own offset |
+| `DateTime` | UTC, unless its `Kind` is `Local` | the same moment, `Kind` `Utc` |
+| `DateTimeOffset` | the same moment and offset | the same moment and offset |
+
+A value made in a script from a .NET namespace's `DateTime` (`sys.DateTime(2026, 12, 31)`) is a
+`Date` too, so it has `Date`'s members, not `DateTime`'s; `is sys.DateTime` and a hint naming
+one of the three types accept any `Date`.
+
 ## Calling into scripts
 
 After a run, the host can read the script's globals, call its functions and evaluate
@@ -241,7 +329,8 @@ The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `o
 exact number is a `decimal` and one that has become a double a `double`, a string a `string`, a list an `IList<object?>` and a map an
 `IDictionary<string, object?>` (both the script's own, so changes show in the script), an object
 the host passed in comes back as itself, and anything else is a `ScriptValue`. The generic forms
-convert to a number type, `string`, `bool`, those interfaces or the host's own type, and throw
+convert to a number type, `string`, `bool`, those interfaces, a typed collection
+(`GetGlobal<List<string>>`), a date type or the host's own type, and throw
 `InvalidCastException` saying what the value was: "'name' is a string, not a number."
 
 ### Numbers and money
@@ -258,6 +347,26 @@ A script that fails during a call throws `ScriptException`, whose `Diagnostics` 
 where, as `Run` would have reported them. So does asking for a global the script doesn't have
 ("The script has no global named 'discount'.") or calling one that isn't a function;
 `HasGlobal("discount")` asks first.
+
+A runtime error's `Diagnostic` also has a `StackTrace`: the script's calls in progress when it
+happened, innermost first, each a `ScriptStackFrame` with the function's name, the file (null
+for the script itself) and the line it was on. `ScriptException.ScriptStackTrace` is the same
+list, ready for a log or a problem response:
+
+```csharp
+catch (ScriptException e)
+{
+    foreach (var f in e.ScriptStackTrace)
+        log.LogWarning("  in {Frame}", f);
+}
+```
+
+A frame prints as `area (shapes.smolt line 3)`. Lambdas are `<lambda>`, a getter `area
+(getter)`, and the last frame is `script`, the top level of the file, when the call started
+there; a function the host called has no `script` frame above it. Calls into native functions
+aren't frames, but a function they call back is. A deep stack keeps its innermost 40 frames and
+its outermost 10, and `OmittedFrames` says how many were left out between them. The trace costs
+nothing until an error happens: it is gathered as the error leaves each call.
 
 ### Functions as values
 
@@ -320,13 +429,48 @@ and never at the same time as the script itself:
   the event or calls the delegate, it runs straight away, inside that call.
 - Called on any other thread, it waits until the `SmoltLang` is free, then runs as a host's `Call`
   would, with the `Timeout` and `MaxSteps` limits of its own. The thread that raised the event
-  waits for it, and a script error reaches that thread as a `ScriptException`.
+  waits for it, and a script error reaches that thread as a `ScriptException`, unless the host
+  takes it with `HandlerFailed` (below).
 
 So raise events from the host when the script is idle, or from work the script is calling. Don't
 make the script wait (in a module function) for other work that raises an event handled by the
 same script: the handler would wait for the script, and the script for the handler. A `Run` or
 `Call` started while a handler from another thread runs throws `InvalidOperationException`, as for
 any call while the `SmoltLang` is busy.
+
+**Removing a script's handlers.** A `SmoltLang` remembers the handlers its scripts added with
+`on` (until `off` removes one). `Unsubscribe()` removes them all from their events and returns
+how many there were; `Reset()` does it too. Do it before running a new version of a script that
+handles the host's events, or its old handlers would run as well:
+
+```csharp
+// the old version's handlers go
+smolt.Unsubscribe();
+smolt.Run(File.ReadAllText("events.smolt"));
+```
+
+It only removes this `SmoltLang`'s handlers, may be called from any thread, and a handler that an
+event was already calling on another thread doesn't run.
+
+**Handler failures.** An event source the host doesn't control shouldn't be stopped by a script.
+Subscribe to `HandlerFailed`, and a handler that fails or hits a limit while called from outside
+the script's run reports there instead of throwing into the code that raised the event, so that
+code, and the event's other handlers, carry on:
+
+```csharp
+smolt.HandlerFailed += (_, e) =>
+    log.LogWarning(e.Error,
+        "Handler for {Event} failed",
+        e.EventName);
+```
+
+`e.Error` is the `ScriptException` a `Call` would have thrown, and `e.EventName` the event's
+.NET name (`"Shipped"`). It is raised on the thread that called the handler, once the `SmoltLang`
+is free again, so it may call into the script. It covers every script function standing in for a
+delegate that returns nothing, so an `Action<T>` a script passed to the host's code too (with
+`EventName` null). A function that returns a value always throws, since there is no result to
+give back, and so does a handler called while the script runs (a .NET method the script called
+raising the event), whose failure is the script's own error.
 
 ## Choosing what scripts may use
 
@@ -405,11 +549,13 @@ until set:
 smolt.Timeout = TimeSpan.FromSeconds(2);
 smolt.MaxSteps = 1_000_000;
 smolt.MaxOutput = 100_000;
+smolt.MaxMemory = 50 * 1024 * 1024;
 ```
 
 A script that goes past one stops with an error saying which: "The script took longer than 2
-seconds.", "The script took more than 1,000,000 steps." or "The script wrote more than 100,000
-characters."
+seconds.", "The script took more than 1,000,000 steps.", "The script wrote more than 100,000
+characters." or "The script used more than 50 MB." The error's line and column are where the
+script was when it stopped: the loop or call it was running, or the `print` that wrote too much.
 
 A step is a pass of a loop or a call of a function, so `MaxSteps` stops the same script at the
 same place on any machine, where a timeout depends on how fast the machine is. `MaxOutput`
@@ -419,8 +565,20 @@ A script can't catch these errors, and its `finally` blocks don't run once one i
 timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting on it
 gives up. `Run` and the async forms also take a `CancellationToken` of the host's own.
 
-Memory isn't limited, and a script can still use as much as it likes within its steps. Run
-scripts you don't trust at all in a separate process.
+`MaxMemory` (bytes) counts what the run allocates, not what it still holds: it reads
+`GC.GetAllocatedBytesForCurrentThread()` at each step, against its value when the run began.
+Allocation is cheap to read, only goes up, and doesn't need a garbage collection, and a script
+that allocates without end is the one to stop; but a script that makes and drops large values
+over and over reaches the limit too, so set it for the whole of a call, not for what it keeps.
+Each run has a thread of its own, so the count is the script's, plus whatever the host code it
+calls allocates (which the script asked for). One step can build a large value in one go, so
+the natives that do (`range`, `repeat`, `padStart` and `padEnd`, `join`, `+` on lists or
+strings, `...` spread, and `File.read` and `File.lines`) work out the size first and stop the
+script before allocating it. Setting a limit costs about 1% on loop-heavy scripts; without one
+the check costs nothing measurable.
+
+Run scripts you don't trust at all in a separate process: the limits stop a script, not host
+code it calls that never returns.
 
 ## Async
 
@@ -437,7 +595,16 @@ bool large =
         "order.total > 100");
 ```
 
-They behave as their synchronous forms do, throwing the same exceptions.
+They behave as their synchronous forms do, throwing the same exceptions. `CallAsync` and
+`CallAsync<T>` also take a `CancellationToken` after the function, such as ASP.NET's
+`HttpContext.RequestAborted`, and both forms take a `ScriptValue` (a function the script gave
+the host) in place of a name:
+
+```csharp
+double percent =
+    await smolt.CallAsync<double>(
+        "discount", ct, order);
+```
 
 A delegate or module function that returns `Task` or `Task<T>` is awaited on the script's
 thread, so the script sees its result and needs no `await` of its own. The timeout and
@@ -483,9 +650,47 @@ globals stay in the `SmoltLang` afterwards for `Call`, `GetGlobal` and `Evaluate
 error is in `Diagnostics`, and the files the script imports are read again on each run (each
 file is compiled again only when its text has changed).
 
+`SmoltLang.Compile(source, path)` compiles a script saved at `path`. Its errors then name the
+file, at compile time and when it runs, as errors in the files it imports do
+(`Diagnostic.File`, and "[rules.smolt line 3]" in a message), and its imports are found from
+the file's own folder rather than `BaseDirectory`. `SmoltScript.Path` is the full path. A
+debugger keys the script's breakpoints by that path too, rather than null.
+
 A `SmoltScript` never changes once compiled. Everything a run changes, its globals, the files it
 imported and its limits, belongs to the `SmoltLang` that ran it, so one `SmoltScript` can be run
 by any number of `SmoltLang`s, on any threads, at the same time.
+
+### Checking what a script defines
+
+A host that calls `discount(order)` can check that a script defines it, and how, before running
+anything. `SmoltScript.Functions` lists the functions declared at the script's top level, with
+`fun` or as a `let` holding a lambda, in the order they are declared:
+
+```csharp
+ScriptFunction? discount = rules.Functions
+    .FirstOrDefault(
+        f => f.Name == "discount");
+
+if (discount == null)
+    Console.WriteLine("No discount.");
+else if (!discount.Accepts(1))
+    Console.WriteLine(
+        $"{discount.Signature} at line "
+        + $"{discount.Line} can't take one "
+        + "argument.");
+```
+
+Each `ScriptFunction` has its `Name`, `Parameters` (each a `ScriptParameter` with its `Name`,
+its `Hint` and `Default` as written, and `IsRest`), `ReturnHint`, `MinArity` (the parameters
+without a default), `MaxArity` (null with a rest parameter), `HasRest`, `Accepts(count)`, whether
+it `IsLambda`, its `Documentation` and where its name is (`Line`, `Column`, and `File` when
+compiled with a path). `Signature` shows it as hover does, `discount(order: Order, rate = 5)`. A
+name declared twice is listed once, as the declaration a run would leave. Nested functions and
+methods aren't listed, nor is a `let` whose value isn't a lambda written there.
+
+`AnalysisResult.Functions` gives the same for a `SmoltLang.Analyze` or the tooling's
+`Analysis`, where a script with syntax errors still lists the functions that parsed, so an editor
+can report a missing one as the user types.
 
 ## Threads
 
@@ -508,83 +713,98 @@ by any number of `SmoltLang`s, on any threads, at the same time.
   background threads, so they never keep a process from ending, and one left idle for ten
   seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
 
-A web application keeps one `SmoltScript` per rule and a pool of `SmoltLang`s, set up once with
-the host's modules and limits. With `Microsoft.Extensions.ObjectPool`:
+A web application keeps a pool of `SmoltLang`s per script: see [Pooling](#pooling).
+
+## Pooling
+
+A web request can't wait for a script to be set up and run before calling it, and one
+`SmoltLang` serves one request at a time. `SmoltPool` keeps `SmoltLang`s for one script, each set
+up and with the script run once, for requests to rent, call into and give back:
 
 ```csharp
-using Microsoft.Extensions.ObjectPool;
-
 SmoltScript rules = SmoltLang.Compile(
-    File.ReadAllText("rules.smolt"));
-if (rules.HasErrors)
-{
-    var problems = rules.Diagnostics;
-    throw new InvalidOperationException(
-        string.Join("\n", problems));
-}
+    File.ReadAllText(path), path);
 
-builder.Services.AddSingleton(rules);
-builder.Services
-    .AddSingleton<ObjectPool<SmoltLang>>(
-        new DefaultObjectPool<SmoltLang>(
-            new SmoltLangPolicy(),
-            maximumRetained: 32));
+SmoltPool pool = new(rules, () =>
+{
+    SmoltLang smolt = new(
+        TextWriter.Null, TextWriter.Null);
+    smolt.Timeout =
+        TimeSpan.FromSeconds(1);
+    smolt.UseBuiltins(Builtins.Safe);
+    smolt.AddType<Order>();
+    return smolt;
+}, size: 8);
+await pool.WarmAsync();
 
 app.MapPost("/discount", async (
-    Order order,
-    SmoltScript rules,
-    ObjectPool<SmoltLang> pool) =>
+    Order order, CancellationToken token) =>
 {
-    SmoltLang smolt = pool.Get();
-    try
-    {
-        await smolt.RunAsync(rules);
-        if (smolt.HasRuntimeError)
-            return Results.Problem(smolt
-                .Diagnostics[0].Message);
-
-        double percent =
-            await smolt.CallAsync<double>(
-                "discount", order);
-        return Results.Ok(percent);
-    }
-    finally
-    {
-        pool.Return(smolt);
-    }
+    using SmoltPool.Lease lease =
+        await pool.RentAsync(token);
+    SmoltLang smolt = lease.Smolt;
+    decimal percent =
+        await smolt.CallAsync<decimal>(
+            "discount", token, order);
+    return Results.Ok(percent);
 });
-
-sealed class SmoltLangPolicy
-    : IPooledObjectPolicy<SmoltLang>
-{
-    public SmoltLang Create()
-    {
-        SmoltLang smolt = new(
-            TextWriter.Null,
-            TextWriter.Null);
-        smolt.Timeout =
-            TimeSpan.FromSeconds(1);
-        smolt.Imports = ImportPolicy.None;
-        smolt.UseBuiltins(Builtins.Safe);
-        smolt.AddModule(
-            typeof(PricingModule));
-        return smolt;
-    }
-
-    // Reset clears what the last request
-    // left, and keeps the host's modules
-    // and globals.
-    public bool Return(SmoltLang smolt)
-    {
-        smolt.Reset();
-        return true;
-    }
-}
 ```
 
-Without the package, a `ConcurrentBag<SmoltLang>` does the same: take one or make one, and put it
-back after `Reset()`. Values the host gives for one request (`SetGlobal("order", order)`) should
-be set each time a `SmoltLang` is taken, since `Reset` keeps them.
+- The set-up function makes a `SmoltLang` with what the host gives the script; the pool runs the
+  script in it. It may be called on several threads at once. The other constructor takes a
+  `Func<CancellationToken, Task<SmoltLang>>` that does both, for a host that sets up in its own
+  way.
+- `RentAsync` gives an idle `SmoltLang`, or makes one when every one is in use. Disposing the
+  lease gives it back (`pool.Return(lease)` does the same; only the first counts). At most
+  `size` are kept idle; the rest are dropped as they come back.
+- Giving one back puts its script's state back as it was after set-up (below), so a call that
+  changed globals, failed part way or hit a limit leaves nothing for the next request. One
+  whose state can't be put back is dropped, and another is made when needed.
+- A script that fails to load (a mistake, or an error or limit as it runs) is remembered: every
+  rent after throws the same `ScriptException`, without running the script again, and
+  `pool.Failure` says why. `WarmAsync` makes one at start-up so that shows early; it doesn't
+  throw. For a new version of the script, make a new pool.
+- `pool.CallAsync(name, token, ...)` and `CallAsync<T>` rent, call and give back in one.
+- `Dispose` drops the idle ones and removes the event handlers their scripts added; those still
+  rented are dropped as they come back.
+
+One pool per script: a `SmoltLang` holds one script's globals, so two rules files run in one
+would share them.
+
+### Snapshots
+
+The pool is built on `Snapshot()` and `Restore(snapshot)`, which a host can use itself:
+
+```csharp
+smolt.Run(rules);
+SmoltSnapshot ready = smolt.Snapshot();
+
+smolt.Call("discount", order);
+smolt.Restore(ready);
+```
+
+A snapshot holds the globals of the script and of the files it imported, which files those
+are, and a copy of every list, map, set, instance and closure's variables the globals reach.
+`Restore` removes globals defined since, puts the others' values back, and puts the contents of
+those lists, maps, sets, instances and closures back too, so `cache.add(x)` or `self.hits++`
+in a call is undone, and two globals holding one list still hold one list. Event handlers the
+script added with `on` since the snapshot are removed; those it added before stay.
+
+What isn't in it: the host's own objects, and lists and dictionaries it gave in place (they are
+the host's to keep); a value made after the snapshot that the host still holds; the settings
+and limits; `Random`'s state, so pooled copies don't repeat each other's numbers; and
+`Diagnostics`. A script that keeps something between calls in a global, such as a count, loses
+it at each restore, as each request should see the script as it was after set-up.
+
+`Restore` returns false, changing nothing, when a handler added before the snapshot has since
+been removed (by `Unsubscribe`, `Reset` or the script's `off`), since it can't be added again.
+Both throw `InvalidOperationException` while the `SmoltLang` is running something, and a
+snapshot only restores the `SmoltLang` it was taken of.
+
+Restoring compares before it copies, so its cost is about the number of globals and values it
+holds (`snapshot.Globals`, `snapshot.Values`) when little changed: 2 to 4 microseconds for a
+script of about 20 globals, with or without an import, and a rent, call and return costs 5 to 7
+microseconds more than the bare call.
 
 ## Editor help for the host's scripts
 
@@ -609,8 +829,96 @@ SignatureHelp? help =
 
 `Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
 `GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
-line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
-Lines and columns count from 1.
+line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs, as "'File'
+isn't available to this script.", and `GetImportDiagnostics` reports imports the host's
+`Imports` policy refuses. Lines and columns count from 1.
+
+Each `CompletionItem` has a `Label`, its `Kind`, a `Detail` line and `Documentation`. The items
+come in the order an editor should show them, which `SortText` repeats for editors that sort
+(compare it ordinally): names alphabetically, except an enum's values, which come first in their
+own order. `InsertText` is what to insert for a function or method, `total($0)` or `now()`, in
+the snippet form editors such as VS Code and CodeMirror take, `$0` marking where the caret goes;
+it is null for everything else and wherever parentheses would be wrong (before a `(` already
+there, or after `|>`), so insert the `Label` then. An editor without snippets can remove the
+`$0` and put the caret there.
+
+### Editor help outside the host
+
+Developers who write the host's scripts in VS Code, or another editor with the Smolt language
+server, get none of this by default: to `smolt lsp`, `Order` and `shop` are names nobody
+declared. `DescribeHost` writes what the `SmoltLang` gives its scripts as JSON, which the host
+saves as `smolt-host.json` in the folder its scripts live in:
+
+```csharp
+File.WriteAllText(
+    Path.Combine(rulesFolder,
+        HostDescription.FileName),
+    smolt.DescribeHost());
+```
+
+Call it once the `SmoltLang` is set up, as for a real run, and write the file again whenever
+the setup changes, at start-up or as a build step. It describes, without values:
+
+- every global the host added, with its documentation: `SetGlobal` values, functions and objects,
+  modules from `AddModule` (static or instance), and types from `AddType` with their
+  constructors and static members;
+- the types those give scripts, by their .NET full name: each object type's properties and
+  methods with their signatures and documentation, the types they in turn return (so
+  `order.customer.` completes), the types it derives from (so a hint naming a base type fits),
+  and each enum's names;
+- the standard built-ins the host withheld with `UseBuiltins`, and its `Imports` policy.
+
+The language server looks for `smolt-host.json` in each script's folder and the folders above
+it, and uses the nearest. Completion, hover, signature help, hint warnings and undeclared names
+then match `LanguageServiceFor`'s, without loading or running any of the host's code. The
+[VS Code extension](tools/vscode.md#what-it-does) tells the server when the file changes, and
+the [Smolt editor](tools/smolt-editor.md) reads it too. A short one looks like this:
+
+```json
+{
+  "smoltHost": 1,
+  "imports": "scripts",
+  "withheld": ["File", "Http"],
+  "globals": [
+    {
+      "name": "Order",
+      "kind": "type",
+      "type": "Shop.Order",
+      "constructor": {
+        "signatures": [
+          "Order(code, customer, total)"
+        ]
+      }
+    }
+  ],
+  "types": {
+    "Shop.Order": {
+      "name": "Order",
+      "properties": [
+        {
+          "name": "customer",
+          "doc": "Who placed the order.",
+          "returnsType": "Shop.Customer"
+        }
+      ]
+    }
+  }
+}
+```
+
+(The `"Shop.Customer"` entry is left out here.) The schema,
+[`smolt-host.schema.json`](../editors/vscode/schemas/smolt-host.schema.json), documents every
+field, and VS Code checks the file against it. `smoltHost` is the format's version: a reader
+refuses a newer number than its own, and within one number later versions only add fields,
+which older readers ignore, so a file written by one release keeps working with the next.
+`HostDescription.Parse` and `Load` read one, for tooling of your own.
+
+Some things aren't described. Values aren't, only names, so `rate` is known to exist but not to
+be a number. The `Locator` isn't, so an import outside the folder `ModuleLocator.Within` allows
+is reported only by `LanguageServiceFor`. .NET framework types that are only reached through a
+member, such as a property of type `Stream`, are left out, so their members don't complete. And
+the `smolt` command, `smolt test` included, never uses the file: it can't run the host's code,
+so the host runs its scripts' tests itself, as the next section shows.
 
 ## Running a script's tests
 
@@ -655,6 +963,35 @@ the tests named, and a name the script doesn't have throws `ArgumentException`.
 `results.Diagnostics` has the errors and no test runs. Each `TestOutcome` has the test's `Name`,
 `Passed`, the `Error` that failed it (a `Diagnostic`, with `File` set when the error was in an
 imported file), its `Duration` and the `Output` the script and the test printed.
+
+## Checking a draft with the files around it
+
+A script being edited usually imports others, and others import it, so checking a change means
+running files as they would be with the change saved. `Sources` reads the scripts imports name,
+so a host can give a draft in place of the file on disk without copying anything:
+
+```csharp
+smolt.Sources = ScriptSources.Overlay(
+    new Dictionary<string, string>
+    {
+        [loyaltyPath] = draft
+    });
+```
+
+`ScriptSources.Overlay(drafts)` gives each draft's text for its path (compared as full paths,
+ignoring case) and reads every other file from disk, or through another reader given as its
+second argument. Any `Func<string, string?>` will do: it is given a full path and returns the
+text, or null when there is no such file. Imports are found through it too, so a draft that isn't
+on disk yet can be imported; assemblies are still loaded from disk. `TestOptions.Sources` does the
+same for `TestRunner.RunAsync`, so a file's tests can run against a draft of a file it imports,
+and `LanguageServiceFor` reads imports through `Sources`, so the editor sees the drafts as the run
+does.
+
+Compiled imports are shared by the whole process, by path, and each is compiled again only when
+its text changes. A few texts are kept for each path, so checking a draft doesn't make runs of
+the saved file compile it again, or the other way round, and checks of different drafts can run
+at the same time.
+
 
 ## The sample host
 

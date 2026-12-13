@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
+using Smolt.StandardLibrary;
 
 namespace Smolt.Runtime;
 
@@ -14,25 +16,46 @@ namespace Smolt.Runtime;
 /// </summary>
 internal static class Interop
 {
-    private static readonly NullabilityInfoContext Nullability = new();
+    private static readonly ConcurrentDictionary<Type, Func<object, SmoltObject>> Converters = new();
 
-    /// <summary>A Smolt value as a .NET value of a parameter's type; a RuntimeError if it can't be.</summary>
+    /// <summary>
+    /// A Smolt value as a .NET value of a type: a parameter's or a property's. A RuntimeError if
+    /// it can't be: "Order expects a list of Line for lines, but lines[1] is a string."
+    /// </summary>
+    /// <param name="acceptsNull">Whether nil may go in as null.</param>
+    /// <param name="function">Who expects it: a function's or a type's name.</param>
+    /// <param name="what">The parameter's or property's name.</param>
     /// <param name="interpreter">The script's, so a function can become a delegate; none when null.</param>
-    public static object? ToClr(SmoltObject value, ParameterInfo parameter, string function, Interpreter? interpreter = null)
+    public static object? ToClr(SmoltObject value, Type type, bool acceptsNull, string function, string what, Interpreter? interpreter = null)
     {
-        Type type = parameter.ParameterType;
-        string what = parameter.Name ?? "argument";
-
         if (value.IsNil)
         {
-            return AcceptsNull(parameter)
+            return acceptsNull
                 ? null
                 : throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got nil.");
         }
 
         Type target = Nullable.GetUnderlyingType(type) ?? type;
-        object? converted = Convert(value, target, what, interpreter);
-        return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
+        try
+        {
+            object? converted = Convert(value, target, what, interpreter);
+            return converted ?? throw new RuntimeError($"{function} expects {Describe(type)} for {what} but got {value.TypeName}.");
+        }
+        catch (ItemMismatch mismatch)
+        {
+            throw new RuntimeError($"{function} expects {Describe(type)} for {what}, but {mismatch.Message}");
+        }
+    }
+
+    /// <summary>Whether a property takes null: a nullable value type, or a reference type not declared non-null.</summary>
+    public static bool AcceptsNull(PropertyInfo property)
+    {
+        Type type = property.PropertyType;
+        if (type.IsValueType)
+            return Nullable.GetUnderlyingType(type) != null;
+
+        // A context of its own: NullabilityInfoContext isn't safe to share between threads.
+        return new NullabilityInfoContext().Create(property).WriteState != NullabilityState.NotNull;
     }
 
     /// <summary>A Smolt value as a .NET value of a type the host asked for.</summary>
@@ -51,6 +74,10 @@ internal static class Interop
         {
             return Convert(value, Nullable.GetUnderlyingType(type) ?? type, what, interpreter)
                    ?? throw new InvalidCastException($"{what} is {(value.IsCallable ? "a function" : "a " + value.TypeName)}, not {Describe(type)}.");
+        }
+        catch (ItemMismatch mismatch)
+        {
+            throw new InvalidCastException($"{what} isn't {Describe(type)}: {mismatch.Message}");
         }
         catch (RuntimeError e)
         {
@@ -102,21 +129,90 @@ internal static class Interop
         {
             if (list.Host != null && target.IsInstanceOfType(list.Host))
                 return list.Host;
-            return target.IsAssignableFrom(typeof(ScriptList)) ? new ScriptList(value, list) : null;
+            if (target.IsAssignableFrom(typeof(ScriptList)))
+                return new ScriptList(value, list);
+            return HostCollections.ItemTypeOfList(target) is { } itemType ? CopyList(list, target, itemType, what, interpreter) : null;
         }
 
         if (value.AsMap() is { } map)
         {
             if (map.Host != null && target.IsInstanceOfType(map.Host))
                 return map.Host;
-            return target.IsAssignableFrom(typeof(ScriptMap)) ? new ScriptMap(value, map) : null;
+            if (target.IsAssignableFrom(typeof(ScriptMap)))
+                return new ScriptMap(value, map);
+            return HostCollections.ValueTypeOfMap(target) is { } valueType ? CopyMap(map, valueType, what, interpreter) : null;
         }
 
         if (value.AsNative() is { } native)
+        {
+            if (native.Value is Date date && Dates.To(date, target) is { } moment)
+                return moment;
             return target.IsInstanceOfType(native.Value) ? native.Value : null;
+        }
 
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
     }
+
+    /// <summary>
+    /// A script's list copied into a new .NET collection the target type takes (a List&lt;T&gt; or
+    /// a T[]), each item converted as an argument is.
+    /// </summary>
+    private static object CopyList(SmoltList list, Type target, Type itemType, string what, Interpreter? interpreter)
+    {
+        what = what.Trim('\''); // A host's "'names'" names items names[1].
+        IList<SmoltObject> items = list.Items;
+        if (target.IsArray)
+        {
+            Array array = Array.CreateInstance(itemType, items.Count);
+            for (int i = 0; i < items.Count; i++)
+                array.SetValue(ItemOf(items[i], itemType, $"{what}[{i}]", interpreter), i);
+            return array;
+        }
+
+        IList copy = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType), items.Count)!;
+        for (int i = 0; i < items.Count; i++)
+            copy.Add(ItemOf(items[i], itemType, $"{what}[{i}]", interpreter));
+        return copy;
+    }
+
+    /// <summary>A script's map copied into a new Dictionary&lt;string, T&gt;, each value converted as an argument is.</summary>
+    private static object CopyMap(SmoltMap map, Type valueType, string what, Interpreter? interpreter)
+    {
+        what = what.Trim('\'');
+        IDictionary copy = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), valueType))!;
+        foreach ((SmoltObject key, SmoltObject item) in map.Entries)
+        {
+            string name = key.AsString() ?? throw new ItemMismatch($"{what} has the key {key.Repr()}, which isn't a string.");
+            copy[name] = ItemOf(item, valueType, $"{what}[{key.Repr()}]", interpreter);
+        }
+
+        return copy;
+    }
+
+    /// <summary>One item of a collection being copied; an <see cref="ItemMismatch"/> naming it when it doesn't fit.</summary>
+    private static object? ItemOf(SmoltObject item, Type type, string what, Interpreter? interpreter)
+    {
+        Type target = Nullable.GetUnderlyingType(type) ?? type;
+        if (item.IsNil)
+            return !type.IsValueType || target != type ? null : throw new ItemMismatch($"{what} is nil.");
+
+        return Convert(item, target, what, interpreter) ?? throw new ItemMismatch($"{what} is {Article(item)}.");
+    }
+
+    /// <summary>How a message names a value's type: "a string", "an Order".</summary>
+    private static string Article(SmoltObject value)
+    {
+        string name = value.AsNative() is { } native ? native.Type.Name
+            : value.AsSmoltInstance() is { } instance ? instance.Class.Name
+            : value.TypeName;
+        return ("aeiouAEIOU".Contains(name[0]) ? "an " : "a ") + name;
+    }
+
+    /// <summary>
+    /// An item of a collection that doesn't fit the collection's item type, said of the item:
+    /// "lines[1] is a string." The conversion that started the copy says what it wanted.
+    /// </summary>
+    private sealed class ItemMismatch(string message) : RuntimeError(message);
 
     /// <summary>
     /// A value going into a host's collection of items of a type: converted as an argument is, or
@@ -133,8 +229,15 @@ internal static class Interop
                 : throw new RuntimeError($"The {what} must be {Describe(type)}, not nil.");
         }
 
-        return Convert(value, target, what)
-               ?? throw new RuntimeError($"The {what} must be {Describe(type)}, not {value.TypeName}.");
+        try
+        {
+            return Convert(value, target, what)
+                   ?? throw new RuntimeError($"The {what} must be {Describe(type)}, not {value.TypeName}.");
+        }
+        catch (ItemMismatch mismatch)
+        {
+            throw new RuntimeError($"The {what} must be {Describe(type)}, but {mismatch.Message}");
+        }
     }
 
     /// <summary>A value as a module sees it when it asks for object.</summary>
@@ -172,14 +275,36 @@ internal static class Interop
         short or byte or sbyte or ushort or uint or ulong =>
             new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)),
         Enum e => new SmoltObject(e),
-        _ when HostCollections.Wrap(value) is { } wrapped => wrapped,
-        IDictionary dictionary => new SmoltObject(MapOf(dictionary)),
-        IEnumerable<KeyValuePair<string, object?>> pairs => new SmoltObject(MapOf(pairs)),
-        IEnumerable<KeyValuePair<string, string>> pairs => new SmoltObject(MapOf(pairs.Select(p => KeyValuePair.Create(p.Key, (object?)p.Value)))),
-        _ when IsSet(value.GetType()) => new SmoltObject(new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr))),
-        IEnumerable items => new SmoltObject(new SmoltList(items.Cast<object?>().Select(FromClr).ToList())),
-        _ => new SmoltObject(new NativeObject(value, NativeModules.TypeOfObject(value.GetType())))
+        DateTimeOffset or DateTime or DateOnly => Interop.FromClr(Dates.From(value)),
+        _ => Converters.GetOrAdd(value.GetType(), ConverterFor)(value)
     };
+
+    /// <summary>
+    /// How a value of a type that isn't a plain value becomes a Smolt value, worked out once per
+    /// type: a host collection used in place, a map, set or list copied, or a .NET object.
+    /// </summary>
+    private static Func<object, SmoltObject> ConverterFor(Type type)
+    {
+        Func<object, SmoltObject> otherwise =
+            typeof(IDictionary).IsAssignableFrom(type) ? value => new SmoltObject(MapOf((IDictionary)value))
+            : typeof(IEnumerable<KeyValuePair<string, object?>>).IsAssignableFrom(type)
+                ? value => new SmoltObject(MapOf((IEnumerable<KeyValuePair<string, object?>>)value))
+            : typeof(IEnumerable<KeyValuePair<string, string>>).IsAssignableFrom(type)
+                ? value => new SmoltObject(MapOf(((IEnumerable<KeyValuePair<string, string>>)value).Select(p => KeyValuePair.Create(p.Key, (object?)p.Value))))
+            : IsSet(type) ? value => new SmoltObject(new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr)))
+            : typeof(IEnumerable).IsAssignableFrom(type) ? value => new SmoltObject(new SmoltList(((IEnumerable)value).Cast<object?>().Select(FromClr).ToList()))
+            : NativeObjectOf(type);
+
+        // A collection that can be changed is used in place; one that can't, at the time, is copied.
+        return HostCollections.WrapperOf(type) is { } wrap ? value => wrap(value) ?? otherwise(value) : otherwise;
+    }
+
+    private static Func<object, SmoltObject> NativeObjectOf(Type type)
+    {
+        // Looked up at the first value, as the type's members may themselves convert values.
+        NativeType? members = null;
+        return value => new SmoltObject(new NativeObject(value, members ??= NativeModules.TypeOfObject(type)));
+    }
 
     private static SmoltMap MapOf(IDictionary dictionary)
     {
@@ -250,18 +375,39 @@ internal static class Interop
             ? decimal.Parse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture)
             : null;
 
-    private static bool AcceptsNull(ParameterInfo parameter)
+    /// <summary>Whether a parameter takes null: as for a property, or a parameter whose default is null.</summary>
+    public static bool AcceptsNull(ParameterInfo parameter)
     {
         Type type = parameter.ParameterType;
         if (type.IsValueType)
             return Nullable.GetUnderlyingType(type) != null;
 
-        return Nullability.Create(parameter).WriteState != NullabilityState.NotNull
+        return new NullabilityInfoContext().Create(parameter).WriteState != NullabilityState.NotNull
                || parameter is { HasDefaultValue: true, DefaultValue: null };
     }
 
-    /// <summary>How an error names what a parameter expects: "a number", "a list".</summary>
-    public static string Describe(Type type) => KindOf(Nullable.GetUnderlyingType(type) ?? type) switch
+    /// <summary>How an error names what a parameter expects: "a number", "a list of Line".</summary>
+    public static string Describe(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (Dates.Is(type))
+            return "a Date";
+        if (HostCollections.ItemTypeOfList(type) is { } item && item != typeof(object))
+            return $"a list of {Plural(item)}";
+        if (HostCollections.ValueTypeOfMap(type) is { } value && value != typeof(object))
+            return $"a map of {Plural(value)}";
+        return DescribeKind(type);
+    }
+
+    /// <summary>The items of a collection: "numbers", "strings", "Line".</summary>
+    private static string Plural(Type type)
+    {
+        string single = Describe(type);
+        string bare = single[(single.IndexOf(' ') + 1)..];
+        return char.IsLower(bare[0]) && !bare.Contains(' ') ? bare + "s" : bare;
+    }
+
+    private static string DescribeKind(Type type) => KindOf(type) switch
     {
         ResultKind.Number => "a number",
         ResultKind.String => "a string",

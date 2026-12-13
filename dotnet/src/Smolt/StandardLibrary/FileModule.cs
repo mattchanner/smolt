@@ -8,10 +8,10 @@ namespace Smolt.StandardLibrary;
 public static class FileModule
 {
     [Doc("Returns the whole file as a string.")]
-    public static string Read(IScriptContext script, string path) => Io(script, path, "read", File.ReadAllText);
+    public static string Read(IScriptContext script, string path) => Io(script, path, "read", full => Reserved(script, full, File.ReadAllText));
 
     [Doc("Returns the file's lines as a list of strings.")]
-    public static string[] Lines(IScriptContext script, string path) => Io(script, path, "read", File.ReadAllLines);
+    public static string[] Lines(IScriptContext script, string path) => Io(script, path, "read", full => Reserved(script, full, File.ReadAllLines));
 
     [Doc("Writes text to a file, replacing anything already there.")]
     public static void Write(IScriptContext script, string path, object? text) =>
@@ -45,6 +45,14 @@ public static class FileModule
         Io(script, path, "read", full => File.Exists(full)
             ? (File.GetLastWriteTimeUtc(full) - DateTime.UnixEpoch).TotalSeconds
             : throw new FileNotFoundException("The file doesn't exist."));
+
+    /// <summary>Under a memory limit, reserves room for a file's text (two bytes a character) before reading it.</summary>
+    private static T Reserved<T>(IScriptContext script, string full, Func<string, T> read)
+    {
+        if (script is Interpreter { MaxMemory: not null } interpreter && new FileInfo(full) is { Exists: true } info)
+            interpreter.Reserve(sizeof(char) * info.Length);
+        return read(full);
+    }
 
     /// <summary>Runs a file operation, reporting a failure as "Can't read 'name': why".</summary>
     internal static T Io<T>(IScriptContext script, string path, string verb, Func<string, T> action)

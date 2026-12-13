@@ -88,7 +88,7 @@ public class HostToolingTests
         LanguageService service = smolt.LanguageServiceFor("print(File)");
 
         Assert.DoesNotContain("File", service.GetCompletions(1, 1).Items.Select(i => i.Label));
-        Assert.Equal(["'File' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(["'File' isn't available to this script."], service.GetNameDiagnostics().Select(d => d.Message));
     }
 
     [Fact]

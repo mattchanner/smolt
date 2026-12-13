@@ -1,0 +1,589 @@
+{
+  "smoltHost": 1,
+  "imports": "scripts",
+  "withheld": [
+    "input",
+    "File",
+    "Dir",
+    "Env",
+    "Http",
+    "OAuth"
+  ],
+  "globals": [
+    {
+      "name": "Order",
+      "kind": "type",
+      "type": "ShopRules.Order",
+      "constructor": {
+        "signatures": [
+          "Order(id, customer, lines)",
+          "Order(id, customer, lines, code)"
+        ]
+      },
+      "statics": {}
+    },
+    {
+      "name": "Line",
+      "kind": "type",
+      "type": "ShopRules.Line",
+      "constructor": {
+        "signatures": [
+          "Line(Product, Quantity)"
+        ]
+      },
+      "statics": {}
+    },
+    {
+      "name": "Customer",
+      "kind": "type",
+      "type": "ShopRules.Customer",
+      "constructor": {
+        "signatures": [
+          "Customer(Id, Name, Email, Tier, Joined)"
+        ]
+      },
+      "statics": {}
+    },
+    {
+      "name": "Product",
+      "kind": "type",
+      "type": "ShopRules.Product",
+      "constructor": {
+        "signatures": [
+          "Product(Sku, Name, Category, Price)"
+        ]
+      },
+      "statics": {}
+    },
+    {
+      "name": "Approval",
+      "kind": "type",
+      "type": "ShopRules.Approval",
+      "constructor": {
+        "signatures": [
+          "Approval(Decision, Reason)"
+        ]
+      },
+      "statics": {}
+    },
+    {
+      "name": "Tier",
+      "kind": "type",
+      "doc": "The .NET enum Tier.",
+      "type": "ShopRules.Tier"
+    },
+    {
+      "name": "Decision",
+      "kind": "type",
+      "doc": "The .NET enum Decision.",
+      "type": "ShopRules.Decision"
+    },
+    {
+      "name": "shop",
+      "kind": "module",
+      "methods": [
+        {
+          "name": "codeIsLive",
+          "doc": "Whether a promotion code is live today.",
+          "signatures": [
+            "codeIsLive(code)"
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "customer",
+          "doc": "The customer with this id, or nil.",
+          "signatures": [
+            "customer(id)"
+          ],
+          "returnsType": "ShopRules.Customer"
+        },
+        {
+          "name": "log",
+          "doc": "Writes a line to the service's log.",
+          "signatures": [
+            "log(message)"
+          ],
+          "returns": "nil"
+        },
+        {
+          "name": "notify",
+          "doc": "Sends a message to someone at the shop, such as \"orders\" or a customer's email address.",
+          "signatures": [
+            "notify(to, message)"
+          ],
+          "returns": "nil"
+        },
+        {
+          "name": "product",
+          "doc": "The product with this SKU, or nil.",
+          "signatures": [
+            "product(sku)"
+          ],
+          "returnsType": "ShopRules.Product"
+        },
+        {
+          "name": "tag",
+          "doc": "Labels an order for the shop's staff.",
+          "signatures": [
+            "tag(order, tag)"
+          ],
+          "returns": "nil"
+        }
+      ],
+      "properties": [
+        {
+          "name": "currency",
+          "doc": "The currency the shop's prices are in, such as GBP.",
+          "returns": "string"
+        },
+        {
+          "name": "name",
+          "doc": "The shop's name.",
+          "returns": "string"
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "kind": "object",
+      "doc": "The shop's orders: all, forCustomer(id), and the event orderPlaced.",
+      "type": "ShopRules.OrderBook"
+    }
+  ],
+  "types": {
+    "ShopRules.Approval": {
+      "name": "Approval",
+      "bases": [
+        "IEquatable`1"
+      ],
+      "methods": [
+        {
+          "name": "<Clone>$",
+          "signatures": [
+            "<Clone>$()"
+          ],
+          "returnsType": "ShopRules.Approval"
+        },
+        {
+          "name": "equals",
+          "signatures": [
+            "equals(obj)"
+          ],
+          "returns": "bool"
+        }
+      ],
+      "properties": [
+        {
+          "name": "decision",
+          "returnsType": "ShopRules.Decision"
+        },
+        {
+          "name": "reason",
+          "returns": "string"
+        }
+      ]
+    },
+    "ShopRules.Customer": {
+      "name": "Customer",
+      "bases": [
+        "IEquatable`1"
+      ],
+      "methods": [
+        {
+          "name": "<Clone>$",
+          "signatures": [
+            "<Clone>$()"
+          ],
+          "returnsType": "ShopRules.Customer"
+        },
+        {
+          "name": "equals",
+          "signatures": [
+            "equals(obj)"
+          ],
+          "returns": "bool"
+        }
+      ],
+      "properties": [
+        {
+          "name": "email",
+          "returns": "string"
+        },
+        {
+          "name": "id",
+          "returns": "string"
+        },
+        {
+          "name": "joined",
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "name",
+          "returns": "string"
+        },
+        {
+          "name": "tier",
+          "returnsType": "ShopRules.Tier"
+        }
+      ]
+    },
+    "ShopRules.Decision": {
+      "name": "Decision",
+      "enum": [
+        "Approve",
+        "Hold",
+        "Reject"
+      ]
+    },
+    "ShopRules.Line": {
+      "name": "Line",
+      "bases": [
+        "IEquatable`1"
+      ],
+      "methods": [
+        {
+          "name": "<Clone>$",
+          "signatures": [
+            "<Clone>$()"
+          ],
+          "returnsType": "ShopRules.Line"
+        },
+        {
+          "name": "equals",
+          "signatures": [
+            "equals(obj)"
+          ],
+          "returns": "bool"
+        }
+      ],
+      "properties": [
+        {
+          "name": "amount",
+          "returns": "number"
+        },
+        {
+          "name": "product",
+          "returnsType": "ShopRules.Product"
+        },
+        {
+          "name": "quantity",
+          "returns": "number"
+        }
+      ]
+    },
+    "ShopRules.Order": {
+      "name": "Order",
+      "properties": [
+        {
+          "name": "code",
+          "returns": "string"
+        },
+        {
+          "name": "customer",
+          "returnsType": "ShopRules.Customer"
+        },
+        {
+          "name": "decision",
+          "returnsType": "ShopRules.Decision"
+        },
+        {
+          "name": "decisionReason",
+          "returns": "string"
+        },
+        {
+          "name": "discount",
+          "returns": "number"
+        },
+        {
+          "name": "id",
+          "returns": "string"
+        },
+        {
+          "name": "items",
+          "returns": "number"
+        },
+        {
+          "name": "lines",
+          "returns": "list"
+        },
+        {
+          "name": "pays",
+          "returns": "number"
+        },
+        {
+          "name": "percent",
+          "returns": "number"
+        },
+        {
+          "name": "placedAt",
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "reasons",
+          "returns": "list"
+        },
+        {
+          "name": "tags",
+          "returns": "list"
+        },
+        {
+          "name": "total",
+          "returns": "number"
+        }
+      ]
+    },
+    "ShopRules.OrderBook": {
+      "name": "OrderBook",
+      "methods": [
+        {
+          "name": "add",
+          "signatures": [
+            "add(order)"
+          ],
+          "returns": "nil"
+        },
+        {
+          "name": "forCustomer",
+          "signatures": [
+            "forCustomer(customerId)"
+          ],
+          "returns": "list"
+        },
+        {
+          "name": "off",
+          "doc": "Stops calling a handler that on gave the event. Returns true if it was there.",
+          "signatures": [
+            "off(event, handler)"
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "on",
+          "doc": "Calls handler(e) each time the event happens, with the event's arguments. Events: \"orderPlaced\".",
+          "signatures": [
+            "on(event, handler)"
+          ],
+          "returns": "nil"
+        },
+        {
+          "name": "place",
+          "signatures": [
+            "place(order)"
+          ],
+          "returns": "nil"
+        }
+      ],
+      "properties": [
+        {
+          "name": "all",
+          "returns": "list"
+        },
+        {
+          "name": "count",
+          "returns": "number"
+        }
+      ]
+    },
+    "ShopRules.Product": {
+      "name": "Product",
+      "bases": [
+        "IEquatable`1"
+      ],
+      "methods": [
+        {
+          "name": "<Clone>$",
+          "signatures": [
+            "<Clone>$()"
+          ],
+          "returnsType": "ShopRules.Product"
+        },
+        {
+          "name": "equals",
+          "signatures": [
+            "equals(obj)"
+          ],
+          "returns": "bool"
+        }
+      ],
+      "properties": [
+        {
+          "name": "category",
+          "returns": "string"
+        },
+        {
+          "name": "name",
+          "returns": "string"
+        },
+        {
+          "name": "price",
+          "returns": "number"
+        },
+        {
+          "name": "sku",
+          "returns": "string"
+        }
+      ]
+    },
+    "ShopRules.Tier": {
+      "name": "Tier",
+      "enum": [
+        "Standard",
+        "Silver",
+        "Gold"
+      ]
+    },
+    "Smolt.StandardLibrary.Date": {
+      "name": "Date",
+      "doc": "A date and time. It never changes: the add methods return a new Date.",
+      "methods": [
+        {
+          "name": "addDays",
+          "doc": "Returns the date that many days later; a negative number goes back.",
+          "signatures": [
+            "addDays(days)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "addHours",
+          "doc": "Returns the date that many hours later; a negative number goes back.",
+          "signatures": [
+            "addHours(hours)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "addMinutes",
+          "doc": "Returns the date that many minutes later; a negative number goes back.",
+          "signatures": [
+            "addMinutes(minutes)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "addMonths",
+          "doc": "Returns the date that many months later, on the same day or the last day of a shorter month.",
+          "signatures": [
+            "addMonths(months)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "addSeconds",
+          "doc": "Returns the date that many seconds later; a negative number goes back.",
+          "signatures": [
+            "addSeconds(seconds)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
+          "name": "daysUntil",
+          "doc": "The number of days from this date to the other, with a fractional part: negative when the other is earlier.",
+          "signatures": [
+            "daysUntil(other)"
+          ],
+          "returns": "number"
+        },
+        {
+          "name": "format",
+          "doc": "The date as text in a .NET format, such as \"yyyy-MM-dd\", \"dd MMM yyyy HH:mm\" or \"dddd\".",
+          "signatures": [
+            "format(pattern)"
+          ],
+          "returns": "string"
+        },
+        {
+          "name": "isAfter",
+          "doc": "True if this date is later than the other.",
+          "signatures": [
+            "isAfter(other)"
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "isBefore",
+          "doc": "True if this date is earlier than the other.",
+          "signatures": [
+            "isBefore(other)"
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "iso",
+          "doc": "The date as ISO 8601 text, such as \"2026-12-10T14:30:00Z\", which Date.parse reads back.",
+          "signatures": [
+            "iso()"
+          ],
+          "returns": "string"
+        },
+        {
+          "name": "isSame",
+          "doc": "True if both are the same moment, whatever their time zones.",
+          "signatures": [
+            "isSame(other)"
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "secondsUntil",
+          "doc": "The number of seconds from this date to the other: negative when the other is earlier.",
+          "signatures": [
+            "secondsUntil(other)"
+          ],
+          "returns": "number"
+        },
+        {
+          "name": "utc",
+          "doc": "The same moment in UTC.",
+          "signatures": [
+            "utc()"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        }
+      ],
+      "properties": [
+        {
+          "name": "day",
+          "doc": "The day of the month, from 1.",
+          "returns": "number"
+        },
+        {
+          "name": "dayOfWeek",
+          "doc": "The day's name in English, such as \"Monday\".",
+          "returns": "string"
+        },
+        {
+          "name": "hour",
+          "doc": "The hour, from 0 to 23.",
+          "returns": "number"
+        },
+        {
+          "name": "minute",
+          "doc": "The minute, from 0 to 59.",
+          "returns": "number"
+        },
+        {
+          "name": "month",
+          "doc": "The month, from 1 (January) to 12.",
+          "returns": "number"
+        },
+        {
+          "name": "second",
+          "doc": "The second, from 0 to 59.",
+          "returns": "number"
+        },
+        {
+          "name": "timestamp",
+          "doc": "Seconds since 1 January 1970 (UTC), with a fractional part, as clock() gives.",
+          "returns": "number"
+        },
+        {
+          "name": "year",
+          "doc": "The year, such as 2026.",
+          "returns": "number"
+        }
+      ]
+    }
+  }
+}

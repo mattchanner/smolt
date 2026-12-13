@@ -933,13 +933,14 @@ public class Parser
 
     private Stmt WhileStatement()
     {
+        Token keyword = Previous();
         Consume(TokenType.LEFT_PAREN, "Expect '(' after 'while'.");
         Expr condition = Nested(Expression);
 
         Consume(TokenType.RIGHT_PAREN, "Expect ')' after while condition.");
         Stmt body = Statement();
 
-        return new WhileStmt(condition, body);
+        return new WhileStmt(keyword, condition, body);
     }
 
     /// <param name="open">The block's '{', already consumed.</param>

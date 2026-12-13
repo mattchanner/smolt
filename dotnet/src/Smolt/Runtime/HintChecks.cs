@@ -44,8 +44,9 @@ internal static class HintChecks
         if (type?.AsScriptEnum() is { } scriptEnum)
             return scriptEnum.Has(value);
 
-        if (type != null && HostType(type) is { } clrType)
-            return value.AsNative() is { } native ? clrType.IsInstanceOfType(native.Value) : value.AsEnum() is { } member && clrType.IsInstanceOfType(member);
+        // A type the host added (or a .NET namespace's): a .NET object of it or a derived type, or an enum value.
+        if (type?.AsHostType() is { } hostType)
+            return hostType.Has(value);
 
         return true;
     }
@@ -62,15 +63,6 @@ internal static class HintChecks
         "function" => value.IsCallable,
         _ => true
     };
-
-    /// <summary>
-    /// The .NET type a hint's value stands for, when it names a host type; null for anything else.
-    /// </summary>
-    /// <remarks>
-    /// A type the host added with AddType; an argument fits when it is a <see cref="NativeObject"/>
-    /// (or an enum value) whose value is of that type or one derived from it.
-    /// </remarks>
-    private static Type? HostType(SmoltObject type) => type.AsHostType()?.ClrType;
 
     /// <summary>"a string", "an Order" (an instance of the class Order), "a HttpResponse" (a host object).</summary>
     public static string Describe(SmoltObject value) => value switch

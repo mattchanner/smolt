@@ -45,8 +45,9 @@ public partial class MainWindowViewModel : ObservableObject
     private LanguageService? language;
 
     // Analyses of the files scripts import, shared by every analysis so each file is read and
-    // analysed again only when it changes. An open tab's text wins over the file on disk.
-    private readonly ImportedFiles importedFiles;
+    // analysed again only when it changes. An open tab's text wins over the file on disk. A script
+    // below a smolt-host.json gets that host's built-ins and import policy.
+    private readonly HostDescriptions hosts;
     private DocumentViewModel? languageDocument;
     private int languageVersion = -1;
 
@@ -56,7 +57,7 @@ public partial class MainWindowViewModel : ObservableObject
         this.dialogs = dialogs;
         this.settings = settings ?? new MemorySettingsStore();
         Themes = themes ?? new ThemeCatalog(null);
-        importedFiles = new ImportedFiles(ReadImportedFile);
+        hosts = new HostDescriptions(ReadImportedFile);
 
         EditorSettings saved = savedSettings = this.settings.Load();
         baseFontSize = Math.Clamp(saved.FontSize, MinFontSize, MaxFontSize);
@@ -747,7 +748,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (document != SelectedDocument || version != document.Version)
             return;
 
-        language = new LanguageService(text, result, document.FilePath, importedFiles);
+        language = new LanguageService(text, result, document.FilePath, hosts.For(document.FilePath).Files);
         staticDiagnostics = [.. result.Diagnostics, .. language.GetImportDiagnostics(), .. language.GetNameDiagnostics()];
         languageDocument = document;
         languageVersion = version;
@@ -1058,7 +1059,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (language == null || languageDocument != document || languageVersion != document.Version)
         {
-            language = LanguageService.Create(document.Text, document.FilePath, importedFiles);
+            language = LanguageService.Create(document.Text, document.FilePath, hosts.For(document.FilePath).Files);
             languageDocument = document;
             languageVersion = document.Version;
         }

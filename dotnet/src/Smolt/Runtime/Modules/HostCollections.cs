@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace Smolt.Runtime;
@@ -11,14 +10,11 @@ namespace Smolt.Runtime;
 /// </summary>
 internal static class HostCollections
 {
-    // For each .NET type: how to wrap one, or null when it is copied instead.
-    private static readonly ConcurrentDictionary<Type, Func<object, SmoltObject?>?> Wrappers = new();
-
-    /// <summary>The collection as a Smolt list or map used in place; null when it isn't one to wrap.</summary>
-    public static SmoltObject? Wrap(object value) =>
-        Wrappers.GetOrAdd(value.GetType(), WrapperFor) is { } wrap ? wrap(value) : null;
-
-    private static Func<object, SmoltObject?>? WrapperFor(Type type)
+    /// <summary>
+    /// How to wrap a collection of a type as a Smolt list or map used in place, giving null for one
+    /// that can't be changed; null when values of the type are never wrapped. Interop keeps it per type.
+    /// </summary>
+    public static Func<object, SmoltObject?>? WrapperOf(Type type)
     {
         if (type.IsArray)
             return null;
@@ -31,6 +27,30 @@ internal static class HostCollections
 
         return null;
     }
+
+    private static readonly Type[] ListTypes =
+        [typeof(List<>), typeof(IList<>), typeof(ICollection<>), typeof(IEnumerable<>), typeof(IReadOnlyList<>), typeof(IReadOnlyCollection<>)];
+
+    private static readonly Type[] MapTypes = [typeof(Dictionary<,>), typeof(IDictionary<,>), typeof(IReadOnlyDictionary<,>)];
+
+    /// <summary>
+    /// The item type of a collection type a script's list is copied into: a T[], List&lt;T&gt; or
+    /// an interface a List&lt;T&gt; has (IList, ICollection, IEnumerable, IReadOnlyList,
+    /// IReadOnlyCollection). Null for any other type.
+    /// </summary>
+    public static Type? ItemTypeOfList(Type type) =>
+        type.IsArray ? (type.GetArrayRank() == 1 ? type.GetElementType() : null)
+        : type.IsGenericType && ListTypes.Contains(type.GetGenericTypeDefinition()) ? type.GetGenericArguments()[0]
+        : null;
+
+    /// <summary>
+    /// The value type of a dictionary type a script's map is copied into: Dictionary&lt;string, T&gt;,
+    /// IDictionary&lt;string, T&gt; or IReadOnlyDictionary&lt;string, T&gt;. Null for any other type.
+    /// </summary>
+    public static Type? ValueTypeOfMap(Type type) =>
+        type.IsGenericType && MapTypes.Contains(type.GetGenericTypeDefinition()) && type.GetGenericArguments() is [{ } key, { } value] && key == typeof(string)
+            ? value
+            : null;
 
     private static Type[]? Generic(Type type, Type definition) =>
         (type.IsGenericType && type.GetGenericTypeDefinition() == definition ? type : null)

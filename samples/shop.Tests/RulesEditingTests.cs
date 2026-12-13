@@ -53,7 +53,7 @@ public class RulesEditingTests
             }
 
             fun testSeven() {
-                assert(discount(shop.order("mo", {})) == 7, "seven")
+                assert(discount(Order("test", shop.customer("mo"), [])) == 7, "seven")
             }
             """);
 
@@ -107,7 +107,7 @@ public class RulesEditingTests
             }
 
             fun testBigOrdersAreHeld() {
-                let order = shop.order("alan", { "BK-TAOCP": 6 })
+                let order = Order("test", shop.customer("alan"), [Line(shop.product("BK-TAOCP"), 6)])
                 assert(approve(order).decision == Decision.Hold, "a big order is held")
             }
 
@@ -122,9 +122,9 @@ public class RulesEditingTests
         Assert.Equal(2, problems.Length);
         Assert.Equal("testBigOrdersAreHeld failed: Assertion failed: a big order is held", problems[0].Text("message"));
         Assert.Equal(7, problems[0].GetProperty("line").GetInt32());
-        // A limit says no line, so the problem is put on the test's name.
+        // A limit says where the script was: the loop.
         Assert.Equal("testNeverEnds failed: The script took more than 200,000 steps.", problems[1].Text("message"));
-        Assert.Equal((10, 5), (problems[1].GetProperty("line").GetInt32(), problems[1].GetProperty("column").GetInt32()));
+        Assert.Equal((11, 5), (problems[1].GetProperty("line").GetInt32(), problems[1].GetProperty("column").GetInt32()));
 
         // The old approval still holds a big first order.
         JsonElement placed = await app.PlaceAsync("harbour-books", new { customer = "alan", lines = new[] { new { sku = "BK-TAOCP", quantity = 1 } } });

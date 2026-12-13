@@ -23,6 +23,12 @@ public sealed record TestOptions
     /// sets its limits, as it does for a real run.
     /// </summary>
     public Action<SmoltLang>? Prepare { get; init; }
+
+    /// <summary>
+    /// Reads the scripts the script imports (<see cref="SmoltLang.Sources"/>), so its tests can
+    /// run against drafts that aren't saved; from disk when null. Applied before <see cref="Prepare"/>.
+    /// </summary>
+    public Func<string, string?>? Sources { get; init; }
 }
 
 /// <summary>How one test went.</summary>
@@ -218,6 +224,7 @@ public static class TestRunner
             smolt =>
             {
                 smolt.Imports = options.Imports;
+                smolt.Sources = options.Sources;
                 options.Prepare?.Invoke(smolt);
             }, cancellationToken);
         return outcome with { Output = captured.ToString() };

@@ -47,6 +47,9 @@ internal sealed class GlobalBinding(Globals globals, int count)
 
     public readonly Globals Globals = globals;
     public readonly GlobalCell?[] Cells = count == 0 ? NoCells : new GlobalCell?[count];
+
+    /// <summary>Forgets the cells looked up, so each name is found again on its next use.</summary>
+    public void Forget() => Array.Clear(Cells);
 }
 
 /// <summary>Global variables, looked up by name.</summary>
@@ -66,6 +69,31 @@ public sealed class Globals
     }
 
     internal GlobalCell? Find(string name) => cells.GetValueOrDefault(name);
+
+    /// <summary>Each name with its cell and the value in it now, for a snapshot.</summary>
+    internal (string Name, GlobalCell Cell, SmoltObject Value)[] CopyCells() =>
+        [.. cells.Select(entry => (entry.Key, entry.Value, entry.Value.Value))];
+
+    /// <summary>
+    /// Puts the globals back as a snapshot copied them: the same cells under the same names,
+    /// holding the same values, and no others. Returns whether a name was added, removed or
+    /// given a new cell since, which leaves cells bound in a <see cref="GlobalBinding"/> to be forgotten.
+    /// </summary>
+    internal bool PutBack((string Name, GlobalCell Cell, SmoltObject Value)[] copied)
+    {
+        bool changed = cells.Count != copied.Length || copied.Any(entry => !ReferenceEquals(cells.GetValueOrDefault(entry.Name), entry.Cell));
+        if (changed)
+        {
+            cells.Clear();
+            foreach ((string name, GlobalCell cell, _) in copied)
+                cells[name] = cell;
+        }
+
+        foreach ((_, GlobalCell cell, SmoltObject value) in copied)
+            cell.Value = value;
+
+        return changed;
+    }
 
     public void Remove(string name) => cells.Remove(name);
 

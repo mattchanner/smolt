@@ -8,17 +8,23 @@ namespace Smolt.Tooling;
 /// definition can see into them. Each file is analysed again only when its text changes.
 /// Shared by the language services of a script and the files it imports.
 /// </summary>
-/// <param name="readFile">Reads a file by full path; null when it can't be read. Reads from disk by default.</param>
+/// <param name="readFile">Reads a file by full path; null when it can't be read. Reads from disk by default (<see cref="ScriptSources"/>).</param>
 /// <param name="locator">Finds the files imports name; by default as scripts do when they run.</param>
 /// <param name="natives">The built-ins the files can use; the standard ones by default.</param>
 public sealed class ImportedFiles(Func<string, string?>? readFile = null, ModuleLocator? locator = null, IReadOnlyList<Builtin>? natives = null)
 {
-    private readonly Func<string, string?> read = readFile ?? ReadFromDisk;
+    private readonly Func<string, string?> read = readFile ?? ScriptSources.FromDisk;
 
     /// <summary>The built-ins the files can use, such as those a host adds; the standard ones by default.</summary>
     public IReadOnlyList<Builtin> Natives { get; } = natives ?? Builtins.All;
 
     public ModuleLocator Locator { get; } = locator ?? ModuleLocator.FromEnvironment();
+
+    /// <summary>
+    /// What the scripts may import, as the host running them allows; imports it refuses are
+    /// reported as problems. Everything, .NET namespaces included, by default.
+    /// </summary>
+    public ImportPolicy Policy { get; init; } = ImportPolicy.DotNet;
 
     /// <summary>
     /// The full path of the file an import names, as <see cref="ModuleLocator.Find"/> finds it,
@@ -65,18 +71,6 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
             LanguageService service = new(text, SmoltLang.Analyze(text, path), path, this, Natives);
             analysed[path] = (text, service);
             return service;
-        }
-    }
-
-    private static string? ReadFromDisk(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 }

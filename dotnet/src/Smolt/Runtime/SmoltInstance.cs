@@ -32,5 +32,34 @@ public class SmoltInstance(SmoltClass @class)
 
     public void Set(Token name, SmoltObject value) => fields[name.Lexeme] = value;
 
+    /// <summary>A copy of the fields, for a snapshot.</summary>
+    internal KeyValuePair<string, SmoltObject>[] CopyFields() => [.. fields];
+
+    /// <summary>Puts the fields back as a snapshot copied them, unless they are still the same.</summary>
+    internal void PutBack(KeyValuePair<string, SmoltObject>[] copied)
+    {
+        if (fields.Count == copied.Length)
+        {
+            int i = 0;
+            bool same = true;
+            foreach (KeyValuePair<string, SmoltObject> field in fields)
+            {
+                KeyValuePair<string, SmoltObject> was = copied[i++];
+                if (field.Key != was.Key || !ReferenceEquals(field.Value, was.Value))
+                {
+                    same = false;
+                    break;
+                }
+            }
+
+            if (same)
+                return;
+        }
+
+        fields.Clear();
+        foreach ((string name, SmoltObject value) in copied)
+            fields[name] = value;
+    }
+
     public override string ToString() => $"{@class.Name} instance";
 }
