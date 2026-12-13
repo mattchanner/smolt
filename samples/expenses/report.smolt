@@ -8,10 +8,10 @@ import "csv.smolt" as csv
 import "format.smolt" as fmt
 
 // Monthly budget per category. Anything not listed has no budget.
-let budgets = Map([
-    ["Rent", 1150], ["Groceries", 260], ["Utilities", 160], ["Travel", 120],
-    ["Eating out", 80], ["Entertainment", 40], ["Books", 30], ["Shopping", 75]
-])
+let budgets = {
+    Rent: 1150, Groceries: 260, Utilities: 160, Travel: 120,
+    "Eating out": 80, Entertainment: 40, Books: 30, Shopping: 75
+}
 
 // The bank leaves some categories blank; the payee usually gives it away.
 fun guessCategory(payee) {
@@ -25,11 +25,11 @@ fun guessCategory(payee) {
 
 class Expense {
     init(row) {
-        self.date = row["Date"]
-        self.payee = row["Payee"]
-        self.category = row["Category"] == "" ? guessCategory(self.payee) : row["Category"]
-        self.amount = num(row["Amount"])
-        if (self.amount == nil) throw "Can't read the amount '${row["Amount"]}' for ${self.payee} on ${self.date}"
+        self.date = row.Date
+        self.payee = row.Payee
+        self.category = row.Category == "" ? guessCategory(self.payee) : row.Category
+        self.amount = num(row.Amount)
+        if (self.amount == nil) throw "Can't read the amount '${row.Amount}' for ${self.payee} on ${self.date}"
     }
 
     month { return self.date.substring(0, 7) }    // "2026-09"
@@ -91,7 +91,7 @@ for (let [month, category, over] in overspends.sort((a, b) => b[2] - a[2]))
     print("  ${month}  ${fmt.padRight(category, width)} by ${fmt.padLeft(fmt.money(over), 8)}")
 
 let unbudgeted = categories.filter((c) => budgets[c] == nil)
-if (!unbudgeted.isEmpty()) print("  No budget set for: " + unbudgeted.join(", "))
+if (!unbudgeted.isEmpty()) print("  No budget set for: ${unbudgeted.join(", ")}")
 
 // ---- Biggest payees ----
 

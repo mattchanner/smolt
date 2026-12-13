@@ -45,7 +45,7 @@ fun inOrder(tasks) {
     for (let task in tasks) {
         waiting[task.id] = task.after.count()
         for (let id in task.after) {
-            if (!ids.contains(id)) throw "'${task.id}' waits for '${id}', which isn't a task"
+            if (!(id in ids)) throw "'${task.id}' waits for '${id}', which isn't a task"
             if (!next.has(id)) next[id] = []
             next[id].add(task)
         }
@@ -64,7 +64,7 @@ fun inOrder(tasks) {
 
     if (ordered.count() < tasks.count()) {
         let stuck = tasks.filter((t) => waiting[t.id] > 0).map((t) => t.id)
-        throw "These tasks wait for each other in a loop: " + stuck.join(", ")
+        throw "These tasks wait for each other in a loop: ${stuck.join(", ")}"
     }
 
     return ordered
@@ -82,7 +82,7 @@ let projectEnd = tasks.map((t) => t.finish).reduce((a, b) => Math.max(a, b), 0)
 // ---- Backward pass: latest starts ----
 
 for (let task in ordered.slice(0).reverse()) {
-    let followers = tasks.filter((t) => t.after.contains(task.id))
+    let followers = tasks.filter((t) => task.id in t.after)
     let latestFinish = followers.isEmpty() ? projectEnd : followers.map((t) => t.latestStart).reduce((a, b) => Math.min(a, b))
     task.latestStart = latestFinish - task.days
 }
@@ -100,7 +100,7 @@ for (let task in ordered) {
 }
 
 print("")
-print("Critical path: " + ordered.filter((t) => t.critical).map((t) => t.name).join(" > "))
+print("Critical path: ${ordered.filter((t) => t.critical).map((t) => t.name).join(" > ")}")
 print("'=' is critical, '-' has slack, and '.' shows how far it can slip.")
 
 // Only a critical task moves the end date when it runs late.
