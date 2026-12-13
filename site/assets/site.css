@@ -229,7 +229,12 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
 .examples.paused .tabs button[aria-selected="true"]::before { animation-play-state: paused; }
 @keyframes turn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.example pre.code { margin: 1rem 0 0.75rem; min-height: 23.5rem; }
+/* Every example sits in the same grid cell, the hidden ones invisible, so the carousel is as
+   tall as its tallest example and the page doesn't move as it turns. */
+.examples { display: grid; }
+.example { grid-row: 2; grid-column: 1; }
+.example[hidden] { display: block; visibility: hidden; }
+.example pre.code { margin: 1rem 0 0.75rem; }
 .example p { margin: 0; color: var(--muted); }
 
 .features {
@@ -419,10 +424,17 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
   }
   .sidebar { display: none; position: static; max-height: none; padding: 1rem 0; }
   .sidebar.open { display: block; }
-  .example pre.code { min-height: 0; }
   .bar-inner { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
   .bar nav { margin-left: -0.5rem; width: 100%; }
   .bar nav a { padding: 0.35rem 0.5rem; }
+}
+
+/* On a phone the examples (at most 44 columns, which SiteExampleTests checks) fit without
+   scrolling sideways. */
+@media (max-width: 520px) {
+  .home-body { padding-left: 1rem; padding-right: 1rem; }
+  .example pre.code { padding: 0.9rem 0.85rem; }
+  .example pre.code code { font-size: 0.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

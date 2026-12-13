@@ -1,0 +1,17 @@
+fun words(text) {
+    return text.lower().split(" ")
+}
+fun longerThan(xs, n) {
+    return xs.filter((w) => w.length() > n)
+}
+
+"The Quick Brown Fox"
+    |> words
+    |> longerThan(3)
+    |> print     // ["quick", "brown"]
+
+let counts = Map()
+for (let w in "the cat the hat".split(" "))
+    counts[w] = counts.get(w, 0) + 1
+print(counts)
+// Map {"the": 2, "cat": 1, "hat": 1}
