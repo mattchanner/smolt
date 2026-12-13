@@ -1,0 +1,129 @@
+# Hosting in production
+
+Status: proposed, not started.
+
+The host showcase (`docs/plans/host-showcase.md`, `samples/shop`) built a realistic service on
+Smolt, and its **Findings** list what the hosting API still lacks. This plan fixes them. Each
+step removes a workaround from `samples/shop`, so the sample gets shorter as the library gets
+better, and the walkthrough (`docs/showcase.md`) loses its caveats.
+
+Order: safety first (a script must not be able to take the host down), then what every web
+host writes by hand (errors, pooling), then the friction a host's own types run into, then
+editor help outside the host, then speed. Every step adds tests, documents itself in
+`docs/embedding.md` (code blocks at most 44 columns), CLAUDE.md and the changelog, and keeps
+the editor tooling in step with the runtime. Released together as 0.5.0.
+
+## 1. A memory limit
+
+One call under a 200,000-step limit allocated 1.5 GB with `range(10000000)` and
+`"x".repeat(100000000)`, one step each.
+
+- `SmoltLang.MaxMemory` (bytes, null for none), checked with
+  `GC.GetAllocatedBytesForCurrentThread()` against the value at `Begin`, wherever steps are
+  counted. Each run has its own thread, so the count is the script's own (plus the host code it
+  calls, which is fair: the script asked for it).
+- Natives that build a large value in one go check the size first, before allocating: `range`,
+  `repeat`, `padStart`/`padEnd`, list `+` and spread, `join`, `File.read` under a limit. A helper
+  (`Interpreter.Reserve(bytes)`) estimates and refuses.
+- The error is like the other limits' ("The script used more than 50 MB."), can't be caught, and
+  says where (step 2).
+
+Decision: allocated bytes, not live bytes. Live memory needs a GC to measure and isn't the
+script's alone; allocation is cheap to read, only goes up, and a script that allocates without
+end is the one to stop. Document that it counts allocation.
+
+## 2. Errors a web API can return
+
+- `SmoltLang.Compile(source, path)`: errors in the compiled file name it (`Diagnostic.File`), as
+  errors in imported files already do, and its imports resolve against its folder.
+- A limit's error (steps, time, output, memory) carries the line and column of the statement or
+  call that was running when it stopped, not line 0.
+- A script stack trace: `ScriptException.StackTrace` (and on the runtime `Diagnostic`), the
+  frames (function, file, line) from the innermost out, which the interpreter can keep cheaply
+  without a debugger (it already keeps call depth). Printed by the CLI under a runtime error.
+- `CallAsync<T>(string, CancellationToken, params object?[])` and the same for `ScriptValue`.
+
+## 3. Pooling
+
+- `SmoltLang.Snapshot()` after set-up and a script's first run, and `Restore(snapshot)`: the
+  globals (values and cells), imported modules, and nothing else; cheap enough to call after
+  every request. A failed or limited call restores instead of throwing the `SmoltLang` away.
+- `SmoltPool` in the library: `new SmoltPool(create, size)`, `RentAsync`/`Return` (restoring the
+  snapshot on return), a `Lease` that returns itself on `Dispose`, a file that fails to load
+  remembered. One pool per script, as one `SmoltLang` holds one script's globals.
+- The sample's `SmoltPool` goes; `ShopScripts` uses the library's.
+
+Decision: snapshot and restore rather than `Clone()`. A clone must copy every host object and
+native the set-up added, which the library can't do for the host's own objects; a snapshot only
+has to put the script's globals back.
+
+## 4. The host's own types
+
+- A Smolt list converts to a typed collection parameter or property: `List<T>`, `T[]`,
+  `IReadOnlyList<T>`, `IList<T>`, `ICollection<T>`, `IEnumerable<T>`, converting each item as an
+  argument, with a message naming what was wanted ("Order expects a list of Line for lines; item
+  2 is a string."). Maps the same for `Dictionary<string, T>` and its interfaces.
+- A script sets a host object's settable property: `order.decision = Decision.Approve`, through
+  the same conversion; `+=` and `++` work. A read-only property is an error naming it.
+- `DateOnly`, `DateTime` and `DateTimeOffset` become a Smolt `Date` and convert back for
+  parameters and properties of those types.
+- The sample's `shop.order(...)` helper goes (scripts call `Order(...)`), and
+  `lib/loyalty.smolt` uses `Date` directly.
+
+## 5. Events a host controls
+
+- `SmoltLang` remembers the subscriptions its scripts made with `on`; `Unsubscribe()` removes
+  them all (and `Reset` does). The sample's internal `OrderPlacedHandlers` goes.
+- `SmoltLang.HandlerFailed`, an event raised when a script handler fails or hits a limit while
+  called from the host's code; when the host has subscribed to it, the failure goes there
+  instead of being thrown into the code raising the event, so the event's other handlers run.
+
+## 6. Editor help outside the host
+
+A shop's developer editing rules in VS Code gets none of the host's names: `Order`, `shop` and
+`orders` are undeclared there.
+
+- `SmoltLang.DescribeHost()` writes what a host gives scripts (globals, modules, types with
+  constructors, properties and methods, enums, their docs, the built-ins it withheld and its
+  import policy) as JSON, `smolt-host.json`. A host writes it where its scripts live (the
+  sample writes it into each shop's rules folder).
+- The language server (and `smolt test`/`smolt fmt` where relevant) looks for `smolt-host.json`
+  in a script's folder and the folders above it, and builds its natives from it: completion,
+  hover, signature help, hint checks and undeclared names then match the host. The VS Code
+  extension needs nothing new, except perhaps a schema for the file.
+- Decision: a description, not loading the host's assembly into the language server. It works
+  for any host, needs no build output, and can't run host code in the editor.
+
+## 7. Smaller things for hosts
+
+- `SmoltScript.Functions` (and on `AnalysisResult`): the top-level functions with their arity,
+  defaults, rest and hints, so a host checks a contract without walking the tree. The sample's
+  `RulesCheck.Missing` uses it.
+- `SmoltLang.Sources`: a reader imports go through (as `ImportedFiles` has for tooling), so a
+  host can check a draft with its importers without copying files. The sample's staging folder
+  goes, and checks of one shop no longer wait for each other.
+- `CompletionItem.SortText` and `InsertText` (members in declaration order for enums, `(`
+  for functions); the language server passes them on.
+- A line sink for output: `SmoltLang(Action<string> output, Action<string> errors)` or a
+  `LineWriter`, so logging to `ILogger` needs no adapter class. The library takes no logging
+  dependency.
+
+## 8. Speed
+
+Each read of a host member costs about a microsecond through reflection, most of a rule's time.
+Compile a getter delegate per property (and an invoker per method overload) once, cached on the
+`NativeType`, and measure the showcase's quote again (`QuoteTimingTests`), recording the
+before and after here.
+
+## 9. The showcase, simpler
+
+After the steps above, `samples/shop` loses its workarounds: its pool, `shop.order`, the
+`OrderPlacedHandlers` member, the `LogWriter`, the staging folder and the date-by-parts helper.
+`docs/showcase.md` is updated to match, and the walkthrough's "what's missing" section shrinks
+to what is left.
+
+## Not in this plan
+
+- Live memory limits, or limits on host code a script calls.
+- A hosted public demo of the showcase (possible once step 1 is in).
+- Loading a host's assembly into the language server (step 6's decision).
