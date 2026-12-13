@@ -1064,15 +1064,15 @@ public class Parser
         or TokenType.QUESTION_QUESTION or TokenType.PIPE or TokenType.ARROW;
 
     /// <summary>
-    /// "print x": a call of print with the one value, as the statement printed it, and a warning.
-    /// The parser accepts it for one release; the next makes it an error.
+    /// "print x": an error, read as a call of print with the one value so the rest of the script
+    /// still parses and the quick fix can wrap the value in parentheses.
     /// </summary>
     private Stmt OldFormPrintStatement()
     {
         Token print = Advance();
         Token first = Peek();
         Report(print, new Diagnostic(DiagnosticKind.Syntax, print.Line, print.Column, print.Lexeme.Length,
-            OldFormPrint.Message, $" at '{print.Lexeme}'") { IsWarning = true });
+            OldFormPrint.Message, $" at '{print.Lexeme}'"));
 
         Expr value = Expression();
         oldFormPrints.Add(new OldFormPrint(print, first, Previous()));
