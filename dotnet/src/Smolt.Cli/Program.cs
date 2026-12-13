@@ -105,9 +105,53 @@ public static class Program
 
         smolt.Run(File.ReadAllText(path));
 
+        if (smolt.Diagnostics.LastOrDefault(d => d.Kind == DiagnosticKind.Runtime) is { } error)
+        {
+            foreach (string line in StackTraceLines(error))
+                Console.Error.WriteLine(line);
+        }
+
         if (smolt.HasError) return 65;
         if (smolt.HasRuntimeError) return 70;
         return 0;
+    }
+
+    /// <summary>
+    /// What the command line prints under a runtime error: the calls in progress, innermost
+    /// first, one a line, with a run of the same frame (deep recursion) shown once and counted.
+    /// Nothing when the error happened at the top level, where its own line says it all.
+    /// </summary>
+    public static IEnumerable<string> StackTraceLines(Diagnostic error)
+    {
+        IReadOnlyList<ScriptStackFrame> trace = error.StackTrace;
+        if (trace.Count < 2)
+            yield break;
+
+        // Each frame with how many times it came in a row; null for the frames left out of the middle.
+        List<(ScriptStackFrame? Frame, int Count)> runs = [];
+        for (int i = 0; i < trace.Count; i++)
+        {
+            if (i == 40 && error.OmittedFrames > 0)
+                runs.Add((null, error.OmittedFrames));
+
+            if (runs.Count > 0 && runs[^1].Frame == trace[i])
+                runs[^1] = (trace[i], runs[^1].Count + 1);
+            else
+                runs.Add((trace[i], 1));
+        }
+
+        foreach ((ScriptStackFrame? frame, int count) in runs)
+        {
+            if (frame == null)
+            {
+                yield return $"  ... {count:N0} more calls";
+                continue;
+            }
+
+            yield return $"  in {frame}";
+            if (count > 1)
+                yield return $"  ... {count - 1:N0} more time{(count == 2 ? "" : "s")}";
+        }
     }
 
     private static int RunLanguageServer()

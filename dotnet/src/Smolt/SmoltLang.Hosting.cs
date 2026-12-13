@@ -140,6 +140,19 @@ public sealed partial class SmoltLang
         set => interpreter.MaxOutput = value;
     }
 
+    /// <summary>
+    /// The most bytes a run, call or evaluation may allocate before it stops with "The script used
+    /// more than 50 MB."; no limit when null. This counts allocation on the script's thread, not
+    /// memory still in use: a script that makes and drops a large value many times can reach it.
+    /// Natives that build a large value in one go (range, repeat, padStart, join, list +, spread,
+    /// File.read) check first and stop before allocating it.
+    /// </summary>
+    public long? MaxMemory
+    {
+        get => interpreter.MaxMemory;
+        set => interpreter.MaxMemory = value;
+    }
+
     /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
     /// <exception cref="ScriptException">The script has no such global.</exception>
     public object? GetGlobal(string name) => Interop.ToObject(Global(name));
@@ -182,9 +195,33 @@ public sealed partial class SmoltLang
     public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments) =>
         Interop.ToObject(await CallValueAsync(Global(function), function, arguments, cancellationToken));
 
-    /// <summary>As <see cref="Call{T}"/>, without blocking the caller.</summary>
-    public async Task<T> CallAsync<T>(string function, params object?[] arguments) =>
-        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned", interpreter)!;
+    /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking the caller.</summary>
+    public Task<T> CallAsync<T>(string function, params object?[] arguments) =>
+        CallAsync<T>(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<T> CallAsync<T>(string function, CancellationToken cancellationToken, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, cancellationToken), typeof(T), $"What {function} returned", interpreter)!;
+
+    /// <summary>Calls a function the script gave the host and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Call<T>(ScriptValue function, params object?[] arguments) =>
+        (T)Interop.To(CallValue(Interop.FromClr(function), "function", arguments), typeof(T), "What the function returned", interpreter)!;
+
+    /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking the caller.</summary>
+    public Task<object?> CallAsync(ScriptValue function, params object?[] arguments) =>
+        CallAsync(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<object?> CallAsync(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken));
+
+    /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking the caller.</summary>
+    public Task<T> CallAsync<T>(ScriptValue function, params object?[] arguments) =>
+        CallAsync<T>(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<T> CallAsync<T>(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken), typeof(T), "What the function returned", interpreter)!;
 
     /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
     public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
@@ -348,4 +385,11 @@ public sealed class ScriptException(IReadOnlyList<Diagnostic> diagnostics)
 {
     /// <summary>What went wrong, with lines where they are known.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics;
+
+    /// <summary>
+    /// For a runtime error, the script's calls in progress when it happened, innermost first
+    /// (<see cref="Diagnostic.StackTrace"/>); empty for a mistake found before running.
+    /// </summary>
+    public IReadOnlyList<ScriptStackFrame> ScriptStackTrace =>
+        Diagnostics.LastOrDefault(d => d.Kind == DiagnosticKind.Runtime)?.StackTrace ?? [];
 }

@@ -28,7 +28,9 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
     private void Write(string name, string source)
     {
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, name), source.Replace("\r\n", "\n"));
+        string path = Path.Combine(folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, source.Replace("\r\n", "\n"));
     }
 
     private const string Rule = """
@@ -281,5 +283,53 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
             if (System.Environment.GetEnvironmentVariable("SMOLT_BENCHMARK") is null or "")
                 Skip = "A benchmark: set SMOLT_BENCHMARK=1 to run it.";
         }
+    }
+
+    [Fact]
+    public void A_script_compiled_with_its_path_names_it_in_its_errors()
+    {
+        string path = Path.Combine(folder, "pricing.smolt");
+
+        SmoltScript broken = SmoltLang.Compile("let = 1", path);
+        Assert.Equal(path, broken.Path);
+        Assert.Equal(path, broken.Diagnostics.Single().File);
+
+        SmoltScript failing = SmoltLang.Compile("fun price() {\n  return nil + 1\n}", path);
+        SmoltLang smolt = Create();
+        smolt.Run(failing);
+        ScriptException error = Assert.Throws<ScriptException>(() => smolt.Call("price"));
+        Assert.Equal(path, error.Diagnostics.Single().File);
+        Assert.Equal(2, error.Diagnostics.Single().Line);
+        Assert.Equal(path, error.ScriptStackTrace.Single().File);
+        Assert.StartsWith("[pricing.smolt line 2]", error.Message.Split('\n')[1]);
+    }
+
+    [Fact]
+    public void A_script_compiled_with_its_path_imports_from_its_own_folder()
+    {
+        Write("rules/lib/tax.smolt", "fun rate() { return 0.2 }");
+        Write("rules/pricing.smolt", "import \"lib/tax.smolt\" as tax\nlet rate = tax.rate()");
+        Write("rules/lib/loop.smolt", "import \"../cycle.smolt\" as back");
+        Write("rules/cycle.smolt", "import \"lib/loop.smolt\" as loop");
+
+        SmoltLang smolt = Create();
+        smolt.BaseDirectory = Path.GetTempPath();
+        string pricing = Path.Combine(folder, "rules", "pricing.smolt");
+        smolt.Run(SmoltLang.Compile(File.ReadAllText(pricing), pricing));
+        AssertNoErrors(smolt);
+        Assert.Equal(0.2m, smolt.GetGlobal("rate"));
+
+        string cycle = Path.Combine(folder, "rules", "cycle.smolt");
+        smolt.Run(SmoltLang.Compile(File.ReadAllText(cycle), cycle));
+        Assert.Equal("These files import each other: cycle.smolt imports loop.smolt imports cycle.smolt.", smolt.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public void A_script_compiled_without_a_path_has_none()
+    {
+        SmoltScript script = SmoltLang.Compile("let = 1");
+
+        Assert.Null(script.Path);
+        Assert.Null(script.Diagnostics.Single().File);
     }
 }

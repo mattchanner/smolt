@@ -41,6 +41,23 @@ together under one version. The heading of each release is what its GitHub Relea
   a .NET namespace's `sys.DateTime(...)` makes a `Date` too. The editor completes a host
   property's object (`order.placed.`), not only a function's result.
 
+- **A memory limit.** `smolt.MaxMemory` (bytes) stops a run, call or evaluation that allocates
+  more, with "The script used more than 50 MB.", which the script can't catch. It counts what
+  the script's thread allocates, not what it still holds. `range`, `repeat`, `padStart`/`padEnd`,
+  `join`, `+` on lists and strings, spread and `File.read`/`File.lines` check the size of what
+  they would build first and stop before allocating it.
+- **A limit's error says where the script was**: the line and column of the loop or call that was
+  running (or the `print` that wrote too much), where it used to have line 0.
+- **Script stack traces.** A runtime error's `Diagnostic.StackTrace` lists the calls in progress,
+  innermost first (`ScriptStackFrame`: function, file, line, column), and
+  `ScriptException.ScriptStackTrace` gives the same for a failed call. The trace is gathered as
+  the error unwinds, so it costs nothing while a script runs. `smolt` prints it under a runtime
+  error.
+- `SmoltLang.Compile(source, path)`: errors in the compiled file name it, as errors in the files
+  it imports do, and its imports are found from its own folder (`SmoltScript.Path`).
+- `CallAsync<T>(name, cancellationToken, ...)`, and `Call<T>`, `CallAsync` and `CallAsync<T>` for
+  a `ScriptValue`, with or without a token.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:
