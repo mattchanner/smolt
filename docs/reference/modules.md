@@ -30,25 +30,32 @@ using Smolt.Modules;
 [Doc("Shapes and their sizes.")]
 public static class Geometry
 {
-    [Doc("Returns the area of a rectangle, or of a square when only one side is given.")]
-    public static double Area(double width, double? height = null) => width * (height ?? width);
+    [Doc("The area of a rectangle, or " +
+        "of a square when given one side.")]
+    public static double Area(
+        double width, double? height = null)
+        => width * (height ?? width);
 
     [Doc("Makes a circle.")]
-    public static Circle Circle(double radius) => new(radius);
+    public static Circle Circle(
+        double radius) => new(radius);
 }
 
 public sealed class Circle(double radius)
 {
     public double Radius { get; } = radius;
-    public double Area() => Math.PI * Radius * Radius;
+    public double Area() =>
+        Math.PI * Radius * Radius;
 }
 ```
 
 ```js
 import "Geometry.dll" as geo
-print(geo.area(3, 4))             // 12
+print(geo.area(3, 4)) // 12
 let c = geo.circle(2)
-print(c.radius)                   // 2: an object's properties and methods are in camelCase too
+// 2: an object's properties and methods
+// are in camelCase too
+print(c.radius)
 ```
 
 Parameters and results are plain .NET values: the number types (a `decimal` parameter or result keeps a number exact, a `double` makes it a double; see [Numbers](values.md#numbers)), `string`, `bool`, and `null` for `nil`. `IList<object?>` takes a list and `IDictionary<string, object?>` a map; these are the script's own, so a change made to them is seen by the script. `object?` takes any value. A result that is a list, array, dictionary or set becomes a list, map or set, and anything else becomes an object whose properties and methods the script can use and pass back. Optional parameters can be left out, overloads are picked by the number and kinds of arguments, and a first parameter of type `IScriptContext` is filled in by Smolt: it resolves paths from the script's folder and holds the script's arguments, the random numbers and the stop signal. `[Value]` on a static method that takes only the `IScriptContext` reads it as a value, as `Env.args` is. Throw `ScriptError` to report a problem the script can catch; any other exception is reported as `Geometry.area failed: ...`. An assembly with several modules is imported as one module that holds them, such as `lib.Geometry.area(2)`. Assemblies are read into memory, not opened in place, so you can rebuild one while the editor has it imported. What it depends on is loaded from its own folder.
@@ -66,13 +73,23 @@ with "This script can't import .NET namespaces such as 'System.Text': its host d
 import dotnet "System.Text" as text
 import dotnet "System" as sys
 
-let sb = text.StringBuilder("Hello")   // calls a public constructor, picked by the arguments
-sb.append(", world")                   // members are in camelCase, as for any .NET object
-print(str(sb))                         // Hello, world
-print(sys.Math.max(3, 7))              // a static member, read through the type
-print(sys.DayOfWeek.Friday)            // an enum's value
-if (sb is text.StringBuilder) { ... }  // is, match patterns and type hints can name the type
-fun shout(b: text.StringBuilder) { return str(b).upper() }
+// calls a public constructor, picked by the
+// arguments
+let sb = text.StringBuilder("Hello")
+// members are in camelCase, as for any
+// .NET object
+sb.append(", world")
+print(str(sb))            // Hello, world
+// a static member, read through the type
+print(sys.Math.max(3, 7))
+// an enum's value
+print(sys.DayOfWeek.Friday)
+// is, match patterns and type hints can
+// name the type
+if (sb is text.StringBuilder) { ... }
+fun shout(b: text.StringBuilder) {
+    return str(b).upper()
+}
 ```
 
 The alias's members are the namespace's public types, by their .NET names, each used as a type
