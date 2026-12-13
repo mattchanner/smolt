@@ -1685,10 +1685,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>
     /// The object of 'obj.name = ...', checked before the value is evaluated: an instance, a
     /// map whose key 'name' doesn't share its name with a Map method (that key could be set but
-    /// never read back with '.'), or a class with a static setter 'name'.
+    /// never read back with '.'), a class with a static setter 'name', or a .NET object with a
+    /// settable property 'name'.
     /// </summary>
     private static SmoltObject Fields(SmoltObject target, Token name)
     {
+        if (target.AsNative() is { } native)
+        {
+            return native.Type.FindProperty(name.Lexeme) is { Set: not null }
+                ? target
+                : throw new RuntimeError(name, NotSettable(native.Type, name.Lexeme));
+        }
+
         if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
             throw new RuntimeError(name, $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"].");
 
@@ -1721,6 +1729,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             case SmoltType.Class:
                 RunSetter(target.GetClass().FindStaticSetter(name.Lexeme)!.Bind(target), name, value);
                 return;
+            case SmoltType.Native:
+                try
+                {
+                    target.AsNative()!.Type.FindProperty(name.Lexeme)!.Set!(this, target, value);
+                }
+                catch (RuntimeError error) when (error.Token == null)
+                {
+                    throw error.WithToken(name);
+                }
+
+                return;
         }
 
         SmoltInstance instance = target.GetSmoltInstance();
@@ -1740,6 +1759,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     private static string NoSetter(Token name) => $"'{name.Lexeme}' has a getter but no setter.";
+
+    /// <summary>Why 'obj.name = ...' can't set a .NET object's member; the editor reports the same.</summary>
+    internal static string NotSettable(NativeType type, string name) =>
+        type.FindProperty(name) != null ? $"'{name}' is a read-only property of {type.Name}."
+        : type.Find(name) != null ? $"'{name}' is a method of {type.Name}, which can't be set."
+        : $"{type.Name} has no property '{name}'.";
 
     /// <summary>'base.name = value' and friends: the superclass's setter, run on 'self'.</summary>
     public SmoltObject VisitSuperSet(SuperSetExpr superSet)

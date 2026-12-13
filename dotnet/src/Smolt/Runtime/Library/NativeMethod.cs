@@ -123,6 +123,15 @@ public sealed record NativeProperty(
     /// </summary>
     public Lazy<HostType>? HostType { get; init; }
 
+    /// <summary>
+    /// Writes the value on the receiver, converting it as an argument is; null when the property
+    /// is read-only. Only a .NET object's settable properties have one.
+    /// </summary>
+    public Action<Interpreter, SmoltObject, SmoltObject>? Set { get; init; }
+
+    /// <summary>For a property holding a .NET object (or a date, which reads as a Date): that object's members, for the editor.</summary>
+    public Lazy<NativeType>? ReturnsObject { get; init; }
+
     /// <summary>What the editor completes after the value and a '.': a module's members or a type's statics.</summary>
     public NativeType? Members => Module ?? HostType?.Value.Statics;
 }

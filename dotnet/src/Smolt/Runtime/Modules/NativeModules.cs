@@ -29,7 +29,7 @@ public static class NativeModules
     public static NativeType TypeOfModule(Type type) => Modules.GetOrAdd(type, t => Build(t, ModuleName(t), instance: false));
 
     /// <summary>The properties and methods of an object a module returned.</summary>
-    public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true));
+    public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true, settable: true));
 
     /// <summary>A module made from an object a host gave: its public instance members, under the module's name.</summary>
     public static NativeType TypeOfModuleInstance(Type type, string name) =>
@@ -65,7 +65,7 @@ public static class NativeModules
                     : method!.Invoke(interpreter, self, arguments),
                 signatures)
             {
-                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(type))
+                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(ObjectType(type) ?? type))
             };
         });
 
@@ -80,7 +80,8 @@ public static class NativeModules
 
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
-    private static NativeType Build(Type type, string name, bool instance)
+    /// <param name="settable">Whether scripts may set its settable properties: an object's, not a module's.</param>
+    private static NativeType Build(Type type, string name, bool instance, bool settable = false)
     {
         BindingFlags flags = BindingFlags.Public | (instance ? BindingFlags.Instance : BindingFlags.Static);
 
@@ -110,9 +111,14 @@ public static class NativeModules
                 || !taken.Add(CamelCase(property.Name)))
                 continue;
 
-            properties.Add(new NativeProperty(CamelCase(property.Name), CamelCase(property.Name), DocOf(property),
+            string propertyName = CamelCase(property.Name);
+            properties.Add(new NativeProperty(propertyName, propertyName, DocOf(property),
                 Interop.KindOf(Awaited(property.PropertyType)),
-                (interpreter, self) => Guarded($"{name}.{CamelCase(property.Name)}", interpreter, () => property.GetValue(Target(self, instance)))));
+                (interpreter, self) => Guarded($"{name}.{propertyName}", interpreter, () => property.GetValue(Target(self, instance))))
+            {
+                Set = settable && IsSettable(property) ? Setter(property, name, propertyName) : null,
+                ReturnsObject = ObjectType(Awaited(property.PropertyType)) is { } objectType ? new Lazy<NativeType>(() => TypeOfObject(objectType)) : null
+            });
         }
 
         foreach (MethodInfo value in values)
@@ -144,6 +150,39 @@ public static class NativeModules
 
         return new NativeType(name, DocOf(type), methods, properties) { ClrType = instance ? type : null };
     }
+
+    /// <summary>
+    /// Whether a script may set a property: it has a public setter that isn't init-only, since an
+    /// init accessor is for the object's construction only.
+    /// </summary>
+    private static bool IsSettable(PropertyInfo property) =>
+        property.SetMethod is { IsPublic: true } setter
+        && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit))
+        && !property.PropertyType.IsByRefLike;
+
+    /// <summary>Sets a .NET object's property, converting the value as an argument is: "Order expects a Decision for decision".</summary>
+    private static Action<Interpreter, SmoltObject, SmoltObject> Setter(PropertyInfo property, string owner, string propertyName)
+    {
+        bool acceptsNull = Interop.AcceptsNull(property);
+        return (interpreter, self, value) =>
+        {
+            object? converted = Interop.ToClr(value, property.PropertyType, acceptsNull, owner, propertyName, interpreter);
+            Guarded($"{owner}.{propertyName}", interpreter, () =>
+            {
+                property.SetValue(self.AsNative()!.Value, converted);
+                return null;
+            });
+        };
+    }
+
+    /// <summary>
+    /// The .NET type whose members a value of this type has in a script: a class other than object
+    /// that isn't a list, map or the like, or Date for the date types. Null for any other type.
+    /// </summary>
+    private static Type? ObjectType(Type type) =>
+        Dates.Is(Nullable.GetUnderlyingType(type) ?? type) ? typeof(StandardLibrary.Date)
+        : type.IsClass && type != typeof(object) && Interop.KindOf(type) == ResultKind.Unknown ? type
+        : null;
 
     private static bool IsCallable(MethodInfo method) =>
         !method.IsSpecialName && !method.IsGenericMethodDefinition && !method.ReturnType.IsByRefLike
@@ -195,13 +234,13 @@ public static class NativeModules
         string qualified = owner == "" ? name : $"{owner}.{name}";
 
         Type[] results = candidates.Select(o => Awaited(o.ReturnType)).Distinct().ToArray();
-        bool returnsObject = results is [{ IsClass: true } result] && result != typeof(object) && Interop.KindOf(result) == ResultKind.Unknown;
+        Type? returned = results is [{ } result] ? ObjectType(result) : null;
 
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
             (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures)
         {
             // Lazy, as an object's methods can return objects of its own type.
-            ReturnsObject = returnsObject ? new Lazy<NativeType>(() => TypeOfObject(results[0])) : null
+            ReturnsObject = returned != null ? new Lazy<NativeType>(() => TypeOfObject(returned)) : null
         };
     }
 

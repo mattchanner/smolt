@@ -69,8 +69,9 @@ smolt.SetGlobal("log",
 | a `Dictionary<string, T>` or other `IDictionary<string, T>` | a map, the host's own |
 | an array, a read-only list or dictionary, any other collection | a list or map, copied |
 | an enum value | an [enum value](#enums) |
+| a `DateOnly`, `DateTime` or `DateTimeOffset` | a `Date` (see [Dates](#dates)) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
-| any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)` |
+| any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)`, and `order.note = "gift"` for a property with a public setter (see [Setting properties](#setting-properties)) |
 
 A module groups functions and values under one name. Mark a static class with `[SmoltModule]`
 and its public static members are the module's; mark an ordinary class and pass an instance, and
@@ -165,6 +166,23 @@ smolt.CheckHints = false;
 At run time a hint is checked against a type the host added with `AddType`; a hint naming only
 the class of an object the host gives (with no `AddType`) is checked by the editor alone.
 
+### Setting properties
+
+A script sets an object's property that has a public setter, converting the value as an
+argument is converted, and `+=`, `-=`, `++` and `--` work as they do on a field:
+
+```js
+order.decision = Decision.Approve
+order.tags = ["gift", "rush"]
+order.points += 10
+order.attempts++
+```
+
+A property with no public setter, or an `init` one, is read-only: `order.id = "B2"` stops with
+"'id' is a read-only property of Order.", and the editor reports it where it knows the object's
+type. A value that doesn't convert names the property: "Order expects a Decision for decision but
+got number." Static properties and a module's properties are read-only to scripts.
+
 ## Collections
 
 A list or dictionary the host gives a script, or a .NET method or property returns, is used in
@@ -180,6 +198,26 @@ put into the host's collection is converted to its item type, and one that doesn
 error that says so: adding `1.5` to a `List<int>` is "The item must be a whole number, not 1.5.",
 an exact number goes into a `List<decimal>` without loss, and a map key must be a string. Passed
 back to a .NET parameter of its own type, such a list or dictionary is the host's object itself.
+
+A script's own list goes to a parameter or property of a typed collection as a new one, with each
+item converted as an argument is: a `List<T>`, a `T[]`, or an `IList<T>`, `ICollection<T>`,
+`IEnumerable<T>`, `IReadOnlyList<T>` or `IReadOnlyCollection<T>`. A map does the same for a
+`Dictionary<string, T>`, `IDictionary<string, T>` or `IReadOnlyDictionary<string, T>`. So a
+script can make the host's own objects:
+
+```csharp
+public sealed record Order(string Id,
+    IReadOnlyList<Line> Lines);
+```
+
+```js
+let o = Order("B2", [Line("tea", 2)])
+```
+
+An item that doesn't fit is named: `Order("B2", [line, "cake"])` stops with "Order expects a list
+of Line for lines, but lines[1] is a string.", and nested collections name the path
+(`rows[0][1]`). The copy is the host's from then on: the script's list doesn't change with it.
+A collection of `object` still gets the script's own list or map, live, as before.
 
 ## Enums
 
@@ -214,6 +252,31 @@ Scripts can declare enums of their own, `enum Status { Pending, Shipped }` (see
 a `string` as its name and to an `int` or `long` as its value, and is a `ScriptValue` otherwise:
 `smolt.GetGlobal<string>("status")` gives `"Shipped"`.
 
+## Dates
+
+A `DateOnly`, `DateTime` or `DateTimeOffset` the host gives a script is a `Date`, the same as
+`Date.today()` gives (see the [standard library](reference/standard-library.md)), so a script
+can compare it and do arithmetic with it:
+
+```js
+let joined = customer.joined   // DateOnly
+let years = joined.daysUntil(
+    Date.today()) / 365
+if (order.due.isBefore(Date.now())) { ... }
+```
+
+A `Date` goes back to a parameter or property of any of the three types:
+
+| .NET type | Becomes a Date | A Date becomes |
+|---|---|---|
+| `DateOnly` | midnight UTC that day, as `Date.of(y, m, d)` | the day it shows, in its own offset |
+| `DateTime` | UTC, unless its `Kind` is `Local` | the same moment, `Kind` `Utc` |
+| `DateTimeOffset` | the same moment and offset | the same moment and offset |
+
+A value made in a script from a .NET namespace's `DateTime` (`sys.DateTime(2026, 12, 31)`) is a
+`Date` too, so it has `Date`'s members, not `DateTime`'s; `is sys.DateTime` and a hint naming
+one of the three types accept any `Date`.
+
 ## Calling into scripts
 
 After a run, the host can read the script's globals, call its functions and evaluate
@@ -241,7 +304,8 @@ The arguments to `Call` convert as `SetGlobal`'s do. The untyped forms return `o
 exact number is a `decimal` and one that has become a double a `double`, a string a `string`, a list an `IList<object?>` and a map an
 `IDictionary<string, object?>` (both the script's own, so changes show in the script), an object
 the host passed in comes back as itself, and anything else is a `ScriptValue`. The generic forms
-convert to a number type, `string`, `bool`, those interfaces or the host's own type, and throw
+convert to a number type, `string`, `bool`, those interfaces, a typed collection
+(`GetGlobal<List<string>>`), a date type or the host's own type, and throw
 `InvalidCastException` saying what the value was: "'name' is a string, not a number."
 
 ### Numbers and money

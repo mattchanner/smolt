@@ -31,8 +31,11 @@ public sealed class HostType : ISmoltCallable
     /// </summary>
     public NativeMethod? Constructor { get; }
 
-    /// <summary>The members of an instance, which the editor completes after a constructor call.</summary>
-    public NativeType Instances => NativeModules.TypeOfObject(ClrType);
+    /// <summary>
+    /// The members of an instance, which the editor completes after a constructor call: a Date's
+    /// for the .NET date types, since their values reach scripts as Dates.
+    /// </summary>
+    public NativeType Instances => NativeModules.TypeOfObject(Dates.Is(ClrType) ? typeof(StandardLibrary.Date) : ClrType);
 
     public int Arity => ISmoltCallable.Variadic;
 
@@ -47,9 +50,14 @@ public sealed class HostType : ISmoltCallable
         throw new RuntimeError($"{Name} can't be created by a script: it has no public constructor.");
     }
 
-    /// <summary>Whether a value is of this type, or of a type that derives from it.</summary>
+    /// <summary>
+    /// Whether a value is of this type, or of a type that derives from it. Any Date is each of the
+    /// .NET date types, as it converts to each of them.
+    /// </summary>
     public bool Has(SmoltObject value) =>
-        value.AsNative() is { } native ? ClrType.IsInstanceOfType(native.Value) : value.AsEnum()?.GetType() == ClrType;
+        value.AsNative() is { } native
+            ? ClrType.IsInstanceOfType(native.Value) || native.Value is StandardLibrary.Date && Dates.Is(ClrType)
+            : value.AsEnum()?.GetType() == ClrType;
 
     public override string ToString() => ClrType.IsEnum ? $"<enum {Name}>" : $"<class {Name}>";
 }

@@ -185,8 +185,8 @@ public sealed partial class LanguageService
     {
         if (NativeTypeOf(receiver)?.FindProperty(name) is { } property)
         {
-            return property.Members is { } module
-                ? new InferredType(TypeKind.Module, Module: module)
+            return property.Members is { } module ? new InferredType(TypeKind.Module, Module: module)
+                : property.ReturnsObject is { } members ? new InferredType(TypeKind.Module, Module: members.Value)
                 : TypeOfResult(property.Returns, receiver);
         }
 

@@ -22,6 +22,25 @@ together under one version. The heading of each release is what its GitHub Relea
   name, instead of throwing into the code that raised the event, so the event's other handlers
   run. Functions that return a value, and handlers called while the script runs, still throw.
 
+### The host's own types
+
+- **Scripts make and change the host's objects.** A script's list goes to a parameter or
+  property of a typed collection (`List<T>`, `T[]`, `IList<T>`, `ICollection<T>`,
+  `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`) as a copy with each item
+  converted, and a map to a `Dictionary<string, T>` or its interfaces, so
+  `Order("B2", [Line("tea", 2)])` works. An item that doesn't fit is named: "Order expects a list
+  of Line for lines, but lines[1] is a string." The generic hosting calls convert the same way
+  (`GetGlobal<List<string>>`).
+- **Scripts set a host object's properties** that have a public setter, `order.decision =
+  Decision.Approve`, including with `+=` and `++`; a read-only (or `init`) property is an error
+  naming it, "'id' is a read-only property of Order.", which the editor reports too.
+- **`DateOnly`, `DateTime` and `DateTimeOffset` are a `Date` in scripts**, and a `Date` converts
+  back to each for parameters and properties. A `DateOnly` is midnight UTC; a `DateTime` is UTC
+  unless its `Kind` is `Local`, and goes back as UTC. This changes what a script sees of a host's
+  dates, which were objects with .NET's members (`date.dayOfYear`): they now have `Date`'s, and
+  a .NET namespace's `sys.DateTime(...)` makes a `Date` too. The editor completes a host
+  property's object (`order.placed.`), not only a function's result.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:
