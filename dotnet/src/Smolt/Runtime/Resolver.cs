@@ -355,7 +355,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         Define(import.Alias);
 
         string path = import.Path.Literal?.AsString() ?? "";
-        Record(import.Alias, SymbolKind.Module, $"import \"{path}\" as {import.Alias.Lexeme}", importPath: path);
+        if (import.DotNet != null)
+            Record(import.Alias, SymbolKind.Module, $"import dotnet \"{path}\" as {import.Alias.Lexeme}", dotNetNamespace: path);
+        else
+            Record(import.Alias, SymbolKind.Module, $"import \"{path}\" as {import.Alias.Lexeme}", importPath: path);
         return null;
     }
 
@@ -681,7 +684,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     /// <summary>Records a declaration in the symbol table, if one is being built.</summary>
     private Symbol? Record(Token name, SymbolKind kind, string signature, Expr? initializer = null,
         IReadOnlyList<string>? parameters = null, Token? superclass = null, string? importPath = null, TypeHint? hint = null,
-        IFunctionNode? function = null)
+        IFunctionNode? function = null, string? dotNetNamespace = null)
     {
         if (symbols == null) return null;
 
@@ -696,6 +699,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Parameters = parameters ?? [],
             Superclass = superclass,
             ImportPath = importPath,
+            DotNetNamespace = dotNetNamespace,
             Hint = hint,
             Function = function
         };
