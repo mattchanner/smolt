@@ -9,7 +9,10 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From the repo
 ```bash
 dotnet build dotnet/Smolt.slnx
 dotnet test dotnet/Smolt.slnx
-dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   # benchmarks, always in Release
+# benchmarks, always in Release
+dotnet run -c Release \
+    --project dotnet/src/Smolt.Cli \
+    -- benchmarks/fib.smolt
 ```
 
 `CLAUDE.md` describes the architecture in depth.
@@ -18,10 +21,15 @@ The VS Code extension needs [Node.js](https://nodejs.org/) too. From `editors/vs
 
 ```bash
 npm install
-npm run compile   # TypeScript to out/
-npm test          # the tests of finding the smolt command
-npm run package   # bundles with esbuild and makes smolt-<version>.vsix
-code --install-extension smolt-<version>.vsix --force
+# TypeScript to out/
+npm run compile
+# the tests of finding the smolt command
+npm test
+# bundles with esbuild and makes
+# smolt-<version>.vsix
+npm run package
+code --install-extension \
+    smolt-<version>.vsix --force
 ```
 
 Its `README.md` is the extension's page on the Marketplace, so write it for people installing
@@ -96,7 +104,9 @@ To build it and look at it locally (Node 22 or later):
 ```bash
 cd site
 npm install
-npm run serve        # builds into site/_site and serves it on http://127.0.0.1:8321/
+# builds into site/_site and serves it on
+# http://127.0.0.1:8321/
+npm run serve
 ```
 
 ## The logo

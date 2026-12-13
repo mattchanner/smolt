@@ -29,17 +29,26 @@ Scripts are good at small jobs: reading a file, working something out, and print
 This one counts the words in a file and lists the most common:
 
 ```js
-// words.smolt: the five most common words in a file.
-let path = Env.args.count() > 0 ? Env.args[0] : "words.smolt"
+// words.smolt: the five most common words
+// in a file.
+let path = Env.args.count() > 0
+    ? Env.args[0]
+    : "words.smolt"
 
 let counts = Map()
-for (let word in File.read(path).lower().split(" ")) {
-  let clean = word.trim()
-  if (clean != "") counts[clean] = counts.get(clean, 0) + 1
+let text = File.read(path).lower()
+for (let word in text.split(" ")) {
+    let clean = word.trim()
+    if (clean == "") continue
+    counts[clean] = counts.get(clean, 0) + 1
 }
 
-let top = counts.entries().sort((a, b) => b[1] - a[1]).slice(0, 5)
-for (let [word, count] in top) print("${word.padEnd(12)} ${count}")
+let top = counts.entries()
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+for (let [word, count] in top) {
+    print("${word.padEnd(12)} ${count}")
+}
 ```
 
 ```bash
@@ -50,8 +59,9 @@ The arguments after the script's name are `Env.args`. `File` reads and writes fi
 starting from the script's folder. When something goes wrong, the error says where:
 
 ```text
-Can't read 'notes.txt': Could not find file '/home/you/notes.txt'.
-[line 5]
+Can't read 'notes.txt': Could not find
+file '/home/you/notes.txt'.
+[line 8]
 ```
 
 `smolt` exits with `65` when a script has a syntax error, so nothing ran, and `70` when it
@@ -64,7 +74,7 @@ for the next entry:
 
 ```text
 > let prices = [3.5, 4, 12]
-> prices.map((p) => p * 2)
+> prices.map(p => p * 2)
 [7, 8, 24]
 > help(prices)
 ```
@@ -96,7 +106,9 @@ globals, and a test passes when it ends without an error:
 fun add(a, b) { return a + b }
 
 fun testAdds() { assert(add(1, 2) == 3) }
-fun testAddsNegatives() { assert(add(1, -1) == 0, "1 + -1 should be 0") }
+fun testAddsNegatives() {
+    assert(add(1, -1) == 0, "1 + -1 is 0")
+}
 ```
 
 ```bash

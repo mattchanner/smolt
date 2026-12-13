@@ -98,7 +98,8 @@ To debug with arguments, or a script other than the open one, add a `launch.json
       "type": "smolt",
       "request": "launch",
       "name": "Debug the report",
-      "program": "${workspaceFolder}/report.smolt",
+      "program":
+        "${workspaceFolder}/report.smolt",
       "args": ["march.csv"]
     }
   ]
@@ -117,8 +118,12 @@ machine, see [When running smolt is refused](../installation.md#when-running-smo
 For a build of your own, point the settings at its `Smolt.Cli.dll` in the same way:
 
 ```json
-"smolt.server.path": "C:\\Program Files\\dotnet\\dotnet.exe",
-"smolt.server.args": ["C:\\Tools\\Smolt\\Smolt.Cli.dll", "lsp"]
+"smolt.server.path":
+  "C:\\Program Files\\dotnet\\dotnet.exe",
+"smolt.server.args": [
+  "C:\\Tools\\Smolt\\Smolt.Cli.dll",
+  "lsp"
+]
 ```
 
 Debugging needs no settings of its own: it uses the same command with `dap`.

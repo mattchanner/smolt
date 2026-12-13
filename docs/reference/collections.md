@@ -4,30 +4,49 @@
 
 ```js
 let xs = [3, 1, 2]
-xs[0] = 10                        // read and write by index
-print(xs[-1])                     // a negative index counts from the end: the last item
+// read and write by index
+xs[0] = 10
+// a negative index counts from the end:
+// the last item
+print(xs[-1])
 xs.add(4)
-print(xs.sort())                  // [1, 2, 4, 10]: sort and reverse change the list
-print(xs.map((x) => x * 2))       // map, filter, slice... return new lists
+// [1, 2, 4, 10]: sort and reverse change
+// the list
+print(xs.sort())
+// map, filter, slice... return new lists
+print(xs.map(x => x * 2))
 print(xs.reduce((a, b) => a + b, 0))
 
 let seen = Set(["a", "b"])
-print(seen.add("a"))              // false: it was already there
-print(seen.union(Set(["c"])))     // also intersect, difference, symmetricDifference,
-                                  // isSubsetOf, isSupersetOf, isDisjointFrom; a + b, a - b
+// false: it was already there
+print(seen.add("a"))
+// also intersect, difference,
+// symmetricDifference, isSubsetOf,
+// isSupersetOf, isDisjointFrom;
+// a + b, a - b
+print(seen.union(Set(["c"])))
 
-let ages = { ada: 35, grace: 45 }  // a bare name as a key is that name as a string
+// a bare name as a key is that name as a
+// string
+let ages = { ada: 35, grace: 45 }
 ages["ada"] = 36
 ages["ada"]++
-print(ages["nobody"])             // nil: a missing key isn't an error
-print(ages.get("nobody", 0))      // or give a default
-print({ [1 + 1]: "two", "a b": 3 }) // other keys: computed in square brackets, or quoted
+// nil: a missing key isn't an error
+print(ages["nobody"])
+// or give a default
+print(ages.get("nobody", 0))
+// other keys: computed in square brackets,
+// or quoted
+print({ [1 + 1]: "two", "a b": 3 })
 
 let user = { name: "Ada", visits: 1 }
-print(user.name)                  // Ada: '.' reads a key that is a name
-user.email = "ada@example.com"    // and sets one
+// Ada: '.' reads a key that is a name
+print(user.name)
+// and sets one
+user.email = "ada@example.com"
 user.visits++
-print(user.phone ?? "none")       // none: a missing key is nil here too
+// none: a missing key is nil here too
+print(user.phone ?? "none")
 ```
 
 ### Keys with `.`

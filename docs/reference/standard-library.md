@@ -27,12 +27,14 @@
 The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
 
 ```
-// Adds two numbers, the second 1 if not given.
-fun add(a, b = 1) { return a + b; }
+// Adds a and b; b is 1 if not given.
+fun add(a, b = 1) { return a + b }
 
-help(add)   // add(a, b = 1)
-            //     Adds two numbers, the second 1 if not given.
-dir(Http)   // ["all", "delete", "get", "patch", "post", "put", "request"]
+help(add)
+// add(a, b = 1)
+//     Adds a and b; b is 1 if not given.
+
+dir(Json) // ["parse", "stringify"]
 ```
 
 ## What a host gives
@@ -52,20 +54,37 @@ An application that embeds Smolt can add its own globals, modules and types (see
 `Regex` matches text against a pattern written in [.NET's regular expression language](https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-language-quick-reference), given as a string. A backslash in a Smolt string is written twice, so the pattern `\d+` is `"\\d+"`.
 
 ```js
-print(Regex.test("^\\d{4}-\\d\\d$", "2024-05"))            // true
-print("Hello".matches("^hello", "i"))                    // true: s.matches is Regex.test
+let month = "^\\d{4}-\\d\\d$"
+print(Regex.test(month, "2024-05")) // true
+// true: s.matches is Regex.test
+print("Hello".matches("^hello", "i"))
 
-let date = Regex.find("(?<year>\\d{4})-(\\d\\d)", "due 2024-05-31")
-print(date.value)                                        // 2024-05
-print(date.index)                                        // 4
-print(date.groups)                                       // ["05", "2024"]
-print(date.named["year"])                                // 2024
+let date = Regex.find(
+    "(?<year>\\d{4})-(\\d\\d)",
+    "due 2024-05-31"
+)
+print(date.value)      // 2024-05
+print(date.index)      // 4
+print(date.groups)     // ["05", "2024"]
+print(date.named.year) // 2024
 
-print(Regex.findAll("\\d+", "a1b22").map((m) => m.value))  // ["1", "22"]
-print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")) // home: ada
-print(Regex.replace("\\d+", "3 pears", (m) => str(num(m.value) * 2))) // 6 pears
-print(Regex.split("\\s*,\\s*", "a , b,c"))               // ["a", "b", "c"]
-print(Regex.escape("1+1"))                               // 1\+1
+let found = Regex.findAll("\\d+", "a1b22")
+// ["1", "22"]
+print(found.map(m => m.value))
+
+let swapped = Regex.replace(
+    "(\\w+)@(\\w+)", "ada@home", "$2: $1"
+)
+print(swapped) // home: ada
+let doubled = Regex.replace(
+    "\\d+", "3 pears",
+    m => str(num(m.value) * 2)
+)
+print(doubled) // 6 pears
+
+// ["a", "b", "c"]
+print(Regex.split("\\s*,\\s*", "a , b,c"))
+print(Regex.escape("1+1")) // 1\+1
 ```
 
 - `test(pattern, text)` is true if the pattern matches anywhere in the text; `s.matches(pattern)` is the same on a string.
@@ -84,15 +103,21 @@ A pattern that isn't valid is an error saying what is wrong and where, and a mat
 `Http` has `get`, `post`, `put`, `patch` and `delete`, each taking a URL and, optionally, a map of options, and `request(method, url, options)` for any other method.
 
 ```js
-let response = Http.get("https://api.example.com/tickets", {
-  query: { status: "open" },                  // added to the URL
-  headers: { Accept: "application/json" },
-  token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
+let url = "https://api.example.com/tickets"
+let response = Http.get(url, {
+    // added to the URL
+    query: { status: "open" },
+    headers: { Accept: "application/json" },
+    // sent as "Authorization: Bearer ..."
+    token: Env.get("API_TOKEN")
 })
 if (response.ok) {
-  for (let ticket in response.json()) print(ticket.title)
+    for (let ticket in response.json()) {
+        print(ticket.title)
+    }
 } else {
-  print("Failed with ${response.status}: ${response.text}")
+    print("Failed with ${response.status}:",
+        response.text)
 }
 ```
 
@@ -101,28 +126,51 @@ The options are `headers`, `query`, a body as `json` (any value, sent as JSON), 
 `Http.all(requests)` sends several requests at once and returns their responses in the same order. Each request is a URL, sent as a GET, or a map with `url` and, optionally, `method` and the options above. At most 8 are in flight at a time; `Http.all(requests, { limit: 3 })` changes that. When any fail, the first failure's error is raised after the rest have finished.
 
 ```js
-let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
+let url = "https://api.example.com/tickets"
+let pages = Http.all(
+    range(1, 6).map(n => "${url}?page=${n}")
+)
 for (let page in pages) {
-  for (let ticket in page.json()) print(ticket.title)
+    for (let ticket in page.json()) {
+        print(ticket.title)
+    }
 }
 ```
 
 `OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
 
 ```js
-let tokenUrl = "https://login.example.com/oauth2/token"
+let login = "https://login.example.com"
+let tokenUrl = "${login}/oauth2/token"
 
 // A service calling an API as itself.
-let service = OAuth.clientCredentials(tokenUrl, "my-client", Env.get("CLIENT_SECRET"))
+let service = OAuth.clientCredentials(
+    tokenUrl, "my-client",
+    Env.get("CLIENT_SECRET")
+)
 
-// A user, by username and password (the resource owner password grant).
-let user = OAuth.password(tokenUrl, "my-client", "ada@example.com", Env.get("ADA_PASSWORD"))
+// A user, by username and password (the
+// resource owner password grant).
+let user = OAuth.password(
+    tokenUrl, "my-client",
+    "ada@example.com",
+    Env.get("ADA_PASSWORD")
+)
 
-// A user signing in through the browser (the authorization code grant, with PKCE).
-let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client",
-  { scopes: ["openid", "profile", "api"] })
+// A user signing in through the browser
+// (the authorization code grant, with
+// PKCE).
+let signedIn = OAuth.authorizationCode(
+    "${login}/oauth2/authorize",
+    tokenUrl, "my-client",
+    { scopes: ["openid", "profile", "api"] }
+)
 
-print(Http.get("https://api.example.com/me", { token: signedIn }).json())
+let me = Http.get(
+    "https://api.example.com/me",
+    { token: signedIn }
+)
+print(me.json())
 ```
 
 The last argument of each is an optional map of options: `secret` (the client secret, for `password` and `authorizationCode`), `scopes` (a list or a space-separated string), `params` (extra form fields, such as `audience` or `resource`) and `auth` (`"basic"` to send the client id and secret in a Basic header instead of the form). `authorizationCode` opens the browser at the sign-in page, prints the address in case it doesn't open, and waits for the browser to come back to `http://127.0.0.1` on a free port at `/callback`; set `redirectUri`, such as `"http://localhost:8400/callback"`, if the client only allows ones registered in advance, and `timeout` for how many seconds to wait (300 if not given). A token has `accessToken`, `expiresAt` (in seconds since 1970, or `nil`) and `refresh()`. A refused request is an error naming the server's reason, such as `invalid_client (Bad secret)`.
