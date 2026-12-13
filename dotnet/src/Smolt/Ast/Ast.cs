@@ -145,6 +145,14 @@ public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, L
     /// <summary>For methods: a getter, 'name { ... }', which runs when the property is read.</summary>
     public bool IsGetter { get; init; }
 
+    /// <summary>
+    /// For methods: a setter, 'set name(value) { ... }', which runs when the property is assigned.
+    /// <see cref="SetKeyword"/> is the 'set', a plain identifier to the scanner.
+    /// </summary>
+    public bool IsSetter => SetKeyword != null;
+
+    public Token? SetKeyword { get; init; }
+
     /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
     public string? Documentation { get; set; }
 
@@ -411,6 +419,15 @@ public class SuperExpr(Token keyword, Token method) : VariableReference
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSuper(this);
 }
 
+/// <summary>'base.name = value', which runs the superclass's setter.</summary>
+public class SuperSetExpr(SuperExpr target, Expr value) : Expr
+{
+    public SuperExpr Target { get; } = target;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitSuperSet(this);
+}
+
 public class ListExpr(Token token, List<Expr> items) : Expr
 {
     public Token Token { get; } = token;
@@ -468,7 +485,7 @@ public class ErrorExpr(Token token) : Expr
 /// </summary>
 public class CompoundAssignExpr(Expr target, Token op, Expr value) : Expr
 {
-    /// <summary>A <see cref="VariableExpr"/>, <see cref="GetExpr"/> or <see cref="IndexExpr"/>.</summary>
+    /// <summary>A <see cref="VariableExpr"/>, <see cref="GetExpr"/>, <see cref="IndexExpr"/> or <see cref="SuperExpr"/>.</summary>
     public Expr Target { get; } = target;
     public Token Operator { get; } = op;
     public Expr Value { get; } = value;
