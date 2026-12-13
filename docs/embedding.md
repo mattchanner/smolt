@@ -825,6 +825,15 @@ line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a
 isn't available to this script.", and `GetImportDiagnostics` reports imports the host's
 `Imports` policy refuses. Lines and columns count from 1.
 
+Each `CompletionItem` has a `Label`, its `Kind`, a `Detail` line and `Documentation`. The items
+come in the order an editor should show them, which `SortText` repeats for editors that sort
+(compare it ordinally): names alphabetically, except an enum's values, which come first in their
+own order. `InsertText` is what to insert for a function or method, `total($0)` or `now()`, in
+the snippet form editors such as VS Code and CodeMirror take, `$0` marking where the caret goes;
+it is null for everything else and wherever parentheses would be wrong (before a `(` already
+there, or after `|>`), so insert the `Label` then. An editor without snippets can remove the
+`$0` and put the caret there.
+
 ### Editor help outside the host
 
 Developers who write the host's scripts in VS Code, or another editor with the Smolt language

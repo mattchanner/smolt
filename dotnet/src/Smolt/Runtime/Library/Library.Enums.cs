@@ -74,7 +74,7 @@ public static partial class Library
         NativeMethod parse = Method("parse", $"Returns the value of {name} with that name (ignoring case), or nil if there is none.", ResultKind.Unknown,
             (_, _, a) => Interop.EnumByName(Runnable(type), a[0].GetString()) is { } value ? new SmoltObject(value) : SmoltObject.Nil, "parse(name)");
 
-        return new NativeType(name, documentation, [list, parse], values);
+        return new NativeType(name, documentation, [list, parse], values) { EnumOrder = values.Select(v => v.Name).ToList() };
     }
 
     /// <summary>The members of a value of an enum read from a host description: those of <see cref="Enum"/>, for the editor.</summary>
