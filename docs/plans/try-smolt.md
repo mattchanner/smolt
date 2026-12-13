@@ -1,6 +1,18 @@
 # Try Smolt in the browser
 
-Status: proposed, not started.
+Status: done. `smolt-lang.org/play/`: `dotnet/src/Smolt.Playground` (the exports and
+`PlaygroundService`), `site/play/` (the page, editor and worker), published into the site by
+`pages.yml`.
+
+Done: `SmoltLang.RunInPlace` (on in a browser) runs on the caller's thread, and
+`SmoltLang.MaxCallDepth` is 250 there: measured in Edge, plain recursion crashed the runtime at
+about 980 calls, a getter at 830, inside try/catch at 690, and through five nested statements
+at 290, so 250 stops every shape with "Stack overflow.". The download is 2.4 MB Brotli
+(7.3 MB uncompressed). The examples menu has the home page's examples that need nothing the
+playground withholds, and two of its own (`site/play/examples/`); `PlaygroundTests` runs them
+all. A run's error-writer lines aren't shown, as the reply's problems repeat them as links.
+Still open: speed (`fib(22)` about 0.23 s), time zones (`InvariantGlobalization` is on), and
+whether GitHub Pages compresses the `.wasm` files.
 
 A page on the website, `smolt-lang.org/play/`, where anyone can write Smolt and run it, with
 the same checks, completion and hover the editors have, and nothing to install.
