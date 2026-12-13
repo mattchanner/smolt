@@ -4,7 +4,13 @@ using System.Text.Json.Serialization;
 namespace ShopRules;
 
 /// <summary>One shop on the platform (a tenant), with its own customers, products, orders and rules.</summary>
-public sealed class Shop(string id, string name, string currency, decimal maxDiscount, IEnumerable<string> liveCodes)
+public sealed class Shop(
+    string id,
+    string name,
+    string currency,
+    decimal maxDiscount,
+    IEnumerable<string> liveCodes
+)
 {
     private readonly List<Notification> notifications = [];
     private readonly List<RuleProblem> problems = [];
@@ -18,7 +24,8 @@ public sealed class Shop(string id, string name, string currency, decimal maxDis
     /// <summary>The most the pricing rules may take off, as a percentage, whatever they return.</summary>
     public decimal MaxDiscount { get; } = maxDiscount;
 
-    public IReadOnlySet<string> LiveCodes { get; } = liveCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlySet<string> LiveCodes { get; } =
+        liveCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public Dictionary<string, Customer> Customers { get; } = [];
 
@@ -82,7 +89,13 @@ public sealed class Shop(string id, string name, string currency, decimal maxDis
 public sealed record Notification(DateTimeOffset At, string To, string Message);
 
 /// <summary>A rules script that failed or went past a limit; the host carried on without it.</summary>
-public sealed record RuleProblem(string File, int Line, int Column, string Message, DateTimeOffset At);
+public sealed record RuleProblem(
+    string File,
+    int Line,
+    int Column,
+    string Message,
+    DateTimeOffset At
+);
 
 /// <summary>Every shop, loaded at start-up from data/seed.json.</summary>
 public sealed class ShopDirectory
@@ -91,9 +104,12 @@ public sealed class ShopDirectory
 
     public ShopDirectory(string seedFile)
     {
-        JsonSerializerOptions options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+        JsonSerializerOptions options = new(JsonSerializerDefaults.Web)
+        {
+            Converters = { new JsonStringEnumConverter() },
+        };
         Seed seed = JsonSerializer.Deserialize<Seed>(File.ReadAllText(seedFile), options)
-                    ?? throw new InvalidDataException($"{seedFile} is empty.");
+            ?? throw new InvalidDataException($"{seedFile} is empty.");
 
         foreach (SeedShop s in seed.Shops)
         {
@@ -105,7 +121,12 @@ public sealed class ShopDirectory
 
             foreach (SeedOrder o in s.Orders)
             {
-                Order order = new(o.Id, shop.Customers[o.Customer], [.. o.Lines.Select(l => new Line(shop.Products[l.Sku], l.Quantity))], o.Code ?? "")
+                Order order = new(
+                    o.Id,
+                    shop.Customers[o.Customer],
+                    [.. o.Lines.Select(l => new Line(shop.Products[l.Sku], l.Quantity))],
+                    o.Code ?? ""
+                )
                 {
                     Percent = o.Percent,
                     Decision = o.Decision,
@@ -127,11 +148,25 @@ public sealed class ShopDirectory
     private sealed record Seed(List<SeedShop> Shops);
 
     private sealed record SeedShop(
-        string Id, string Name, string Currency, decimal MaxDiscount, List<string> LiveCodes,
-        List<Customer> Customers, List<Product> Products, List<SeedOrder> Orders);
+        string Id,
+        string Name,
+        string Currency,
+        decimal MaxDiscount,
+        List<string> LiveCodes,
+        List<Customer> Customers,
+        List<Product> Products,
+        List<SeedOrder> Orders
+    );
 
     private sealed record SeedOrder(
-        string Id, string Customer, List<SeedLine> Lines, string? Code, decimal Percent, Decision Decision, DateTimeOffset PlacedAt);
+        string Id,
+        string Customer,
+        List<SeedLine> Lines,
+        string? Code,
+        decimal Percent,
+        Decision Decision,
+        DateTimeOffset PlacedAt
+    );
 
     private sealed record SeedLine(string Sku, int Quantity);
 }

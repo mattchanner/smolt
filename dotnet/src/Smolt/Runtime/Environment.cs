@@ -81,7 +81,11 @@ public sealed class Globals
     /// </summary>
     internal bool PutBack((string Name, GlobalCell Cell, SmoltObject Value)[] copied)
     {
-        bool changed = cells.Count != copied.Length || copied.Any(entry => !ReferenceEquals(cells.GetValueOrDefault(entry.Name), entry.Cell));
+        bool changed =
+            cells.Count != copied.Length
+            || copied.Any(entry =>
+                !ReferenceEquals(cells.GetValueOrDefault(entry.Name), entry.Cell)
+            );
         if (changed)
         {
             cells.Clear();

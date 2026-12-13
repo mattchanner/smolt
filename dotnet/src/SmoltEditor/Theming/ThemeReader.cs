@@ -7,7 +7,8 @@ using Avalonia.Media;
 namespace SmoltEditor.Theming;
 
 /// <summary>A theme file that can't be read, with a message saying why.</summary>
-public sealed class ThemeFormatException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class ThemeFormatException(string message, Exception? inner = null)
+    : Exception(message, inner);
 
 /// <summary>
 /// Reads colour themes in the two common formats: VS Code's JSON themes (with "colors" and
@@ -21,7 +22,7 @@ public static class ThemeReader
     private static readonly JsonDocumentOptions JsonOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true
+        AllowTrailingCommas = true,
     };
 
     /// <summary>Reads a theme file, going by its extension and then its first character.</summary>
@@ -36,7 +37,10 @@ public static class ThemeReader
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new ThemeFormatException($"{Path.GetFileName(path)} can't be read: {e.Message}", e);
+            throw new ThemeFormatException(
+                $"{Path.GetFileName(path)} can't be read: {e.Message}",
+                e
+            );
         }
 
         string name = Path.GetFileNameWithoutExtension(path);
@@ -56,13 +60,19 @@ public static class ThemeReader
     public static ColorTheme ReadVsCode(string json, string fallbackName, string? folder = null) =>
         ReadVsCode(json, fallbackName, folder, 0);
 
-    private static ColorTheme ReadVsCode(string json, string fallbackName, string? folder, int depth)
+    private static ColorTheme ReadVsCode(
+        string json,
+        string fallbackName,
+        string? folder,
+        int depth
+    )
     {
         JsonObject root;
         try
         {
-            root = JsonNode.Parse(json, documentOptions: JsonOptions) as JsonObject
-                   ?? throw new ThemeFormatException("A VS Code theme must be a JSON object.");
+            root =
+                JsonNode.Parse(json, documentOptions: JsonOptions) as JsonObject
+                ?? throw new ThemeFormatException("A VS Code theme must be a JSON object.");
         }
         catch (JsonException e)
         {
@@ -98,7 +108,8 @@ public static class ThemeReader
                 rules.AddRange(array.OfType<JsonObject>().Select(ReadRule).OfType<TokenRule>());
                 break;
             // The token colours can live in a separate file, often a .tmTheme.
-            case JsonValue value when Text(value) is { } file && folder != null && depth < MaxIncludeDepth:
+            case JsonValue value
+                when Text(value) is { } file && folder != null && depth < MaxIncludeDepth:
                 rules.AddRange(Read(Path.Combine(folder, file), depth + 1).Rules);
                 break;
         }
@@ -114,28 +125,38 @@ public static class ThemeReader
 
         List<string> selectors = rule["scope"] switch
         {
-            JsonArray scopes => scopes.Select(Text).OfType<string>().SelectMany(SplitSelectors).ToList(),
+            JsonArray scopes => scopes
+                .Select(Text)
+                .OfType<string>()
+                .SelectMany(SplitSelectors)
+                .ToList(),
             JsonValue scope when Text(scope) is { } text => SplitSelectors(text).ToList(),
-            _ => []
+            _ => [],
         };
 
         Color? foreground = ParseColor(Text(settings["foreground"]));
         string? fontStyle = Text(settings["fontStyle"]);
-        return foreground == null && fontStyle == null ? null : new TokenRule(selectors, foreground, fontStyle);
+        return foreground == null && fontStyle == null
+            ? null
+            : new TokenRule(selectors, foreground, fontStyle);
     }
 
     private static IEnumerable<string> SplitSelectors(string selectors) =>
-        selectors.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        selectors.Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
-    private static bool? DarkFromType(string? type) => type?.ToLowerInvariant() switch
-    {
-        "dark" or "hc" or "hcdark" or "hc-black" or "vs-dark" => true,
-        "light" or "hclight" or "hc-light" or "vs" => false,
-        _ => null
-    };
+    private static bool? DarkFromType(string? type) =>
+        type?.ToLowerInvariant() switch
+        {
+            "dark" or "hc" or "hcdark" or "hc-black" or "vs-dark" => true,
+            "light" or "hclight" or "hc-light" or "vs" => false,
+            _ => null,
+        };
 
     // ---- TextMate ----
 
@@ -145,16 +166,20 @@ public static class ThemeReader
         XElement plist;
         try
         {
-            plist = XDocument.Parse(xml).Root ?? throw new ThemeFormatException("The theme file is empty.");
+            plist = XDocument.Parse(xml).Root
+                ?? throw new ThemeFormatException("The theme file is empty.");
         }
         catch (System.Xml.XmlException e)
         {
             throw new ThemeFormatException($"This isn't a valid .tmTheme file: {e.Message}", e);
         }
 
-        if (plist.Elements("dict").FirstOrDefault() is not { } rootDict
+        if (
+            plist.Elements("dict").FirstOrDefault() is not { } rootDict
             || ReadPlist(rootDict) is not Dictionary<string, object> root
-            || !root.TryGetValue("settings", out object? settingsValue) || settingsValue is not List<object> settings)
+            || !root.TryGetValue("settings", out object? settingsValue)
+            || settingsValue is not List<object> settings
+        )
         {
             throw new ThemeFormatException("A .tmTheme file needs a list of settings.");
         }
@@ -163,15 +188,24 @@ public static class ThemeReader
         List<TokenRule> rules = [];
         foreach (Dictionary<string, object> entry in settings.OfType<Dictionary<string, object>>())
         {
-            if (!entry.TryGetValue("settings", out object? styleValue) || styleValue is not Dictionary<string, object> style)
+            if (
+                !entry.TryGetValue("settings", out object? styleValue)
+                || styleValue is not Dictionary<string, object> style
+            )
                 continue;
 
-            if (!entry.TryGetValue("scope", out object? scopeValue) || scopeValue is not string scope)
+            if (
+                !entry.TryGetValue("scope", out object? scopeValue)
+                || scopeValue is not string scope
+            )
             {
                 // The entry without a scope holds the editor's own colours.
                 foreach ((string tmKey, string vsKey) in GlobalKeys)
                 {
-                    if (style.TryGetValue(tmKey, out object? value) && ParseColor(value as string) is { } color)
+                    if (
+                        style.TryGetValue(tmKey, out object? value)
+                        && ParseColor(value as string) is { } color
+                    )
                         colors[vsKey] = color;
                 }
 
@@ -201,7 +235,7 @@ public static class ThemeReader
         ("findHighlight", "editor.findMatchHighlightBackground"),
         ("gutterForeground", "editorLineNumber.foreground"),
         ("gutter", "editorGutter.background"),
-        ("invisibles", "editorWhitespace.foreground")
+        ("invisibles", "editorWhitespace.foreground"),
     ];
 
     /// <summary>A property list value: a dictionary, a list or a string.</summary>
@@ -247,8 +281,15 @@ public static class ThemeReader
         string hex = text[1..];
         if (hex.Length is 3 or 4)
             hex = string.Concat(hex.Select(c => new string(c, 2)));
-        if (hex.Length is not (6 or 8)
-            || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint value))
+        if (
+            hex.Length is not (6 or 8)
+            || !uint.TryParse(
+                hex,
+                NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture,
+                out uint value
+            )
+        )
         {
             return null;
         }
@@ -256,16 +297,23 @@ public static class ThemeReader
         if (hex.Length == 6)
             value = (value << 8) | 0xFF;
 
-        return Avalonia.Media.Color.FromArgb((byte)value, (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8));
+        return Avalonia.Media.Color.FromArgb(
+            (byte)value,
+            (byte)(value >> 24),
+            (byte)(value >> 16),
+            (byte)(value >> 8)
+        );
     }
 
     /// <summary>The colour as CSS-style hex, alpha last and left out when opaque.</summary>
-    public static string FormatColor(Color color) => color.A == 255
-        ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
-        : $"#{color.R:X2}{color.G:X2}{color.B:X2}{color.A:X2}";
+    public static string FormatColor(Color color) =>
+        color.A == 255
+            ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
+            : $"#{color.R:X2}{color.G:X2}{color.B:X2}{color.A:X2}";
 
     private static bool IsDarkBackground(IReadOnlyDictionary<string, Color> colors) =>
-        !colors.TryGetValue("editor.background", out Color background) || Luminance(background) < 0.5;
+        !colors.TryGetValue("editor.background", out Color background)
+        || Luminance(background) < 0.5;
 
     /// <summary>Relative brightness from 0 (black) to 1 (white).</summary>
     public static double Luminance(Color color) =>
@@ -280,7 +328,9 @@ public static class ThemeReader
     public static string ToVsCodeJson(ColorTheme theme)
     {
         JsonObject colors = [];
-        foreach ((string key, Color color) in theme.Colors.OrderBy(c => c.Key, StringComparer.Ordinal))
+        foreach (
+            (string key, Color color) in theme.Colors.OrderBy(c => c.Key, StringComparer.Ordinal)
+        )
             colors[key] = FormatColor(color);
 
         JsonArray tokenColors = [];
@@ -304,7 +354,7 @@ public static class ThemeReader
             ["name"] = theme.Name,
             ["type"] = theme.IsDark ? "dark" : "light",
             ["colors"] = colors,
-            ["tokenColors"] = tokenColors
+            ["tokenColors"] = tokenColors,
         };
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }

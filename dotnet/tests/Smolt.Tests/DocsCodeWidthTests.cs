@@ -15,7 +15,10 @@ public partial class DocsCodeWidthTests
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
-            if (Directory.Exists(Path.Combine(dir.FullName, "docs")) && Directory.Exists(Path.Combine(dir.FullName, "site")))
+            if (
+                Directory.Exists(Path.Combine(dir.FullName, "docs"))
+                && Directory.Exists(Path.Combine(dir.FullName, "site"))
+            )
                 return dir.FullName;
         }
 
@@ -25,16 +28,26 @@ public partial class DocsCodeWidthTests
     public static TheoryData<string> Pages()
     {
         string root = FindRoot();
-        IEnumerable<string> docs = Directory.GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}plans{Path.DirectorySeparatorChar}"));
+        IEnumerable<string> docs = Directory
+            .GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
+            .Where(path =>
+                !path.Contains($"{Path.DirectorySeparatorChar}plans{Path.DirectorySeparatorChar}")
+            );
         string[] others =
         [
-            "README.md", "editors/vscode/README.md", "dotnet/src/Smolt/README.md",
-            "dotnet/src/Smolt.Cli/README.md", "dotnet/src/Smolt.Modules/README.md", "site/home.html",
+            "README.md",
+            "editors/vscode/README.md",
+            "dotnet/src/Smolt/README.md",
+            "dotnet/src/Smolt.Cli/README.md",
+            "dotnet/src/Smolt.Modules/README.md",
+            "site/home.html",
         ];
 
-        return new(docs.Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Concat(others).Order());
+        return new(
+            docs.Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .Concat(others)
+                .Order()
+        );
     }
 
     [Theory]
@@ -44,8 +57,11 @@ public partial class DocsCodeWidthTests
         string text = File.ReadAllText(Path.Combine(FindRoot(), page)).Replace("\r\n", "\n");
         Regex blocks = page.EndsWith(".html") ? HtmlCode() : MarkdownCode();
 
-        string[] tooLong = blocks.Matches(text)
-            .SelectMany(block => Lines(block.Groups["code"].Value, block.Groups["indent"].Value.Length))
+        string[] tooLong = blocks
+            .Matches(text)
+            .SelectMany(block =>
+                Lines(block.Groups["code"].Value, block.Groups["indent"].Value.Length)
+            )
             .Where(line => line.Length > MaxColumns)
             .ToArray();
 
@@ -53,12 +69,23 @@ public partial class DocsCodeWidthTests
     }
 
     /// <summary>A block's lines, without the indent its fence has (a fence inside a list item).</summary>
-    private static IEnumerable<string> Lines(string code, int indent) => code.Split('\n')
-        .Select(line => line.Length >= indent && line[..indent].Trim().Length == 0 ? line[indent..] : line.TrimStart());
+    private static IEnumerable<string> Lines(string code, int indent) =>
+        code.Split('\n')
+            .Select(line =>
+                line.Length >= indent && line[..indent].Trim().Length == 0
+                    ? line[indent..]
+                    : line.TrimStart()
+            );
 
-    [GeneratedRegex(@"^(?<indent>[ \t]*)(?<fence>```+|~~~+)[^\n]*\n(?<code>.*?)\n?^\k<indent>\k<fence>[ \t]*$", RegexOptions.Multiline | RegexOptions.Singleline)]
+    [GeneratedRegex(
+        @"^(?<indent>[ \t]*)(?<fence>```+|~~~+)[^\n]*\n(?<code>.*?)\n?^\k<indent>\k<fence>[ \t]*$",
+        RegexOptions.Multiline | RegexOptions.Singleline
+    )]
     private static partial Regex MarkdownCode();
 
-    [GeneratedRegex(@"<!--code:[^>]*-->\n(?<indent>)(?<code>.*?)\n?<!--/code-->", RegexOptions.Singleline)]
+    [GeneratedRegex(
+        @"<!--code:[^>]*-->\n(?<indent>)(?<code>.*?)\n?<!--/code-->",
+        RegexOptions.Singleline
+    )]
     private static partial Regex HtmlCode();
 }

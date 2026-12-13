@@ -25,7 +25,10 @@ public class SmoltInstance(SmoltClass @class)
             throw new RuntimeError(name, Interpreter.NoGetter(name));
 
         if (@class.FindStatic(name.Lexeme) != null)
-            throw new RuntimeError(name, $"'{name.Lexeme}' is a static method; call it on the class, as {@class.Name}.{name.Lexeme}.");
+            throw new RuntimeError(
+                name,
+                $"'{name.Lexeme}' is a static method; call it on the class, as {@class.Name}.{name.Lexeme}."
+            );
 
         throw new RuntimeError(name, $"Undefined property '{name.Lexeme}'.");
     }

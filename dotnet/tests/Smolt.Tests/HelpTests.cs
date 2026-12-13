@@ -38,7 +38,8 @@ public class HelpTests
         return result.Output;
     }
 
-    private static string Help(string expression) => string.Join("\n", Run(Shapes + $"help({expression});"));
+    private static string Help(string expression) =>
+        string.Join("\n", Run(Shapes + $"help({expression});"));
 
     [Fact]
     public void Help_with_no_value_lists_the_built_ins()
@@ -55,13 +56,19 @@ public class HelpTests
         string help = Help("Http");
 
         Assert.StartsWith("Module Http\n    HTTP requests.", help);
-        Assert.Contains("    Http.get(url)\n    Http.get(url, options)\n        Sends a GET request and returns the response.\n        Returns a HttpResponse.", help);
+        Assert.Contains(
+            "    Http.get(url)\n    Http.get(url, options)\n        Sends a GET request and returns the response.\n        Returns a HttpResponse.",
+            help
+        );
     }
 
     [Fact]
     public void Help_on_a_module_value_lists_it_under_values()
     {
-        Assert.Contains("Values\n    Math.E = 2.718281828459045\n        The base of natural logarithms, 2.71828…\n    Math.PI = 3.14159", Help("Math"));
+        Assert.Contains(
+            "Values\n    Math.E = 2.718281828459045\n        The base of natural logarithms, 2.71828…\n    Math.PI = 3.14159",
+            Help("Math")
+        );
     }
 
     [Fact]
@@ -69,7 +76,8 @@ public class HelpTests
     {
         Assert.Equal(
             "input()\ninput(prompt)\n    Reads a line typed by the user, after showing the prompt. Returns nil if there is no more input.",
-            Help("input"));
+            Help("input")
+        );
     }
 
     [Fact]
@@ -83,7 +91,8 @@ public class HelpTests
     {
         Assert.Equal(
             "list.join()\nlist.join(separator)\n    Joins the items' printed forms into one string, with the separator between them.\n    Returns a string.",
-            Help("[1].join"));
+            Help("[1].join")
+        );
     }
 
     [Fact]
@@ -99,7 +108,10 @@ public class HelpTests
     [Fact]
     public void Help_on_a_function_shows_its_parameters_and_the_comments_above_it()
     {
-        Assert.Equal("add(a, b = 1)\n    Adds two numbers,\n    the second 1 if not given.", Help("add"));
+        Assert.Equal(
+            "add(a, b = 1)\n    Adds two numbers,\n    the second 1 if not given.",
+            Help("add")
+        );
     }
 
     [Fact]
@@ -125,7 +137,8 @@ public class HelpTests
                 Circle.unit()
                     Makes a circle of radius 1.
             """.ReplaceLineEndings("\n"),
-            Help("Circle"));
+            Help("Circle")
+        );
     }
 
     [Fact]
@@ -151,8 +164,14 @@ public class HelpTests
             Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
             string help = string.Join("\n", result.Output);
 
-            Assert.StartsWith("Module shapes\n    From " + Path.Combine(folder, "shapes.smolt"), help);
-            Assert.Contains("Classes\n    class Circle < Shape\n        A circle of a given radius.\n    class Shape\n", help);
+            Assert.StartsWith(
+                "Module shapes\n    From " + Path.Combine(folder, "shapes.smolt"),
+                help
+            );
+            Assert.Contains(
+                "Classes\n    class Circle < Shape\n        A circle of a given radius.\n    class Shape\n",
+                help
+            );
             Assert.Contains("Functions\n    add(a, b = 1)\n", help);
             Assert.Contains("    twice = (x) => ...\n        Doubles a number.", help);
             Assert.EndsWith("Values\n    count = 3", help);
@@ -179,7 +198,10 @@ public class HelpTests
     }
 
     [Theory]
-    [InlineData("Http", "[\"all\", \"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]")]
+    [InlineData(
+        "Http",
+        "[\"all\", \"delete\", \"get\", \"patch\", \"post\", \"put\", \"request\"]"
+    )]
     [InlineData("Circle(2)", "[\"area\", \"describe\", \"init\", \"r\"]")]
     [InlineData("Circle", "[\"unit\"]")]
     [InlineData("\"x\".trim", "[]")]

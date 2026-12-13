@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-
 using SmoltEditor.ViewModels;
 
 namespace SmoltEditor.Views;
@@ -10,11 +9,15 @@ namespace SmoltEditor.Views;
 // The Files panel's keys, context menu and scrolling.
 public partial class MainWindow
 {
-    private FileNode? SelectedFileNode => FileTree.SelectedItem is FileNode { IsPlaceholder: false } node ? node : null;
+    private FileNode? SelectedFileNode =>
+        FileTree.SelectedItem is FileNode { IsPlaceholder: false } node ? node : null;
 
     // The rows whose children are already watched, and how each row is tied to its node.
     private readonly HashSet<ItemsControl> watchedRows = [];
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TreeViewItem, Action> rowUnbinders = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        TreeViewItem,
+        Action
+    > rowUnbinders = new();
 
     /// <summary>
     /// Keeps each row's open or closed state and its <see cref="FileNode.IsExpanded"/> the same,
@@ -33,7 +36,10 @@ public partial class MainWindow
         };
         parent.ContainerClearing += (_, e) =>
         {
-            if (e.Container is TreeViewItem row && rowUnbinders.TryGetValue(row, out Action? unbind))
+            if (
+                e.Container is TreeViewItem row
+                && rowUnbinders.TryGetValue(row, out Action? unbind)
+            )
                 unbind();
         };
     }
@@ -86,7 +92,7 @@ public partial class MainWindow
             (Key.N, KeyModifiers.Control) => ViewModel.NewFileCommand,
             (Key.N, KeyModifiers.Control | KeyModifiers.Shift) => ViewModel.NewFolderCommand,
             (Key.Up, KeyModifiers.Alt) => ViewModel.FolderUpCommand,
-            _ => null
+            _ => null,
         };
         if (command == null)
             return;
@@ -103,7 +109,9 @@ public partial class MainWindow
             return;
 
         // On an entry the menu is about that entry; in the empty space below, about the folder itself.
-        FileNode? node = (e.Source as Control)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext as FileNode;
+        FileNode? node =
+            (e.Source as Control)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext
+            as FileNode;
         if (node is { IsPlaceholder: true })
             node = null;
         if (node != null)
@@ -119,7 +127,7 @@ public partial class MainWindow
         List<Control> items =
         [
             Item("New file", ViewModel.NewFileCommand, node, "Ctrl+N"),
-            Item("New folder", ViewModel.NewFolderCommand, node, "Ctrl+Shift+N")
+            Item("New folder", ViewModel.NewFolderCommand, node, "Ctrl+Shift+N"),
         ];
 
         if (node != null)
@@ -144,14 +152,17 @@ public partial class MainWindow
     {
         // SetCurrentValue keeps the binding that has the selection follow the open script.
         FileTree.SetCurrentValue(TreeView.SelectedItemProperty, node);
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (FindContainer(FileTree, node) is not { } container)
-                return;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (FindContainer(FileTree, node) is not { } container)
+                    return;
 
-            container.BringIntoView();
-            container.Focus();
-        }, DispatcherPriority.Loaded);
+                container.BringIntoView();
+                container.Focus();
+            },
+            DispatcherPriority.Loaded
+        );
     }
 
     /// <summary>Finds an entry's row, looking down through the open folders.</summary>
@@ -163,7 +174,10 @@ public partial class MainWindow
                 continue;
             if (item == node)
                 return container;
-            if (item is FileNode { IsFolder: true, IsExpanded: true } && FindContainer(container, node) is { } found)
+            if (
+                item is FileNode { IsFolder: true, IsExpanded: true }
+                && FindContainer(container, node) is { } found
+            )
                 return found;
         }
 

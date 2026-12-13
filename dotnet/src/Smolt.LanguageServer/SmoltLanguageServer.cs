@@ -36,7 +36,11 @@ public sealed partial class SmoltLanguageServer
 
     /// <summary>Runs a server over a pair of streams, such as standard input and output, until the client exits.</summary>
     /// <returns>0 after shutdown then exit; 1 if the client exits without shutting down or the input ends.</returns>
-    public static async Task<int> RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
+    public static async Task<int> RunAsync(
+        Stream input,
+        Stream output,
+        CancellationToken cancellationToken = default
+    )
     {
         MessageStream stream = new(input, output);
         SmoltLanguageServer server = new(message => stream.WriteAsync(message, cancellationToken));
@@ -65,7 +69,11 @@ public sealed partial class SmoltLanguageServer
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                response["error"] = new JsonObject { ["code"] = LspException.RequestFailed, ["message"] = e.Message };
+                response["error"] = new JsonObject
+                {
+                    ["code"] = LspException.RequestFailed,
+                    ["message"] = e.Message,
+                };
             }
 
             await stream.WriteAsync(response, cancellationToken);
@@ -83,12 +91,18 @@ public sealed partial class SmoltLanguageServer
         if (method == "initialize")
         {
             initialized = true;
-            snippets = parameters?["capabilities"]?["textDocument"]?["completion"]?["completionItem"]?["snippetSupport"]?.GetValue<bool>() == true;
+            snippets =
+                parameters?["capabilities"]?["textDocument"]?["completion"]?["completionItem"]?[
+                    "snippetSupport"
+                ]?.GetValue<bool>() == true;
             return Task.FromResult<JsonNode?>(Initialize());
         }
 
         if (!initialized)
-            throw new LspException(LspException.ServerNotInitialized, "The server hasn't been initialized.");
+            throw new LspException(
+                LspException.ServerNotInitialized,
+                "The server hasn't been initialized."
+            );
         if (shuttingDown)
             throw new LspException(LspException.InvalidRequest, "The server is shutting down.");
 
@@ -122,7 +136,8 @@ public sealed partial class SmoltLanguageServer
             case "textDocument/didClose" when initialized:
                 await CloseAsync(parameters?["textDocument"]);
                 break;
-            case "workspace/didChangeWatchedFiles" when initialized && ChangesHostDescription(parameters):
+            case "workspace/didChangeWatchedFiles"
+                when initialized && ChangesHostDescription(parameters):
                 await RefreshAllAsync();
                 break;
             case "workspace/didChangeWatchedFiles" when initialized:
@@ -131,11 +146,16 @@ public sealed partial class SmoltLanguageServer
         }
     }
 
-    private static JsonObject Initialize() => new()
-    {
-        ["capabilities"] = Capabilities(),
-        ["serverInfo"] = new JsonObject { ["name"] = "smolt", ["version"] = typeof(SmoltLanguageServer).Assembly.GetName().Version?.ToString(3) }
-    };
+    private static JsonObject Initialize() =>
+        new()
+        {
+            ["capabilities"] = Capabilities(),
+            ["serverInfo"] = new JsonObject
+            {
+                ["name"] = "smolt",
+                ["version"] = typeof(SmoltLanguageServer).Assembly.GetName().Version?.ToString(3),
+            },
+        };
 
     private static partial JsonObject Capabilities();
 
@@ -163,7 +183,11 @@ public sealed partial class SmoltLanguageServer
     private async Task OpenAsync(JsonNode? item)
     {
         string uri = Lsp.Text(item, "uri");
-        documents[uri] = new OpenDocument(uri, Lsp.Text(item, "text"), item?["version"]?.GetValue<int>() ?? 0);
+        documents[uri] = new OpenDocument(
+            uri,
+            Lsp.Text(item, "text"),
+            item?["version"]?.GetValue<int>() ?? 0
+        );
         await PublishDiagnosticsAsync(documents[uri]);
         await RefreshImportersAsync(except: documents[uri]);
     }
@@ -177,7 +201,8 @@ public sealed partial class SmoltLanguageServer
         // The server asks for the whole text on each change, so the last change holds all of it.
         if (parameters?["contentChanges"] is JsonArray { Count: > 0 } changes)
             document.Text = Lsp.Text(changes[^1], "text");
-        document.Version = parameters?["textDocument"]?["version"]?.GetValue<int>() ?? document.Version;
+        document.Version = parameters?["textDocument"]?["version"]?.GetValue<int>()
+            ?? document.Version;
         document.Service = null;
         await PublishDiagnosticsAsync(document);
         await RefreshImportersAsync(except: document);
@@ -188,7 +213,10 @@ public sealed partial class SmoltLanguageServer
         string uri = Lsp.Text(item, "uri");
         if (documents.Remove(uri))
         {
-            await SendAsync("textDocument/publishDiagnostics", new JsonObject { ["uri"] = uri, ["diagnostics"] = new JsonArray() });
+            await SendAsync(
+                "textDocument/publishDiagnostics",
+                new JsonObject { ["uri"] = uri, ["diagnostics"] = new JsonArray() }
+            );
             await RefreshImportersAsync(except: null);
         }
     }
@@ -209,7 +237,12 @@ public sealed partial class SmoltLanguageServer
 
         ScriptHost host = hosts.For(document.Path);
         document.HostProblem = host.Problem;
-        return document.Service = new LanguageService(document.Text, SmoltLang.Analyze(document.Text), document.Path, host.Files);
+        return document.Service = new LanguageService(
+            document.Text,
+            SmoltLang.Analyze(document.Text),
+            document.Path,
+            host.Files
+        );
     }
 
     // Imported files are read from the editor when they are open there, so unsaved changes count.
@@ -217,8 +250,16 @@ public sealed partial class SmoltLanguageServer
     {
         foreach (OpenDocument document in documents.Values)
         {
-            if (document.Path != null && string.Equals(document.Path, Path.GetFullPath(path), OperatingSystem.IsWindows()
-                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            if (
+                document.Path != null
+                && string.Equals(
+                    document.Path,
+                    Path.GetFullPath(path),
+                    OperatingSystem.IsWindows()
+                        ? StringComparison.OrdinalIgnoreCase
+                        : StringComparison.Ordinal
+                )
+            )
                 return document.Text;
         }
 
@@ -241,8 +282,10 @@ public sealed partial class SmoltLanguageServer
     private JsonArray Tests(JsonNode? parameters)
     {
         string uri = Lsp.Text(parameters?["textDocument"], "uri");
-        string? text = documents.TryGetValue(uri, out OpenDocument? open) ? open.Text
-            : Lsp.PathOf(uri) is { } path ? ReadFile(path) : null;
+        string? text =
+            documents.TryGetValue(uri, out OpenDocument? open) ? open.Text
+            : Lsp.PathOf(uri) is { } path ? ReadFile(path)
+            : null;
         if (text == null)
             return [];
 
@@ -251,13 +294,16 @@ public sealed partial class SmoltLanguageServer
         {
             Token name = test.Name;
             SourceSpan body = test.Span;
-            tests.Add(new JsonObject
-            {
-                ["name"] = name.Lexeme,
-                ["range"] = body.EndLine >= name.Line
-                    ? Lsp.Range(name.Line, name.Column, body.EndLine, body.EndColumn + 1)
-                    : Lsp.Range(name.Line, name.Column, name.Lexeme.Length)
-            });
+            tests.Add(
+                new JsonObject
+                {
+                    ["name"] = name.Lexeme,
+                    ["range"] =
+                        body.EndLine >= name.Line
+                            ? Lsp.Range(name.Line, name.Column, body.EndLine, body.EndColumn + 1)
+                            : Lsp.Range(name.Line, name.Column, name.Lexeme.Length),
+                }
+            );
         }
 
         return tests;
@@ -273,7 +319,10 @@ public sealed partial class SmoltLanguageServer
     {
         foreach (OpenDocument document in documents.Values.ToList())
         {
-            if (document != except && ServiceFor(document).Analysis.Statements.OfType<ImportStmt>().Any())
+            if (
+                document != except
+                && ServiceFor(document).Analysis.Statements.OfType<ImportStmt>().Any()
+            )
                 await PublishDiagnosticsAsync(document, onlyIfChanged: true);
         }
     }
@@ -284,7 +333,10 @@ public sealed partial class SmoltLanguageServer
     /// </summary>
     private static bool ChangesHostDescription(JsonNode? parameters) =>
         parameters?["changes"] is JsonArray changes
-        && changes.Any(c => c?["uri"]?.GetValue<string>() is { } uri && uri.EndsWith("/" + HostDescription.FileName, StringComparison.OrdinalIgnoreCase));
+        && changes.Any(c =>
+            c?["uri"]?.GetValue<string>() is { } uri
+            && uri.EndsWith("/" + HostDescription.FileName, StringComparison.OrdinalIgnoreCase)
+        );
 
     /// <summary>Makes the tooling of every open script again, and publishes the problems that changed.</summary>
     private async Task RefreshAllAsync()
@@ -302,43 +354,68 @@ public sealed partial class SmoltLanguageServer
         if (document.HostProblem is { } hostProblem && reportedProblems.Add(hostProblem))
         {
             // Shown once: the scripts are checked with the standard built-ins meanwhile.
-            await SendAsync("window/showMessage", new JsonObject
-            {
-                ["type"] = 2,
-                ["message"] = $"Smolt is using the standard built-ins, as the host description can't be read. {hostProblem}"
-            });
+            await SendAsync(
+                "window/showMessage",
+                new JsonObject
+                {
+                    ["type"] = 2,
+                    ["message"] =
+                        $"Smolt is using the standard built-ins, as the host description can't be read. {hostProblem}",
+                }
+            );
         }
 
         JsonArray diagnostics = [];
         foreach (Diagnostic problem in Problems(service))
         {
-            diagnostics.Add(new JsonObject
-            {
-                ["range"] = Lsp.Range(problem.Line, problem.Column, Math.Max(problem.Length, 1)),
-                ["severity"] = problem.IsWarning ? 2 : 1,
-                ["source"] = "smolt",
-                ["message"] = problem.Message
-            });
+            diagnostics.Add(
+                new JsonObject
+                {
+                    ["range"] = Lsp.Range(
+                        problem.Line,
+                        problem.Column,
+                        Math.Max(problem.Length, 1)
+                    ),
+                    ["severity"] = problem.IsWarning ? 2 : 1,
+                    ["source"] = "smolt",
+                    ["message"] = problem.Message,
+                }
+            );
         }
 
-        if (onlyIfChanged && document.Published != null && JsonNode.DeepEquals(document.Published, diagnostics))
+        if (
+            onlyIfChanged
+            && document.Published != null
+            && JsonNode.DeepEquals(document.Published, diagnostics)
+        )
             return;
 
         document.Published = (JsonArray)diagnostics.DeepClone();
-        await SendAsync("textDocument/publishDiagnostics", new JsonObject
-        {
-            ["uri"] = document.Uri,
-            ["version"] = document.Version,
-            ["diagnostics"] = diagnostics
-        });
+        await SendAsync(
+            "textDocument/publishDiagnostics",
+            new JsonObject
+            {
+                ["uri"] = document.Uri,
+                ["version"] = document.Version,
+                ["diagnostics"] = diagnostics,
+            }
+        );
     }
 
     /// <summary>The problems the editor shows for a script: syntax and scope errors, imports and names.</summary>
-    private static IEnumerable<Diagnostic> Problems(LanguageService service) => service.Analysis.Diagnostics
-        .Concat(service.GetImportDiagnostics())
-        .Concat(service.GetNameDiagnostics())
-        .Where(d => d.File == null);
+    private static IEnumerable<Diagnostic> Problems(LanguageService service) =>
+        service
+            .Analysis.Diagnostics.Concat(service.GetImportDiagnostics())
+            .Concat(service.GetNameDiagnostics())
+            .Where(d => d.File == null);
 
     private Task SendAsync(string method, JsonNode parameters) =>
-        send(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
+        send(
+            new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["method"] = method,
+                ["params"] = parameters,
+            }
+        );
 }

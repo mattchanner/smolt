@@ -11,7 +11,10 @@ public sealed class SmoltRunner
     public SmoltRunner(string? input = null)
     {
         // Imports look only beside the script, whatever modules this machine has.
-        Smolt = new SmoltLang(output, errors, new StringReader(input ?? "")) { Locator = new Runtime.ModuleLocator(null, []) };
+        Smolt = new SmoltLang(output, errors, new StringReader(input ?? ""))
+        {
+            Locator = new Runtime.ModuleLocator(null, []),
+        };
     }
 
     public SmoltLang Smolt { get; }
@@ -29,10 +32,12 @@ public sealed class SmoltRunner
             Lines(output.ToString()),
             errors.ToString(),
             Smolt.HasError,
-            Smolt.HasRuntimeError);
+            Smolt.HasRuntimeError
+        );
     }
 
-    public static RunResult RunOnce(string source, string? input = null) => new SmoltRunner(input).Run(source);
+    public static RunResult RunOnce(string source, string? input = null) =>
+        new SmoltRunner(input).Run(source);
 
     private static string[] Lines(string text) =>
         text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);

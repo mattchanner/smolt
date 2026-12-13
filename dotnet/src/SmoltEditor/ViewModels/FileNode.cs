@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SmoltEditor.ViewModels;
@@ -17,7 +16,8 @@ public sealed partial class FileNode : ObservableObject
     private static readonly EnumerationOptions Options = new()
     {
         IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint
+        AttributesToSkip =
+            FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
     };
 
     private Task? loading;
@@ -34,7 +34,8 @@ public sealed partial class FileNode : ObservableObject
     /// <summary>The folder the panel shows. Its <see cref="Children"/> are the panel's rows once <see cref="LoadAsync"/> has run.</summary>
     public static FileNode Root(string path) => new(path, isFolder: true, hasChildren: false);
 
-    private static FileNode Placeholder(string folder) => new(folder, isFolder: false, hasChildren: false, isPlaceholder: true);
+    private static FileNode Placeholder(string folder) =>
+        new(folder, isFolder: false, hasChildren: false, isPlaceholder: true);
 
     public string FullPath { get; }
 
@@ -49,7 +50,8 @@ public sealed partial class FileNode : ObservableObject
     public bool IsFile => !IsFolder && !IsPlaceholder;
 
     /// <summary>True for a Smolt script, which the panel marks in the accent colour.</summary>
-    public bool IsScript => IsFile && FullPath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase);
+    public bool IsScript =>
+        IsFile && FullPath.EndsWith(".smolt", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The folder new files go in when this entry is chosen: itself, or the folder it is in.</summary>
     public string Folder => IsFolder || IsPlaceholder ? FullPath : Path.GetDirectoryName(FullPath)!;
@@ -99,18 +101,21 @@ public sealed partial class FileNode : ObservableObject
         string folder = FullPath;
         List<Entry> entries = await Task.Run(() => List(folder));
 
-        Dictionary<string, FileNode> existing = Children.Where(c => !c.IsPlaceholder)
+        Dictionary<string, FileNode> existing = Children
+            .Where(c => !c.IsPlaceholder)
             .ToDictionary(c => c.FullPath, StringComparer.OrdinalIgnoreCase);
-        List<FileNode> wanted = entries.Select(e =>
-        {
-            if (existing.TryGetValue(e.Path, out FileNode? node) && node.IsFolder == e.IsFolder)
+        List<FileNode> wanted = entries
+            .Select(e =>
             {
-                node.SetHasChildren(e.HasChildren);
-                return node;
-            }
+                if (existing.TryGetValue(e.Path, out FileNode? node) && node.IsFolder == e.IsFolder)
+                {
+                    node.SetHasChildren(e.HasChildren);
+                    return node;
+                }
 
-            return new FileNode(e.Path, e.IsFolder, e.HasChildren);
-        }).ToList();
+                return new FileNode(e.Path, e.IsFolder, e.HasChildren);
+            })
+            .ToList();
 
         Replace(Children, wanted);
         IsLoaded = true;
@@ -167,7 +172,8 @@ public sealed partial class FileNode : ObservableObject
         List<FileSystemInfo> found;
         try
         {
-            found = new DirectoryInfo(folder).EnumerateFileSystemInfos("*", Options)
+            found = new DirectoryInfo(folder)
+                .EnumerateFileSystemInfos("*", Options)
                 .Where(e => !e.Name.StartsWith('.'))
                 .Take(MaxEntries)
                 .ToList();
@@ -177,10 +183,16 @@ public sealed partial class FileNode : ObservableObject
             return [];
         }
 
-        return found.OfType<DirectoryInfo>().OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+        return found
+            .OfType<DirectoryInfo>()
+            .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .Select(d => new Entry(d.FullName, true, HasEntries(d.FullName)))
-            .Concat(found.OfType<FileInfo>().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(f => new Entry(f.FullName, false, false)))
+            .Concat(
+                found
+                    .OfType<FileInfo>()
+                    .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(f => new Entry(f.FullName, false, false))
+            )
             .ToList();
     }
 
@@ -188,7 +200,9 @@ public sealed partial class FileNode : ObservableObject
     {
         try
         {
-            return new DirectoryInfo(folder).EnumerateFileSystemInfos("*", Options).Any(e => !e.Name.StartsWith('.'));
+            return new DirectoryInfo(folder)
+                .EnumerateFileSystemInfos("*", Options)
+                .Any(e => !e.Name.StartsWith('.'));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -220,9 +234,17 @@ public sealed partial class FileNode : ObservableObject
         while (true)
         {
             await folder.LoadAsync();
-            FileNode? next = folder.Children.FirstOrDefault(c => !c.IsPlaceholder
-                && (string.Equals(c.FullPath, path, StringComparison.OrdinalIgnoreCase) || c.IsFolder && IsInside(path, c.FullPath)));
-            if (next == null || string.Equals(next.FullPath, path, StringComparison.OrdinalIgnoreCase))
+            FileNode? next = folder.Children.FirstOrDefault(c =>
+                !c.IsPlaceholder
+                && (
+                    string.Equals(c.FullPath, path, StringComparison.OrdinalIgnoreCase)
+                    || c.IsFolder && IsInside(path, c.FullPath)
+                )
+            );
+            if (
+                next == null
+                || string.Equals(next.FullPath, path, StringComparison.OrdinalIgnoreCase)
+            )
                 return next;
 
             if (open)
@@ -233,12 +255,17 @@ public sealed partial class FileNode : ObservableObject
 
     /// <summary>The folders read so far, this one first.</summary>
     public IEnumerable<FileNode> LoadedFolders() =>
-        IsLoaded ? [this, .. Children.Where(c => c.IsFolder).SelectMany(c => c.LoadedFolders())] : [];
+        IsLoaded
+            ? [this, .. Children.Where(c => c.IsFolder).SelectMany(c => c.LoadedFolders())]
+            : [];
 
     public static bool IsInside(string path, string folder)
     {
         // A drive's root, such as C:\, already ends with the separator.
-        string prefix = Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
-        return path.Length > prefix.Length && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        string prefix = Path.EndsInDirectorySeparator(folder)
+            ? folder
+            : folder + Path.DirectorySeparatorChar;
+        return path.Length > prefix.Length
+            && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 }

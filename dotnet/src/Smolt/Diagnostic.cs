@@ -9,7 +9,7 @@ public enum DiagnosticKind
     Semantic,
 
     /// <summary>Raised while the program was running.</summary>
-    Runtime
+    Runtime,
 }
 
 /// <summary>
@@ -25,7 +25,8 @@ public record Diagnostic(
     int Column,
     int Length,
     string Message,
-    string Where = "")
+    string Where = ""
+)
 {
     /// <summary>The full path of the imported file the error is in; null for the script itself.</summary>
     public string? File { get; init; }
@@ -50,7 +51,9 @@ public record Diagnostic(
     {
         string line = File == null ? $"line {Line}" : $"{Path.GetFileName(File)} line {Line}";
         return Kind == DiagnosticKind.Runtime
-            ? Line > 0 ? $"{Message}\n[{line}]" : Message
+            ? Line > 0
+                ? $"{Message}\n[{line}]"
+                : Message
             : $"[{line}] {(IsWarning ? "Warning" : "Error")}{Where}: {Message}";
     }
 }
@@ -70,6 +73,7 @@ public sealed record ScriptStackFrame(string Function, string? File, int Line, i
         $"{Function} ({(File == null ? "" : System.IO.Path.GetFileName(File) + " ")}line {Line})";
 
     /// <summary>A trace cut down to <see cref="Most"/> frames, and how many were left out of the middle.</summary>
-    internal static (IReadOnlyList<ScriptStackFrame> Frames, int Omitted) Trimmed(List<ScriptStackFrame> trace) =>
-        trace.Count <= Most ? (trace, 0) : ([.. trace[..40], .. trace[^10..]], trace.Count - Most);
+    internal static (IReadOnlyList<ScriptStackFrame> Frames, int Omitted) Trimmed(
+        List<ScriptStackFrame> trace
+    ) => trace.Count <= Most ? (trace, 0) : ([.. trace[..40], .. trace[^10..]], trace.Count - Most);
 }

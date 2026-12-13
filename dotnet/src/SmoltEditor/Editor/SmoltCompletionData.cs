@@ -18,48 +18,57 @@ public sealed class SmoltCompletionData(CompletionItem item, ThemePalette palett
 
     public string Text => item.Label;
 
-    public object Content => new StackPanel
-    {
-        Orientation = Orientation.Horizontal,
-        Spacing = 8,
-        Children =
+    public object Content =>
+        new StackPanel
         {
-            new Border
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
             {
-                Width = 6,
-                Height = 6,
-                CornerRadius = new Avalonia.CornerRadius(item.Kind == CompletionKind.Keyword ? 1 : 3),
-                Background = new SolidColorBrush(KindColor(item.Kind)),
-                VerticalAlignment = VerticalAlignment.Center
+                new Border
+                {
+                    Width = 6,
+                    Height = 6,
+                    CornerRadius = new Avalonia.CornerRadius(
+                        item.Kind == CompletionKind.Keyword ? 1 : 3
+                    ),
+                    Background = new SolidColorBrush(KindColor(item.Kind)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+                new TextBlock { Text = item.Label, VerticalAlignment = VerticalAlignment.Center },
             },
-            new TextBlock { Text = item.Label, VerticalAlignment = VerticalAlignment.Center }
-        }
-    };
+        };
 
-    public object Description => item.Documentation == null || item.Documentation == item.Detail
-        ? item.Detail
-        : item.Detail + "\n" + item.Documentation;
+    public object Description =>
+        item.Documentation == null || item.Documentation == item.Detail
+            ? item.Detail
+            : item.Detail + "\n" + item.Documentation;
 
     /// <summary>Names from the script first, then built-ins, then keywords.</summary>
-    public double Priority => item.Kind switch
-    {
-        CompletionKind.Keyword => 0,
-        CompletionKind.Builtin => 1,
-        _ => 2
-    };
+    public double Priority =>
+        item.Kind switch
+        {
+            CompletionKind.Keyword => 0,
+            CompletionKind.Builtin => 1,
+            _ => 2,
+        };
 
-    public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
-        textArea.Document.Replace(completionSegment, item.Label);
+    public void Complete(
+        TextArea textArea,
+        ISegment completionSegment,
+        EventArgs insertionRequestEventArgs
+    ) => textArea.Document.Replace(completionSegment, item.Label);
 
     /// <summary>The theme's colour for each kind of symbol.</summary>
-    private Color KindColor(CompletionKind kind) => kind switch
-    {
-        CompletionKind.Keyword => palette.KeywordSymbol,
-        CompletionKind.Function => palette.FunctionSymbol,
-        CompletionKind.Method => palette.MethodSymbol,
-        CompletionKind.Class => palette.ClassSymbol,
-        CompletionKind.Builtin or CompletionKind.Constant => palette.ConstantSymbol,
-        CompletionKind.Parameter => palette.Parameter,
-        _ => palette.Muted
-    };
+    private Color KindColor(CompletionKind kind) =>
+        kind switch
+        {
+            CompletionKind.Keyword => palette.KeywordSymbol,
+            CompletionKind.Function => palette.FunctionSymbol,
+            CompletionKind.Method => palette.MethodSymbol,
+            CompletionKind.Class => palette.ClassSymbol,
+            CompletionKind.Builtin or CompletionKind.Constant => palette.ConstantSymbol,
+            CompletionKind.Parameter => palette.Parameter,
+            _ => palette.Muted,
+        };
 }

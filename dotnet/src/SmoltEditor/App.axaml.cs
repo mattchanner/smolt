@@ -13,7 +13,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow window = new(Services.JsonSettingsStore.ForCurrentUser(), Theming.ThemeCatalog.ForCurrentUser());
+            MainWindow window = new(
+                Services.JsonSettingsStore.ForCurrentUser(),
+                Theming.ThemeCatalog.ForCurrentUser()
+            );
             desktop.MainWindow = window;
 
             // Open any scripts named on the command line.

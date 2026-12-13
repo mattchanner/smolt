@@ -5,7 +5,8 @@ namespace Smolt.Tests;
 /// <summary>A host limiting how long a script runs, how many steps it takes and how much it writes.</summary>
 public class LimitTests
 {
-    private readonly StringWriter output = new(), errors = new();
+    private readonly StringWriter output = new(),
+        errors = new();
 
     private SmoltLang Create() => new(output, errors);
 
@@ -16,12 +17,14 @@ public class LimitTests
         smolt.Timeout = TimeSpan.FromMilliseconds(200);
 
         Stopwatch clock = Stopwatch.StartNew();
-        smolt.Run("""
+        smolt.Run(
+            """
             let n = 0
             while (true) {
               try { n++ } catch (e) { print("caught") } finally { print("finally") }
             }
-            """);
+            """
+        );
 
         Assert.InRange(clock.ElapsedMilliseconds, 150, 5000);
         Assert.Equal("The script took longer than 200 ms.", smolt.Diagnostics.Single().Message);
@@ -33,7 +36,9 @@ public class LimitTests
     {
         SmoltLang smolt = Create();
         smolt.Timeout = TimeSpan.FromSeconds(1);
-        smolt.SetGlobal("wait", (Smolt.Modules.IScriptContext script) => Task.Delay(30_000, script.Cancellation).Wait(script.Cancellation));
+        smolt.SetGlobal("wait", (Smolt.Modules.IScriptContext script) =>
+            Task.Delay(30_000, script.Cancellation).Wait(script.Cancellation)
+        );
 
         Stopwatch clock = Stopwatch.StartNew();
         smolt.Run("wait()");
@@ -51,7 +56,10 @@ public class LimitTests
 
         Assert.False(smolt.HasRuntimeError);
         Assert.Equal(1m, smolt.Call("quick"));
-        Assert.Equal("The script took longer than 300 ms.", Assert.Throws<ScriptException>(() => smolt.Call("spin")).Diagnostics.Single().Message);
+        Assert.Equal(
+            "The script took longer than 300 ms.",
+            Assert.Throws<ScriptException>(() => smolt.Call("spin")).Diagnostics.Single().Message
+        );
         Assert.Equal(1m, smolt.Call("quick"));
     }
 
@@ -90,15 +98,20 @@ public class LimitTests
         SmoltLang smolt = Create();
         smolt.MaxOutput = 20;
 
-        smolt.Run("""
+        smolt.Run(
+            """
             print("0123456789")
             print("0123456789")
             print("never")
-            """);
+            """
+        );
 
         Assert.StartsWith("0123456789", output.ToString());
         Assert.DoesNotContain("never", output.ToString());
-        Assert.Equal("The script wrote more than 20 characters.", smolt.Diagnostics.Single().Message);
+        Assert.Equal(
+            "The script wrote more than 20 characters.",
+            smolt.Diagnostics.Single().Message
+        );
         Assert.Equal(2, smolt.Diagnostics.Single().Line);
     }
 
@@ -119,7 +132,11 @@ public class LimitTests
     [InlineData("let xs = range(10000000)", 1, 24)]
     [InlineData("let s = \"x\".repeat(100000000)", 1, 29)]
     [InlineData("let s = \"7\".padStart(100000000, \"0\")", 1, 36)]
-    public void A_native_that_would_build_too_large_a_value_stops_before_it_does(string source, int line, int column)
+    public void A_native_that_would_build_too_large_a_value_stops_before_it_does(
+        string source,
+        int line,
+        int column
+    )
     {
         SmoltLang smolt = Create();
         smolt.MaxMemory = 50 * MB;
@@ -135,7 +152,9 @@ public class LimitTests
 
     [Theory]
     [InlineData("let xs = range(500000)\nlet ys = xs + xs + xs + xs + xs + xs + xs + xs")]
-    [InlineData("let xs = range(500000)\nlet ys = [...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs]")]
+    [InlineData(
+        "let xs = range(500000)\nlet ys = [...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs, ...xs]"
+    )]
     [InlineData("let s = \"x\".repeat(4000000)\nlet t = [s, s, s, s].join(\",\")")]
     [InlineData("let s = \"x\".repeat(4000000)\nlet t = s + s + s + s")]
     public void Joining_lists_and_strings_is_checked_before_it_allocates(string source)
@@ -153,7 +172,10 @@ public class LimitTests
     [Fact]
     public void Reading_a_large_file_is_checked_before_it_is_read()
     {
-        string path = Path.Combine(Path.GetTempPath(), "smolt-memory-" + Guid.NewGuid().ToString("N") + ".txt");
+        string path = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-memory-" + Guid.NewGuid().ToString("N") + ".txt"
+        );
         File.WriteAllText(path, new string('x', 3_000_000));
         try
         {
@@ -180,7 +202,8 @@ public class LimitTests
         SmoltLang smolt = Create();
         smolt.MaxMemory = 20 * MB;
 
-        smolt.Run("""
+        smolt.Run(
+            """
             let kept = []
             try {
               while (true) { kept.add("item ${kept.count()}") }
@@ -189,7 +212,8 @@ public class LimitTests
             } finally {
               print("finally")
             }
-            """);
+            """
+        );
 
         Diagnostic error = smolt.Diagnostics.Single();
         Assert.Equal("The script used more than 20 MB.", error.Message);
@@ -233,7 +257,10 @@ public class LimitTests
 
         smolt.Run("let s = \"x\".repeat(1000000)");
 
-        Assert.Equal("The script used more than 1,500,000 bytes.", smolt.Diagnostics.Single().Message);
+        Assert.Equal(
+            "The script used more than 1,500,000 bytes.",
+            smolt.Diagnostics.Single().Message
+        );
     }
 
     // ---- Where a limit stopped the script ----
@@ -281,7 +308,9 @@ public class LimitTests
     {
         SmoltLang smolt = Create();
         smolt.Timeout = TimeSpan.FromMilliseconds(200);
-        smolt.SetGlobal("wait", (Smolt.Modules.IScriptContext script) => Task.Delay(30_000, script.Cancellation).Wait(script.Cancellation));
+        smolt.SetGlobal("wait", (Smolt.Modules.IScriptContext script) =>
+            Task.Delay(30_000, script.Cancellation).Wait(script.Cancellation)
+        );
 
         smolt.Run("print(1)\nwait()");
 

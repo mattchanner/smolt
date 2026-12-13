@@ -12,7 +12,9 @@ namespace Smolt.Runtime;
 /// </summary>
 public static class AssemblyModules
 {
-    private static readonly Dictionary<string, (DateTime Written, NativeType Module)> Loaded = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (DateTime Written, NativeType Module)> Loaded = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private static readonly object Gate = new();
 
     /// <summary>
@@ -43,7 +45,8 @@ public static class AssemblyModules
         {
             assembly = new ModuleLoadContext(Path.GetDirectoryName(path)!).LoadFromBytes(path);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or BadImageFormatException)
         {
             throw new ScriptError($"Can't load '{name}': {e.Message}", e);
         }
@@ -53,34 +56,56 @@ public static class AssemblyModules
         {
             types = assembly.GetExportedTypes();
         }
-        catch (Exception e) when (e is ReflectionTypeLoadException or FileNotFoundException or FileLoadException)
+        catch (Exception e)
+            when (e is ReflectionTypeLoadException or FileNotFoundException or FileLoadException)
         {
             throw new ScriptError($"Can't load '{name}': {e.Message}", e);
         }
 
-        List<NativeType> modules = types.Where(NativeModules.IsModule).Select(NativeModules.TypeOfModule).ToList();
+        List<NativeType> modules = types
+            .Where(NativeModules.IsModule)
+            .Select(NativeModules.TypeOfModule)
+            .ToList();
         return modules.Count switch
         {
-            0 => throw new ScriptError($"'{name}' has no Smolt modules. Mark a public class with [SmoltModule(\"Name\")]."),
+            0 => throw new ScriptError(
+                $"'{name}' has no Smolt modules. Mark a public class with [SmoltModule(\"Name\")]."
+            ),
             1 => modules[0],
-            _ => Combine(Path.GetFileNameWithoutExtension(path), modules)
+            _ => Combine(Path.GetFileNameWithoutExtension(path), modules),
         };
     }
 
     /// <summary>A module whose values are other modules, for an assembly that has several.</summary>
     public static NativeType Combine(string name, IEnumerable<NativeType> modules) =>
-        new(name, $"The modules in {name}.", [],
-            modules.Select(m => new NativeProperty(m.Name, m.Name, m.Documentation, ResultKind.Unknown,
-                (_, _) => new SmoltObject(new SmoltModule(m))) { Module = m }));
+        new(
+            name,
+            $"The modules in {name}.",
+            [],
+            modules.Select(m => new NativeProperty(
+                m.Name,
+                m.Name,
+                m.Documentation,
+                ResultKind.Unknown,
+                (_, _) => new SmoltObject(new SmoltModule(m))
+            )
+            {
+                Module = m,
+            })
+        );
 
     /// <summary>
     /// Loads a module assembly and the assemblies it needs from its folder. Smolt's own
     /// assemblies come from the host, so the module and Smolt agree on the contract's types.
     /// </summary>
-    private sealed class ModuleLoadContext(string folder) : AssemblyLoadContext(isCollectible: false)
+    private sealed class ModuleLoadContext(string folder)
+        : AssemblyLoadContext(isCollectible: false)
     {
         private static readonly HashSet<string> Shared =
-            [typeof(SmoltModuleAttribute).Assembly.GetName().Name!, typeof(AssemblyModules).Assembly.GetName().Name!];
+        [
+            typeof(SmoltModuleAttribute).Assembly.GetName().Name!,
+            typeof(AssemblyModules).Assembly.GetName().Name!,
+        ];
 
         public Assembly LoadFromBytes(string path)
         {

@@ -8,7 +8,10 @@ namespace Smolt.Tests;
 /// <summary>The debug adapter's protocol, launching a script and its output.</summary>
 public sealed class DebugAdapterTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "smolt-dap-" + Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-dap-" + Guid.NewGuid().ToString("N")
+    );
 
     public DebugAdapterTests() => Directory.CreateDirectory(folder);
 
@@ -50,18 +53,33 @@ public sealed class DebugAdapterTests : IDisposable
         public async Task<JsonObject> Request(string command, JsonObject? arguments = null)
         {
             int seq = Interlocked.Increment(ref sequence);
-            JsonObject request = new() { ["seq"] = seq, ["type"] = "request", ["command"] = command };
+            JsonObject request = new()
+            {
+                ["seq"] = seq,
+                ["type"] = "request",
+                ["command"] = command,
+            };
             if (arguments != null)
                 request["arguments"] = arguments;
 
             await Adapter.HandleAsync(request);
-            return Sent.Single(m => m["type"]?.GetValue<string>() == "response" && m["request_seq"]?.GetValue<int>() == seq);
+            return Sent.Single(m =>
+                m["type"]?.GetValue<string>() == "response"
+                && m["request_seq"]?.GetValue<int>() == seq
+            );
         }
 
         /// <summary>Initializes, launches a script and finishes configuring, as VS Code does before a run.</summary>
-        public async Task<Client> Launched(string program, JsonObject? extra = null, Func<Task>? configure = null)
+        public async Task<Client> Launched(
+            string program,
+            JsonObject? extra = null,
+            Func<Task>? configure = null
+        )
         {
-            await Request("initialize", new JsonObject { ["adapterID"] = "smolt", ["linesStartAt1"] = true });
+            await Request(
+                "initialize",
+                new JsonObject { ["adapterID"] = "smolt", ["linesStartAt1"] = true }
+            );
             JsonObject arguments = new() { ["program"] = program };
             foreach (KeyValuePair<string, JsonNode?> pair in extra ?? [])
                 arguments[pair.Key] = pair.Value?.DeepClone();
@@ -75,7 +93,11 @@ public sealed class DebugAdapterTests : IDisposable
 
         /// <summary>The events sent so far with this name.</summary>
         public List<JsonObject> Events(string name) =>
-            Sent.Where(m => m["type"]?.GetValue<string>() == "event" && m["event"]?.GetValue<string>() == name).ToList();
+            Sent.Where(m =>
+                    m["type"]?.GetValue<string>() == "event"
+                    && m["event"]?.GetValue<string>() == name
+                )
+                .ToList();
 
         /// <summary>Waits for the <paramref name="count"/>th event with this name.</summary>
         public JsonObject WaitFor(string name, int count = 1)
@@ -85,13 +107,19 @@ public sealed class DebugAdapterTests : IDisposable
             {
                 while (true)
                 {
-                    List<JsonObject> events = sent.Where(m => m["type"]?.GetValue<string>() == "event" && m["event"]?.GetValue<string>() == name).ToList();
+                    List<JsonObject> events = sent.Where(m =>
+                            m["type"]?.GetValue<string>() == "event"
+                            && m["event"]?.GetValue<string>() == name
+                        )
+                        .ToList();
                     if (events.Count >= count)
                         return events[count - 1];
 
                     TimeSpan left = deadline - DateTime.UtcNow;
                     if (left <= TimeSpan.Zero)
-                        throw new TimeoutException($"No '{name}' event #{count}. Sent: {string.Join(", ", sent.Select(m => m["event"] ?? m["command"]))}");
+                        throw new TimeoutException(
+                            $"No '{name}' event #{count}. Sent: {string.Join(", ", sent.Select(m => m["event"] ?? m["command"]))}"
+                        );
                     Monitor.Wait(gate, left);
                 }
             }
@@ -101,9 +129,11 @@ public sealed class DebugAdapterTests : IDisposable
         public string Output(string category = "stdout")
         {
             WaitFor("terminated");
-            return string.Concat(Events("output")
-                .Where(e => e["body"]!["category"]!.GetValue<string>() == category)
-                .Select(e => e["body"]!["output"]!.GetValue<string>()));
+            return string.Concat(
+                Events("output")
+                    .Where(e => e["body"]!["category"]!.GetValue<string>() == category)
+                    .Select(e => e["body"]!["output"]!.GetValue<string>())
+            );
         }
 
         public int ExitCode() => WaitFor("exited")["body"]!["exitCode"]!.GetValue<int>();
@@ -121,11 +151,16 @@ public sealed class DebugAdapterTests : IDisposable
     {
         Client client = new();
 
-        JsonObject response = await client.Request("initialize", new JsonObject { ["adapterID"] = "smolt" });
+        JsonObject response = await client.Request(
+            "initialize",
+            new JsonObject { ["adapterID"] = "smolt" }
+        );
 
         Assert.True(response["success"]!.GetValue<bool>());
         Assert.True(response["body"]!["supportsConfigurationDoneRequest"]!.GetValue<bool>());
-        int initialized = client.Sent.FindIndex(m => m["event"]?.GetValue<string>() == "initialized");
+        int initialized = client.Sent.FindIndex(m =>
+            m["event"]?.GetValue<string>() == "initialized"
+        );
         Assert.True(initialized > client.Sent.IndexOf(response));
     }
 
@@ -143,16 +178,25 @@ public sealed class DebugAdapterTests : IDisposable
 
         Assert.Equal("hello\n3\n", client.Output());
         Assert.Equal(0, client.ExitCode());
-        Assert.True(client.Sent.IndexOf(client.WaitFor("exited")) < client.Sent.IndexOf(client.WaitFor("terminated")));
+        Assert.True(
+            client.Sent.IndexOf(client.WaitFor("exited"))
+                < client.Sent.IndexOf(client.WaitFor("terminated"))
+        );
     }
 
     [Fact]
     public async Task The_script_reads_its_arguments_and_imports_from_its_own_folder()
     {
         Script("lib.smolt", "fun greet(name) { return \"hi \" + name }\n");
-        string program = Script("main.smolt", "import \"lib\" as lib\nprint(lib.greet(Env.args[0]))\n");
+        string program = Script(
+            "main.smolt",
+            "import \"lib\" as lib\nprint(lib.greet(Env.args[0]))\n"
+        );
 
-        Client client = await new Client().Launched(program, new JsonObject { ["args"] = new JsonArray("Sam") });
+        Client client = await new Client().Launched(
+            program,
+            new JsonObject { ["args"] = new JsonArray("Sam") }
+        );
 
         Assert.Equal("hi Sam\n", client.Output());
     }
@@ -160,7 +204,10 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task A_launched_script_may_import_dotnet_namespaces_as_on_the_command_line()
     {
-        string program = Script("builder.smolt", "import dotnet \"System.Text\" as text\nprint(str(text.StringBuilder(\"ok\")))\n");
+        string program = Script(
+            "builder.smolt",
+            "import dotnet \"System.Text\" as text\nprint(str(text.StringBuilder(\"ok\")))\n"
+        );
 
         Client client = await new Client().Launched(program);
 
@@ -198,7 +245,10 @@ public sealed class DebugAdapterTests : IDisposable
         Client client = new();
         await client.Request("initialize");
 
-        JsonObject response = await client.Request("launch", new JsonObject { ["program"] = Path.Combine(folder, "missing.smolt") });
+        JsonObject response = await client.Request(
+            "launch",
+            new JsonObject { ["program"] = Path.Combine(folder, "missing.smolt") }
+        );
 
         Assert.False(response["success"]!.GetValue<bool>());
         Assert.StartsWith("Can't find the script", response["message"]!.GetValue<string>());
@@ -235,9 +285,23 @@ public sealed class DebugAdapterTests : IDisposable
     [Fact]
     public async Task Over_streams_the_adapter_answers_framed_requests_until_the_client_disconnects()
     {
-        MemoryStream input = new(Framed(
-            new JsonObject { ["seq"] = 1, ["type"] = "request", ["command"] = "initialize", ["arguments"] = new JsonObject() },
-            new JsonObject { ["seq"] = 2, ["type"] = "request", ["command"] = "disconnect" }));
+        MemoryStream input = new(
+            Framed(
+                new JsonObject
+                {
+                    ["seq"] = 1,
+                    ["type"] = "request",
+                    ["command"] = "initialize",
+                    ["arguments"] = new JsonObject(),
+                },
+                new JsonObject
+                {
+                    ["seq"] = 2,
+                    ["type"] = "request",
+                    ["command"] = "disconnect",
+                }
+            )
+        );
         MemoryStream output = new();
 
         int code = await SmoltDebugAdapter.RunAsync(input, output);
@@ -247,8 +311,10 @@ public sealed class DebugAdapterTests : IDisposable
         while (await reader.ReadAsync() is { } message)
             messages.Add(message);
         Assert.Equal(0, code);
-        Assert.Equal(["response initialize", "event initialized", "response disconnect"],
-            messages.Select(m => $"{m["type"]} {m["command"] ?? m["event"]}"));
+        Assert.Equal(
+            ["response initialize", "event initialized", "response disconnect"],
+            messages.Select(m => $"{m["type"]} {m["command"] ?? m["event"]}")
+        );
         Assert.Equal([1, 2, 3], messages.Select(m => m["seq"]!.GetValue<int>()));
     }
 

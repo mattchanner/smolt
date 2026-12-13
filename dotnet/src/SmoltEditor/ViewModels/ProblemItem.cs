@@ -12,21 +12,27 @@ public record ProblemItem(Diagnostic Diagnostic, IReadOnlyList<CodeFix>? Fixes =
 
     public string Message => Diagnostic.Message;
 
-    public string Source => Diagnostic.IsWarning ? "Warning" : Diagnostic.Kind switch
-    {
-        DiagnosticKind.Syntax => "Syntax",
-        DiagnosticKind.Semantic => "Scope",
-        _ => "Runtime"
-    };
+    public string Source =>
+        Diagnostic.IsWarning
+            ? "Warning"
+            : Diagnostic.Kind switch
+            {
+                DiagnosticKind.Syntax => "Syntax",
+                DiagnosticKind.Semantic => "Scope",
+                _ => "Runtime",
+            };
 
     public string Location
     {
         get
         {
-            string position = Diagnostic.Line == 0
-                ? ""
-                : Diagnostic.Column > 0 ? $"Ln {Diagnostic.Line}, Col {Diagnostic.Column}" : $"Ln {Diagnostic.Line}";
-            return Diagnostic.File == null ? position : $"{Path.GetFileName(Diagnostic.File)}, {position}";
+            string position =
+                Diagnostic.Line == 0 ? ""
+                : Diagnostic.Column > 0 ? $"Ln {Diagnostic.Line}, Col {Diagnostic.Column}"
+                : $"Ln {Diagnostic.Line}";
+            return Diagnostic.File == null
+                ? position
+                : $"{Path.GetFileName(Diagnostic.File)}, {position}";
         }
     }
 

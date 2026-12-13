@@ -5,7 +5,8 @@ public class ScopeTests
     [Fact]
     public void Closures_capture_variables()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             fun counter() {
                 let n = 0;
                 return lambda () { n++; return n; };
@@ -13,7 +14,8 @@ public class ScopeTests
             let c = counter();
             c();
             print(c());
-            """);
+            """
+        );
 
         Assert.Equal(["2"], result.Output);
     }
@@ -21,7 +23,8 @@ public class ScopeTests
     [Fact]
     public void Closure_binding_is_static()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let a = "global";
             {
                 fun show() { print(a); }
@@ -29,7 +32,8 @@ public class ScopeTests
                 let a = "block";
                 show();
             }
-            """);
+            """
+        );
 
         Assert.Equal(["global", "global"], result.Output);
     }
@@ -37,7 +41,8 @@ public class ScopeTests
     [Fact]
     public void Shadowing_in_nested_blocks()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let a = 1;
             {
                 let a = 2;
@@ -48,7 +53,8 @@ public class ScopeTests
                 print(a);
             }
             print(a);
-            """);
+            """
+        );
 
         Assert.Equal(["3", "2", "1"], result.Output);
     }
@@ -56,14 +62,16 @@ public class ScopeTests
     [Fact]
     public void Assignment_to_outer_local_from_inner_block()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             fun f() {
                 let a = 1;
                 { let b = 2; { a = a + b; } }
                 return a;
             }
             print(f());
-            """);
+            """
+        );
 
         Assert.Equal(["3"], result.Output);
     }
@@ -96,13 +104,15 @@ public class ScopeTests
     [Fact]
     public void Many_locals_in_one_scope()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             fun f(a, b, c) {
                 let d = 4; let e = 5; let g = 6; let h = 7; let i = 8;
                 return a + b + c + d + e + g + h + i;
             }
             print(f(1, 2, 3));
-            """);
+            """
+        );
 
         Assert.Equal(["36"], result.Output);
     }
@@ -110,12 +120,14 @@ public class ScopeTests
     [Fact]
     public void Lambda_parameters_shadow_outer_variables()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let x = 10;
             let f = lambda (x) { return x * 2; };
             print(f(3));
             print(x);
-            """);
+            """
+        );
 
         Assert.Equal(["6", "10"], result.Output);
     }
@@ -123,13 +135,15 @@ public class ScopeTests
     [Fact]
     public void Redefined_global_is_seen_by_existing_functions()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let a = 1;
             fun f() { return a; }
             print(f());
             let a = 2;
             print(f());
-            """);
+            """
+        );
 
         Assert.Equal(["1", "2"], result.Output);
     }

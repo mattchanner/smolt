@@ -1,5 +1,4 @@
 using Smolt.Runtime;
-
 using static Smolt.Tests.CallbackTests;
 
 namespace Smolt.Tests;
@@ -7,7 +6,11 @@ namespace Smolt.Tests;
 /// <summary>SmoltLang.Snapshot and Restore: putting a script's state back as it was after set-up.</summary>
 public sealed class SnapshotTests : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "snapshot-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "snapshot-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
@@ -17,7 +20,10 @@ public sealed class SnapshotTests : IDisposable
 
     private static SmoltLang Loaded(string source)
     {
-        SmoltLang smolt = new(new StringWriter(), new StringWriter()) { Locator = new ModuleLocator(null, []) };
+        SmoltLang smolt = new(new StringWriter(), new StringWriter())
+        {
+            Locator = new ModuleLocator(null, []),
+        };
         smolt.Run(source);
         Assert.False(smolt.HasError || smolt.HasRuntimeError, string.Join("\n", smolt.Diagnostics));
         return smolt;
@@ -26,7 +32,8 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void Restore_puts_back_the_values_of_globals()
     {
-        SmoltLang smolt = Loaded("""
+        SmoltLang smolt = Loaded(
+            """
             let count = 0
             let name = "start"
             fun bump() {
@@ -34,7 +41,8 @@ public sealed class SnapshotTests : IDisposable
                 name = "bumped"
                 return count
             }
-            """);
+            """
+        );
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         Assert.Equal(1m, smolt.Call("bump"));
@@ -51,7 +59,8 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void Restore_undoes_changes_inside_lists_maps_sets_and_instances()
     {
-        SmoltLang smolt = Loaded("""
+        SmoltLang smolt = Loaded(
+            """
             class Counter {
                 init() { self.hits = 0 }
                 hit() { self.hits++ }
@@ -71,7 +80,8 @@ public sealed class SnapshotTests : IDisposable
                 counter.extra = true
                 nested.list[0].add(2)
             }
-            """);
+            """
+        );
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         smolt.Call("change");
@@ -93,7 +103,8 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void Restore_puts_back_the_variables_closures_hold()
     {
-        SmoltLang smolt = Loaded("""
+        SmoltLang smolt = Loaded(
+            """
             fun counter() {
                 let n = 0
                 return () => {
@@ -102,7 +113,8 @@ public sealed class SnapshotTests : IDisposable
                 }
             }
             let next = counter()
-            """);
+            """
+        );
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         smolt.Call("next");
@@ -131,7 +143,9 @@ public sealed class SnapshotTests : IDisposable
     public void Restore_puts_back_the_state_of_imported_files()
     {
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "tally.smolt"), """
+        File.WriteAllText(
+            Path.Combine(folder, "tally.smolt"),
+            """
             let _count = 0
             let seen = []
             fun add(x) {
@@ -139,10 +153,19 @@ public sealed class SnapshotTests : IDisposable
                 seen.add(x)
                 return _count
             }
-            """);
+            """
+        );
         string main = Path.Combine(folder, "main.smolt");
-        SmoltLang smolt = new(new StringWriter(), new StringWriter()) { Locator = new ModuleLocator(null, []) };
-        smolt.Run(SmoltLang.Compile("import \"tally.smolt\" as tally\nfun add(x) { return tally.add(x) }", main));
+        SmoltLang smolt = new(new StringWriter(), new StringWriter())
+        {
+            Locator = new ModuleLocator(null, []),
+        };
+        smolt.Run(
+            SmoltLang.Compile(
+                "import \"tally.smolt\" as tally\nfun add(x) { return tally.add(x) }",
+                main
+            )
+        );
         Assert.False(smolt.HasError || smolt.HasRuntimeError, string.Join("\n", smolt.Diagnostics));
         SmoltSnapshot snapshot = smolt.Snapshot();
 
@@ -157,12 +180,14 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void Restore_after_a_call_stopped_by_a_limit_leaves_nothing_half_done()
     {
-        SmoltLang smolt = Loaded("""
+        SmoltLang smolt = Loaded(
+            """
             let items = []
             fun fill() {
                 while (true) { items.add(1) }
             }
-            """);
+            """
+        );
         smolt.MaxSteps = 100;
         SmoltSnapshot snapshot = smolt.Snapshot();
 
@@ -212,11 +237,13 @@ public sealed class SnapshotTests : IDisposable
         Shop shop = new();
         SmoltLang smolt = new(new StringWriter(), new StringWriter());
         smolt.SetGlobal("shop", shop);
-        smolt.Run("""
+        smolt.Run(
+            """
             let shipped = []
             shop.on("shipped", (e) => shipped.add(e.id))
             fun listen() { shop.on("logged", (text) => shipped.add(text)) }
-            """);
+            """
+        );
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         smolt.Call("listen");
@@ -249,7 +276,8 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void A_snapshot_belongs_to_its_SmoltLang()
     {
-        SmoltLang first = Loaded("let x = 1"), second = Loaded("let x = 1");
+        SmoltLang first = Loaded("let x = 1"),
+            second = Loaded("let x = 1");
 
         Assert.Throws<ArgumentException>(() => second.Restore(first.Snapshot()));
     }
@@ -257,7 +285,8 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public async Task Snapshot_and_restore_wait_for_no_one_while_a_call_runs()
     {
-        using ManualResetEventSlim entered = new(), release = new();
+        using ManualResetEventSlim entered = new(),
+            release = new();
         SmoltLang smolt = new(new StringWriter(), new StringWriter());
         smolt.SetGlobal("wait", () =>
         {

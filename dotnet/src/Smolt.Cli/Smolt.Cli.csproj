@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- The smolt command: runs scripts, their tests and the REPL, using the Smolt library.
        dotnet pack makes it a .NET tool: dotnet tool install -g Smolt.Cli puts smolt on the PATH. -->
   <PropertyGroup>
@@ -19,5 +18,4 @@
     <ProjectReference Include="..\Smolt.LanguageServer\Smolt.LanguageServer.csproj" />
     <ProjectReference Include="..\Smolt.DebugAdapter\Smolt.DebugAdapter.csproj" />
   </ItemGroup>
-
 </Project>

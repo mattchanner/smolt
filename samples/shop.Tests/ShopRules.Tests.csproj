@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!-- Tests of the shop sample, run against the real service in memory with WebApplicationFactory. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,5 +23,4 @@
   <ItemGroup>
     <ProjectReference Include="..\shop\ShopRules.csproj" />
   </ItemGroup>
-
 </Project>

@@ -48,7 +48,13 @@ internal static class ScriptThreads
     /// </summary>
     public static void Start(Action action, Action? then = null)
     {
-        Work work = new(action, then, ExecutionContext.Capture(), CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        Work work = new(
+            action,
+            then,
+            ExecutionContext.Capture(),
+            CultureInfo.CurrentCulture,
+            CultureInfo.CurrentUICulture
+        );
         lock (gate)
         {
             if (idle.Count > 0)
@@ -77,23 +83,32 @@ internal static class ScriptThreads
     {
         ExceptionDispatchInfo? failure = null;
         using ManualResetEventSlim done = new();
-        Start(() =>
-        {
-            try
+        Start(
+            () =>
             {
-                action();
-            }
-            catch (Exception e)
-            {
-                failure = ExceptionDispatchInfo.Capture(e);
-            }
-        }, done.Set);
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    failure = ExceptionDispatchInfo.Capture(e);
+                }
+            },
+            done.Set
+        );
 
         done.Wait();
         failure?.Throw();
     }
 
-    private sealed record Work(Action Action, Action? Then, ExecutionContext? Context, CultureInfo Culture, CultureInfo UICulture)
+    private sealed record Work(
+        Action Action,
+        Action? Then,
+        ExecutionContext? Context,
+        CultureInfo Culture,
+        CultureInfo UICulture
+    )
     {
         public void Run(Worker worker)
         {
@@ -105,11 +120,15 @@ internal static class ScriptThreads
 
             // Run restores the thread's own context afterwards, so nothing a run sets in an
             // AsyncLocal (the culture included) is left for the next run on this thread.
-            ExecutionContext.Run(Context, static state =>
-            {
-                (Work work, Worker worker) = ((Work, Worker))state!;
-                work.RunInCulture(worker);
-            }, (this, worker));
+            ExecutionContext.Run(
+                Context,
+                static state =>
+                {
+                    (Work work, Worker worker) = ((Work, Worker))state!;
+                    work.RunInCulture(worker);
+                },
+                (this, worker)
+            );
         }
 
         private void RunInCulture(Worker worker)

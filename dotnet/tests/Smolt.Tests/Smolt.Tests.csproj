@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -26,7 +25,11 @@
     <ProjectReference Include="..\..\src\Smolt.LanguageServer\Smolt.LanguageServer.csproj" />
     <ProjectReference Include="..\..\src\Smolt.DebugAdapter\Smolt.DebugAdapter.csproj" />
     <!-- Copied beside the tests for them to import; never loaded as a reference. -->
-    <ProjectReference Include="..\Smolt.Tests.Modules\Smolt.Tests.Modules.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference
+      Include="..\Smolt.Tests.Modules\Smolt.Tests.Modules.csproj"
+      ReferenceOutputAssembly="false"
+      OutputItemType="Content"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
-
 </Project>

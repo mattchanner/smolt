@@ -20,9 +20,11 @@ public sealed partial class SmoltLang
     public void SetGlobal(string name, object? value, string? documentation = null)
     {
         CheckName(name);
-        interpreter.AddNative(value is Delegate function
-            ? Builtin.For(NativeModules.FunctionOf(name, function, documentation))
-            : new Builtin(name, name, documentation ?? "", Interop.FromClr(value)));
+        interpreter.AddNative(
+            value is Delegate function
+                ? Builtin.For(NativeModules.FunctionOf(name, function, documentation))
+                : new Builtin(name, name, documentation ?? "", Interop.FromClr(value))
+        );
     }
 
     /// <summary>
@@ -32,7 +34,10 @@ public sealed partial class SmoltLang
     public void AddModule(Type moduleType)
     {
         if (!NativeModules.IsModule(moduleType))
-            throw new ArgumentException($"{moduleType.FullName} has no [SmoltModule] attribute.", nameof(moduleType));
+            throw new ArgumentException(
+                $"{moduleType.FullName} has no [SmoltModule] attribute.",
+                nameof(moduleType)
+            );
 
         CheckName(NativeModules.ModuleName(moduleType));
         interpreter.AddNative(Builtin.For(NativeModules.TypeOfModule(moduleType)));
@@ -47,10 +52,15 @@ public sealed partial class SmoltLang
     {
         Type type = module.GetType();
         name ??= type.GetCustomAttribute<SmoltModuleAttribute>()?.Name
-                 ?? throw new ArgumentException($"Give a name for the module, or mark {type.Name} with [SmoltModule].", nameof(name));
+            ?? throw new ArgumentException(
+                $"Give a name for the module, or mark {type.Name} with [SmoltModule].",
+                nameof(name)
+            );
 
         CheckName(name);
-        interpreter.AddNative(Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module));
+        interpreter.AddNative(
+            Builtin.ForInstance(NativeModules.TypeOfModuleInstance(type, name), module)
+        );
     }
 
     /// <summary>
@@ -67,9 +77,17 @@ public sealed partial class SmoltLang
     {
         ArgumentNullException.ThrowIfNull(type);
         if (type.IsGenericTypeDefinition || type.IsPointer || type.IsByRef)
-            throw new ArgumentException($"{type.Name} can't be used by scripts: give a type with no open type parameters.", nameof(type));
+            throw new ArgumentException(
+                $"{type.Name} can't be used by scripts: give a type with no open type parameters.",
+                nameof(type)
+            );
 
-        name ??= type.IsGenericType ? throw new ArgumentException($"Give a name for the generic type {type.Name}.", nameof(name)) : type.Name;
+        name ??= type.IsGenericType
+            ? throw new ArgumentException(
+                $"Give a name for the generic type {type.Name}.",
+                nameof(name)
+            )
+            : type.Name;
         CheckName(name);
         interpreter.AddNative(Builtin.ForType(new HostType(type, name)));
     }
@@ -92,11 +110,20 @@ public sealed partial class SmoltLang
     /// Shared analyses of imported files; when null, a new set that sees the host's built-ins,
     /// finds imports with <see cref="Locator"/> and reads them through <see cref="Sources"/>.
     /// </param>
-    public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
+    public LanguageService LanguageServiceFor(
+        string source,
+        string? filePath = null,
+        ImportedFiles? imports = null
+    )
     {
         IReadOnlyList<Builtin> natives = Builtins;
-        return new LanguageService(source, Analyze(source), filePath,
-            imports ?? new ImportedFiles(Sources, Locator, natives) { Policy = Imports }, natives);
+        return new LanguageService(
+            source,
+            Analyze(source),
+            filePath,
+            imports ?? new ImportedFiles(Sources, Locator, natives) { Policy = Imports },
+            natives
+        );
     }
 
     /// <summary>
@@ -172,7 +199,8 @@ public sealed partial class SmoltLang
 
     /// <summary>A global's value converted to a .NET type: a number type, string, bool, IList&lt;object?&gt;, IDictionary&lt;string, object?&gt;, an object the host gave, or object.</summary>
     /// <exception cref="InvalidCastException">The value isn't of that type.</exception>
-    public T GetGlobal<T>(string name) => (T)Interop.To(Global(name), typeof(T), $"'{name}'", interpreter)!;
+    public T GetGlobal<T>(string name) =>
+        (T)Interop.To(Global(name), typeof(T), $"'{name}'", interpreter)!;
 
     /// <summary>Whether the script has a global of that name, such as a function the host may call.</summary>
     public bool HasGlobal(string name) => interpreter.Globals.TryGet(name, out _);
@@ -188,7 +216,13 @@ public sealed partial class SmoltLang
 
     /// <summary>Calls a function the script defined and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
     public T Call<T>(string function, params object?[] arguments) =>
-        (T)Interop.To(CallValue(Global(function), function, arguments), typeof(T), $"What {function} returned", interpreter)!;
+        (T)
+            Interop.To(
+                CallValue(Global(function), function, arguments),
+                typeof(T),
+                $"What {function} returned",
+                interpreter
+            )!;
 
     /// <summary>
     /// Runs Smolt source in the script's globals, as left by the last run, and returns the value of
@@ -198,83 +232,188 @@ public sealed partial class SmoltLang
     public object? Evaluate(string source) => Interop.ToObject(EvaluateValue(source));
 
     /// <summary>Evaluates source and converts its value, as <see cref="GetGlobal{T}"/> does.</summary>
-    public T Evaluate<T>(string source) => (T)Interop.To(EvaluateValue(source), typeof(T), "The value", interpreter)!;
+    public T Evaluate<T>(string source) =>
+        (T)Interop.To(EvaluateValue(source), typeof(T), "The value", interpreter)!;
 
     /// <summary>As <see cref="Call(string, object?[])"/>, on the script's thread without blocking the caller.</summary>
     public async Task<object?> CallAsync(string function, params object?[] arguments) =>
-        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, CancellationToken.None));
+        Interop.ToObject(
+            await CallValueAsync(Global(function), function, arguments, CancellationToken.None)
+        );
 
     /// <summary>As <see cref="Call(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
-    public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments) =>
-        Interop.ToObject(await CallValueAsync(Global(function), function, arguments, cancellationToken));
+    public async Task<object?> CallAsync(
+        string function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    ) =>
+        Interop.ToObject(
+            await CallValueAsync(Global(function), function, arguments, cancellationToken)
+        );
 
     /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking the caller.</summary>
     public Task<T> CallAsync<T>(string function, params object?[] arguments) =>
         CallAsync<T>(function, CancellationToken.None, arguments);
 
     /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
-    public async Task<T> CallAsync<T>(string function, CancellationToken cancellationToken, params object?[] arguments) =>
-        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, cancellationToken), typeof(T), $"What {function} returned", interpreter)!;
+    public async Task<T> CallAsync<T>(
+        string function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    ) =>
+        (T)
+            Interop.To(
+                await CallValueAsync(Global(function), function, arguments, cancellationToken),
+                typeof(T),
+                $"What {function} returned",
+                interpreter
+            )!;
 
     /// <summary>Calls a function the script gave the host and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
     public T Call<T>(ScriptValue function, params object?[] arguments) =>
-        (T)Interop.To(CallValue(Interop.FromClr(function), "function", arguments), typeof(T), "What the function returned", interpreter)!;
+        (T)
+            Interop.To(
+                CallValue(Interop.FromClr(function), "function", arguments),
+                typeof(T),
+                "What the function returned",
+                interpreter
+            )!;
 
     /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking the caller.</summary>
     public Task<object?> CallAsync(ScriptValue function, params object?[] arguments) =>
         CallAsync(function, CancellationToken.None, arguments);
 
     /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
-    public async Task<object?> CallAsync(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
-        Interop.ToObject(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken));
+    public async Task<object?> CallAsync(
+        ScriptValue function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    ) =>
+        Interop.ToObject(
+            await CallValueAsync(
+                Interop.FromClr(function),
+                "function",
+                arguments,
+                cancellationToken
+            )
+        );
 
     /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking the caller.</summary>
     public Task<T> CallAsync<T>(ScriptValue function, params object?[] arguments) =>
         CallAsync<T>(function, CancellationToken.None, arguments);
 
     /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
-    public async Task<T> CallAsync<T>(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
-        (T)Interop.To(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken), typeof(T), "What the function returned", interpreter)!;
+    public async Task<T> CallAsync<T>(
+        ScriptValue function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    ) =>
+        (T)
+            Interop.To(
+                await CallValueAsync(
+                    Interop.FromClr(function),
+                    "function",
+                    arguments,
+                    cancellationToken
+                ),
+                typeof(T),
+                "What the function returned",
+                interpreter
+            )!;
 
     /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
-    public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
-        Interop.ToObject(await EvaluateValueAsync(source, cancellationToken));
+    public async Task<object?> EvaluateAsync(
+        string source,
+        CancellationToken cancellationToken = default
+    ) => Interop.ToObject(await EvaluateValueAsync(source, cancellationToken));
 
     /// <summary>As <see cref="Evaluate{T}"/>, without blocking the caller.</summary>
-    public async Task<T> EvaluateAsync<T>(string source, CancellationToken cancellationToken = default) =>
-        (T)Interop.To(await EvaluateValueAsync(source, cancellationToken), typeof(T), "The value", interpreter)!;
+    public async Task<T> EvaluateAsync<T>(
+        string source,
+        CancellationToken cancellationToken = default
+    ) =>
+        (T)
+            Interop.To(
+                await EvaluateValueAsync(source, cancellationToken),
+                typeof(T),
+                "The value",
+                interpreter
+            )!;
 
-    private async Task<SmoltObject> CallValueAsync(SmoltObject function, string name, object?[] arguments, CancellationToken cancellationToken)
+    private async Task<SmoltObject> CallValueAsync(
+        SmoltObject function,
+        string name,
+        object?[] arguments,
+        CancellationToken cancellationToken
+    )
     {
         CheckCallable(function, name);
         SmoltObject result = SmoltObject.Nil;
-        await HostRunAsync(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation), cancellationToken);
+        await HostRunAsync(
+            cancellation =>
+                result = interpreter.Call(
+                    function,
+                    arguments.Select(Interop.FromClr).ToArray(),
+                    Output,
+                    cancellation
+                ),
+            cancellationToken
+        );
         return result;
     }
 
-    private async Task<SmoltObject> EvaluateValueAsync(string source, CancellationToken cancellationToken)
+    private async Task<SmoltObject> EvaluateValueAsync(
+        string source,
+        CancellationToken cancellationToken
+    )
     {
         SmoltObject result = SmoltObject.Nil;
-        await HostRunAsync(cancellation => result = EvaluateOnScriptThread(source, cancellation), cancellationToken);
+        await HostRunAsync(
+            cancellation => result = EvaluateOnScriptThread(source, cancellation),
+            cancellationToken
+        );
         return result;
     }
 
     private SmoltObject Global(string name) =>
         interpreter.Globals.TryGet(name, out SmoltObject value)
             ? value
-            : throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"The script has no global named '{name}'."));
+            : throw Failure(
+                new Diagnostic(
+                    DiagnosticKind.Runtime,
+                    0,
+                    0,
+                    0,
+                    $"The script has no global named '{name}'."
+                )
+            );
 
     private void CheckCallable(SmoltObject function, string name)
     {
         if (function.AsCallable() == null)
-            throw Failure(new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, $"'{name}' is {function.TypeName}, not a function."));
+            throw Failure(
+                new Diagnostic(
+                    DiagnosticKind.Runtime,
+                    0,
+                    0,
+                    0,
+                    $"'{name}' is {function.TypeName}, not a function."
+                )
+            );
     }
 
     private SmoltObject CallValue(SmoltObject function, string name, object?[] arguments)
     {
         CheckCallable(function, name);
         SmoltObject result = SmoltObject.Nil;
-        HostRun(cancellation => result = interpreter.Call(function, arguments.Select(Interop.FromClr).ToArray(), Output, cancellation));
+        HostRun(cancellation =>
+            result = interpreter.Call(
+                function,
+                arguments.Select(Interop.FromClr).ToArray(),
+                Output,
+                cancellation
+            )
+        );
         return result;
     }
 
@@ -285,7 +424,13 @@ public sealed partial class SmoltLang
     private SmoltObject CallWhenIdle(SmoltObject function, SmoltObject[] arguments)
     {
         SmoltObject result = SmoltObject.Nil;
-        WhenIdle(() => HostWork(cancellation => result = interpreter.Call(function, arguments, Output, cancellation), CancellationToken.None));
+        WhenIdle(() =>
+            HostWork(
+                cancellation =>
+                    result = interpreter.Call(function, arguments, Output, cancellation),
+                CancellationToken.None
+            )
+        );
         return result;
     }
 
@@ -375,10 +520,15 @@ public sealed partial class SmoltLang
 
     private static void CheckName(string name)
     {
-        bool valid = name.Length > 0 && (char.IsLetter(name[0]) || name[0] == '_')
-                     && name.All(c => char.IsLetterOrDigit(c) || c == '_');
+        bool valid =
+            name.Length > 0
+            && (char.IsLetter(name[0]) || name[0] == '_')
+            && name.All(c => char.IsLetterOrDigit(c) || c == '_');
         if (!valid || Scanner.Keywords.Contains(name))
-            throw new ArgumentException($"'{name}' can't be used as a name in a script.", nameof(name));
+            throw new ArgumentException(
+                $"'{name}' can't be used as a name in a script.",
+                nameof(name)
+            );
     }
 }
 

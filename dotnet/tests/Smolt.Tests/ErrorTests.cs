@@ -38,11 +38,13 @@ public class ErrorTests
     [Fact]
     public void Parser_recovers_and_reports_multiple_errors()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let = 1;
             1 + ;
             print(2);
-            """);
+            """
+        );
 
         Assert.Equal(2, result.Errors.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Empty(result.Output);
@@ -60,10 +62,12 @@ public class ErrorTests
     [Fact]
     public void List_index_out_of_range_is_a_runtime_error()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let l = [1];
             l.at(5);
-            """);
+            """
+        );
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("out of range", result.Errors);
@@ -120,10 +124,12 @@ public class ErrorTests
     {
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
 
-        smolt.Run("""
+        smolt.Run(
+            """
             print(1);
             let x = ;
-            """);
+            """
+        );
 
         Diagnostic diagnostic = Assert.Single(smolt.Diagnostics);
         Assert.Equal(DiagnosticKind.Syntax, diagnostic.Kind);
@@ -171,13 +177,15 @@ public class ErrorTests
     [Fact]
     public void A_broken_statement_inside_a_function_keeps_the_function()
     {
-        AnalysisResult result = SmoltLang.Analyze("""
+        AnalysisResult result = SmoltLang.Analyze(
+            """
             fun f(a) {
                 let x = 1;
                 Math.
             }
             print(f);
-            """);
+            """
+        );
 
         Assert.Single(result.Diagnostics);
         Assert.Equal(2, result.Statements.Count);

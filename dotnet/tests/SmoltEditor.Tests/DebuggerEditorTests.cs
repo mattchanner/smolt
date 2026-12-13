@@ -12,9 +12,13 @@ namespace SmoltEditor.Tests;
 /// <summary>Breakpoints, pausing and stepping in the editor.</summary>
 public sealed class DebuggerEditorTests : IDisposable
 {
-    private const string Script = "fun double(n) {\n  let twice = n * 2;\n  return twice;\n}\nlet a = 1;\nlet b = double(a);\nprint(b);";
+    private const string Script =
+        "fun double(n) {\n  let twice = n * 2;\n  return twice;\n}\nlet a = 1;\nlet b = double(a);\nprint(b);";
 
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-debug-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-debug-{Guid.NewGuid():N}"
+    );
 
     public DebuggerEditorTests() => Directory.CreateDirectory(folder);
 
@@ -52,7 +56,9 @@ public sealed class DebuggerEditorTests : IDisposable
         Assert.Equal("untitled-1.smolt line 6", vm.CallStack[1].Location);
         Assert.Equal(MainWindowViewModel.CallStackPanel, vm.SelectedPanel);
         Assert.Contains(vm.Variables, v => v is { Name: "n", Value: "1" });
-        Assert.Contains(vm.Variables, v => v.Name == "Globals" && v.Children.Any(g => g.Name == "a"));
+        Assert.Contains(vm.Variables, v =>
+            v.Name == "Globals" && v.Children.Any(g => g.Name == "a")
+        );
         Assert.Equal("Paused at the breakpoint on line 2", vm.Status);
         Assert.Empty(ProgramOutput(vm));
 
@@ -113,7 +119,9 @@ public sealed class DebuggerEditorTests : IDisposable
     [AvaloniaFact]
     public async Task A_breakpoint_set_during_a_run_takes_effect()
     {
-        MainWindowViewModel vm = Create("let line = input(\"? \");\nprint(line);\nprint(\"done\");");
+        MainWindowViewModel vm = Create(
+            "let line = input(\"? \");\nprint(line);\nprint(\"done\");"
+        );
 
         Task run = vm.RunCommand.ExecuteAsync(null);
         await WaitUntil(() => vm.IsWaitingForInput);

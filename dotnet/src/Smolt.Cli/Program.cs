@@ -32,8 +32,11 @@ public static class Program
     {
         get
         {
-            string version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                ?? typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+            string version = typeof(Program)
+                .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion
+                ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
+                ?? "0.0.0";
             return version.Split('+')[0];
         }
     }
@@ -85,7 +88,12 @@ public static class Program
         if (!testing)
             return RunFile(script, args[1..]);
 
-        TestOptions options = new() { Only = testArguments[1..], Json = args[1..].Contains("--json"), Imports = ImportPolicy.DotNet };
+        TestOptions options = new()
+        {
+            Only = testArguments[1..],
+            Json = args[1..].Contains("--json"),
+            Imports = ImportPolicy.DotNet,
+        };
         return TestRunner.Run(script, Console.Out, Console.Error, options);
     }
 
@@ -94,13 +102,17 @@ public static class Program
     {
         // Buffer stdout: Console's own writer flushes on every line, which dominates
         // the run time of print-heavy scripts.
-        using StreamWriter output = new(Console.OpenStandardOutput(), new UTF8Encoding(false), 64 * 1024);
+        using StreamWriter output = new(
+            Console.OpenStandardOutput(),
+            new UTF8Encoding(false),
+            64 * 1024
+        );
         SmoltLang smolt = new(output, Console.Error)
         {
             BaseDirectory = Path.GetDirectoryName(Path.GetFullPath(path)),
             Arguments = arguments,
             // Scripts run from the command line may use .NET namespaces: the user runs them as programs.
-            Imports = ImportPolicy.DotNet
+            Imports = ImportPolicy.DotNet,
         };
 
         smolt.Run(File.ReadAllText(path));
@@ -111,8 +123,10 @@ public static class Program
                 Console.Error.WriteLine(line);
         }
 
-        if (smolt.HasError) return 65;
-        if (smolt.HasRuntimeError) return 70;
+        if (smolt.HasError)
+            return 65;
+        if (smolt.HasRuntimeError)
+            return 70;
         return 0;
     }
 
@@ -157,17 +171,25 @@ public static class Program
     private static int RunLanguageServer()
     {
         // Standard output carries the protocol, so anything else written there goes to errors.
-        Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
+        Stream input = Console.OpenStandardInput(),
+            output = Console.OpenStandardOutput();
         Console.SetOut(Console.Error);
-        return Smolt.LanguageServer.SmoltLanguageServer.RunAsync(input, output).GetAwaiter().GetResult();
+        return Smolt
+            .LanguageServer.SmoltLanguageServer.RunAsync(input, output)
+            .GetAwaiter()
+            .GetResult();
     }
 
     private static int RunDebugAdapter()
     {
         // Standard output carries the protocol, so anything else written there goes to errors.
-        Stream input = Console.OpenStandardInput(), output = Console.OpenStandardOutput();
+        Stream input = Console.OpenStandardInput(),
+            output = Console.OpenStandardOutput();
         Console.SetOut(Console.Error);
-        return Smolt.DebugAdapter.SmoltDebugAdapter.RunAsync(input, output).GetAwaiter().GetResult();
+        return Smolt
+            .DebugAdapter.SmoltDebugAdapter.RunAsync(input, output)
+            .GetAwaiter()
+            .GetResult();
     }
 
     private static int RunPrompt()

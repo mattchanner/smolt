@@ -48,8 +48,12 @@ public static class Formatter
         var (beforeTokens, beforeComments) = Scan(before);
         var (afterTokens, afterComments) = Scan(after);
 
-        return beforeTokens.Select(t => (t.Type, t.Lexeme)).SequenceEqual(afterTokens.Select(t => (t.Type, t.Lexeme)))
-               && beforeComments.Select(c => c.Text.TrimEnd()).SequenceEqual(afterComments.Select(c => c.Text.TrimEnd()));
+        return beforeTokens
+                .Select(t => (t.Type, t.Lexeme))
+                .SequenceEqual(afterTokens.Select(t => (t.Type, t.Lexeme)))
+            && beforeComments
+                .Select(c => c.Text.TrimEnd())
+                .SequenceEqual(afterComments.Select(c => c.Text.TrimEnd()));
     }
 
     private static (List<Token> Tokens, IReadOnlyList<Comment> Comments) Scan(string source)
@@ -80,7 +84,6 @@ public static class Formatter
 
         /// <summary>The '(' of if, while or for, after which a statement on the next line is indented.</summary>
         public bool Control { get; } = control;
-
     }
 
     private sealed class Layout
@@ -129,11 +132,18 @@ public static class Formatter
                 {
                     EndLine();
                     // One blank line at most, and none just inside a bracket.
-                    if (breaks > 1 && !(!piece.IsComment && IsCloser(piece.Type)) && !(!previous.IsComment && IsOpener(previous.Type)))
+                    if (
+                        breaks > 1
+                        && !(!piece.IsComment && IsCloser(piece.Type))
+                        && !(!previous.IsComment && IsOpener(previous.Type))
+                    )
                         output.Append(newline);
                     StartLine(piece, i, previousCode);
                 }
-                else if (piece.IsComment || previous.Type == TokenType.COMMA && KeepsColumn(previous, piece))
+                else if (
+                    piece.IsComment
+                    || previous.Type == TokenType.COMMA && KeepsColumn(previous, piece)
+                )
                 {
                     // Comments and items lined up in columns keep the spaces before them.
                     string gap = source[previous.End..piece.Start];
@@ -166,25 +176,38 @@ public static class Formatter
         {
             // The closers this line starts with close their brackets before it is indented.
             int closers = 0;
-            for (int i = index; i < pieces.Count && !pieces[i].IsComment && IsCloser(pieces[i].Type)
-                                && (i == index || LineBreaks(pieces[i - 1].End, pieces[i].Start) == 0); i++)
+            for (
+                int i = index;
+                i < pieces.Count
+                    && !pieces[i].IsComment
+                    && IsCloser(pieces[i].Type)
+                    && (i == index || LineBreaks(pieces[i - 1].End, pieces[i].Start) == 0);
+                i++
+            )
                 closers++;
 
             int bracketIndent = 0;
-            Bracket? closed = brackets.Skip(Math.Max(1, brackets.Count - closers)).FirstOrDefault(b => b.Counts);
+            Bracket? closed = brackets
+                .Skip(Math.Max(1, brackets.Count - closers))
+                .FirstOrDefault(b => b.Counts);
             if (closed != null)
             {
                 bracketIndent = closed.LineIndent;
             }
             else
             {
-                Bracket inner = brackets.Take(brackets.Count - Math.Min(closers, brackets.Count - 1)).Last(b => b.Counts);
+                Bracket inner = brackets
+                    .Take(brackets.Count - Math.Min(closers, brackets.Count - 1))
+                    .Last(b => b.Counts);
                 bracketIndent = inner.LineIndent + 1;
             }
 
-            bool continues = previousCode != null && closers == 0
+            bool continues =
+                previousCode != null
+                && closers == 0
                 && (EndsExpression(previousCode) || StartsContinuation(first, index));
-            bool controlled = closers == 0 && first.Type != TokenType.LEFT_BRACE && lastLineWasControl;
+            bool controlled =
+                closers == 0 && first.Type != TokenType.LEFT_BRACE && lastLineWasControl;
 
             if (controlled)
                 lineIndent = lastLineIndent + 1;
@@ -211,7 +234,8 @@ public static class Formatter
             // A line with only a comment on it leaves these as the line before set them.
             if (lastCodeOnLine != null)
             {
-                lastLineWasControl = lastCodeOnLine.Type == TokenType.ELSE
+                lastLineWasControl =
+                    lastCodeOnLine.Type == TokenType.ELSE
                     || lastCodeOnLine.Type == TokenType.RIGHT_PAREN && lastClosedControl;
                 lastLineIndent = lineIndent;
             }
@@ -234,19 +258,39 @@ public static class Formatter
 
             // The comma's line runs from lineStart to lineEnd, its '\n'.
             int lineStart = comma.Start == 0 ? 0 : source.LastIndexOf('\n', comma.Start - 1) + 1;
-            int lineEnd = source.IndexOf('\n', comma.Start) is var end and >= 0 ? end : source.Length;
+            int lineEnd = source.IndexOf('\n', comma.Start) is var end and >= 0
+                ? end
+                : source.Length;
 
-            string above = lineStart == 0 ? "" : source[(lineStart - 1 == 0 ? 0 : source.LastIndexOf('\n', lineStart - 2) + 1)..(lineStart - 1)];
-            string below = lineEnd >= source.Length ? "" : source[(lineEnd + 1)..(source.IndexOf('\n', lineEnd + 1) is var e and >= 0 ? e : source.Length)];
+            string above =
+                lineStart == 0
+                    ? ""
+                    : source[
+                        (lineStart - 1 == 0 ? 0 : source.LastIndexOf('\n', lineStart - 2) + 1)..(
+                            lineStart - 1
+                        )
+                    ];
+            string below =
+                lineEnd >= source.Length
+                    ? ""
+                    : source[
+                        (lineEnd + 1)..(
+                            source.IndexOf('\n', lineEnd + 1) is var e and >= 0 ? e : source.Length
+                        )
+                    ];
             int column = next.Start - lineStart;
-            return SpacedOut(above) || SpacedOut(below) || StartsAt(above, column) || StartsAt(below, column);
+            return SpacedOut(above)
+                || SpacedOut(below)
+                || StartsAt(above, column)
+                || StartsAt(below, column);
         }
 
         // Whether something on the line starts at this column, after a space.
         private static bool StartsAt(string line, int column) =>
             column > 0 && column < line.Length && line[column] != ' ' && line[column - 1] == ' ';
 
-        private static bool SpacedOut(string line) => line.Contains(",  ") && System.Text.RegularExpressions.Regex.IsMatch(line, ",  +\\S");
+        private static bool SpacedOut(string line) =>
+            line.Contains(",  ") && System.Text.RegularExpressions.Regex.IsMatch(line, ",  +\\S");
 
         // ---- Brackets ----
 
@@ -255,7 +299,9 @@ public static class Formatter
             lastClosedControl = false;
             if (IsOpener(piece.Type))
             {
-                bool control = piece.Type == TokenType.LEFT_PAREN && CodeBefore(index) is >= 0 and var before
+                bool control =
+                    piece.Type == TokenType.LEFT_PAREN
+                    && CodeBefore(index) is >= 0 and var before
                     && pieces[before].Type is TokenType.IF or TokenType.WHILE or TokenType.FOR;
                 Bracket opened = new(piece.Type, lineIndent, control);
                 brackets.Add(opened);
@@ -281,15 +327,30 @@ public static class Formatter
 
         private bool Space(Piece before, Piece after, int index)
         {
-            TokenType b = before.Type, a = after.Type;
+            TokenType b = before.Type,
+                a = after.Type;
 
-            if (a is TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.COMMA or TokenType.DOT
-                or TokenType.QUESTION_DOT or TokenType.SEMICOLON)
+            if (
+                a
+                is TokenType.RIGHT_PAREN
+                    or TokenType.RIGHT_SQUARE
+                    or TokenType.COMMA
+                    or TokenType.DOT
+                    or TokenType.QUESTION_DOT
+                    or TokenType.SEMICOLON
+            )
                 return false;
             if (a == TokenType.RIGHT_BRACE)
                 return b != TokenType.LEFT_BRACE;
-            if (b is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.DOT or TokenType.QUESTION_DOT
-                or TokenType.ELLIPSIS or TokenType.BANG)
+            if (
+                b
+                is TokenType.LEFT_PAREN
+                    or TokenType.LEFT_SQUARE
+                    or TokenType.DOT
+                    or TokenType.QUESTION_DOT
+                    or TokenType.ELLIPSIS
+                    or TokenType.BANG
+            )
                 return false;
             if (b is TokenType.LEFT_BRACE or TokenType.COMMA or TokenType.SEMICOLON)
                 return true;
@@ -319,7 +380,8 @@ public static class Formatter
         private bool IsTernaryColon(int index)
         {
             // Back to the start of the item the colon is in: its bracket, or the comma before it.
-            int start = index - 1, depth = 0;
+            int start = index - 1,
+                depth = 0;
             for (; start >= 0; start--)
             {
                 TokenType type = pieces[start].Type;
@@ -363,30 +425,71 @@ public static class Formatter
                 return true;
 
             // x++ - 1: a postfix ++ ends a value.
-            return pieces[before].Type is not (TokenType.PLUS_PLUS or TokenType.MINUS_MINUS) && !IsOperand(pieces[before].Type);
+            return pieces[before].Type is not (TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+                && !IsOperand(pieces[before].Type);
         }
 
-        private static bool IsOperand(TokenType type) => type is TokenType.IDENTIFIER or TokenType.NUMBER
-            or TokenType.STRING or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE
-            or TokenType.THIS or TokenType.SUPER or TokenType.TRUE or TokenType.FALSE or TokenType.NIL;
+        private static bool IsOperand(TokenType type) =>
+            type
+                is TokenType.IDENTIFIER
+                    or TokenType.NUMBER
+                    or TokenType.STRING
+                    or TokenType.RIGHT_PAREN
+                    or TokenType.RIGHT_SQUARE
+                    or TokenType.RIGHT_BRACE
+                    or TokenType.THIS
+                    or TokenType.SUPER
+                    or TokenType.TRUE
+                    or TokenType.FALSE
+                    or TokenType.NIL;
 
         // ---- Continuations ----
 
-        private bool EndsExpression(Piece last) => last.Type is TokenType.PLUS or TokenType.MINUS or TokenType.STAR
-                or TokenType.SLASH or TokenType.PERCENT or TokenType.HAT or TokenType.AND or TokenType.OR
-                or TokenType.EQUAL or TokenType.EQUAL_EQUAL or TokenType.BANG_EQUAL or TokenType.GREATER
-                or TokenType.GREATER_EQUAL or TokenType.LESS or TokenType.LESS_EQUAL or TokenType.PLUS_EQUAL
-                or TokenType.MINUS_EQUAL or TokenType.STAR_EQUAL or TokenType.SLASH_EQUAL or TokenType.PERCENT_EQUAL
-                or TokenType.QUESTION or TokenType.QUESTION_QUESTION or TokenType.PIPE or TokenType.ARROW
-                or TokenType.IN or TokenType.IS
+        private bool EndsExpression(Piece last) =>
+            last.Type
+                is TokenType.PLUS
+                    or TokenType.MINUS
+                    or TokenType.STAR
+                    or TokenType.SLASH
+                    or TokenType.PERCENT
+                    or TokenType.HAT
+                    or TokenType.AND
+                    or TokenType.OR
+                    or TokenType.EQUAL
+                    or TokenType.EQUAL_EQUAL
+                    or TokenType.BANG_EQUAL
+                    or TokenType.GREATER
+                    or TokenType.GREATER_EQUAL
+                    or TokenType.LESS
+                    or TokenType.LESS_EQUAL
+                    or TokenType.PLUS_EQUAL
+                    or TokenType.MINUS_EQUAL
+                    or TokenType.STAR_EQUAL
+                    or TokenType.SLASH_EQUAL
+                    or TokenType.PERCENT_EQUAL
+                    or TokenType.QUESTION
+                    or TokenType.QUESTION_QUESTION
+                    or TokenType.PIPE
+                    or TokenType.ARROW
+                    or TokenType.IN
+                    or TokenType.IS
             || last.Type == TokenType.COLON && IsTernaryColon(pieces.IndexOf(last));
 
         // A line starting with one of these carries on the line before: a ternary's ': else' too,
         // but not a map key's or a hint's colon.
-        private bool StartsContinuation(Piece first, int index) => !first.IsComment && (first.Type is TokenType.DOT
-            or TokenType.QUESTION_DOT or TokenType.PIPE or TokenType.AND or TokenType.OR
-            or TokenType.QUESTION_QUESTION or TokenType.QUESTION
-            || first.Type == TokenType.COLON && IsTernaryColon(index));
+        private bool StartsContinuation(Piece first, int index) =>
+            !first.IsComment
+            && (
+                first.Type
+                    is TokenType.DOT
+                        or TokenType.QUESTION_DOT
+                        or TokenType.PIPE
+                        or TokenType.AND
+                        or TokenType.OR
+                        or TokenType.QUESTION_QUESTION
+                        or TokenType.QUESTION
+                || first.Type == TokenType.COLON && IsTernaryColon(index)
+            );
 
         // ---- The pieces ----
 
@@ -407,7 +510,11 @@ public static class Formatter
         private static bool IsCloser(TokenType type) =>
             type is TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE;
 
-        private static List<Piece> Pieces(string source, IReadOnlyList<Token> tokens, IReadOnlyList<Comment> comments)
+        private static List<Piece> Pieces(
+            string source,
+            IReadOnlyList<Token> tokens,
+            IReadOnlyList<Comment> comments
+        )
         {
             List<int> lineStarts = [0];
             for (int i = 0; i < source.Length; i++)
@@ -442,12 +549,23 @@ public static class Formatter
                     }
 
                     Token last = tokens[Math.Min(j, tokens.Count - 1)];
-                    pieces.Add(new Piece(TokenType.STRING, start, Offset(last.Line, last.Column) + last.Lexeme.Length) { Token = token });
+                    pieces.Add(
+                        new Piece(
+                            TokenType.STRING,
+                            start,
+                            Offset(last.Line, last.Column) + last.Lexeme.Length
+                        )
+                        {
+                            Token = token,
+                        }
+                    );
                     i = j;
                     continue;
                 }
 
-                pieces.Add(new Piece(token.Type, start, start + token.Lexeme.Length) { Token = token });
+                pieces.Add(
+                    new Piece(token.Type, start, start + token.Lexeme.Length) { Token = token }
+                );
             }
 
             foreach (Comment comment in comments)
