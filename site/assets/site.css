@@ -249,7 +249,7 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
 .feature p { margin: 0; }
 .feature a { display: inline-block; margin-top: 0.4rem; font-weight: 600; }
 
-.embed { padding-top: 2.5rem; }
+.embed { padding-bottom: 1.5rem; }
 .embed p { max-width: 42rem; }
 .embed > p:last-child a { font-weight: 600; }
 

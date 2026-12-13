@@ -5,10 +5,10 @@
       <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
     </div>
     <div class="pitch">
-      <h1>A small scripting language for .NET</h1>
-      <p>Write scripts in VS Code with checks, completion and a debugger. Run them from the command line. Or put Smolt inside your own application, so your users can write rules and automations, and keep each script inside limits you set.</p>
+      <h1>The scripting language for your .NET application</h1>
+      <p>Let your users write the rules, automations and reports your application runs. Smolt is a .NET library: scripts work with your own objects, lists, enums and events, and run inside limits you set. Writing them is a pleasure too, in VS Code with checks, completion and a debugger, or from the command line.</p>
       <p class="actions">
-        <a class="button primary" href="docs/installation.html">Install Smolt</a>
+        <a class="button primary" href="docs/embedding.html">Embed Smolt</a>
         <a class="button" href="docs/tour.html">Take the tour</a>
       </p>
     </div>
@@ -17,9 +17,51 @@
 
 <div class="home-body" id="content">
   <main class="home-main">
+    <section class="embed">
+      <h2>Inside your application</h2>
+      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
+<!--code:csharp-->
+SmoltLang smolt = new(output, Console.Error);
+smolt.SetGlobal("order", order);         // order.total, order.discounted(10)
+smolt.SetGlobal("log", (string text) => logger.Info(text));
+smolt.AddModule(typeof(TaxModule));      // a [SmoltModule] class: Tax.add(100)
+smolt.AddType<Discount>();               // Discount(10, "SUMMER"), d is Discount
+smolt.AddType<Tier>();                   // Tier.Gold, Tier.values()
+
+smolt.Run(File.ReadAllText("discounts.smolt"));
+double off = smolt.Call<double>("discount", order);
+<!--/code-->
+      <p>And the script it runs, written by your users:</p>
+<!--code:js-->
+// discounts.smolt
+fun discount(order) {
+    let tier = order.customer.tier
+    let percent = match (tier) {
+        Tier.Gold => 10,
+        Tier.Silver => 5,
+        _ => 0
+    }
+    if (order.lines.count() >= 20) {
+        percent += 5
+        order.reasons.add("bulk order")
+    }
+    log("${order.code}: ${percent}% off")
+    return percent
+}
+<!--/code-->
+      <p>When the scripts come from your users, decide what they may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.</p>
+<!--code:csharp-->
+smolt.UseBuiltins(Builtins.Safe);            // no File, Dir, Env, Http, OAuth or input
+smolt.Imports = ImportPolicy.Scripts;        // other scripts, but no .NET assemblies
+smolt.Timeout = TimeSpan.FromSeconds(2);     // stop a script that runs too long
+smolt.MaxSteps = 1_000_000;                  // or takes too many steps, on any machine
+<!--/code-->
+      <p><a href="docs/embedding.html">Embedding Smolt in an application</a></p>
+    </section>
+
     <section class="intro">
-      <h2>Familiar from the first line</h2>
-      <p>Smolt reads like the C-like languages you already know, without the semicolons. It has classes, lambdas, <code>match</code> with patterns, destructuring, <code>?.</code> and <code>??</code>, and a pipeline operator. Pick an example:</p>
+      <h2>A language your users already know</h2>
+      <p>Smolt reads like C#, JavaScript and the other C-like languages, without the semicolons. It has classes, lambdas, <code>match</code> with patterns, destructuring, <code>?.</code> and <code>??</code>, and a pipeline operator. Pick an example:</p>
     </section>
 
     {{examples}}
@@ -37,29 +79,6 @@
         <h2>At home in VS Code</h2>
         <p>Checks as you type, completion that knows what a value holds, rename across files, Format Document, the Test Explorer, and a real debugger with breakpoints and stepping. <a href="docs/tools/vscode.html">Smolt in VS Code</a></p>
       </div>
-    </section>
-
-    <section class="embed">
-      <h2>Inside your application</h2>
-      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
-<!--code:csharp-->
-SmoltLang smolt = new(output, Console.Error);
-smolt.SetGlobal("order", order);         // order.total, order.discounted(10)
-smolt.SetGlobal("log", (string text) => logger.Info(text));
-smolt.AddModule(typeof(TaxModule));      // a [SmoltModule] class: Tax.add(100)
-smolt.AddType<Discount>();               // Discount(10, "SUMMER"), d is Discount
-
-smolt.Run(File.ReadAllText("discounts.smolt"));
-double off = smolt.Call<double>("discount", order);
-<!--/code-->
-      <p>When the scripts come from your users, decide what they may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.</p>
-<!--code:csharp-->
-smolt.UseBuiltins(Builtins.Safe);            // no File, Dir, Env, Http, OAuth or input
-smolt.Imports = ImportPolicy.Scripts;        // other scripts, but no .NET assemblies
-smolt.Timeout = TimeSpan.FromSeconds(2);     // stop a script that runs too long
-smolt.MaxSteps = 1_000_000;                  // or takes too many steps, on any machine
-<!--/code-->
-      <p><a href="docs/embedding.html">Embedding Smolt in an application</a></p>
     </section>
   </main>
 
