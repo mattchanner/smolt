@@ -5,7 +5,7 @@ public class ErrorTests
     [Fact]
     public void Number_with_trailing_dot_at_end_of_input_does_not_crash()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1.");
+        RunResult result = SmoltRunner.RunOnce("let x = 1.");
 
         Assert.True(result.HasError);
     }
@@ -13,7 +13,7 @@ public class ErrorTests
     [Fact]
     public void Non_ascii_digits_are_not_numbers()
     {
-        RunResult result = SmoltRunner.RunOnce("print ٣;");
+        RunResult result = SmoltRunner.RunOnce("print(٣);");
 
         Assert.True(result.HasError);
         Assert.Contains("Unexpected character", result.Errors);
@@ -30,7 +30,7 @@ public class ErrorTests
     [Fact]
     public void Parse_errors_at_end_of_input_say_so()
     {
-        RunResult result = SmoltRunner.RunOnce("print 1 +");
+        RunResult result = SmoltRunner.RunOnce("let x = 1 +");
 
         Assert.Contains("Error at end: Expect expression.", result.Errors);
     }
@@ -40,8 +40,8 @@ public class ErrorTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             let = 1;
-            print ;
-            print 2;
+            1 + ;
+            print(2);
             """);
 
         Assert.Equal(2, result.Errors.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
@@ -82,7 +82,7 @@ public class ErrorTests
     [Fact]
     public void Native_function_exception_is_a_runtime_error()
     {
-        RunResult result = SmoltRunner.RunOnce("print Math.round(1.5, 99);");
+        RunResult result = SmoltRunner.RunOnce("print(Math.round(1.5, 99));");
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 1]", result.Errors);
@@ -121,7 +121,7 @@ public class ErrorTests
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
 
         smolt.Run("""
-            print 1;
+            print(1);
             let x = ;
             """);
 
@@ -135,7 +135,7 @@ public class ErrorTests
     {
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
 
-        smolt.Run("print 1;\nprint undefinedName;");
+        smolt.Run("print(1);\nprint(undefinedName);");
 
         Diagnostic diagnostic = Assert.Single(smolt.Diagnostics);
         Assert.Equal(DiagnosticKind.Runtime, diagnostic.Kind);
@@ -148,7 +148,7 @@ public class ErrorTests
         StringWriter output = new();
         SmoltLang smolt = new(output, TextWriter.Null);
 
-        IReadOnlyList<Diagnostic> diagnostics = smolt.Check("print 1;\nreturn 2;");
+        IReadOnlyList<Diagnostic> diagnostics = smolt.Check("print(1);\nreturn 2;");
 
         Diagnostic diagnostic = Assert.Single(diagnostics);
         Assert.Equal(2, diagnostic.Line);
@@ -162,7 +162,7 @@ public class ErrorTests
         StringWriter errors = new();
         SmoltLang smolt = new(output, errors);
 
-        smolt.Run("print 1; print nope;");
+        smolt.Run("print(1); print(nope);");
 
         Assert.Equal("1" + System.Environment.NewLine, output.ToString());
         Assert.Contains("Undefined variable 'nope'", errors.ToString());
@@ -176,7 +176,7 @@ public class ErrorTests
                 let x = 1;
                 Math.
             }
-            print f;
+            print(f);
             """);
 
         Assert.Single(result.Diagnostics);
@@ -190,7 +190,7 @@ public class ErrorTests
     [Fact]
     public void A_stray_closing_brace_at_top_level_is_reported_without_hanging()
     {
-        RunResult result = SmoltRunner.RunOnce("} print 1;");
+        RunResult result = SmoltRunner.RunOnce("} print(1);");
 
         Assert.True(result.HasError);
     }

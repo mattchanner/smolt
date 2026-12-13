@@ -210,7 +210,7 @@ public class ToolbarTests
     {
         MainWindow window = Show();
         // A map key named like a Map method is a warning, not an error.
-        window.ViewModel.SelectedDocument!.Document.Text = "let m = { count: 1 }\nprint m";
+        window.ViewModel.SelectedDocument!.Document.Text = "let m = { count: 1 }\nprint(m)";
         await window.ViewModel.AnalyzeAsync();
         Dispatcher.UIThread.RunJobs();
 
@@ -302,7 +302,7 @@ public class ToolbarTests
         Dispatcher.UIThread.RunJobs();
         Assert.False(window.UndoCommand.CanExecute(null));
 
-        editor.Document.Insert(0, "print 1;");
+        editor.Document.Insert(0, "print(1);");
         Assert.True(window.UndoCommand.CanExecute(null));
         Assert.Same(window.UndoCommand, Named<Button>(window, "UndoButton").Command);
 
@@ -320,7 +320,7 @@ public class ToolbarTests
         vm.NewDocumentCommand.Execute(null);
         vm.NewDocumentCommand.Execute(null);
         DocumentViewModel first = vm.Documents[0], edited = vm.Documents[1], keep = vm.Documents[2];
-        edited.Document.Text = "print 1;";
+        edited.Document.Text = "print(1);";
 
         await vm.CloseOtherDocumentsCommand.ExecuteAsync(keep);
         Assert.Equal([edited, keep], vm.Documents);

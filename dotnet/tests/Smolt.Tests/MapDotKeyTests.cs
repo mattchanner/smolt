@@ -19,9 +19,9 @@ public class MapDotKeyTests
     {
         Assert.Equal(["Ada", "nil", "London"], Output("""
             let user = { name: "Ada", address: { city: "London" } };
-            print user.name;
-            print user.email;
-            print user.address.city;
+            print(user.name);
+            print(user.email);
+            print(user.address.city);
             """));
     }
 
@@ -32,8 +32,8 @@ public class MapDotKeyTests
             let user = { name: "Ada" };
             user.name = "Grace";
             user.email = "g@example.com";
-            print user;
-            print user["name"];
+            print(user);
+            print(user["name"]);
             """));
     }
 
@@ -43,13 +43,13 @@ public class MapDotKeyTests
         Assert.Equal(["13", "2", "3", "1", "4"], Output("""
             let stats = { total: 10, hits: 1 };
             stats.total += 3;
-            print stats.total;
-            print ++stats.hits;
-            print ++stats.hits;
-            print stats.hits-- - 2;
+            print(stats.total);
+            print(++stats.hits);
+            print(++stats.hits);
+            print(stats.hits-- - 2);
             stats.hits++;
             stats.hits++;
-            print stats.hits;
+            print(stats.hits);
             """));
     }
 
@@ -60,9 +60,9 @@ public class MapDotKeyTests
             class Counter { init() { self.n = 0; } }
             let c = Counter();
             c.n++;
-            print c.n;
+            print(c.n);
             c.n += 2;
-            print c.n;
+            print(c.n);
             """));
     }
 
@@ -72,9 +72,9 @@ public class MapDotKeyTests
         Assert.Equal(["Ada", "nil", "nil"], Output("""
             let user = { name: "Ada" };
             let nobody = nil;
-            print user?.name;
-            print nobody?.name;
-            print user?.address?.city;
+            print(user?.name);
+            print(nobody?.name);
+            print(user?.address?.city);
             """));
     }
 
@@ -84,7 +84,7 @@ public class MapDotKeyTests
         Assert.Equal(["hi Ada"], Output("""
             let user = { name: "Ada" };
             user.greet = () => "hi " + user.name;
-            print user.greet();
+            print(user.greet());
             """));
     }
 
@@ -93,9 +93,9 @@ public class MapDotKeyTests
     {
         Assert.Equal(["[\"keys\", \"count\"]", "2", "7"], Output("""
             let m = { keys: 1, count: 7 };
-            print m.keys();
-            print m.count();
-            print m["count"];
+            print(m.keys());
+            print(m.count());
+            print(m["count"]);
             """));
     }
 
@@ -112,7 +112,7 @@ public class MapDotKeyTests
     public void Dot_on_other_values_still_fails()
     {
         Assert.Contains("Only instances and maps have fields.", SmoltRunner.RunOnce("let s = \"a\"; s.x = 1;").Errors);
-        Assert.Contains("List does not contain a method named 'nope'", SmoltRunner.RunOnce("print [].nope;").Errors);
+        Assert.Contains("List does not contain a method named 'nope'", SmoltRunner.RunOnce("print([].nope);").Errors);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public class MapDotKeyTests
     {
         Assert.Equal(["Ada", "2"], Output("""
             let data = Json.parse("{\"user\": {\"name\": \"Ada\", \"tags\": [1, 2]}}");
-            print data.user.name;
-            print data.user.tags.count();
+            print(data.user.name);
+            print(data.user.tags.count());
             """));
     }
 
@@ -160,10 +160,10 @@ public class MapDotKeyTests
     {
         LanguageService service = Service("""
             let user = { name: "Ada", tags: ["x"] };
-            print user.name;
-            print user.tags;
-            print user.email;
-            print user["name"].upper();
+            print(user.name);
+            print(user.tags);
+            print(user.email);
+            print(user["name"].upper());
             """);
 
         Assert.Equal("key name: string", service.GetHover(2, 13)?.Title);
@@ -177,7 +177,7 @@ public class MapDotKeyTests
     {
         LanguageService service = Service("""
             let user = { name: "Ada" };
-            print user.name;
+            print(user.name);
             """);
 
         Assert.Equal(new SourceLocation(1, 14, 4), service.GetDefinition(2, 13));
@@ -192,9 +192,9 @@ public class MapDotKeyTests
             user.visits = 0;
             user.visits += 1;
             user.visits++;
-            print user.name + user.email + user?.missing;
+            print(user.name + user.email + user?.missing);
             let data = Json.parse("{}");
-            print data.anything.at.all;
+            print(data.anything.at.all);
             """);
 
         Assert.Empty(service.Analysis.Diagnostics);

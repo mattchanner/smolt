@@ -40,6 +40,7 @@ public sealed class NativeMethod
         this.body = body;
 
         ArgumentCounts = signatures.Select(CountParameters).Distinct().Order().ToArray();
+        IsVariadic = signatures.Any(s => s.Contains("...", StringComparison.Ordinal));
     }
 
     public string Name { get; }
@@ -54,12 +55,23 @@ public sealed class NativeMethod
     /// <summary>For a module function that returns a .NET object: that object's members, so the editor can complete them.</summary>
     public Lazy<NativeType>? ReturnsObject { get; init; }
 
-    /// <summary>The numbers of arguments the method accepts, in order.</summary>
+    /// <summary>
+    /// The numbers of arguments the method accepts, in order. For a variadic method, whose last
+    /// parameter is written "...values", the fewest: it takes any number from there.
+    /// </summary>
     public IReadOnlyList<int> ArgumentCounts { get; }
+
+    /// <summary>Whether a signature ends in a "...values" parameter, which takes any number of arguments.</summary>
+    public bool IsVariadic { get; }
 
     public SmoltObject Invoke(Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
     {
-        if (!ArgumentCounts.Contains(arguments.Length))
+        if (IsVariadic)
+        {
+            if (arguments.Length < ArgumentCounts[0])
+                throw new RuntimeError($"Expected at least {ArgumentCounts[0]} arguments but got {arguments.Length}.");
+        }
+        else if (!ArgumentCounts.Contains(arguments.Length))
         {
             string expected = ArgumentCounts.Count == 1
                 ? ArgumentCounts[0].ToString(CultureInfo.InvariantCulture)
@@ -73,18 +85,20 @@ public sealed class NativeMethod
     /// <summary>A callable value for this method on a receiver.</summary>
     public ISmoltCallable Bind(SmoltObject self) => new Bound(this, self);
 
+    // A "...values" parameter isn't counted: it may take nothing.
     private static int CountParameters(string signature)
     {
         int open = signature.IndexOf('('), close = signature.LastIndexOf(')');
         string inside = signature[(open + 1)..close];
-        return inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+        return inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Count(p => !p.StartsWith("...", StringComparison.Ordinal));
     }
 
     internal sealed class Bound(NativeMethod method, SmoltObject self) : ISmoltCallable
     {
         public NativeMethod Method => method;
 
-        public int Arity => method.ArgumentCounts.Count == 1 ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
+        public int Arity => method.ArgumentCounts.Count == 1 && !method.IsVariadic ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
 
         public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) => method.Invoke(interpreter, self, arguments);
 

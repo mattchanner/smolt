@@ -94,7 +94,7 @@ public class LanguageServiceLibraryTests
     [Fact]
     public void Hover_on_a_string_method_shows_its_signatures_and_documentation()
     {
-        var (service, line, column) = At("let s = \"abc\";\nprint s.subs|tring(1);");
+        var (service, line, column) = At("let s = \"abc\";\nprint(s.subs|tring(1));");
         HoverInfo? hover = service.GetHover(line, column);
 
         Assert.Equal("substring(start)\nsubstring(start, end)", hover?.Title);
@@ -111,9 +111,9 @@ public class LanguageServiceLibraryTests
     }
 
     [Theory]
-    [InlineData("let s = \"abc\";\nprint |s;", "let s: string")]
-    [InlineData("let s = Set();\nprint |s;", "let s: set")]
-    [InlineData("let m = Map();\nprint |m;", "let m: map")]
+    [InlineData("let s = \"abc\";\nprint(|s);", "let s: string")]
+    [InlineData("let s = Set();\nprint(|s);", "let s: set")]
+    [InlineData("let m = Map();\nprint(|m);", "let m: map")]
     public void Hover_on_a_variable_names_its_library_type(string marked, string title)
     {
         var (service, line, column) = At(marked);
@@ -153,7 +153,7 @@ public class LanguageServiceLibraryTests
     [Fact]
     public void Member_completion_inside_a_string_with_an_escaped_quote_offers_nothing()
     {
-        var (service, line, column) = At("print \"a \\\" b.|");
+        var (service, line, column) = At("print(\"a \\\" b.|");
         CompletionResult result = service.GetCompletions(line, column);
 
         Assert.Empty(result.Items);

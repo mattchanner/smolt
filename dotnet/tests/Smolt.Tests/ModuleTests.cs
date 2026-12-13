@@ -53,10 +53,10 @@ public sealed class ModuleTests : IDisposable
     public void An_assembly_module_offers_its_functions_and_values()
     {
         RunResult result = RunWithShapes("""
-            print shapes;
-            print shapes.squareSides;
-            print shapes.area(3);
-            print shapes.area(3, 4);
+            print(shapes);
+            print(shapes.squareSides);
+            print(shapes.area(3));
+            print(shapes.area(3, 4));
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
@@ -68,12 +68,12 @@ public sealed class ModuleTests : IDisposable
     {
         RunResult result = RunWithShapes("""
             let c = shapes.circle(2);
-            print c;
-            print type(c);
-            print c.radius;
-            print c.scale(3).radius;
-            print shapes.totalRadius([c, shapes.circle(1)]);
-            print shapes.made;
+            print(c);
+            print(type(c));
+            print(c.radius);
+            print(c.scale(3).radius);
+            print(shapes.totalRadius([c, shapes.circle(1)]));
+            print(shapes.made);
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
@@ -86,10 +86,10 @@ public sealed class ModuleTests : IDisposable
         RunResult result = RunWithShapes("""
             let names = Map([["square", 0], ["hexagon", 0]]);
             shapes.label(names);
-            print names;
+            print(names);
             let items = [1];
-            print shapes.push(items, "two") == items;
-            print items;
+            print(shapes.push(items, "two") == items);
+            print(items);
             """);
 
         Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
@@ -99,7 +99,7 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void Dotnet_collections_come_back_as_lists_maps_and_sets()
     {
-        RunResult result = RunWithShapes("print shapes.made3();");
+        RunResult result = RunWithShapes("print(shapes.made3());");
 
         Assert.Equal(["[[1, 2], Map {\"a\": 1, \"b\": nil}, Set {\"x\"}]"], result.Output);
     }
@@ -108,10 +108,10 @@ public sealed class ModuleTests : IDisposable
     public void Values_a_module_cannot_look_into_reach_it_as_handles()
     {
         RunResult result = RunWithShapes("""
-            print shapes.kind(1);
-            print shapes.kind(nil);
-            print shapes.kind([]);
-            print shapes.kind(() => 1);
+            print(shapes.kind(1));
+            print(shapes.kind(nil));
+            print(shapes.kind([]));
+            print(shapes.kind(() => 1));
             """);
 
         Assert.Equal(["Decimal", "null", "ScriptList", "ScriptValue"], result.Output);
@@ -120,7 +120,7 @@ public sealed class ModuleTests : IDisposable
     [Fact]
     public void The_script_context_is_filled_in_and_not_an_argument()
     {
-        RunResult result = RunWithShapes("print shapes.where(\"data.txt\");");
+        RunResult result = RunWithShapes("print(shapes.where(\"data.txt\"));");
 
         Assert.Equal([Path.Combine(folder, "data.txt")], result.Output);
     }
@@ -129,8 +129,8 @@ public sealed class ModuleTests : IDisposable
     public void Script_errors_from_a_module_can_be_caught()
     {
         RunResult result = RunWithShapes("""
-            try { shapes.fail("no shapes today"); } catch (e) { print e; }
-            try { shapes.crash(); } catch (e) { print e; }
+            try { shapes.fail("no shapes today"); } catch (e) { print(e); }
+            try { shapes.crash(); } catch (e) { print(e); }
             """);
 
         Assert.False(result.HasRuntimeError, result.Errors);
@@ -153,7 +153,7 @@ public sealed class ModuleTests : IDisposable
 
         RunResult result = Run("""
             import "Smolt.Tests.Modules" as shapes;
-            print shapes.area(2);
+            print(shapes.area(2));
             """);
 
         Assert.False(result.HasRuntimeError, result.Errors);
@@ -167,7 +167,7 @@ public sealed class ModuleTests : IDisposable
         Write(Path.Combine(folder, "tools.smolt"), "let where = \"beside\";");
         Write(Path.Combine(Folder("user"), "tools.smolt"), "let where = \"user\";");
 
-        RunResult result = Run("import \"tools\" as tools; print tools.where;",
+        RunResult result = Run("import \"tools\" as tools; print(tools.where);",
             new ModuleLocator(Path.Combine(folder, "user"), []));
 
         Assert.Equal(["beside"], result.Output);
@@ -184,8 +184,8 @@ public sealed class ModuleTests : IDisposable
         RunResult result = Run("""
             import "tools.smolt" as tools;
             import "extra" as extra;
-            print tools.where;
-            print extra.where;
+            print(tools.where);
+            print(extra.where);
             """, locator);
 
         Assert.Equal(["user", "other"], result.Output);

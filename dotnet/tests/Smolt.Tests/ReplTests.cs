@@ -7,8 +7,8 @@ public class ReplTests
     [InlineData("1 + 2")]
     [InlineData("let x = 1")]
     [InlineData("fun double(n) {\n  return n * 2\n}")]
-    [InlineData("print \"a ${1 + 1} b\"")]
-    [InlineData("print 1 + )")]          // a mistake that more lines can't fix: run it and report it
+    [InlineData("print(\"a ${1 + 1} b\")")]
+    [InlineData("let x = 1 + )")]          // a mistake that more lines can't fix: run it and report it
     [InlineData("let s = \"a\nb\"")]
     [InlineData("")]
     public void Whole_entries_are_complete(string source)
@@ -19,13 +19,13 @@ public class ReplTests
     [Theory]
     [InlineData("fun double(n) {")]
     [InlineData("let xs = [1,")]
-    [InlineData("print max(1,")]
+    [InlineData("print(max(1,")]
     [InlineData("1 +")]
     [InlineData("if (x)")]
     [InlineData("let x =")]
     [InlineData("names.")]
     [InlineData("let s = \"open")]
-    [InlineData("print \"a ${1 +")]
+    [InlineData("print(\"a ${1 +")]
     [InlineData("class Point {\n  init(x) {\n    self.x = x\n  }")]
     public void Entries_left_open_are_not_complete(string source)
     {
@@ -66,7 +66,7 @@ public class ReplTests
     [Fact]
     public void The_end_of_input_runs_what_is_left_and_ends()
     {
-        string transcript = Transcript("print 1 +");
+        string transcript = Transcript("let x = 1 +");
 
         Assert.StartsWith("> ... ", transcript);
         Assert.Contains("Expect expression", transcript);

@@ -19,7 +19,6 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "if", TokenType.IF },
         { "nil", TokenType.NIL },
         { "or", TokenType.OR },
-        { "print", TokenType.PRINT },
         { "return", TokenType.RETURN },
         { "base", TokenType.SUPER },
         { "self", TokenType.THIS },

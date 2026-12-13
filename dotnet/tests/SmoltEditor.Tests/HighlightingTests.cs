@@ -49,7 +49,7 @@ public class HighlightingTests
     [AvaloniaFact]
     public void Code_inside_an_interpolation_is_highlighted_as_code()
     {
-        const string text = "print \"total: ${count + 1} items\";";
+        const string text = "print(\"total: ${count + 1} items\");";
 
         Assert.Equal("String", ColourAt(text, "total"));
         Assert.Equal("Interpolation", ColourAt(text, "${"));
@@ -61,7 +61,7 @@ public class HighlightingTests
     [AvaloniaFact]
     public void An_escaped_dollar_does_not_start_an_interpolation()
     {
-        const string text = "print \"\\${count}\";";
+        const string text = "print(\"\\${count}\");";
 
         Assert.Equal("String", ColourAt(text, "count"));
     }

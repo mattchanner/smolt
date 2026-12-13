@@ -7,9 +7,9 @@ public class DefaultParameterTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun greet(name, greeting = "Hello", mark = "!") { return greeting + ", " + name + mark; }
-            print greet("Ada");
-            print greet("Ada", "Hi");
-            print greet("Ada", "Hi", "?");
+            print(greet("Ada"));
+            print(greet("Ada", "Hi"));
+            print(greet("Ada", "Hi", "?"));
             """);
 
         Assert.Equal(["Hello, Ada!", "Hi, Ada!", "Hi, Ada?"], result.Output);
@@ -21,11 +21,11 @@ public class DefaultParameterTests
     {
         RunResult result = SmoltRunner.RunOnce("""
             fun push(x, list = []) { list.add(x); return list; }
-            print push(1); print push(2);
+            print(push(1)); print(push(2));
             fun area(w, h = w) => w * h;
             """.Replace("fun area(w, h = w) => w * h;", "fun area(w, h = w) { return w * h; }") + """
 
-            print area(3); print area(3, 4);
+            print(area(3)); print(area(3, 4));
             """);
 
         Assert.Equal(["[1]", "[2]", "9", "12"], result.Output);
@@ -50,9 +50,9 @@ public class DefaultParameterTests
             let inc = (x, by = 1) => x + by;
             let twice = lambda (x, times = 2) { return x * times; };
             class Point { init(x = 0, y = 0) { self.x = x; self.y = y; } moved(dx = 1) { return self.x + dx; } }
-            print inc(1); print inc(1, 10); print twice(4);
-            let p = Point(); print p.x; print Point(5).moved(); print Point(5, 6).y;
-            print [1, 2].map(inc);
+            print(inc(1)); print(inc(1, 10)); print(twice(4));
+            let p = Point(); print(p.x); print(Point(5).moved()); print(Point(5, 6).y);
+            print([1, 2].map(inc));
             """);
 
         Assert.Equal(["2", "11", "8", "0", "6", "6", "[2, 3]"], result.Output);

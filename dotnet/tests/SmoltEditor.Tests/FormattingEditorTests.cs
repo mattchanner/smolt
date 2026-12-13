@@ -36,7 +36,7 @@ public sealed class FormattingEditorTests : IDisposable
     [AvaloniaFact]
     public void Format_document_keeps_the_caret_by_the_same_token()
     {
-        MainWindowViewModel vm = Create("let x=1\nprint   x+2");
+        MainWindowViewModel vm = Create("let x=1\nprint(  x+2)");
         (int Line, int Column)? moved = null;
         vm.NavigateRequested += (line, column) => moved = (line, column);
         vm.CaretLine = 2;
@@ -44,7 +44,7 @@ public sealed class FormattingEditorTests : IDisposable
 
         vm.FormatDocumentCommand.Execute(null);
 
-        Assert.Equal("let x = 1\nprint x + 2\n", vm.SelectedDocument!.Text);
+        Assert.Equal("let x = 1\nprint(x + 2)\n", vm.SelectedDocument!.Text);
         Assert.Equal((2, 7), moved);
     }
 
@@ -77,7 +77,7 @@ public sealed class FormattingEditorTests : IDisposable
     public async Task Format_on_save_formats_a_script_before_writing_it()
     {
         string path = Path.Combine(folder, "a.smolt");
-        File.WriteAllText(path, "print 1");
+        File.WriteAllText(path, "print(1)");
         MemorySettingsStore settings = new();
         MainWindowViewModel vm = Create("", settings);
         vm.FormatOnSave = true;
@@ -94,7 +94,7 @@ public sealed class FormattingEditorTests : IDisposable
     public async Task Without_format_on_save_a_script_is_saved_as_written()
     {
         string path = Path.Combine(folder, "a.smolt");
-        File.WriteAllText(path, "print 1");
+        File.WriteAllText(path, "print(1)");
         MainWindowViewModel vm = Create("");
         await vm.OpenFileAsync(path);
         vm.SelectedDocument!.Document.Text = "let x=1";
