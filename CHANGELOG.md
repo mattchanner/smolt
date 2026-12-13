@@ -11,6 +11,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 - The Smolt editor's Smolt Dark (the default) and Smolt Light themes now use the website's
   colours: navy, teal and coral, with code coloured as on smolt-lang.org.
+- `smolt fmt` and Format Document indent a ternary's `: else` part on a line of its own like its
+  `? then` part, where before it was pushed to the start of the line.
 
 ## 0.2.0
 

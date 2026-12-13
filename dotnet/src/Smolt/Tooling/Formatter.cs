@@ -183,7 +183,7 @@ public static class Formatter
             }
 
             bool continues = previousCode != null && closers == 0
-                && (EndsExpression(previousCode) || StartsContinuation(first));
+                && (EndsExpression(previousCode) || StartsContinuation(first, index));
             bool controlled = closers == 0 && first.Type != TokenType.LEFT_BRACE && lastLineWasControl;
 
             if (controlled)
@@ -381,9 +381,12 @@ public static class Formatter
                 or TokenType.IN or TokenType.IS
             || last.Type == TokenType.COLON && IsTernaryColon(pieces.IndexOf(last));
 
-        private static bool StartsContinuation(Piece first) => !first.IsComment && first.Type is TokenType.DOT
+        // A line starting with one of these carries on the line before: a ternary's ': else' too,
+        // but not a map key's or a hint's colon.
+        private bool StartsContinuation(Piece first, int index) => !first.IsComment && (first.Type is TokenType.DOT
             or TokenType.QUESTION_DOT or TokenType.PIPE or TokenType.AND or TokenType.OR
-            or TokenType.QUESTION_QUESTION or TokenType.QUESTION;
+            or TokenType.QUESTION_QUESTION or TokenType.QUESTION
+            || first.Type == TokenType.COLON && IsTernaryColon(index));
 
         // ---- The pieces ----
 
