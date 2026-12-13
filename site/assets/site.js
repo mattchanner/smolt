@@ -1,35 +1,43 @@
-// The home page's examples (tabs that also turn by themselves), the docs' contents button on
+// The home page's pagers (the examples also turn by themselves), the docs' contents button on
 // narrow screens, and the "On this page" list following the reader.
 
 (() => {
   const TURN_SECONDS = 8;
 
-  for (const examples of document.querySelectorAll("[data-carousel]")) {
-    const tabs = [...examples.querySelectorAll('[role="tab"]')];
+  // A pager: a title and caption per slide, previous and next buttons, and a dot per slide
+  // (tabs). With data-turn it turns by itself until someone uses it.
+  for (const pager of document.querySelectorAll("[data-carousel]")) {
+    const tabs = [...pager.querySelectorAll('[role="tab"]')];
     const panels = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls")));
+    const heads = [...pager.querySelectorAll(".slide-head")];
     let timer = null;
+    let paused = false;
 
+    const current = () => tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
     const show = (index, focus) => {
+      index = (index + tabs.length) % tabs.length;
       tabs.forEach((tab, i) => {
         const selected = i === index;
         tab.setAttribute("aria-selected", String(selected));
         tab.tabIndex = selected ? 0 : -1;
         panels[i].hidden = !selected;
+        heads[i].hidden = !selected;
       });
       if (focus) tabs[index].focus();
-      // Restart the coral line under the new tab.
-      examples.classList.remove("turning");
-      void examples.offsetWidth;
-      if (timer) examples.classList.add("turning");
+      // Restart the coral fill of the current dot.
+      pager.classList.remove("turning");
+      void pager.offsetWidth;
+      if (timer) pager.classList.add("turning");
     };
-    const current = () => tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
 
-    // Once someone picks an example, the examples stop turning by themselves.
     const stop = () => {
       clearInterval(timer);
       timer = null;
-      examples.classList.remove("turning", "paused");
+      pager.classList.remove("turning", "paused");
     };
+    const step = (by) => () => { stop(); show(current() + by, false); };
+    pager.querySelector(".prev").addEventListener("click", step(-1));
+    pager.querySelector(".next").addEventListener("click", step(1));
 
     tabs.forEach((tab, i) => {
       tab.addEventListener("click", () => { stop(); show(i, false); });
@@ -38,32 +46,30 @@
         if (!(event.key in moves)) return;
         event.preventDefault();
         stop();
-        show((current() + moves[event.key] + tabs.length) % tabs.length, true);
+        show(current() + moves[event.key], true);
       });
     });
 
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      let paused = false;
-      examples.style.setProperty("--turn", `${TURN_SECONDS}s`);
-      examples.classList.add("turning");
-      timer = setInterval(() => { if (!paused) show((current() + 1) % tabs.length, false); }, TURN_SECONDS * 1000);
+    if (pager.hasAttribute("data-turn") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const start = () => {
+        clearInterval(timer);
+        timer = setInterval(() => { if (!paused) show(current() + 1, false); }, TURN_SECONDS * 1000);
+      };
+      pager.style.setProperty("--turn", `${TURN_SECONDS}s`);
+      start();
+      pager.classList.add("turning");
       // Hold still while someone reads or copies the code.
       const hold = (value) => () => {
         if (!timer) return;
         paused = value;
-        examples.classList.toggle("paused", value);
+        pager.classList.toggle("paused", value);
+        // The interval keeps its own time, so carrying on gives the full time again.
+        if (!value) { start(); show(current(), false); }
       };
-      examples.addEventListener("mouseenter", hold(true));
-      examples.addEventListener("mouseleave", hold(false));
-      examples.addEventListener("focusin", hold(true));
-      examples.addEventListener("focusout", hold(false));
-      // The interval keeps its own time, so a pause restarts it to give the full time again.
-      examples.addEventListener("mouseleave", () => {
-        if (!timer) return;
-        clearInterval(timer);
-        timer = setInterval(() => { if (!paused) show((current() + 1) % tabs.length, false); }, TURN_SECONDS * 1000);
-        show(current(), false);
-      });
+      pager.addEventListener("mouseenter", hold(true));
+      pager.addEventListener("mouseleave", hold(false));
+      pager.addEventListener("focusin", hold(true));
+      pager.addEventListener("focusout", hold(false));
     }
   }
 
