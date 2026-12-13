@@ -22,6 +22,13 @@ together under one version. The heading of each release is what its GitHub Relea
 - **A host showcase.** `samples/shop` is an ASP.NET Core service whose shops each write their
   own pricing, approval and event rules as scripts, showing compiling once, a pool of set-up
   `SmoltLang`s, host types and events, limits, and falling back when a rule fails.
+- On a phone, the website's docs pages no longer run off the right edge: a wide table scrolls
+  sideways in its own box, and long inline code wraps.
+- Completion in VS Code and the Smolt editor offers `enum` with the other keywords, and `set`
+  where a member of a class can start.
+- The VS Code extension adds the Smolt Dark and Smolt Light colour themes, the Smolt editor's
+  own, in the website's colours.
+- `smolt --version` (or `-v`) prints the version, such as `smolt 0.3.0`.
 
 ## 0.3.0
 

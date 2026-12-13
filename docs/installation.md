@@ -15,8 +15,8 @@ your `PATH` on every system:
 dotnet tool install -g Smolt.Cli
 ```
 
-Check it with `smolt --help`, which lists what it can do, and update it with
-`dotnet tool update -g Smolt.Cli`.
+Check it with `smolt --version`, which says which version you have, or `smolt --help`, which
+lists what it can do. Update it with `dotnet tool update -g Smolt.Cli`.
 
 ## When running smolt is refused
 

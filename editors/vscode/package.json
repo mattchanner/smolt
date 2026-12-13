@@ -26,7 +26,8 @@
     "Programming Languages",
     "Formatters",
     "Debuggers",
-    "Testing"
+    "Testing",
+    "Themes"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -53,6 +54,18 @@
         "language": "smolt",
         "scopeName": "source.smolt",
         "path": "./syntaxes/smolt.tmLanguage.json"
+      }
+    ],
+    "themes": [
+      {
+        "label": "Smolt Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/smolt-dark-color-theme.json"
+      },
+      {
+        "label": "Smolt Light",
+        "uiTheme": "vs",
+        "path": "./themes/smolt-light-color-theme.json"
       }
     ],
     "configuration": {

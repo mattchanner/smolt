@@ -25,6 +25,8 @@ smolt lsp
 smolt dap
     run the debug adapter, for editors,
     over stdin and stdout
+smolt --version
+    show the version
 smolt --help
     show this message
 ```

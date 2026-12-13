@@ -1,4 +1,4 @@
-# Only the bundle (dist/extension.js), the manifest, grammar, configuration, images and README
+# Only the bundle (dist/extension.js), the manifest, grammar, configuration, themes, images and README
 # are shipped: esbuild puts the code and its dependencies in the bundle.
 src/**
 out/**

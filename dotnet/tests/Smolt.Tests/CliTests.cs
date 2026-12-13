@@ -31,6 +31,25 @@ public class CliTests
         Assert.Contains("smolt script.smolt [args]", output);
     }
 
+    [Theory]
+    [InlineData("--version")]
+    [InlineData("-v")]
+    public void Version_prints_the_version_without_a_commit(string flag)
+    {
+        (int code, string output, string errors) = RunCli(flag);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", errors);
+        Assert.Matches(@"^smolt \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\r?\n$", output);
+        Assert.Equal($"smolt {typeof(Program).Assembly.GetName().Version!.ToString(3)}", output.TrimEnd().Split('-')[0]);
+    }
+
+    [Fact]
+    public void The_usage_mentions_the_version_flag()
+    {
+        Assert.Contains("smolt --version", Program.Usage);
+    }
+
     [Fact]
     public void A_script_that_doesnt_exist_is_reported_with_the_usage()
     {
