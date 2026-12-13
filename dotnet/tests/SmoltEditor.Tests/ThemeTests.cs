@@ -181,18 +181,21 @@ public sealed class ThemeTests : IDisposable
     }
 
     [Fact]
-    public void Smolt_dark_keeps_the_editors_original_colours()
+    public void Smolt_dark_is_the_websites_palette()
     {
         ThemePalette palette = new(new ThemeCatalog(null).Load(ThemeCatalog.DefaultId));
 
-        Assert.Equal(Color.Parse("#121A24"), palette.Ground);
-        Assert.Equal(Color.Parse("#18212D"), palette.Chrome);
-        Assert.Equal(Color.Parse("#212C3A"), palette.Raised);
-        Assert.Equal(Color.Parse("#8696AA"), palette.Muted);
-        Assert.Equal(Color.Parse("#6FD3C1"), palette.Accent);
-        Assert.Equal(Color.Parse("#0E2A26"), palette.RunForeground);
-        Assert.Equal(Color.Parse("#8DB4FF"), palette.Style("keyword.control.smolt").Foreground);
-        Assert.True(palette.Style("entity.name.function.smolt").Bold);
+        // site/assets/site.css and the code colours in site/build.mjs.
+        Assert.Equal(Color.Parse("#1A2633"), palette.Ground);
+        Assert.Equal(Color.Parse("#15202B"), palette.Chrome);
+        Assert.Equal(Color.Parse("#24364A"), palette.Raised);
+        Assert.Equal(Color.Parse("#8FA5B8"), palette.Muted);
+        Assert.Equal(Color.Parse("#5FC6B4"), palette.Accent);
+        Assert.Equal(Color.Parse("#0F2C28"), palette.RunForeground);
+        Assert.Equal(Color.Parse("#5FC6B4"), palette.Style("keyword.control.smolt").Foreground);
+        Assert.Equal(Color.Parse("#FFA58F"), palette.Style("string.quoted.double.smolt").Foreground);
+        Assert.Equal(Color.Parse("#BDEBE2"), palette.Style("entity.name.function.smolt").Foreground);
+        Assert.True(palette.Style("entity.name.type.class.smolt").Bold);
     }
 
     [Fact]
