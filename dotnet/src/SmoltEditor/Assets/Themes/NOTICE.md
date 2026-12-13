@@ -4,7 +4,9 @@ The editor's built-in themes are VS Code colour themes (JSON), embedded in the e
 the same way as an imported theme (`SmoltEditor/Theming/ThemeReader.cs`).
 
 Smolt Dark and Smolt Light are Smolt's own, in the website's colours (`site/assets/site.css`,
-and the code colours in `site/build.mjs`): keep them in step. The others were written for Smolt from the
+and the code colours in `site/build.mjs`): keep them in step. The VS Code extension contributes
+them too (`editors/vscode/themes/`), with more of VS Code's workbench colours added; its
+`themes.test.ts` checks that every colour and token rule set here is the same there. The others were written for Smolt from the
 published palettes of well-known themes. They follow those themes' colours for code and
 choose their own for the parts of the window Smolt has, so they are close to the originals
 rather than copies of them. The originals, all under the MIT licence:

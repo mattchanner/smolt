@@ -17,6 +17,8 @@ together under one version. The heading of each release is what its GitHub Relea
   sideways in its own box, and long inline code wraps.
 - Completion in VS Code and the Smolt editor offers `enum` with the other keywords, and `set`
   where a member of a class can start.
+- The VS Code extension adds the Smolt Dark and Smolt Light colour themes, the Smolt editor's
+  own, in the website's colours.
 
 ## 0.3.0
 
