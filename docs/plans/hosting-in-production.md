@@ -176,6 +176,35 @@ A shop's developer editing rules in VS Code gets none of the host's names: `Orde
 - Decision: a description, not loading the host's assembly into the language server. It works
   for any host, needs no build output, and can't run host code in the editor.
 
+Done: `SmoltLang.DescribeHost()` returns the JSON; `HostDescription` (`Tooling/HostDescription.cs`)
+writes and reads it, and `HostDescriptions` finds the nearest `smolt-host.json` above a script and
+reads it again when its write time or length changes. Decisions:
+
+- The format: `smoltHost` (the version, 1), `imports`, `withheld`, `globals` (kinds `function`,
+  `module`, `object`, `value`, `type`) and `types` by .NET full name, each with `methods`,
+  `properties`, `bases` (so a hint naming a base type fits without a CLR type) or `enum` names.
+  A reader refuses a newer `smoltHost` and ignores fields it doesn't know, so 1 can grow by adding
+  fields. Comments and trailing commas are allowed. The schema is
+  `editors/vscode/schemas/smolt-host.schema.json`, one copy, which the extension contributes with
+  `jsonValidation`; a test checks it knows every field and value written.
+- Values aren't described, only names and docs; nor is the `Locator` (an import outside
+  `ModuleLocator.Within`'s root is reported by `LanguageServiceFor` only). Framework types reached
+  only through a member (a `Stream` property) are left out, or describing one object could pull in
+  much of .NET; enums are always kept.
+- To make `order.customer.` complete at all, `NativeProperty` gained `ReturnsObject` (a property
+  holding an object or enum value), for `LanguageServiceFor` too; methods returning an enum now
+  have it as well, and delegate and `ScriptValue` results no longer do.
+- Tooling now reports a withheld built-in as the runtime does ("'File' isn't available to this
+  script.", it said "isn't declared anywhere") and imports the policy refuses
+  (`ImportedFiles.Policy`, `DotNet` by default, which `LanguageServiceFor` sets from `Imports`),
+  so the description's `withheld` and `imports` change what the editor says.
+- The language server shows a description it can't read once (`window/showMessage`) and uses the
+  standard built-ins; a `smolt-host.json` change re-checks every open script. The extension
+  watches `**/{*.smolt,*.lox,smolt-host.json}`. The Smolt editor uses `HostDescriptions` too.
+- The CLI doesn't: `smolt script.smolt` and `smolt test` can't run the host's code, so a script
+  using its names fails there anyway, and `smolt fmt` needs no names. Documented in
+  `docs/tools/command-line.md`.
+
 ## 7. Smaller things for hosts
 
 - `SmoltScript.Functions` (and on `AnalysisResult`): the top-level functions with their arity,

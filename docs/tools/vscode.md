@@ -33,6 +33,18 @@ Imported files that are open with unsaved changes are checked as they are in the
 an imported file changes, whether you edit it or something else changes it on disk, the
 problems of the scripts that import it update straight away.
 
+**Scripts an application runs**
+
+A script written for a .NET application that embeds Smolt uses names the application gives it,
+such as its `Order` type or a `shop` module. When the application writes a `smolt-host.json`
+beside its scripts (see [Editor help outside the host](../embedding.md#editor-help-outside-the-host)),
+the extension uses the nearest one in the script's folder or a folder above it: completion,
+hover, signature help, type hint warnings and undeclared names then know the application's
+names, built-ins it took away are reported as "'File' isn't available to this script.", and
+imports it refuses are problems. When the file changes, open scripts are checked again. VS Code
+checks the file itself against its schema, and if the language server can't read it, it says so
+once and uses the standard built-ins.
+
 **Debugging**
 
 - Click left of a line number to set a breakpoint, in the script or a file it imports. A
