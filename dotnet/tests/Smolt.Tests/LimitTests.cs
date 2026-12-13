@@ -234,6 +234,47 @@ public class LimitTests
     }
 
     [Fact]
+    public void An_empty_endless_loop_allocates_nothing_so_the_step_limit_stops_it()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxSteps = 3_000_000;
+        smolt.MaxMemory = 1 * MB;
+
+        smolt.Run("while (true) {}");
+
+        Assert.Equal(
+            "The script took more than 3,000,000 steps.",
+            smolt.Diagnostics.Single().Message
+        );
+    }
+
+    [Fact]
+    public void Counting_loops_allocate_nothing_for_their_numbers()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 1 * MB;
+
+        smolt.Run(
+            """
+            let sum = 0
+            for (let i = 0; i < 2000000; i++) {
+              if (i % 3 == 0) continue
+              sum = sum + i * 2 - 1
+            }
+            let j = 0
+            while (true) {
+              j += 1
+              if (j >= 1000000) break
+            }
+            print(sum + j)
+            """
+        );
+
+        Assert.Empty(smolt.Diagnostics);
+        Assert.Equal("2666665000001\n", output.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public void The_memory_limit_applies_to_each_run_and_call()
     {
         SmoltLang smolt = Create();

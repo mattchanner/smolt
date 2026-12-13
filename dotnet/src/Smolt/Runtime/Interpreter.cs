@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Smolt.Ast;
 using Smolt.Modules;
 using Smolt.Parser;
@@ -141,7 +142,7 @@ public sealed class Interpreter
             // A script that has put its own value under the name keeps it.
             if (
                 rootGlobals.TryGet(builtin.Name, out SmoltObject value)
-                && ReferenceEquals(value, builtin.Value)
+                && value.IsSameAs(builtin.Value)
             )
                 rootGlobals.Remove(builtin.Name);
             natives.Remove(builtin);
@@ -170,7 +171,7 @@ public sealed class Interpreter
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public bool IsNative(string name, SmoltObject value) =>
-        natives.Any(b => b.Name == name && ReferenceEquals(b.Value, value));
+        natives.Any(b => b.Name == name && b.Value.IsSameAs(value));
 
     /// <summary>The script's globals (not those of the files it imports).</summary>
     public Globals Globals => rootGlobals;
@@ -434,7 +435,7 @@ public sealed class Interpreter
     {
         // Blocks aren't stopping points: the statements in them are.
         if (Debugger == null || stmt is BlockStmt || stmt.Line == 0)
-            return stmt.Accept(this);
+            return stmt.Run(this);
 
         Stmt? parent = executing;
         executing = stmt;
@@ -445,7 +446,7 @@ public sealed class Interpreter
         try
         {
             Debugger.Before(this, stmt, parent);
-            return stmt.Accept(this);
+            return stmt.Run(this);
         }
         catch (RuntimeError error) when (PauseOnError(stmt, error))
         {
@@ -504,7 +505,7 @@ public sealed class Interpreter
             {
                 string name = env.Names[slot];
                 if (!string.IsNullOrEmpty(name) && name != "base" && seen.Add(name))
-                    locals.Add((name, env.Values[slot] ?? SmoltObject.Nil));
+                    locals.Add((name, env.Values[slot]));
             }
         }
 
@@ -525,7 +526,7 @@ public sealed class Interpreter
         return variables;
     }
 
-    private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
+    private SmoltObject Evaluate(Expr expr) => expr.Evaluate(this);
 
     /// <summary>
     /// Counts a step against <see cref="MaxSteps"/>, checks <see cref="MaxMemory"/>, and stops if
@@ -588,15 +589,15 @@ public sealed class Interpreter
     {
         if (left.AsList() is { } list)
             Reserve(
-                sizeof(long) * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)),
+                BytesPerItem * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)),
                 at
             );
         else if (left.AsString() is { } first && right.AsString() is { } second)
             Reserve(sizeof(char) * ((long)first.Length + second.Length), at);
     }
 
-    /// <summary>About how many bytes a list of this many items takes: each item's value and its reference.</summary>
-    internal const long BytesPerItem = 48;
+    /// <summary>How many bytes each item of a list takes: values are held in the list itself.</summary>
+    internal static readonly long BytesPerItem = Unsafe.SizeOf<SmoltObject>();
 
     private static string MemoryMessage(long most) =>
         $"The script used more than {DescribeBytes(most)}.";
@@ -815,7 +816,7 @@ public sealed class Interpreter
     public Completion VisitBlock(BlockStmt block) =>
         ExecuteBlock(
             block.Statements,
-            new Environment(environment, block.SlotCount, block.SlotNames)
+            Environment.Scope(environment, block.SlotCount, block.SlotNames)
         );
 
     public Completion ExecuteBlock(List<Stmt> statements, Environment env)
@@ -950,7 +951,7 @@ public sealed class Interpreter
 
     public Completion VisitImport(ImportStmt import)
     {
-        string written = import.Path.Literal!.GetString();
+        string written = import.Path.Literal!.Value.GetString();
         if (import.DotNet != null)
         {
             DefineVariable(
@@ -1037,7 +1038,7 @@ public sealed class Interpreter
                 return null;
             throw new RuntimeError(
                 import.Path,
-                $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}"
+                $"Can't read '{import.Path.Literal!.Value.GetString()}': {e.Message}"
             );
         }
     }
@@ -1048,7 +1049,7 @@ public sealed class Interpreter
         string source = Read(path, import)
             ?? throw new RuntimeError(
                 import.Path,
-                $"Can't read '{import.Path.Literal!.GetString()}': there's no such file."
+                $"Can't read '{import.Path.Literal!.Value.GetString()}': there's no such file."
             );
 
         SmoltScript script = SmoltScript.ForImport(path, source);
@@ -1123,7 +1124,11 @@ public sealed class Interpreter
     public Completion VisitFor(ForStatement forStatement)
     {
         Environment? previous = environment;
-        environment = new Environment(environment, forStatement.SlotCount, forStatement.SlotNames);
+        environment = Environment.Scope(
+            environment,
+            forStatement.SlotCount,
+            forStatement.SlotNames
+        );
         try
         {
             if (forStatement.Initializer != null)
@@ -1189,14 +1194,19 @@ public sealed class Interpreter
         };
 
         Environment? previous = environment;
+        // A fresh environment each pass when the body makes closures, so they keep that pass's
+        // values; otherwise each pass sets every variable in the one scope.
+        Environment? shared = forIn.HasClosures
+            ? null
+            : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
         try
         {
             foreach (SmoltObject item in items)
             {
                 CheckCancelled(forIn.Keyword);
 
-                // A fresh environment each pass, so closures keep that pass's values.
-                environment = new Environment(previous, forIn.SlotCount, forIn.SlotNames);
+                environment = shared
+                    ?? Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
                 Unpack(forIn.Target, item);
 
                 Completion completion = Execute(forIn.Body);
@@ -1304,7 +1314,7 @@ public sealed class Interpreter
         {
             foreach (MatchArm arm in match.Arms)
             {
-                environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
+                environment = Environment.Scope(previous, arm.SlotCount, arm.SlotNames);
                 if (
                     Matches(arm.Pattern, value)
                     && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy())
@@ -1329,7 +1339,7 @@ public sealed class Interpreter
         {
             foreach (MatchArm arm in match.Arms)
             {
-                environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
+                environment = Environment.Scope(previous, arm.SlotCount, arm.SlotNames);
                 if (
                     Matches(arm.Pattern, value)
                     && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy())
@@ -1382,8 +1392,7 @@ public sealed class Interpreter
                 Func<string, SmoltObject>? read =
                     value.AsMap() is { } entries ? key => entries.Get(new SmoltObject(key))
                     : value.AsSmoltInstance() is { } fields
-                        ? key =>
-                            fields.Fields.FirstOrDefault(f => f.Key == key).Value ?? SmoltObject.Nil
+                        ? key => fields.Fields.FirstOrDefault(f => f.Key == key).Value
                     : null;
                 if (read == null)
                     return false;
@@ -1498,7 +1507,7 @@ public sealed class Interpreter
     private SmoltObject Read(VariableReference reference, Token name)
     {
         if (reference.Depth >= 0)
-            return environment!.Ancestor(reference.Depth).Values[reference.Slot] ?? SmoltObject.Nil;
+            return environment!.Ancestor(reference.Depth).Values[reference.Slot];
 
         return Cell(reference, name).Value;
     }
@@ -1799,7 +1808,7 @@ public sealed class Interpreter
     public SmoltObject VisitIndex(IndexExpr indexExpr)
     {
         SmoltObject target = Evaluate(indexExpr.Object);
-        if (ReferenceEquals(target, Skipped) || indexExpr.Optional && target.IsNil)
+        if (IsSkipped(target) || indexExpr.Optional && target.IsNil)
             return Skipped;
 
         return ReadItem(target, Evaluate(indexExpr.Index), indexExpr.Bracket);
@@ -1809,10 +1818,12 @@ public sealed class Interpreter
     // along without running, and the chain turns it into nil. A unique object, never seen by scripts.
     private static readonly SmoltObject Skipped = new(new SmoltList([]));
 
+    private static bool IsSkipped(SmoltObject value) => value.IsSameAs(Skipped);
+
     public SmoltObject VisitOptionalChain(OptionalChainExpr chain)
     {
         SmoltObject value = Evaluate(chain.Expression);
-        return ReferenceEquals(value, Skipped) ? SmoltObject.Nil : value;
+        return IsSkipped(value) ? SmoltObject.Nil : value;
     }
 
     public SmoltObject VisitIndexSet(IndexSetExpr indexSet)
@@ -1879,8 +1890,35 @@ public sealed class Interpreter
 
     public SmoltObject VisitCall(CallExpr call)
     {
-        SmoltObject callee = Evaluate(call.Callee);
-        if (ReferenceEquals(callee, Skipped))
+        SmoltObject callee;
+        if (call.Callee is GetExpr get)
+        {
+            // "obj.name(...)": as VisitGet, but calling an instance's method needs no bound copy of it.
+            SmoltObject obj = Evaluate(get.Object);
+            if (IsSkipped(obj) || get.Optional && obj.IsNil)
+                return Skipped;
+
+            if (
+                !call.HasSpread
+                && obj.AsSmoltInstance() is { } instance
+                && instance.PlainMethod(get.Name.Lexeme) is { } method
+                && method.ScopeFor(obj) is { } methodScope
+            )
+            {
+                CheckArity(method, call);
+                return CallWith(method, call, methodScope);
+            }
+
+            // A list, string, number or set method, called with no bound copy of it either.
+            if (!call.HasSpread && LibraryOf(obj)?.Find(get.Name.Lexeme) is { } native)
+                return CallNative(native, obj, call);
+
+            callee = GetMember(obj, get.Name);
+        }
+        else
+            callee = Evaluate(call.Callee);
+
+        if (IsSkipped(callee))
             return Skipped;
 
         ISmoltCallable function = callee.AsCallable()
@@ -1889,6 +1927,70 @@ public sealed class Interpreter
         if (call.HasSpread)
             return Invoke(function, call.Paren, Spread(call.Arguments));
 
+        CheckArity(function, call);
+
+        // A Smolt function gets its arguments straight into its scope.
+        if (function is IScriptCallable script && script.NewScope() is { } scope)
+            return CallWith(script, call, scope);
+
+        int count = call.Arguments.Count;
+
+        SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
+        for (int i = 0; i < count; i++)
+            arguments[i] = Evaluate(call.Arguments[i]);
+
+        return Invoke(function, call.Paren, arguments);
+    }
+
+    private static NativeType? LibraryOf(SmoltObject value) =>
+        value.SmoltType switch
+        {
+            SmoltType.List => Library.List,
+            SmoltType.Str => Library.String,
+            SmoltType.Num => Library.Number,
+            SmoltType.Set => Library.Set,
+            _ => null,
+        };
+
+    /// <summary>Calls a library method on a value, as calling the method bound to it would.</summary>
+    private SmoltObject CallNative(NativeMethod method, SmoltObject self, CallExpr call)
+    {
+        int count = call.Arguments.Count;
+        if (
+            !method.IsVariadic
+            && method.ArgumentCounts.Count == 1
+            && count != method.ArgumentCounts[0]
+        )
+            throw new RuntimeError(
+                call.Paren,
+                $"Expected {method.ArgumentCounts[0]} arguments but got {count}."
+            );
+
+        SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
+        for (int i = 0; i < count; i++)
+            arguments[i] = Evaluate(call.Arguments[i]);
+
+        CheckCancelled(call.Paren);
+        if (callDepth >= MaxCallDepth)
+            throw new RuntimeError(call.Paren, "Stack overflow.");
+
+        callDepth++;
+        try
+        {
+            return method.Invoke(this, self, arguments);
+        }
+        catch (RuntimeError error) when (error.LeftCall(call.Paren))
+        {
+            throw; // never reached: the filter gives the error its place and notes the call for its stack trace
+        }
+        finally
+        {
+            callDepth--;
+        }
+    }
+
+    private static void CheckArity(ISmoltCallable function, CallExpr call)
+    {
         int count = call.Arguments.Count;
         if (
             function.Arity != ISmoltCallable.Variadic
@@ -1901,12 +2003,38 @@ public sealed class Interpreter
                     : $"{function.MinArity} to {function.Arity}";
             throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.");
         }
+    }
 
-        SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
-        for (int i = 0; i < count; i++)
-            arguments[i] = Evaluate(call.Arguments[i]);
+    /// <summary>Evaluates a call's arguments into the first slots of the function's scope, then calls it.</summary>
+    private SmoltObject CallWith(IScriptCallable function, CallExpr call, Environment scope)
+    {
+        List<Expr> arguments = call.Arguments;
+        for (int i = 0; i < arguments.Count; i++)
+            scope.Values[i] = Evaluate(arguments[i]);
 
-        return Invoke(function, call.Paren, arguments);
+        return Invoke(function, call.Paren, scope, arguments.Count);
+    }
+
+    /// <summary>As <see cref="Invoke(ISmoltCallable, Token, SmoltObject[])"/>, for a Smolt function whose arguments are already in its scope.</summary>
+    private SmoltObject Invoke(IScriptCallable function, Token paren, Environment scope, int given)
+    {
+        CheckCancelled(paren);
+        if (callDepth >= MaxCallDepth)
+            throw new RuntimeError(paren, "Stack overflow.");
+
+        callDepth++;
+        try
+        {
+            return function.Run(this, scope, given);
+        }
+        catch (RuntimeError error) when (error.LeftCall(paren))
+        {
+            throw; // never reached: the filter gives the error its place and notes the call for its stack trace
+        }
+        finally
+        {
+            callDepth--;
+        }
     }
 
     /// <summary>Evaluates items in order, putting each "...list"'s items in its place.</summary>
@@ -1930,7 +2058,7 @@ public sealed class Interpreter
                     $"Only a list or a set can be spread here, not {value.TypeName}."
                 );
             if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
-                Reserve(sizeof(long) * ((long)values.Count + count), spread.Dots);
+                Reserve(BytesPerItem * ((long)values.Count + count), spread.Dots);
             values.AddRange(items);
         }
 
@@ -1982,7 +2110,7 @@ public sealed class Interpreter
     public SmoltObject VisitGet(GetExpr getExpr)
     {
         SmoltObject obj = Evaluate(getExpr.Object);
-        if (ReferenceEquals(obj, Skipped) || getExpr.Optional && obj.IsNil)
+        if (IsSkipped(obj) || getExpr.Optional && obj.IsNil)
             return Skipped;
 
         return GetMember(obj, getExpr.Name);

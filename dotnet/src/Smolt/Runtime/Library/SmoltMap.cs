@@ -35,7 +35,7 @@ public sealed class SmoltMap
     public SmoltObject Get(SmoltObject key, SmoltObject? missing = null)
     {
         if (entries != null)
-            return entries.TryGetValue(key, out SmoltObject? value)
+            return entries.TryGetValue(key, out SmoltObject value)
                 ? value
                 : missing ?? SmoltObject.Nil;
 
@@ -65,7 +65,7 @@ public sealed class SmoltMap
     public SmoltObject Remove(SmoltObject key)
     {
         if (entries != null)
-            return entries.Remove(key, out SmoltObject? value) ? value : SmoltObject.Nil;
+            return entries.Remove(key, out SmoltObject value) ? value : SmoltObject.Nil;
 
         return key.AsString() is { } name && host!.Remove(name, out SmoltObject removed)
             ? removed
@@ -93,9 +93,7 @@ public sealed class SmoltMap
             for (int i = 0; i < copied.Length && same; i++)
             {
                 KeyValuePair<SmoltObject, SmoltObject> entry = entries.GetAt(i);
-                same =
-                    ReferenceEquals(entry.Key, copied[i].Key)
-                    && ReferenceEquals(entry.Value, copied[i].Value);
+                same = entry.Key.IsSameAs(copied[i].Key) && entry.Value.IsSameAs(copied[i].Value);
             }
 
             if (same)
