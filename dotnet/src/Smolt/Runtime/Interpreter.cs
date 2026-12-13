@@ -12,14 +12,17 @@ namespace Smolt.Runtime;
 /// Resolver gave the name. Nothing is written to the syntax tree, so a compiled
 /// <see cref="SmoltScript"/> can be run by several interpreters at once.
 /// </summary>
-public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interpreter.Completion>, IScriptContext
+public sealed class Interpreter
+    : IExprVisitor<SmoltObject>,
+        IStmtVisitor<Interpreter.Completion>,
+        IScriptContext
 {
     public enum Completion
     {
         Normal,
         Break,
         Continue,
-        Return
+        Return,
     }
 
     /// <summary>Maximum Smolt call depth before a "Stack overflow." runtime error.</summary>
@@ -36,7 +39,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private GlobalCell?[] cells;
 
     // Imported files by full path, each run once per run of the script, and those being run now.
-    private readonly Dictionary<string, SmoltModule> modules = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, SmoltModule> modules = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly List<string> importing = [];
     private string? currentDirectory;
     private Environment? environment;
@@ -54,7 +59,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private readonly List<Frame> frames = [];
     private Stmt? executing;
 
-    private sealed class Frame(string name, string? file, int line, Environment? environment, bool isFile = false)
+    private sealed class Frame(
+        string name,
+        string? file,
+        int line,
+        Environment? environment,
+        bool isFile = false
+    )
     {
         public string Name { get; } = name;
         public bool IsFile { get; } = isFile;
@@ -118,16 +129,27 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (keep.FirstOrDefault(name => Builtins.Find(name) == null) is { } unknown)
             throw new ArgumentException($"There is no built-in named '{unknown}'.", nameof(names));
 
-        foreach (Builtin builtin in natives.Where(b => !keep.Contains(b.Name) && ReferenceEquals(Builtins.Find(b.Name), b)).ToList())
+        foreach (
+            Builtin builtin in natives
+                .Where(b => !keep.Contains(b.Name) && ReferenceEquals(Builtins.Find(b.Name), b))
+                .ToList()
+        )
         {
             // A script that has put its own value under the name keeps it.
-            if (rootGlobals.TryGet(builtin.Name, out SmoltObject value) && ReferenceEquals(value, builtin.Value))
+            if (
+                rootGlobals.TryGet(builtin.Name, out SmoltObject value)
+                && ReferenceEquals(value, builtin.Value)
+            )
                 rootGlobals.Remove(builtin.Name);
             natives.Remove(builtin);
             withheld.Add(builtin.Name);
         }
 
-        foreach (Builtin builtin in Builtins.All.Where(b => keep.Contains(b.Name) && !natives.Contains(b)))
+        foreach (
+            Builtin builtin in Builtins.All.Where(b =>
+                keep.Contains(b.Name) && !natives.Contains(b)
+            )
+        )
         {
             withheld.Remove(builtin.Name);
             AddNative(builtin);
@@ -236,7 +258,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>Runs a compiled script without errors. Throws <see cref="RuntimeError"/> on failure.</summary>
-    public void Interpret(SmoltScript script, TextWriter output, CancellationToken cancellationToken = default)
+    public void Interpret(
+        SmoltScript script,
+        TextWriter output,
+        CancellationToken cancellationToken = default
+    )
     {
         Begin(output, cancellationToken);
         Use(new GlobalBinding(rootGlobals, script.GlobalCount));
@@ -274,7 +300,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// Runs a compiled script in the script's globals, as after a run, and returns the value of
     /// its last statement if that is an expression; nil otherwise. Files already imported stay imported.
     /// </summary>
-    public SmoltObject Evaluate(SmoltScript script, TextWriter output, CancellationToken cancellationToken = default)
+    public SmoltObject Evaluate(
+        SmoltScript script,
+        TextWriter output,
+        CancellationToken cancellationToken = default
+    )
     {
         Begin(output, cancellationToken);
         Use(new GlobalBinding(rootGlobals, script.GlobalCount));
@@ -303,10 +333,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>Calls a function from outside a run, such as one the script defined, with its globals as the run left them.</summary>
-    public SmoltObject Call(SmoltObject function, SmoltObject[] arguments, TextWriter output, CancellationToken cancellationToken = default)
+    public SmoltObject Call(
+        SmoltObject function,
+        SmoltObject[] arguments,
+        TextWriter output,
+        CancellationToken cancellationToken = default
+    )
     {
         ISmoltCallable callable = function.AsCallable()
-            ?? throw new RuntimeError($"Only functions and classes can be called, not {function.TypeName}.");
+            ?? throw new RuntimeError(
+                $"Only functions and classes can be called, not {function.TypeName}."
+            );
 
         Begin(output, cancellationToken);
         try
@@ -382,8 +419,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         SmoltObject callee = Interop.FromClr(function);
         ISmoltCallable callable = callee.AsCallable()
-            ?? throw new RuntimeError($"Only functions and classes can be called, not {callee.TypeName}.");
-        return Interop.ToObject(Invoke(callable, HostCall, arguments.Select(Interop.FromClr).ToList()));
+            ?? throw new RuntimeError(
+                $"Only functions and classes can be called, not {callee.TypeName}."
+            );
+        return Interop.ToObject(
+            Invoke(callable, HostCall, arguments.Select(Interop.FromClr).ToList())
+        );
     }
 
     private Completion Execute(Stmt stmt)
@@ -429,10 +470,24 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         for (int i = frames.Count - 1; i >= 0; i--)
         {
             Frame frame = frames[i];
-            stack.Add(new StackFrameInfo(frame.Name, frame.File, frame.Line, VariableNode.Inspect(LocalsOf(frame.Environment)), frame.IsFile));
+            stack.Add(
+                new StackFrameInfo(
+                    frame.Name,
+                    frame.File,
+                    frame.Line,
+                    VariableNode.Inspect(LocalsOf(frame.Environment)),
+                    frame.IsFile
+                )
+            );
         }
 
-        return new PauseInfo(stmt.File, stmt.Line, reason, stack, VariableNode.Inspect(GlobalVariables(globals)));
+        return new PauseInfo(
+            stmt.File,
+            stmt.Line,
+            reason,
+            stack,
+            VariableNode.Inspect(GlobalVariables(globals))
+        );
     }
 
     /// <summary>The named slots of an environment and those around it, innermost first, each name once.</summary>
@@ -479,7 +534,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (MaxSteps is { } most && ++steps > most)
             Stop($"The script took more than {most:N0} steps.", at);
 
-        if (MaxMemory is { } memory && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart > memory)
+        if (
+            MaxMemory is { } memory
+            && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart > memory
+        )
             Stop(MemoryMessage(memory), at);
 
         if (cancellation.IsCancellationRequested)
@@ -514,7 +572,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <param name="at">Where the value is being built; when null, the native's call gives the place.</param>
     internal void Reserve(long bytes, Token? at = null)
     {
-        if (MaxMemory is { } most && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart + Math.Min(bytes, 1L << 60) > most)
+        if (
+            MaxMemory is { } most
+            && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart + Math.Min(bytes, 1L << 60)
+                > most
+        )
             Stop(MemoryMessage(most), at);
     }
 
@@ -522,7 +584,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private void ReserveForPlus(SmoltObject left, SmoltObject right, Token at)
     {
         if (left.AsList() is { } list)
-            Reserve(sizeof(long) * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)), at);
+            Reserve(
+                sizeof(long) * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)),
+                at
+            );
         else if (left.AsString() is { } first && right.AsString() is { } second)
             Reserve(sizeof(char) * ((long)first.Length + second.Length), at);
     }
@@ -530,15 +595,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>About how many bytes a list of this many items takes: each item's value and its reference.</summary>
     internal const long BytesPerItem = 48;
 
-    private static string MemoryMessage(long most) => $"The script used more than {DescribeBytes(most)}.";
+    private static string MemoryMessage(long most) =>
+        $"The script used more than {DescribeBytes(most)}.";
 
-    private static string DescribeBytes(long bytes) => bytes switch
-    {
-        >= 1L << 30 when bytes % (1L << 30) == 0 => $"{bytes >> 30:N0} GB",
-        >= 1L << 20 when bytes % (1L << 20) == 0 => $"{bytes >> 20:N0} MB",
-        >= 1L << 10 when bytes % (1L << 10) == 0 => $"{bytes >> 10:N0} KB",
-        _ => $"{bytes:N0} bytes"
-    };
+    private static string DescribeBytes(long bytes) =>
+        bytes switch
+        {
+            >= 1L << 30 when bytes % (1L << 30) == 0 => $"{bytes >> 30:N0} GB",
+            >= 1L << 20 when bytes % (1L << 20) == 0 => $"{bytes >> 20:N0} MB",
+            >= 1L << 10 when bytes % (1L << 10) == 0 => $"{bytes >> 10:N0} KB",
+            _ => $"{bytes:N0} bytes",
+        };
 
     private long steps;
     private CancellationToken given;
@@ -551,9 +618,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private bool Stopping => stopped != null || cancellation.IsCancellationRequested;
 
     private string StopMessage =>
-        stopped ?? (timer?.IsCancellationRequested == true && !given.IsCancellationRequested
-            ? $"The script took longer than {Describe(Timeout!.Value)}."
-            : "Execution cancelled.");
+        stopped
+        ?? (
+            timer?.IsCancellationRequested == true && !given.IsCancellationRequested
+                ? $"The script took longer than {Describe(Timeout!.Value)}."
+                : "Execution cancelled."
+        );
 
     /// <param name="at">Where the script was when it stopped; when null, the call it was in gives the place.</param>
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
@@ -598,7 +668,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             : error;
 
     /// <summary>Passes writes on until there have been too many characters, then stops the script.</summary>
-    private sealed class LimitedWriter(TextWriter inner, long most, Interpreter interpreter) : TextWriter
+    private sealed class LimitedWriter(TextWriter inner, long most, Interpreter interpreter)
+        : TextWriter
     {
         private long written;
 
@@ -651,7 +722,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitFunction(FunctionStmt function)
     {
-        DefineVariable(function.Slot, function.Name, new SmoltObject(new SmoltFunction(function, environment, false, binding)));
+        DefineVariable(
+            function.Slot,
+            function.Name,
+            new SmoltObject(new SmoltFunction(function, environment, false, binding))
+        );
         return Completion.Normal;
     }
 
@@ -680,14 +755,34 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             // A getter and its setter share a name, so setters have tables of their own.
             Dictionary<string, SmoltFunction> table = method.IsSetter
-                ? method.IsStatic ? staticSetters : setters
-                : method.IsStatic ? statics : methods;
-            table[method.Name.Lexeme] = new SmoltFunction(method, methodClosure,
-                !method.IsStatic && !method.IsSetter && !method.IsGetter && method.Name.Lexeme == "init", binding);
+                ? method.IsStatic
+                    ? staticSetters
+                    : setters
+                : method.IsStatic
+                    ? statics
+                    : methods;
+            table[method.Name.Lexeme] = new SmoltFunction(
+                method,
+                methodClosure,
+                !method.IsStatic
+                    && !method.IsSetter
+                    && !method.IsGetter
+                    && method.Name.Lexeme == "init",
+                binding
+            );
         }
 
-        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics, setters, staticSetters)
-            { Documentation = @class.Documentation };
+        SmoltClass smoltClass = new(
+            @class.Name.Lexeme,
+            superclass,
+            methods,
+            statics,
+            setters,
+            staticSetters
+        )
+        {
+            Documentation = @class.Documentation,
+        };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
     }
@@ -695,8 +790,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Makes the enum and its members, once, and binds it as a class is bound.</summary>
     public Completion VisitEnum(EnumStmt @enum)
     {
-        ScriptEnum scriptEnum = new(@enum.Name.Lexeme, @enum.Members.Select(m => (m.Name.Lexeme, m.Value)))
-            { Documentation = @enum.Documentation };
+        ScriptEnum scriptEnum = new(
+            @enum.Name.Lexeme,
+            @enum.Members.Select(m => (m.Name.Lexeme, m.Value))
+        )
+        {
+            Documentation = @enum.Documentation,
+        };
         DefineVariable(@enum.Slot, @enum.Name, new SmoltObject(scriptEnum));
         return Completion.Normal;
     }
@@ -710,7 +810,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     public Completion VisitBlock(BlockStmt block) =>
-        ExecuteBlock(block.Statements, new Environment(environment, block.SlotCount, block.SlotNames));
+        ExecuteBlock(
+            block.Statements,
+            new Environment(environment, block.SlotCount, block.SlotNames)
+        );
 
     public Completion ExecuteBlock(List<Stmt> statements, Environment env)
     {
@@ -737,7 +840,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// Fills in the parameters a call left out with their default values, which are code of the
     /// file the function came from and so read that file's globals.
     /// </summary>
-    internal void ApplyDefaults(List<ParameterDefault?> defaults, int given, Environment env, GlobalBinding? functionGlobals)
+    internal void ApplyDefaults(
+        List<ParameterDefault?> defaults,
+        int given,
+        Environment env,
+        GlobalBinding? functionGlobals
+    )
     {
         Environment? previous = environment;
         GlobalBinding previousGlobals = Use(functionGlobals ?? binding);
@@ -803,8 +911,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// </summary>
     /// <param name="name">For the debugger's call stack: the function's name.</param>
     /// <param name="line">For the debugger's call stack: where the function is declared.</param>
-    internal SmoltObject ExecuteFunctionBody(List<Stmt> body, Environment env, GlobalBinding? functionGlobals = null,
-        string name = "function", int line = 0)
+    internal SmoltObject ExecuteFunctionBody(
+        List<Stmt> body,
+        Environment env,
+        GlobalBinding? functionGlobals = null,
+        string name = "function",
+        int line = 0
+    )
     {
         GlobalBinding previousGlobals = Use(functionGlobals ?? binding);
         bool tracked = Debugger != null;
@@ -837,7 +950,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         string written = import.Path.Literal!.GetString();
         if (import.DotNet != null)
         {
-            DefineVariable(import.Slot, import.Alias, new SmoltObject(new SmoltModule(ImportNamespace(import, written))));
+            DefineVariable(
+                import.Slot,
+                import.Alias,
+                new SmoltObject(new SmoltModule(ImportNamespace(import, written)))
+            );
             return Completion.Normal;
         }
 
@@ -858,13 +975,19 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             if (importing.Contains(path, StringComparer.OrdinalIgnoreCase))
             {
-                IEnumerable<string> cycle = importing.SkipWhile(p => !string.Equals(p, path, StringComparison.OrdinalIgnoreCase))
+                IEnumerable<string> cycle = importing
+                    .SkipWhile(p => !string.Equals(p, path, StringComparison.OrdinalIgnoreCase))
                     .Append(path)
                     .Select(Path.GetFileName)!;
-                throw new RuntimeError(import.Path, $"These files import each other: {string.Join(" imports ", cycle)}.");
+                throw new RuntimeError(
+                    import.Path,
+                    $"These files import each other: {string.Join(" imports ", cycle)}."
+                );
             }
 
-            module = ModuleLocator.IsAssembly(path) ? LoadAssembly(import, path) : RunModule(import, path);
+            module = ModuleLocator.IsAssembly(path)
+                ? LoadAssembly(import, path)
+                : RunModule(import, path);
             modules[path] = module;
         }
 
@@ -878,7 +1001,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (ImportRefusal.Of(Imports, written, dotNet: true, null) is { } refused)
             throw new RuntimeError(import.Path, refused);
 
-        return DotNetNamespaces.Find(written) ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
+        return DotNetNamespaces.Find(written)
+            ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
     }
 
     private static SmoltModule LoadAssembly(ImportStmt import, string path)
@@ -908,7 +1032,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             if (import == null)
                 return null;
-            throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}");
+            throw new RuntimeError(
+                import.Path,
+                $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}"
+            );
         }
     }
 
@@ -916,11 +1043,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private SmoltModule RunModule(ImportStmt import, string path)
     {
         string source = Read(path, import)
-            ?? throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': there's no such file.");
+            ?? throw new RuntimeError(
+                import.Path,
+                $"Can't read '{import.Path.Literal!.GetString()}': there's no such file."
+            );
 
         SmoltScript script = SmoltScript.ForImport(path, source);
         if (script.HasErrors)
-            throw new ImportError(import.Path, path, script.Diagnostics.Where(d => !d.IsWarning).ToList());
+            throw new ImportError(
+                import.Path,
+                path,
+                script.Diagnostics.Where(d => !d.IsWarning).ToList()
+            );
 
         Globals moduleGlobals = new();
         DefineNatives(moduleGlobals);
@@ -1019,12 +1153,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         SmoltObject collection = Evaluate(forIn.Collection);
 
         // An instance whose class has iterate() is looped over by what that returns.
-        if (collection.AsSmoltInstance() is { } instance && instance.Class.FindMethod("iterate") is { } iterate)
+        if (
+            collection.AsSmoltInstance() is { } instance
+            && instance.Class.FindMethod("iterate") is { } iterate
+        )
         {
             collection = Invoke(iterate.Bind(instance), forIn.Keyword, new List<SmoltObject>());
-            if (collection.SmoltType is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str))
-                throw new RuntimeError(forIn.Keyword,
-                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.TypeName}.");
+            if (
+                collection.SmoltType
+                is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str)
+            )
+                throw new RuntimeError(
+                    forIn.Keyword,
+                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.TypeName}."
+                );
         }
 
         // A snapshot, so changing the collection inside the loop doesn't upset it.
@@ -1033,9 +1175,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltType.List => collection.GetList().Items.ToList(),
             SmoltType.Set => collection.GetSet().Items.ToList(),
             SmoltType.Map => collection.GetMap().Keys.ToList(),
-            SmoltType.Str => collection.GetString().Select(c => new SmoltObject(c.ToString())).ToList(),
-            _ => throw new RuntimeError(forIn.Keyword,
-                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}.")
+            SmoltType.Str => collection
+                .GetString()
+                .Select(c => new SmoltObject(c.ToString()))
+                .ToList(),
+            _ => throw new RuntimeError(
+                forIn.Keyword,
+                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}."
+            ),
         };
 
         Environment? previous = environment;
@@ -1125,7 +1272,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
         {
             // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
-            SmoltObject value = error is ThrownError thrown ? thrown.Value : new SmoltObject(error.Message);
+            SmoltObject value = error is ThrownError thrown
+                ? thrown.Value
+                : new SmoltObject(error.Message);
             if (tryStmt.CatchName == null)
                 return Execute(tryStmt.CatchBody);
 
@@ -1153,7 +1302,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             foreach (MatchArm arm in match.Arms)
             {
                 environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
-                if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
+                if (
+                    Matches(arm.Pattern, value)
+                    && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy())
+                )
                     return Execute(arm.Body!);
             }
 
@@ -1175,7 +1327,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             foreach (MatchArm arm in match.Arms)
             {
                 environment = new Environment(previous, arm.SlotCount, arm.SlotNames);
-                if (Matches(arm.Pattern, value) && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy()))
+                if (
+                    Matches(arm.Pattern, value)
+                    && (arm.Guard == null || Evaluate(arm.Guard).IsTruthy())
+                )
                     return Evaluate(arm.Value!);
             }
         }
@@ -1200,8 +1355,14 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 DefineVariable(binding.Slot, binding.Name, value);
                 return true;
             case ListPattern list:
-                if (value.AsList() is not { } items
-                    || (list.Rest == null ? items.Items.Count != list.Items.Count : items.Items.Count < list.Items.Count))
+                if (
+                    value.AsList() is not { } items
+                    || (
+                        list.Rest == null
+                            ? items.Items.Count != list.Items.Count
+                            : items.Items.Count < list.Items.Count
+                    )
+                )
                     return false;
                 for (int i = 0; i < list.Items.Count; i++)
                 {
@@ -1209,13 +1370,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                         return false;
                 }
 
-                return list.Rest == null || Matches(list.Rest, new SmoltObject(new SmoltList(items.Items.Skip(list.Items.Count))));
+                return list.Rest == null
+                    || Matches(
+                        list.Rest,
+                        new SmoltObject(new SmoltList(items.Items.Skip(list.Items.Count)))
+                    );
             case MapPattern map:
-                Func<string, SmoltObject>? read = value.AsMap() is { } entries
-                    ? key => entries.Get(new SmoltObject(key))
+                Func<string, SmoltObject>? read =
+                    value.AsMap() is { } entries ? key => entries.Get(new SmoltObject(key))
                     : value.AsSmoltInstance() is { } fields
-                        ? key => fields.Fields.FirstOrDefault(f => f.Key == key).Value ?? SmoltObject.Nil
-                        : null;
+                        ? key =>
+                            fields.Fields.FirstOrDefault(f => f.Key == key).Value ?? SmoltObject.Nil
+                    : null;
                 if (read == null)
                     return false;
 
@@ -1225,7 +1391,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                         return false;
                 }
 
-                return map.Rest == null || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
+                return map.Rest == null
+                    || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
             case ClassPattern @class:
                 SmoltObject type = Evaluate(@class.Type);
                 if (!type.IsClass)
@@ -1243,11 +1410,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// type the host added, a .NET value of that type.
     /// </summary>
     private static bool IsA(SmoltObject value, SmoltObject type) =>
-        type.AsHostType() is { } host
-            ? host.Has(value)
-            : type.AsScriptEnum() is { } scriptEnum
-                ? scriptEnum.Has(value)
-                : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
+        type.AsHostType() is { } host ? host.Has(value)
+        : type.AsScriptEnum() is { } scriptEnum ? scriptEnum.Has(value)
+        : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
     private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
@@ -1255,7 +1420,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         HashSet<string> named = pattern.Entries.Select(e => e.KeyText).ToHashSet();
         IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> entries = value.AsMap() is { } map
             ? map.Entries
-            : value.AsSmoltInstance()!.Fields.Select(f => KeyValuePair.Create(new SmoltObject(f.Key), f.Value));
+            : value
+                .AsSmoltInstance()!
+                .Fields.Select(f => KeyValuePair.Create(new SmoltObject(f.Key), f.Value));
 
         SmoltMap rest = new();
         foreach (KeyValuePair<SmoltObject, SmoltObject> entry in entries)
@@ -1274,16 +1441,24 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             return;
 
         if (pattern is MapPattern { Entries: var entries })
-            throw new RuntimeError(pattern.Token, value.IsMap || value.IsInstance
-                ? $"The values of {string.Join(", ", entries.Select(e => e.KeyText))} don't fit their patterns."
-                : $"Expected a map or an instance to unpack but got {value.TypeName}.");
+            throw new RuntimeError(
+                pattern.Token,
+                value.IsMap || value.IsInstance
+                    ? $"The values of {string.Join(", ", entries.Select(e => e.KeyText))} don't fit their patterns."
+                    : $"Expected a map or an instance to unpack but got {value.TypeName}."
+            );
 
         if (pattern is ListPattern list)
         {
-            string expected = (list.Rest == null ? "" : "at least ") + (list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items");
-            throw new RuntimeError(list.Token, value.AsList() is { } items
-                ? $"Expected a list of {expected} to unpack but got {items.Items.Count}."
-                : $"Expected a list of {expected} to unpack but got {value.TypeName}.");
+            string expected =
+                (list.Rest == null ? "" : "at least ")
+                + (list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items");
+            throw new RuntimeError(
+                list.Token,
+                value.AsList() is { } items
+                    ? $"Expected a list of {expected} to unpack but got {items.Items.Count}."
+                    : $"Expected a list of {expected} to unpack but got {value.TypeName}."
+            );
         }
 
         throw new RuntimeError(pattern.Token, $"{value.Repr()} doesn't match the pattern.");
@@ -1291,7 +1466,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public Completion VisitReturn(ReturnStmt returnStatement)
     {
-        returnValue = returnStatement.Value == null ? SmoltObject.Nil : Evaluate(returnStatement.Value);
+        returnValue =
+            returnStatement.Value == null ? SmoltObject.Nil : Evaluate(returnStatement.Value);
         return Completion.Return;
     }
 
@@ -1346,9 +1522,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private GlobalCell Bind(VariableReference reference, Token name)
     {
         GlobalCell cell = globals.Find(name.Lexeme)
-            ?? throw new RuntimeError(name, withheld.Contains(name.Lexeme)
-                ? $"'{name.Lexeme}' isn't available to this script."
-                : $"Undefined variable '{name.Lexeme}'.");
+            ?? throw new RuntimeError(
+                name,
+                withheld.Contains(name.Lexeme)
+                    ? $"'{name.Lexeme}' isn't available to this script."
+                    : $"Undefined variable '{name.Lexeme}'."
+            );
 
         // A reference the Resolver didn't number is looked up by name each time.
         if ((uint)reference.Slot < (uint)cells.Length)
@@ -1374,7 +1553,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             case GetExpr get:
             {
                 SmoltObject target = Fields(Evaluate(get.Object), get.Name);
-                SmoltObject updated = Apply(op, GetMember(target, get.Name), Evaluate(compound.Value));
+                SmoltObject updated = Apply(
+                    op,
+                    GetMember(target, get.Name),
+                    Evaluate(compound.Value)
+                );
                 SetMember(target, get.Name, updated);
                 return updated;
             }
@@ -1405,16 +1588,21 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     /// <summary>Applies an arithmetic or comparison operator; errors are reported at the operator.</summary>
     /// <summary>"item in collection": an item of a list or set, a key of a map, or text in a string.</summary>
-    private static bool Contains(SmoltObject collection, SmoltObject item) => collection.SmoltType switch
-    {
-        SmoltType.List => collection.GetList().Items.Contains(item),
-        SmoltType.Set => collection.GetSet().Contains(item),
-        SmoltType.Map => collection.GetMap().Has(item),
-        SmoltType.Str => item.AsString() is { } text
-            ? collection.GetString().Contains(text, StringComparison.Ordinal)
-            : throw new RuntimeError($"'in' a string needs a string on the left, not {item.TypeName}."),
-        _ => throw new RuntimeError($"'in' needs a list, set, map or string on the right, not {collection.TypeName}.")
-    };
+    private static bool Contains(SmoltObject collection, SmoltObject item) =>
+        collection.SmoltType switch
+        {
+            SmoltType.List => collection.GetList().Items.Contains(item),
+            SmoltType.Set => collection.GetSet().Contains(item),
+            SmoltType.Map => collection.GetMap().Has(item),
+            SmoltType.Str => item.AsString() is { } text
+                ? collection.GetString().Contains(text, StringComparison.Ordinal)
+                : throw new RuntimeError(
+                    $"'in' a string needs a string on the left, not {item.TypeName}."
+                ),
+            _ => throw new RuntimeError(
+                $"'in' needs a list, set, map or string on the right, not {collection.TypeName}."
+            ),
+        };
 
     private SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
@@ -1425,17 +1613,27 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             switch (op)
             {
-                case TokenType.PLUS: return SmoltObject.Add(left, right);
-                case TokenType.MINUS: return SmoltObject.Subtract(left, right);
-                case TokenType.STAR: return SmoltObject.Multiply(left, right);
-                case TokenType.SLASH: return SmoltObject.Divide(left, right);
-                case TokenType.PERCENT: return SmoltObject.Remainder(left, right);
-                case TokenType.HAT: return SmoltObject.Pow(left, right);
+                case TokenType.PLUS:
+                    return SmoltObject.Add(left, right);
+                case TokenType.MINUS:
+                    return SmoltObject.Subtract(left, right);
+                case TokenType.STAR:
+                    return SmoltObject.Multiply(left, right);
+                case TokenType.SLASH:
+                    return SmoltObject.Divide(left, right);
+                case TokenType.PERCENT:
+                    return SmoltObject.Remainder(left, right);
+                case TokenType.HAT:
+                    return SmoltObject.Pow(left, right);
                 // Order is null for NaN, and a null compares false, as NaN does.
-                case TokenType.GREATER: return SmoltObject.FromBool(SmoltObject.Order(left, right) > 0);
-                case TokenType.GREATER_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) >= 0);
-                case TokenType.LESS: return SmoltObject.FromBool(SmoltObject.Order(left, right) < 0);
-                case TokenType.LESS_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) <= 0);
+                case TokenType.GREATER:
+                    return SmoltObject.FromBool(SmoltObject.Order(left, right) > 0);
+                case TokenType.GREATER_EQUAL:
+                    return SmoltObject.FromBool(SmoltObject.Order(left, right) >= 0);
+                case TokenType.LESS:
+                    return SmoltObject.FromBool(SmoltObject.Order(left, right) < 0);
+                case TokenType.LESS_EQUAL:
+                    return SmoltObject.FromBool(SmoltObject.Order(left, right) <= 0);
             }
         }
 
@@ -1461,8 +1659,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 TokenType.IN => SmoltObject.FromBool(Contains(right, left)),
                 TokenType.IS => right.IsClass
                     ? SmoltObject.FromBool(IsA(left, right))
-                    : throw new RuntimeError($"The right side of 'is' must be a class, not {right.TypeName}."),
-                _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'.")
+                    : throw new RuntimeError(
+                        $"The right side of 'is' must be a class, not {right.TypeName}."
+                    ),
+                _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'."),
             };
         }
         catch (RuntimeError error) when (error.Token == null)
@@ -1478,7 +1678,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             TokenType.OR => left.IsTruthy(),
             TokenType.QUESTION_QUESTION => !left.IsNil,
-            _ => !left.IsTruthy()
+            _ => !left.IsTruthy(),
         };
         if (done)
             return left;
@@ -1488,13 +1688,22 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     public SmoltObject VisitUnary(UnaryExpr unary)
     {
-        if (unary.Right is IndexExpr item && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+        if (
+            unary.Right is IndexExpr item
+            && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS
+        )
             return IncrementItem(unary, item);
 
-        if (unary.Right is GetExpr get && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+        if (
+            unary.Right is GetExpr get
+            && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS
+        )
             return IncrementMember(unary, get);
 
-        if (unary.Right is SuperExpr super && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+        if (
+            unary.Right is SuperExpr super
+            && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS
+        )
             return IncrementSuper(unary, super);
 
         SmoltObject right = Evaluate(unary.Right);
@@ -1513,7 +1722,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                     // Values are shared, so ++/-- compute a new value and store it.
                     // (C#'s ++/-- also reassign the local, so keep the old value separately.)
                     SmoltObject old = right;
-                    SmoltObject updated = unary.Operator.Type == TokenType.PLUS_PLUS ? ++right : --right;
+                    SmoltObject updated =
+                        unary.Operator.Type == TokenType.PLUS_PLUS ? ++right : --right;
                     VariableExpr variable = (VariableExpr)unary.Right;
                     Write(variable, variable.Name, updated);
                     return unary.IsPostfix ? old : updated;
@@ -1623,7 +1833,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 SmoltType.List => target.GetList().At(index),
                 SmoltType.Map => target.GetMap().Get(index),
                 SmoltType.Str => Library.CharAt(target.GetString(), index),
-                _ => throw new RuntimeError(bracket, NotIndexable)
+                _ => throw new RuntimeError(bracket, NotIndexable),
             };
         }
         catch (RuntimeError error) when (error.Token == null)
@@ -1632,7 +1842,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    private static void WriteItem(SmoltObject target, SmoltObject index, SmoltObject value, Token bracket)
+    private static void WriteItem(
+        SmoltObject target,
+        SmoltObject index,
+        SmoltObject value,
+        Token bracket
+    )
     {
         try
         {
@@ -1645,7 +1860,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                     target.GetMap().Set(index, value);
                     break;
                 case SmoltType.Str:
-                    throw new RuntimeError(bracket, "Strings can't be changed; build a new string instead.");
+                    throw new RuntimeError(
+                        bracket,
+                        "Strings can't be changed; build a new string instead."
+                    );
                 default:
                     throw new RuntimeError(bracket, NotIndexable);
             }
@@ -1669,11 +1887,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             return Invoke(function, call.Paren, Spread(call.Arguments));
 
         int count = call.Arguments.Count;
-        if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
+        if (
+            function.Arity != ISmoltCallable.Variadic
+            && (count < function.MinArity || count > function.Arity)
+        )
         {
-            string expected = function.MinArity == function.Arity
-                ? $"{function.Arity}"
-                : $"{function.MinArity} to {function.Arity}";
+            string expected =
+                function.MinArity == function.Arity
+                    ? $"{function.Arity}"
+                    : $"{function.MinArity} to {function.Arity}";
             throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.");
         }
 
@@ -1697,9 +1919,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             }
 
             SmoltObject value = Evaluate(spread.Value);
-            IEnumerable<SmoltObject> items = value.AsList()?.Items as IEnumerable<SmoltObject>
+            IEnumerable<SmoltObject> items =
+                value.AsList()?.Items as IEnumerable<SmoltObject>
                 ?? value.AsSet()?.Items
-                ?? throw new RuntimeError(spread.Dots, $"Only a list or a set can be spread here, not {value.TypeName}.");
+                ?? throw new RuntimeError(
+                    spread.Dots,
+                    $"Only a list or a set can be spread here, not {value.TypeName}."
+                );
             if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
                 Reserve(sizeof(long) * ((long)values.Count + count), spread.Dots);
             values.AddRange(items);
@@ -1711,11 +1937,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private SmoltObject Invoke(ISmoltCallable function, Token paren, List<SmoltObject> arguments)
     {
         int count = arguments.Count;
-        if (function.Arity != ISmoltCallable.Variadic && (count < function.MinArity || count > function.Arity))
+        if (
+            function.Arity != ISmoltCallable.Variadic
+            && (count < function.MinArity || count > function.Arity)
+        )
         {
-            string expected = function.MinArity == function.Arity
-                ? $"{function.Arity}"
-                : $"{function.MinArity} to {function.Arity}";
+            string expected =
+                function.MinArity == function.Arity
+                    ? $"{function.Arity}"
+                    : $"{function.MinArity} to {function.Arity}";
             throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.");
         }
 
@@ -1743,7 +1973,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    public SmoltObject VisitLambda(LambdaExpression lambda) => new(new LambdaFunction(lambda, environment, binding));
+    public SmoltObject VisitLambda(LambdaExpression lambda) =>
+        new(new LambdaFunction(lambda, environment, binding));
 
     public SmoltObject VisitGet(GetExpr getExpr)
     {
@@ -1754,22 +1985,26 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         return GetMember(obj, getExpr.Name);
     }
 
-    private SmoltObject GetMember(SmoltObject obj, Token name) => obj.SmoltType switch
-    {
-        SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
-        SmoltType.Class => obj.AsHostType() is { } type ? type.Statics.Get(SmoltObject.Nil, name, this)
+    private SmoltObject GetMember(SmoltObject obj, Token name) =>
+        obj.SmoltType switch
+        {
+            SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
+            SmoltType.Class => obj.AsHostType() is { } type
+                ? type.Statics.Get(SmoltObject.Nil, name, this)
             : obj.AsScriptEnum() is { } scriptEnum ? scriptEnum.Get(obj, name)
             : StaticMember(obj.GetClass(), name),
-        SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
-        SmoltType.List => Library.List.Get(obj, name),
-        SmoltType.Str => Library.String.Get(obj, name),
-        SmoltType.Num => Library.Number.Get(obj, name),
-        SmoltType.Set => Library.Set.Get(obj, name),
-        SmoltType.Map => MapMember(obj, name),
-        SmoltType.Module => obj.AsModule()!.Get(name, this),
-        SmoltType.Enum => (obj.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum).Get(obj, name, this),
-        _ => throw new RuntimeError(name, "Only instances have properties.")
-    };
+            SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
+            SmoltType.List => Library.List.Get(obj, name),
+            SmoltType.Str => Library.String.Get(obj, name),
+            SmoltType.Num => Library.Number.Get(obj, name),
+            SmoltType.Set => Library.Set.Get(obj, name),
+            SmoltType.Map => MapMember(obj, name),
+            SmoltType.Module => obj.AsModule()!.Get(name, this),
+            SmoltType.Enum => (
+                obj.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum
+            ).Get(obj, name, this),
+            _ => throw new RuntimeError(name, "Only instances have properties."),
+        };
 
     /// <summary>
     /// 'map.name': a Map method if there is one by that name (methods win, so 'm.keys' is always
@@ -1804,7 +2039,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
 
         if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
-            throw new RuntimeError(name, $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"].");
+            throw new RuntimeError(
+                name,
+                $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"]."
+            );
 
         if (target.SmoltType == SmoltType.Class && target.AsClass() is { } smoltClass)
         {
@@ -1833,7 +2071,11 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 target.GetMap().Set(new SmoltObject(name.Lexeme), value);
                 return;
             case SmoltType.Class:
-                RunSetter(target.GetClass().FindStaticSetter(name.Lexeme)!.Bind(target), name, value);
+                RunSetter(
+                    target.GetClass().FindStaticSetter(name.Lexeme)!.Bind(target),
+                    name,
+                    value
+                );
                 return;
             case SmoltType.Native:
                 try
@@ -1882,38 +2124,56 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private void SetSuper(SuperExpr superExpr, SmoltObject value)
     {
-        SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[superExpr.Slot]!.GetClass();
+        SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[
+            superExpr.Slot
+        ]!.GetClass();
         SmoltObject self = environment.Ancestor(superExpr.Depth - 1).Values[0]!;
         string name = superExpr.Method.Lexeme;
 
-        SmoltFunction? setter = self.IsClass ? superclass.FindStaticSetter(name) : superclass.FindSetter(name);
+        SmoltFunction? setter = self.IsClass
+            ? superclass.FindStaticSetter(name)
+            : superclass.FindSetter(name);
         if (setter != null)
         {
             RunSetter(setter.Bind(self), superExpr.Method, value);
             return;
         }
 
-        SmoltFunction? getter = self.IsClass ? superclass.FindStatic(name) : superclass.FindMethod(name);
-        throw new RuntimeError(superExpr.Method, getter is { IsGetter: true }
-            ? NoSetter(superExpr.Method)
-            : $"The superclass has no setter '{name}'.");
+        SmoltFunction? getter = self.IsClass
+            ? superclass.FindStatic(name)
+            : superclass.FindMethod(name);
+        throw new RuntimeError(
+            superExpr.Method,
+            getter is { IsGetter: true }
+                ? NoSetter(superExpr.Method)
+                : $"The superclass has no setter '{name}'."
+        );
     }
 
     public SmoltObject VisitSuper(SuperExpr superExpr)
     {
         // 'base' is in the scope just outside the one holding 'self'.
-        SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[superExpr.Slot]!.GetClass();
+        SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[
+            superExpr.Slot
+        ]!.GetClass();
         SmoltObject self = environment.Ancestor(superExpr.Depth - 1).Values[0]!;
 
         // In a static method, 'self' is a class and 'base' reaches the superclass's statics.
-        SmoltFunction method = (self.IsClass
-                                   ? superclass.FindStatic(superExpr.Method.Lexeme)
-                                   : superclass.FindMethod(superExpr.Method.Lexeme))
-                               ?? throw new RuntimeError(superExpr.Method, (self.IsClass
-                                   ? superclass.FindStaticSetter(superExpr.Method.Lexeme)
-                                   : superclass.FindSetter(superExpr.Method.Lexeme)) != null
-                                   ? NoGetter(superExpr.Method)
-                                   : $"Undefined property '{superExpr.Method.Lexeme}'.");
+        SmoltFunction method = (
+            self.IsClass
+                ? superclass.FindStatic(superExpr.Method.Lexeme)
+                : superclass.FindMethod(superExpr.Method.Lexeme)
+        )
+            ?? throw new RuntimeError(
+                superExpr.Method,
+                (
+                    self.IsClass
+                        ? superclass.FindStaticSetter(superExpr.Method.Lexeme)
+                        : superclass.FindSetter(superExpr.Method.Lexeme)
+                ) != null
+                    ? NoGetter(superExpr.Method)
+                    : $"Undefined property '{superExpr.Method.Lexeme}'."
+            );
 
         return Member(method.Bind(self), superExpr.Method);
     }
@@ -1925,7 +2185,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         bound.IsGetter ? Invoke(bound, name, Array.Empty<SmoltObject>()) : new SmoltObject(bound);
 
     /// <summary>Runs a bound setter, counted as a call so that one assigning its own property ends in "Stack overflow.".</summary>
-    private void RunSetter(SmoltFunction bound, Token name, SmoltObject value) => Invoke(bound, name, new[] { value });
+    private void RunSetter(SmoltFunction bound, Token name, SmoltObject value) =>
+        Invoke(bound, name, new[] { value });
 
     /// <summary>'Class.name': a static method bound to the class, or a static getter's value.</summary>
     private SmoltObject StaticMember(SmoltClass smoltClass, Token name)
@@ -1937,7 +2198,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             throw new RuntimeError(name, NoGetter(name));
 
         if (smoltClass.FindMethod(name.Lexeme) != null)
-            throw new RuntimeError(name, $"'{name.Lexeme}' is an instance method; call it on an instance of {smoltClass.Name}.");
+            throw new RuntimeError(
+                name,
+                $"'{name.Lexeme}' is an instance method; call it on an instance of {smoltClass.Name}."
+            );
 
         throw new RuntimeError(name, $"Undefined property '{name.Lexeme}'.");
     }
@@ -1946,7 +2210,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         throw new RuntimeError(error.Token, "Can't run code with syntax errors.");
 
     public SmoltObject VisitSpread(SpreadExpr spread) =>
-        throw new RuntimeError(spread.Dots, "'...' only goes in a call's arguments, or in a list or map literal.");
+        throw new RuntimeError(
+            spread.Dots,
+            "'...' only goes in a call's arguments, or in a list or map literal."
+        );
 
     public SmoltObject VisitList(ListExpr listExpr)
     {
@@ -1974,7 +2241,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             // Later entries win, so { ...defaults, ...options } lets options override defaults.
             SmoltObject value = Evaluate(spread.Value);
             SmoltMap other = value.AsMap()
-                ?? throw new RuntimeError(spread.Dots, $"Only a map can be spread into a map, not {value.TypeName}.");
+                ?? throw new RuntimeError(
+                    spread.Dots,
+                    $"Only a map can be spread into a map, not {value.TypeName}."
+                );
             foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
                 map.Set(pair.Key, pair.Value);
         }

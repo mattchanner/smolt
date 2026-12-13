@@ -24,14 +24,20 @@ public sealed class SmoltModuleAttribute(string name) : Attribute
 }
 
 /// <summary>Documentation for a module, function or value, shown by the editor on hover and in completion.</summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field)]
+[AttributeUsage(
+    AttributeTargets.Class
+        | AttributeTargets.Method
+        | AttributeTargets.Property
+        | AttributeTargets.Field
+)]
 public sealed class DocAttribute(string text) : Attribute
 {
     public string Text { get; } = text;
 }
 
 /// <summary>An error a module function reports to the script, which can catch it.</summary>
-public class ScriptError(string message, Exception? innerException = null) : Exception(message, innerException);
+public class ScriptError(string message, Exception? innerException = null)
+    : Exception(message, innerException);
 
 /// <summary>
 /// Makes a static method whose only parameter is the <see cref="IScriptContext"/> read as a

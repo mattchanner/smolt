@@ -4,11 +4,11 @@ namespace Smolt.Runtime;
 
 public class RuntimeError : Exception
 {
-    public RuntimeError(string message) : base(message)
-    {
-    }
+    public RuntimeError(string message)
+        : base(message) { }
 
-    public RuntimeError(Token token, string message) : base(message)
+    public RuntimeError(Token token, string message)
+        : base(message)
     {
         Token = token;
     }
@@ -66,7 +66,8 @@ public class RuntimeError : Exception
     /// <summary>The same error told another way, keeping its place and stack.</summary>
     internal RuntimeError Retold(string message)
     {
-        RuntimeError error = Token == null ? new RuntimeError(message) : new RuntimeError(Token, message);
+        RuntimeError error =
+            Token == null ? new RuntimeError(message) : new RuntimeError(Token, message);
         error.frames = frames;
         error.site = site;
         return error;
@@ -75,10 +76,14 @@ public class RuntimeError : Exception
 
 /// <summary>An imported file that has syntax or scope errors, so it can't run.</summary>
 public sealed class ImportError(Token path, string file, IReadOnlyList<Diagnostic> diagnostics)
-    : RuntimeError(path, $"'{System.IO.Path.GetFileName(file)}' has errors, so it can't be imported.")
+    : RuntimeError(
+        path,
+        $"'{System.IO.Path.GetFileName(file)}' has errors, so it can't be imported."
+    )
 {
     /// <summary>The file's errors, with <see cref="Diagnostic.File"/> set.</summary>
-    public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics.Select(d => d with { File = file }).ToList();
+    public IReadOnlyList<Diagnostic> Diagnostics { get; } =
+        diagnostics.Select(d => d with { File = file }).ToList();
 }
 
 /// <summary>

@@ -47,7 +47,9 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Self_offers_methods_and_fields_including_inherited_ones()
     {
-        string[] members = Members(Shapes.Replace("return 3.14 * self.radius * self.radius;", "self.|"));
+        string[] members = Members(
+            Shapes.Replace("return 3.14 * self.radius * self.radius;", "self.|")
+        );
 
         Assert.Equal(["area", "describe", "grow", "name", "radius"], members);
     }
@@ -79,12 +81,15 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Field_holding_an_instance_offers_its_members()
     {
-        string[] members = Members(Shapes + """
-            class Holder {
-                init() { self.shape = Circle(1); }
-                show() { self.shape.| }
-            }
-            """);
+        string[] members = Members(
+            Shapes
+                + """
+                class Holder {
+                    init() { self.shape = Circle(1); }
+                    show() { self.shape.| }
+                }
+                """
+        );
 
         Assert.Contains("area", members);
     }
@@ -187,28 +192,35 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Comments_directly_above_a_declaration_document_it()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             // Returns the nth Fibonacci number.
             // Slow: exponential time.
             fun fib(n) { return n; }
             print(fi|b(3));
-            """);
+            """
+        );
 
         HoverInfo? hover = service.GetHover(line, column);
 
-        Assert.StartsWith("Returns the nth Fibonacci number.\nSlow: exponential time.", hover?.Documentation);
+        Assert.StartsWith(
+            "Returns the nth Fibonacci number.\nSlow: exponential time.",
+            hover?.Documentation
+        );
     }
 
     [Fact]
     public void Comments_separated_by_a_blank_line_or_after_code_are_not_docs()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             // File header.
 
             let a = 1; // trailing
             fun f() {}
             print(|f);
-            """);
+            """
+        );
 
         Assert.DoesNotContain("trailing", service.GetHover(line, column)?.Documentation);
         Assert.DoesNotContain("header", service.GetHover(line, column)?.Documentation);
@@ -217,15 +229,19 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Method_doc_comments_show_in_member_completion()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             class Box {
                 // The area in square units.
                 area() { return 1; }
             }
             Box().|
-            """);
+            """
+        );
 
-        CompletionItem area = service.GetCompletions(line, column).Items.Single(i => i.Label == "area");
+        CompletionItem area = service
+            .GetCompletions(line, column)
+            .Items.Single(i => i.Label == "area");
 
         Assert.Equal("The area in square units.", area.Documentation);
     }
@@ -291,7 +307,10 @@ public class LanguageServiceMemberTests
     {
         var (service, line, column) = At("let add = lambda (x, y) { return x + y; };\nadd(|");
 
-        Assert.Equal("add(x, y)", service.GetSignatureHelp(line, column)?.Signatures.Single().Label);
+        Assert.Equal(
+            "add(x, y)",
+            service.GetSignatureHelp(line, column)?.Signatures.Single().Label
+        );
     }
 
     [Fact]
@@ -307,30 +326,32 @@ public class LanguageServiceMemberTests
     [Fact]
     public void References_to_a_local_include_the_declaration()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             fun f() {
                 let total = 1;
                 total = total + 1;
                 return to|tal;
             }
             let total = 5;
-            """);
+            """
+        );
 
         IReadOnlyList<SourceLocation> references = service.FindReferences(line, column);
 
-        Assert.Equal(
-            [new(2, 9, 5), new(3, 5, 5), new(3, 13, 5), new(4, 12, 5)],
-            references);
+        Assert.Equal([new(2, 9, 5), new(3, 5, 5), new(3, 13, 5), new(4, 12, 5)], references);
     }
 
     [Fact]
     public void References_to_a_global_function_across_scopes()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             fun helper() {}
             fun a() { helper(); }
             |helper();
-            """);
+            """
+        );
 
         Assert.Equal(3, service.FindReferences(line, column).Count);
     }
@@ -338,12 +359,15 @@ public class LanguageServiceMemberTests
     [Fact]
     public void References_to_a_method_include_calls_through_inferred_instances_and_subclasses()
     {
-        var (service, line, column) = At(Shapes + """
-            let c = Circle(1);
-            print(c.describe());
-            print(Shape("x").describe());
-            print(Shape("y").descr|ibe());
-            """);
+        var (service, line, column) = At(
+            Shapes
+                + """
+                let c = Circle(1);
+                print(c.describe());
+                print(Shape("x").describe());
+                print(Shape("y").descr|ibe());
+                """
+        );
 
         IReadOnlyList<SourceLocation> references = service.FindReferences(line, column);
 
@@ -365,7 +389,9 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Rename_a_local_variable()
     {
-        var (service, line, column) = At("fun f() { let total = 1; return to|tal; }\nlet total = 2;");
+        var (service, line, column) = At(
+            "fun f() { let total = 1; return to|tal; }\nlet total = 2;"
+        );
 
         RenameResult result = service.Rename(line, column, "sum");
 
@@ -416,7 +442,8 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Folding_ranges_cover_multi_line_braces_only()
     {
-        LanguageService service = LanguageService.Create("""
+        LanguageService service = LanguageService.Create(
+            """
             class Box {
               area() { return 1; }
               size() {
@@ -426,11 +453,17 @@ public class LanguageServiceMemberTests
             let f = lambda (x) {
               return x;
             };
-            """);
+            """
+        );
 
         Assert.Equal(
-            [new FoldingRange(1, 11, 6, 1), new FoldingRange(3, 10, 5, 3), new FoldingRange(7, 20, 9, 1)],
-            service.GetFoldingRanges());
+            [
+                new FoldingRange(1, 11, 6, 1),
+                new FoldingRange(3, 10, 5, 3),
+                new FoldingRange(7, 20, 9, 1),
+            ],
+            service.GetFoldingRanges()
+        );
     }
 
     [Fact]

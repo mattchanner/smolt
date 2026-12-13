@@ -11,9 +11,11 @@ internal static class Screenshots
     {
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         WriteableBitmap? frame = window.CaptureRenderedFrame();
-        if (frame == null) return;
+        if (frame == null)
+            return;
 
-        string directory = Environment.GetEnvironmentVariable("SMOLT_SCREENSHOT_DIR") ?? AppContext.BaseDirectory;
+        string directory = Environment.GetEnvironmentVariable("SMOLT_SCREENSHOT_DIR")
+            ?? AppContext.BaseDirectory;
         using FileStream file = File.Create(Path.Combine(directory, fileName));
         frame.Save(file, PngBitmapEncoderOptions.Default);
     }

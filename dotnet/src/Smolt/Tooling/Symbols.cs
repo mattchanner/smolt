@@ -22,7 +22,7 @@ public enum SymbolKind
     Enum,
 
     /// <summary>A member of an enum, such as Shipped in Status.Shipped; its owner is the enum.</summary>
-    EnumMember
+    EnumMember,
 }
 
 /// <summary>A declared name: a variable, parameter, function, class or method.</summary>
@@ -62,7 +62,7 @@ public sealed class Symbol
 
     /// <summary>For methods: a getter, read as a property rather than called.</summary>
     public bool IsGetter { get; init; }
-
+
     /// <summary>For methods: a setter, 'set name(value)', run when the property is assigned.</summary>
     public bool IsSetter { get; init; }
 
@@ -90,7 +90,13 @@ public sealed class Symbol
 /// <param name="ViaBase">True for 'base.name'.</param>
 /// <param name="IsWrite">True for 'object.name = value'.</param>
 /// <param name="IsUpdate">True for 'object.name += value' and 'object.name++', which read and then write.</param>
-public sealed record MemberAccess(Token Name, Expr Object, bool ViaBase, bool IsWrite = false, bool IsUpdate = false);
+public sealed record MemberAccess(
+    Token Name,
+    Expr Object,
+    bool ViaBase,
+    bool IsWrite = false,
+    bool IsUpdate = false
+);
 
 public enum ScopeKind
 {
@@ -102,7 +108,7 @@ public enum ScopeKind
     Class,
 
     /// <summary>The scope holding 'base' around a subclass's methods.</summary>
-    Base
+    Base,
 }
 
 /// <summary>A scope in the source, with the names declared directly in it.</summary>
@@ -133,7 +139,9 @@ public sealed class SymbolTable
     private readonly List<Token> unresolvedGlobals = [];
 
     private readonly List<MemberAccess> memberAccesses = [];
-    private readonly Dictionary<Token, MemberAccess> memberAccessByName = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Token, MemberAccess> memberAccessByName = new(
+        ReferenceEqualityComparer.Instance
+    );
 
     public SymbolScope Global { get; } = new(ScopeKind.Global, null, null);
 
@@ -142,8 +150,11 @@ public sealed class SymbolTable
 
     /// <summary>Every token that names a symbol (not counting member accesses), in source order.</summary>
     public IEnumerable<Token> ReferencesTo(Symbol symbol) =>
-        references.Where(r => r.Value == symbol).Select(r => r.Key)
-            .OrderBy(t => t.Line).ThenBy(t => t.Column);
+        references
+            .Where(r => r.Value == symbol)
+            .Select(r => r.Key)
+            .OrderBy(t => t.Line)
+            .ThenBy(t => t.Column);
 
     /// <summary>Every 'a.b' in the parsed source.</summary>
     public IReadOnlyList<MemberAccess> MemberAccesses => memberAccesses;
@@ -213,7 +224,8 @@ public sealed class SymbolTable
 
     internal void AddCall(CallExpr call) => calls.Add(call);
 
-    internal void AddHintedReturn(Symbol function, ReturnStmt returnStatement) => hintedReturns.Add((function, returnStatement));
+    internal void AddHintedReturn(Symbol function, ReturnStmt returnStatement) =>
+        hintedReturns.Add((function, returnStatement));
 
     internal void AddHint(TypeHint hint)
     {

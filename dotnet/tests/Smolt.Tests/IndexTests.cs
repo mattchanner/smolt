@@ -52,19 +52,28 @@ public class IndexTests
     [Fact]
     public void Members_of_an_item_can_be_used()
     {
-        Assert.Equal(["2"], Run("class P { init(x) { self.x = x; } } let ps = [P(1), P(2)]; print(ps[1].x);"));
+        Assert.Equal(
+            ["2"],
+            Run("class P { init(x) { self.x = x; } } let ps = [P(1), P(2)]; print(ps[1].x);")
+        );
     }
 
     [Fact]
     public void Assigns_an_item()
     {
-        Assert.Equal(["[1, 10, 3]", "10"], Run("let arr = [1, 2, 3]; let v = arr[1] = 10; print(arr); print(v);"));
+        Assert.Equal(
+            ["[1, 10, 3]", "10"],
+            Run("let arr = [1, 2, 3]; let v = arr[1] = 10; print(arr); print(v);")
+        );
     }
 
     [Fact]
     public void Assigns_a_nested_item()
     {
-        Assert.Equal(["[[1, 2], [9, 4]]"], Run("let grid = [[1, 2], [3, 4]]; grid[1][0] = 9; print(grid);"));
+        Assert.Equal(
+            ["[[1, 2], [9, 4]]"],
+            Run("let grid = [[1, 2], [3, 4]]; grid[1][0] = 9; print(grid);")
+        );
     }
 
     [Fact]
@@ -76,22 +85,32 @@ public class IndexTests
     [Fact]
     public void Increments_an_item()
     {
-        Assert.Equal(["1", "[2, 0]", "3", "[3, 0]", "[3, -1]"],
-            Run("let c = [1, 0]; print(c[0]++); print(c); print(++c[0]); print(c); c[1]--; print(c);"));
+        Assert.Equal(
+            ["1", "[2, 0]", "3", "[3, 0]", "[3, -1]"],
+            Run(
+                "let c = [1, 0]; print(c[0]++); print(c); print(++c[0]); print(c); c[1]--; print(c);"
+            )
+        );
     }
 
     [Fact]
     public void Not_and_minus_read_an_item_without_changing_it()
     {
-        Assert.Equal(["true", "-5", "[false, 5]"],
-            Run("let c = [false, 5]; print(!c[0]); print(-c[1]); print(c);"));
+        Assert.Equal(
+            ["true", "-5", "[false, 5]"],
+            Run("let c = [false, 5]; print(!c[0]); print(-c[1]); print(c);")
+        );
     }
 
     [Fact]
     public void Index_is_evaluated_once_when_incrementing()
     {
-        Assert.Equal(["[1, 0]", "1"],
-            Run("let n = 0; fun next() { n = n + 1; return n - 1; } let c = [0, 0]; c[next()]++; print(c); print(n);"));
+        Assert.Equal(
+            ["[1, 0]", "1"],
+            Run(
+                "let n = 0; fun next() { n = n + 1; return n - 1; } let c = [0, 0]; c[next()]++; print(c); print(n);"
+            )
+        );
     }
 
     [Fact]
@@ -157,7 +176,8 @@ public class IndexTests
     [Fact]
     public void Item_of_a_list_of_instances_offers_the_class_members()
     {
-        string source = "class P { init(x) { self.x = x; } show() { } }\nlet ps = [P(1), P(2)];\nps[0].";
+        string source =
+            "class P { init(x) { self.x = x; } show() { } }\nlet ps = [P(1), P(2)];\nps[0].";
         LanguageService service = LanguageService.Create(source);
 
         CompletionResult result = service.GetCompletions(3, 7);

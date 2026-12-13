@@ -18,7 +18,7 @@ public enum DebugAction
     StepOut,
 
     /// <summary>End the run.</summary>
-    Stop
+    Stop,
 }
 
 /// <summary>Which runtime errors pause the script, where they happen, before it unwinds.</summary>
@@ -30,19 +30,31 @@ public enum PauseOnErrors
     Uncaught,
 
     /// <summary>Every error, caught or not.</summary>
-    All
+    All,
 }
 
 /// <summary>A function call in progress, as the debugger's call stack shows it.</summary>
 /// <param name="Locals">The variables in scope where the function is, innermost first.</param>
 /// <param name="IsFile">True for the code at the top level of a file (the script, or a file it imports) rather than a function.</param>
-public sealed record StackFrameInfo(string Name, string? File, int Line, IReadOnlyList<VariableNode> Locals, bool IsFile = false);
+public sealed record StackFrameInfo(
+    string Name,
+    string? File,
+    int Line,
+    IReadOnlyList<VariableNode> Locals,
+    bool IsFile = false
+);
 
 /// <summary>Where and why a script paused, with its call stack (innermost first) and globals.</summary>
 /// <param name="Reason">"Breakpoint", "Step", "Paused", or "Error" when <see cref="PauseOnErrors"/> stopped it.</param>
 /// <param name="Error">For an error pause: the error's message.</param>
-public sealed record PauseInfo(string? File, int Line, string Reason, IReadOnlyList<StackFrameInfo> Frames,
-    IReadOnlyList<VariableNode> Globals, string? Error = null);
+public sealed record PauseInfo(
+    string? File,
+    int Line,
+    string Reason,
+    IReadOnlyList<StackFrameInfo> Frames,
+    IReadOnlyList<VariableNode> Globals,
+    string? Error = null
+);
 
 /// <summary>
 /// Pauses a running script at breakpoints and steps. The interpreter calls <see cref="Before"/>
@@ -79,7 +91,9 @@ public sealed class Debugger(Func<PauseInfo, DebugAction> onPause)
     {
         lock (gate)
         {
-            HashSet<(string?, int)> updated = breakpoints.Where(b => !PathEquals(b.File, file)).ToHashSet();
+            HashSet<(string?, int)> updated = breakpoints
+                .Where(b => !PathEquals(b.File, file))
+                .ToHashSet();
             foreach (int line in lines)
                 updated.Add((file, line));
 
@@ -95,19 +109,23 @@ public sealed class Debugger(Func<PauseInfo, DebugAction> onPause)
     {
         // A statement inside another that starts on the same line, such as the body of
         // "if (x) print(x)", belongs to that line's pause, so it doesn't pause again.
-        bool sameLine = parent != null && parent.Line == stmt.Line && PathEquals(parent.File, stmt.File);
+        bool sameLine =
+            parent != null && parent.Line == stmt.Line && PathEquals(parent.File, stmt.File);
         int depth = interpreter.FrameDepth;
 
         string? reason = null;
         if (pauseRequested)
             reason = "Paused";
-        else if (!sameLine && mode switch
-                 {
-                     DebugAction.StepInto => true,
-                     DebugAction.StepOver => depth <= stepDepth,
-                     DebugAction.StepOut => depth < stepDepth,
-                     _ => false
-                 })
+        else if (
+            !sameLine
+            && mode switch
+            {
+                DebugAction.StepInto => true,
+                DebugAction.StepOver => depth <= stepDepth,
+                DebugAction.StepOut => depth < stepDepth,
+                _ => false,
+            }
+        )
             reason = "Step";
         else if (!sameLine && IsBreakpoint(stmt))
             reason = "Breakpoint";
@@ -133,12 +151,21 @@ public sealed class Debugger(Func<PauseInfo, DebugAction> onPause)
     internal void OnError(Interpreter interpreter, Stmt stmt, RuntimeError error, bool caught)
     {
         PauseOnErrors when = pauseOnErrors;
-        if (ReferenceEquals(error, pausedAt) || when == PauseOnErrors.Never || when == PauseOnErrors.Uncaught && caught)
+        if (
+            ReferenceEquals(error, pausedAt)
+            || when == PauseOnErrors.Never
+            || when == PauseOnErrors.Uncaught && caught
+        )
             return;
 
         pausedAt = error;
         int depth = interpreter.FrameDepth;
-        DebugAction action = onPause(interpreter.Snapshot(stmt, "Error") with { Error = error.Message });
+        DebugAction action = onPause(
+            interpreter.Snapshot(stmt, "Error") with
+            {
+                Error = error.Message,
+            }
+        );
 
         // An exception filter can't throw, so stopping marks the run as stopped: no catch will
         // take the error, and it ends the run.
@@ -152,8 +179,10 @@ public sealed class Debugger(Func<PauseInfo, DebugAction> onPause)
     private bool IsBreakpoint(Stmt stmt)
     {
         HashSet<(string? File, int Line)> current = breakpoints;
-        return current.Count > 0 && current.Any(b => b.Line == stmt.Line && PathEquals(b.File, stmt.File));
+        return current.Count > 0
+            && current.Any(b => b.Line == stmt.Line && PathEquals(b.File, stmt.File));
     }
 
-    private static bool PathEquals(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool PathEquals(string? a, string? b) =>
+        string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

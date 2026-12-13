@@ -29,7 +29,8 @@ public class ScriptEnumToolingTests
         return result.Items.ToArray();
     }
 
-    private static LanguageService Service(string source) => LanguageService.Create(source.Replace("\r\n", "\n"));
+    private static LanguageService Service(string source) =>
+        LanguageService.Create(source.Replace("\r\n", "\n"));
 
     private static IReadOnlyList<Diagnostic> Problems(string source)
     {
@@ -44,7 +45,9 @@ public class ScriptEnumToolingTests
     public void Enum_is_offered_as_a_keyword(string marked)
     {
         var (service, line, column) = At(marked);
-        CompletionItem item = service.GetCompletions(line, column).Items.Single(i => i.Label == "enum");
+        CompletionItem item = service
+            .GetCompletions(line, column)
+            .Items.Single(i => i.Label == "enum");
 
         Assert.Equal(CompletionKind.Keyword, item.Kind);
         Assert.Equal(KeywordDocs.For("enum"), item.Documentation);
@@ -55,14 +58,23 @@ public class ScriptEnumToolingTests
     {
         CompletionItem[] items = Members(Status + "Status.|");
 
-        Assert.Equal(["Pending", "Shipped", "Delivered", "parse", "values"], items.Select(i => i.Label));
-        Assert.Equal(("Status.Shipped = 5", CompletionKind.Constant), (items[1].Detail, items[1].Kind));
+        Assert.Equal(
+            ["Pending", "Shipped", "Delivered", "parse", "values"],
+            items.Select(i => i.Label)
+        );
+        Assert.Equal(
+            ("Status.Shipped = 5", CompletionKind.Constant),
+            (items[1].Detail, items[1].Kind)
+        );
     }
 
     [Fact]
     public void Completion_after_a_member_lists_name_and_value()
     {
-        Assert.Equal(["name", "value"], Members(Status + "let s = Status.Shipped\ns.|").Select(i => i.Label));
+        Assert.Equal(
+            ["name", "value"],
+            Members(Status + "let s = Status.Shipped\ns.|").Select(i => i.Label)
+        );
     }
 
     [Fact]
@@ -118,14 +130,18 @@ public class ScriptEnumToolingTests
     [Fact]
     public void References_and_rename_cover_a_member_everywhere_it_is_used()
     {
-        string source = Status + """
-            let s = Status.Shipped
-            let label = match (s) {
-                Status.Shipped => "on its way",
-                _ => "not yet"
-            }
-            """;
-        var (service, line, column) = At(source.Replace("let s = Status.Shipped", "let s = Status.Ship|ped"));
+        string source =
+            Status
+            + """
+                let s = Status.Shipped
+                let label = match (s) {
+                    Status.Shipped => "on its way",
+                    _ => "not yet"
+                }
+                """;
+        var (service, line, column) = At(
+            source.Replace("let s = Status.Shipped", "let s = Status.Ship|ped")
+        );
 
         Assert.Equal([2, 3, 5], service.FindReferences(line, column).Select(l => l.Line));
         RenameResult rename = service.Rename(line, column, "Sent");
@@ -138,7 +154,10 @@ public class ScriptEnumToolingTests
     {
         var (service, line, column) = At(Status + "print(Status.Ship|ped)");
 
-        Assert.Equal("'Pending' is already declared in enum Status.", service.Rename(line, column, "Pending").Error);
+        Assert.Equal(
+            "'Pending' is already declared in enum Status.",
+            service.Rename(line, column, "Pending").Error
+        );
         Assert.Contains("already declared", service.Rename(line, column, "values").Error);
     }
 
@@ -156,14 +175,22 @@ public class ScriptEnumToolingTests
     [Fact]
     public void The_outline_shows_the_enum_with_its_members()
     {
-        OutlineItem item = Assert.Single(Service("""
-            enum Level {
-                Low = 1
-                High
-            }
-            """).GetOutline());
+        OutlineItem item = Assert.Single(
+            Service(
+                    """
+                    enum Level {
+                        Low = 1
+                        High
+                    }
+                    """
+                )
+                .GetOutline()
+        );
 
-        Assert.Equal(("Level", OutlineKind.Enum, 1, 4), (item.Name, item.Kind, item.StartLine, item.EndLine));
+        Assert.Equal(
+            ("Level", OutlineKind.Enum, 1, 4),
+            (item.Name, item.Kind, item.StartLine, item.EndLine)
+        );
         Assert.Equal(["Low = 1", "High = 2"], item.Children.Select(c => $"{c.Name} {c.Detail}"));
         Assert.All(item.Children, c => Assert.Equal(OutlineKind.EnumMember, c.Kind));
     }
@@ -182,54 +209,77 @@ public class ScriptEnumToolingTests
     [Fact]
     public void The_enum_keyword_values_parse_and_members_are_not_problems()
     {
-        Assert.Empty(Problems(Status + """
-            print(Status.values(), Status.parse("x"), Status.Pending.name, Status.Pending.value)
-            let enum = 1
-            print(enum)
-            """));
+        Assert.Empty(
+            Problems(
+                Status
+                    + """
+                    print(Status.values(), Status.parse("x"), Status.Pending.name, Status.Pending.value)
+                    let enum = 1
+                    print(enum)
+                    """
+            )
+        );
     }
 
     [Fact]
     public void A_match_expression_that_leaves_a_member_out_is_a_warning()
     {
-        Diagnostic warning = Assert.Single(Problems(Status + """
-            fun label(s: Status) {
-                return match (s) {
-                    Status.Pending => "waiting",
-                    Status.Shipped if true => "shipped"
-                }
-            }
-            """));
+        Diagnostic warning = Assert.Single(
+            Problems(
+                Status
+                    + """
+                    fun label(s: Status) {
+                        return match (s) {
+                            Status.Pending => "waiting",
+                            Status.Shipped if true => "shipped"
+                        }
+                    }
+                    """
+            )
+        );
 
         Assert.True(warning.IsWarning);
-        Assert.Equal("This match doesn't cover Status.Shipped, Status.Delivered: add arms for them, or '_'.", warning.Message);
+        Assert.Equal(
+            "This match doesn't cover Status.Shipped, Status.Delivered: add arms for them, or '_'.",
+            warning.Message
+        );
         Assert.Equal((4, 12), (warning.Line, warning.Column));
     }
 
     [Fact]
     public void A_match_that_covers_every_member_or_has_a_catch_all_is_not_a_warning()
     {
-        Assert.Empty(Problems(Status + """
-            let s = Status.Shipped
-            let a = match (s) { Status.Pending => 1, Status.Shipped => 2, Status.Delivered => 3 }
-            let b = match (s) { Status.Pending => 1, _ => 2 }
-            let c = match (s) { Status.Pending => 1, other => 2 }
-            let d = match (s) { Status x => 1 }
-            let e = match (x()) { Status.Pending => 1 }
-            fun x() { return nil }
-            match (s) { Status.Pending => print(1) }
-            """));
+        Assert.Empty(
+            Problems(
+                Status
+                    + """
+                    let s = Status.Shipped
+                    let a = match (s) { Status.Pending => 1, Status.Shipped => 2, Status.Delivered => 3 }
+                    let b = match (s) { Status.Pending => 1, _ => 2 }
+                    let c = match (s) { Status.Pending => 1, other => 2 }
+                    let d = match (s) { Status x => 1 }
+                    let e = match (x()) { Status.Pending => 1 }
+                    fun x() { return nil }
+                    match (s) { Status.Pending => print(1) }
+                    """
+            )
+        );
     }
 
     [Fact]
     public void A_hint_naming_the_enum_is_checked_by_the_editor()
     {
-        Diagnostic warning = Assert.Single(Problems(Status + """
-            enum Other { A }
-            fun ship(s: Status) { }
-            ship(Status.Shipped)
-            ship(Other.A)
-            """));
+        Diagnostic warning = Assert.Single(
+            Problems(
+                Status
+                    + """
+                    enum Other { A }
+                    fun ship(s: Status) { }
+                    ship(Status.Shipped)
+                    ship(Other.A)
+                    """
+            )
+        );
 
         Assert.True(warning.IsWarning);
         Assert.Equal("ship(s: Status) is given an Other.", warning.Message);
@@ -241,16 +291,32 @@ public class ScriptEnumToolingTests
         string folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "smolt-enum-tooling"));
         Dictionary<string, string> files = new(StringComparer.OrdinalIgnoreCase)
         {
-            [Path.Combine(folder, "orders.smolt")] = "enum Status { Pending, Shipped }\n"
+            [Path.Combine(folder, "orders.smolt")] = "enum Status { Pending, Shipped }\n",
         };
-        ImportedFiles imports = new(path => files.GetValueOrDefault(path.Replace('/', Path.DirectorySeparatorChar)));
+        ImportedFiles imports = new(path =>
+            files.GetValueOrDefault(path.Replace('/', Path.DirectorySeparatorChar))
+        );
         string main = Path.Combine(folder, "main.smolt");
 
-        LanguageService service = LanguageService.Create("import \"orders.smolt\" as orders;\norders.Status.\n", main, imports);
-        Assert.Equal(["Pending", "Shipped", "parse", "values"], service.GetCompletions(2, 15).Items.Select(i => i.Label));
+        LanguageService service = LanguageService.Create(
+            "import \"orders.smolt\" as orders;\norders.Status.\n",
+            main,
+            imports
+        );
+        Assert.Equal(
+            ["Pending", "Shipped", "parse", "values"],
+            service.GetCompletions(2, 15).Items.Select(i => i.Label)
+        );
 
-        service = LanguageService.Create("import \"orders.smolt\" as orders;\nprint(orders.Status.Shiped)\n", main, imports);
-        Assert.Equal(["Status has no member 'Shiped'."], service.GetNameDiagnostics().Select(d => d.Message));
+        service = LanguageService.Create(
+            "import \"orders.smolt\" as orders;\nprint(orders.Status.Shiped)\n",
+            main,
+            imports
+        );
+        Assert.Equal(
+            ["Status has no member 'Shiped'."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 
     [Fact]

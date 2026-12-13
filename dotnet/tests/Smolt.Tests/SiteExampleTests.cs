@@ -18,7 +18,8 @@ public class SiteExampleTests
         throw new DirectoryNotFoundException("site/examples");
     }
 
-    public static TheoryData<string> Examples() => new(Directory.GetFiles(FindFolder(), "*.smolt").Select(Path.GetFileName).Order()!);
+    public static TheoryData<string> Examples() =>
+        new(Directory.GetFiles(FindFolder(), "*.smolt").Select(Path.GetFileName).Order()!);
 
     [Theory]
     [MemberData(nameof(Examples))]
@@ -27,7 +28,9 @@ public class SiteExampleTests
         string path = Path.Combine(FindFolder(), name);
         LanguageService service = LanguageService.Create(File.ReadAllText(path), path);
 
-        Assert.Empty(service.Analysis.Diagnostics.Concat(service.GetNameDiagnostics()).Select(d => d.Message));
+        Assert.Empty(
+            service.Analysis.Diagnostics.Concat(service.GetNameDiagnostics()).Select(d => d.Message)
+        );
     }
 
     [Theory]
@@ -59,14 +62,20 @@ public class SiteExampleTests
     public void Fits_a_phone_screen_without_scrolling(string name)
     {
         // site.css sizes the code so that 44 columns fit a 390-pixel-wide phone.
-        string[] tooLong = File.ReadAllLines(Path.Combine(FindFolder(), name)).Where(line => line.Length > 44).ToArray();
+        string[] tooLong = File.ReadAllLines(Path.Combine(FindFolder(), name))
+            .Where(line => line.Length > 44)
+            .ToArray();
         Assert.Empty(tooLong);
     }
 
     [Fact]
     public void The_tests_example_passes()
     {
-        StringWriter output = new(), errors = new();
-        Assert.Equal(0, TestRunner.Run(Path.Combine(FindFolder(), "7-tests.smolt"), output, errors));
+        StringWriter output = new(),
+            errors = new();
+        Assert.Equal(
+            0,
+            TestRunner.Run(Path.Combine(FindFolder(), "7-tests.smolt"), output, errors)
+        );
     }
 }

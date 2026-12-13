@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -7,31 +9,31 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
-
 using Smolt;
 using Smolt.Tooling;
-
 using SmoltEditor.Editor;
 using SmoltEditor.Services;
 using SmoltEditor.ViewModels;
-
-using System.Collections.Specialized;
-using System.ComponentModel;
 
 namespace SmoltEditor.Views;
 
 public partial class MainWindow : Window, IDialogService
 {
-    private static readonly FilePickerFileType SmoltScripts = new("Smolt scripts") { Patterns = ["*.smolt"] };
+    private static readonly FilePickerFileType SmoltScripts = new("Smolt scripts")
+    {
+        Patterns = ["*.smolt"],
+    };
 
     // Opening also accepts scripts from before the rename.
-    private static readonly FilePickerFileType AnyScripts = new("Smolt and Lox scripts") { Patterns = ["*.smolt", "*.lox"] };
+    private static readonly FilePickerFileType AnyScripts = new("Smolt and Lox scripts")
+    {
+        Patterns = ["*.smolt", "*.lox"],
+    };
 
     private readonly DiagnosticRenderer diagnosticRenderer = new();
     private readonly BreakpointMargin breakpointMargin = new();
@@ -42,9 +44,8 @@ public partial class MainWindow : Window, IDialogService
     private SmoltOverloadProvider? signatureProvider;
 
     // Required by the XAML loader and previewer; remembers nothing between sessions.
-    public MainWindow() : this(new MemorySettingsStore())
-    {
-    }
+    public MainWindow()
+        : this(new MemorySettingsStore()) { }
 
     public MainWindow(ISettingsStore settings, Theming.ThemeCatalog? themes = null)
     {
@@ -63,18 +64,26 @@ public partial class MainWindow : Window, IDialogService
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         // The restored session may have opened on a plain text file.
-        OnViewModelPropertyChanged(ViewModel, new PropertyChangedEventArgs(nameof(MainWindowViewModel.SelectedIsScript)));
+        OnViewModelPropertyChanged(
+            ViewModel,
+            new PropertyChangedEventArgs(nameof(MainWindowViewModel.SelectedIsScript))
+        );
         ViewModel.PropertyChanged += OnPanelVisibilityChanged;
         ViewModel.NavigateRequested += NavigateTo;
         ViewModel.Output.CollectionChanged += OnOutputChanged;
 
-        ReferenceList.SelectionChanged += (_, _) => ViewModel.GoToReferenceCommand.Execute(ReferenceList.SelectedItem as ReferenceItem);
+        ReferenceList.SelectionChanged += (_, _) =>
+            ViewModel.GoToReferenceCommand.Execute(ReferenceList.SelectedItem as ReferenceItem);
         // Only a click or Enter goes to a declaration; the selection also follows the caret.
         ModulesTree.Tapped += (_, e) => GoToModuleEntry(e.Source);
         // A click opens a script; the selection also follows the selected tab.
         FileTree.Tapped += (_, e) => OpenFileEntry(e.Source);
         // A single click already opens or closes a folder, so a double click mustn't toggle it again.
-        FileTree.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
+        FileTree.AddHandler(
+            DoubleTappedEvent,
+            (_, e) => e.Handled = true,
+            RoutingStrategies.Tunnel
+        );
         FileTree.KeyDown += OnFileTreeKeyDown;
         SyncFolderRows(FileTree);
         FileTree.ContextRequested += OnFileTreeContextRequested;
@@ -84,7 +93,8 @@ public partial class MainWindow : Window, IDialogService
             if (e.Key == Key.Enter)
                 GoToModuleEntry(ModulesTree.ContainerFromItem(ModulesTree.SelectedItem!));
         };
-        ProblemList.SelectionChanged += (_, _) => ViewModel.GoToProblemCommand.Execute(ProblemList.SelectedItem as ProblemItem);
+        ProblemList.SelectionChanged += (_, _) =>
+            ViewModel.GoToProblemCommand.Execute(ProblemList.SelectedItem as ProblemItem);
         CopyOutputButton.Click += async (_, _) => await CopyOutputAsync();
     }
 
@@ -101,7 +111,8 @@ public partial class MainWindow : Window, IDialogService
 
         // Breakpoints sit left of the line numbers, as in most editors.
         Editor.TextArea.LeftMargins.Insert(0, breakpointMargin);
-        breakpointMargin.HasBreakpoint = line => ViewModel.SelectedDocument?.HasBreakpoint(line) == true;
+        breakpointMargin.HasBreakpoint = line =>
+            ViewModel.SelectedDocument?.HasBreakpoint(line) == true;
         breakpointMargin.LineClicked += line => ViewModel.SelectedDocument?.ToggleBreakpoint(line);
         ViewModel.BreakpointsChanged += breakpointMargin.InvalidateVisual;
 
@@ -123,7 +134,11 @@ public partial class MainWindow : Window, IDialogService
         ConfigureHover();
 
         // Ctrl+mouse wheel zooms, as in browsers and most editors.
-        Editor.AddHandler(PointerWheelChangedEvent, (_, e) => ZoomWithWheel(e), RoutingStrategies.Tunnel);
+        Editor.AddHandler(
+            PointerWheelChangedEvent,
+            (_, e) => ZoomWithWheel(e),
+            RoutingStrategies.Tunnel
+        );
     }
 
     // ---- Completion ----
@@ -135,14 +150,18 @@ public partial class MainWindow : Window, IDialogService
     {
         Editor.TextArea.TextEntering += OnTextEntering;
         Editor.TextArea.TextEntered += OnTextEntered;
-        Editor.TextArea.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        Editor.TextArea.AddHandler(
+            KeyDownEvent,
+            (_, e) =>
             {
-                ShowCompletion();
-                e.Handled = true;
-            }
-        }, RoutingStrategies.Tunnel);
+                if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                {
+                    ShowCompletion();
+                    e.Handled = true;
+                }
+            },
+            RoutingStrategies.Tunnel
+        );
     }
 
     private static bool IsIdentifierChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
@@ -170,9 +189,10 @@ public partial class MainWindow : Window, IDialogService
         // Open when a new word starts, not on every letter of one already being typed.
         // (Input is usually one character, but pasted or IME text can be longer.)
         int inputStart = Editor.TextArea.Caret.Offset - e.Text.Length;
-        bool startsWord = (char.IsAsciiLetter(e.Text[0]) || e.Text[0] == '_')
-                          && e.Text.All(IsIdentifierChar)
-                          && (inputStart < 1 || !IsIdentifierChar(Editor.Document.GetCharAt(inputStart - 1)));
+        bool startsWord =
+            (char.IsAsciiLetter(e.Text[0]) || e.Text[0] == '_')
+            && e.Text.All(IsIdentifierChar)
+            && (inputStart < 1 || !IsIdentifierChar(Editor.Document.GetCharAt(inputStart - 1)));
         if (startsWord)
             ShowCompletion();
     }
@@ -195,7 +215,10 @@ public partial class MainWindow : Window, IDialogService
     internal void ShowCompletion()
     {
         TextArea textArea = Editor.TextArea;
-        CompletionResult result = ViewModel.GetCompletions(textArea.Caret.Line, textArea.Caret.Column);
+        CompletionResult result = ViewModel.GetCompletions(
+            textArea.Caret.Line,
+            textArea.Caret.Column
+        );
         if (result.Items.Count == 0)
             return;
 
@@ -205,11 +228,14 @@ public partial class MainWindow : Window, IDialogService
         CompletionWindow window = new(textArea)
         {
             StartOffset = line.Offset + result.ReplaceStartColumn - 1,
-            CloseWhenCaretAtBeginning = !result.IsMemberCompletion && result.ReplaceStartColumn < textArea.Caret.Column,
-            MinWidth = 280
+            CloseWhenCaretAtBeginning =
+                !result.IsMemberCompletion && result.ReplaceStartColumn < textArea.Caret.Column,
+            MinWidth = 280,
         };
         foreach (CompletionItem item in result.Items)
-            window.CompletionList.CompletionData.Add(new SmoltCompletionData(item, ViewModel.Palette));
+            window.CompletionList.CompletionData.Add(
+                new SmoltCompletionData(item, ViewModel.Palette)
+            );
         window.Closed += (_, _) =>
         {
             if (completionWindow == window)
@@ -221,21 +247,31 @@ public partial class MainWindow : Window, IDialogService
 
         // Filter by whatever of the word is already typed. The list only exists after the
         // popup's first layout pass, so do it once that has happened.
-        string typed = Editor.Document.GetText(window.StartOffset, textArea.Caret.Offset - window.StartOffset);
+        string typed = Editor.Document.GetText(
+            window.StartOffset,
+            textArea.Caret.Offset - window.StartOffset
+        );
         if (typed.Length > 0)
-            Dispatcher.UIThread.Post(() => window.CompletionList.SelectItem(typed), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(
+                () => window.CompletionList.SelectItem(typed),
+                DispatcherPriority.Loaded
+            );
     }
 
     // ---- Signature help ----
 
     /// <summary>The signature help on show, if any.</summary>
-    internal SmoltOverloadProvider? ActiveSignatureProvider => signatureWindow == null ? null : signatureProvider;
+    internal SmoltOverloadProvider? ActiveSignatureProvider =>
+        signatureWindow == null ? null : signatureProvider;
 
     /// <summary>Shows, refreshes or closes signature help for the call around the caret.</summary>
     private void UpdateSignatureHelp()
     {
         TextArea textArea = Editor.TextArea;
-        Smolt.Tooling.SignatureHelp? help = ViewModel.GetSignatureHelp(textArea.Caret.Line, textArea.Caret.Column);
+        Smolt.Tooling.SignatureHelp? help = ViewModel.GetSignatureHelp(
+            textArea.Caret.Line,
+            textArea.Caret.Column
+        );
         if (help == null)
         {
             signatureWindow?.Close();
@@ -252,10 +288,15 @@ public partial class MainWindow : Window, IDialogService
             help,
             (FontFamily)this.FindResource("CodeFont")!,
             (IBrush)this.FindResource("AccentBrush")!,
-            (IBrush)this.FindResource("MutedBrush")!);
+            (IBrush)this.FindResource("MutedBrush")!
+        );
 
         // Closing is managed here, as the caret moves, rather than by the window's own offset range.
-        OverloadInsightWindow window = new(textArea) { Provider = signatureProvider, CloseAutomatically = false };
+        OverloadInsightWindow window = new(textArea)
+        {
+            Provider = signatureProvider,
+            CloseAutomatically = false,
+        };
         window.Closed += (_, _) =>
         {
             if (signatureWindow == window)
@@ -273,8 +314,13 @@ public partial class MainWindow : Window, IDialogService
         TextView textView = Editor.TextArea.TextView;
         textView.PointerHover += (_, e) =>
         {
-            TextViewPosition? position = textView.GetPositionFloor(e.GetPosition(textView) + textView.ScrollOffset);
-            Control? content = position == null ? null : HoverContentAt(position.Value.Line, position.Value.Column);
+            TextViewPosition? position = textView.GetPositionFloor(
+                e.GetPosition(textView) + textView.ScrollOffset
+            );
+            Control? content =
+                position == null
+                    ? null
+                    : HoverContentAt(position.Value.Line, position.Value.Column);
             if (content == null)
                 return;
 
@@ -306,12 +352,14 @@ public partial class MainWindow : Window, IDialogService
         IBrush muted = (IBrush)this.FindResource("MutedBrush")!;
 
         StackPanel panel = new() { Spacing = 2, MaxWidth = 460 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"{value.Name} = {value.Value}",
-            FontFamily = code,
-            TextWrapping = TextWrapping.Wrap
-        });
+        panel.Children.Add(
+            new TextBlock
+            {
+                Text = $"{value.Name} = {value.Value}",
+                FontFamily = code,
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
         if (value.Type != value.Value)
             panel.Children.Add(new TextBlock { Text = value.Type, Foreground = muted });
 
@@ -320,21 +368,25 @@ public partial class MainWindow : Window, IDialogService
             StackPanel children = new() { Spacing = 1, Margin = new Thickness(10, 4, 0, 0) };
             foreach (VariableNode child in value.Children.Take(MaxHoverChildren))
             {
-                children.Children.Add(new TextBlock
-                {
-                    Text = $"{child.Name} = {child.Value}",
-                    FontFamily = code,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
+                children.Children.Add(
+                    new TextBlock
+                    {
+                        Text = $"{child.Name} = {child.Value}",
+                        FontFamily = code,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    }
+                );
             }
 
             if (value.Children.Count > MaxHoverChildren)
             {
-                children.Children.Add(new TextBlock
-                {
-                    Text = $"and {value.Children.Count - MaxHoverChildren} more in Variables",
-                    Foreground = muted
-                });
+                children.Children.Add(
+                    new TextBlock
+                    {
+                        Text = $"and {value.Children.Count - MaxHoverChildren} more in Variables",
+                        Foreground = muted,
+                    }
+                );
             }
 
             panel.Children.Add(children);
@@ -346,21 +398,25 @@ public partial class MainWindow : Window, IDialogService
     private Control HoverContent(HoverInfo info)
     {
         StackPanel panel = new() { Spacing = 4, MaxWidth = 460 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = info.Title,
-            FontFamily = (FontFamily)this.FindResource("CodeFont")!,
-            TextWrapping = TextWrapping.Wrap
-        });
+        panel.Children.Add(
+            new TextBlock
+            {
+                Text = info.Title,
+                FontFamily = (FontFamily)this.FindResource("CodeFont")!,
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
 
         if (info.Documentation != null)
         {
-            panel.Children.Add(new TextBlock
-            {
-                Text = info.Documentation,
-                Foreground = (IBrush)this.FindResource("MutedBrush")!,
-                TextWrapping = TextWrapping.Wrap
-            });
+            panel.Children.Add(
+                new TextBlock
+                {
+                    Text = info.Documentation,
+                    Foreground = (IBrush)this.FindResource("MutedBrush")!,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
         }
 
         return panel;
@@ -399,7 +455,8 @@ public partial class MainWindow : Window, IDialogService
             case nameof(MainWindowViewModel.FoldingRanges):
                 UpdateFoldings();
                 break;
-            case nameof(MainWindowViewModel.SelectedPanel) when ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel:
+            case nameof(MainWindowViewModel.SelectedPanel)
+                when ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel:
                 FocusRepl();
                 break;
             case nameof(MainWindowViewModel.IsWaitingForInput):
@@ -418,17 +475,27 @@ public partial class MainWindow : Window, IDialogService
     private void OpenFileEntry(object? source)
     {
         // Clicking a folder's arrow opens it already; only a click on the row itself counts.
-        if (source is not Visual visual
-            || visual.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) != null)
+        if (
+            source is not Visual visual
+            || visual.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(
+                includeSelf: true
+            ) != null
+        )
             return;
 
-        if (visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is FileNode node)
+        if (
+            visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is FileNode node
+        )
             ViewModel.OpenFileNodeCommand.Execute(node);
     }
 
     private void GoToModuleEntry(object? source)
     {
-        if (source is Visual visual && visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext is ModuleEntry entry)
+        if (
+            source is Visual visual
+            && visual.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext
+                is ModuleEntry entry
+        )
         {
             ViewModel.GoToModuleEntryCommand.Execute(entry);
             Editor.TextArea.Focus();
@@ -453,10 +520,14 @@ public partial class MainWindow : Window, IDialogService
     private async Task CopyOutputAsync()
     {
         IClipboard? clipboard = Clipboard;
-        if (clipboard == null) return;
+        if (clipboard == null)
+            return;
 
         // The button sits over every tab; it copies the REPL's lines when that tab is showing.
-        var lines = ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel ? ViewModel.ReplLines : ViewModel.Output;
+        var lines =
+            ViewModel.SelectedPanel == MainWindowViewModel.ReplPanel
+                ? ViewModel.ReplLines
+                : ViewModel.Output;
         string text = string.Join(System.Environment.NewLine, lines.Select(l => l.Text));
         await clipboard.SetTextAsync(text);
     }
@@ -464,7 +535,8 @@ public partial class MainWindow : Window, IDialogService
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (closeConfirmed) return;
+        if (closeConfirmed)
+            return;
 
         e.Cancel = true;
         if (await ViewModel.ConfirmExitAsync())
@@ -479,36 +551,38 @@ public partial class MainWindow : Window, IDialogService
 
     public async Task<string?> PickFileToOpenAsync()
     {
-        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Open script",
-            AllowMultiple = false,
-            FileTypeFilter = [AnyScripts, FilePickerFileTypes.All]
-        });
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Open script",
+                AllowMultiple = false,
+                FileTypeFilter = [AnyScripts, FilePickerFileTypes.All],
+            }
+        );
 
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
     public async Task<string?> PickFolderAsync()
     {
-        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Open folder",
-            AllowMultiple = false
-        });
+        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions { Title = "Open folder", AllowMultiple = false }
+        );
 
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
     public async Task<string?> PickFileToSaveAsync(string suggestedName)
     {
-        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Save script",
-            SuggestedFileName = suggestedName,
-            DefaultExtension = "smolt",
-            FileTypeChoices = [SmoltScripts]
-        });
+        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(
+            new FilePickerSaveOptions
+            {
+                Title = "Save script",
+                SuggestedFileName = suggestedName,
+                DefaultExtension = "smolt",
+                FileTypeChoices = [SmoltScripts],
+            }
+        );
 
         return file?.TryGetLocalPath();
     }

@@ -33,11 +33,14 @@ dotnet run --project dotnet/src/Smolt.Cli -- fmt --check samples               #
 dotnet run --project dotnet/src/Smolt.Cli                                      # REPL: an entry runs once complete; a bare expression prints its value
 dotnet run --project dotnet/src/SmoltEditor -- optional/file.smolt             # the editor
 dotnet run -c Release --project dotnet/src/Smolt.Cli -- benchmarks/fib.smolt   # benchmark (always Release)
+dotnet csharpier format .                                                      # format C# (the pre-commit hook does staged files)
 ```
 
 Releases: one version in `dotnet/Directory.Build.props`, repeated in `editors/vscode/package.json` (`.github/scripts/version.sh` checks), and a `CHANGELOG.md` section headed `## <version>`; a `v<version>` tag runs `.github/workflows/release.yml` (see `docs/contributing.md`), which publishes to nuget.org (`NuGet/login`, secret `NUGET_USER`) the Marketplace (`vsce publish --oidc`) and Open VSX (`ovsx publish --trusted-publishing`, last, as it needs the namespace claimed) by trusted publishing, so no key is stored. Put each user-visible change under **Unreleased** in `CHANGELOG.md`.
 
 Warnings are errors (`TreatWarningsAsErrors` in `Directory.Build.props`, except NuGet vulnerability advisories), so fix a warning rather than leave it.
+
+C# and MSBuild files are formatted by CSharpier (`dotnet-tools.json`, default settings): restoring installs a Husky.Net pre-commit hook (`.husky/task-runner.json`, the `Husky` target in `Smolt.csproj`, skipped in CI or with `HUSKY=0`) that formats and restages staged files, and CI runs `dotnet csharpier check .`. Don't hand-align code it would reflow.
 
 If a build fails with MSB3021/MSB3027 "file is locked by SmoltEditor", the editor is running. Close it, or build elsewhere with `--artifacts-path .artifacts` (gitignored). Don't use the temp folder for that: executables there are blocked from running.
 

@@ -58,13 +58,19 @@ public class CallbackTests
     {
         var (runner, _) = Host();
 
-        Assert.Equal(["[150, 300]", "50", "150", "300", "90", "2"], Output(runner, """
-            print(shop.where((t) => t > 100))
-            shop.each((t) => { print(t) })
-            print(shop.apply((price, code) => code == "VIP" ? price * 0.9 : price))
-            fun big(t) { return t >= 150 }
-            print(shop.count(big))
-            """));
+        Assert.Equal(
+            ["[150, 300]", "50", "150", "300", "90", "2"],
+            Output(
+                runner,
+                """
+                print(shop.where((t) => t > 100))
+                shop.each((t) => { print(t) })
+                print(shop.apply((price, code) => code == "VIP" ? price * 0.9 : price))
+                fun big(t) { return t >= 150 }
+                print(shop.count(big))
+                """
+            )
+        );
     }
 
     [Fact]
@@ -83,11 +89,13 @@ public class CallbackTests
         RunResult wrong = runner.Run("shop.where((t) => \"yes\")");
         Assert.Contains("The function's result must be a boolean, not string.", wrong.Errors);
 
-        RunResult failing = runner.Run("""
+        RunResult failing = runner.Run(
+            """
             shop.where((t) => {
                 throw "no"
             })
-            """);
+            """
+        );
         Assert.Contains("no", failing.Errors);
         Assert.Contains("line 2", failing.Errors);
     }
@@ -97,17 +105,35 @@ public class CallbackTests
     {
         var (runner, _) = Host();
 
-        Assert.Equal(["shipped 7", "shipped 8 by the shop", "log: hello"], Output(runner, """
-            shop.on("shipped", (e) => { print("shipped ${e.id}") })
-            shop.ship(7)
-            shop.off("shipped", nil)
-            """).Concat(Output(Host().Runner, """
-            shop.on("Shipped", (e, sender) => { print("shipped ${e.id} by ${sender == shop ? "the shop" : "?"}") })
-            shop.ship(8)
-            """)).Concat(Output(Host().Runner, """
-            shop.on("logged", (text) => { print("log: ${text}") })
-            shop.log("hello")
-            """)));
+        Assert.Equal(
+            ["shipped 7", "shipped 8 by the shop", "log: hello"],
+            Output(
+                    runner,
+                    """
+                    shop.on("shipped", (e) => { print("shipped ${e.id}") })
+                    shop.ship(7)
+                    shop.off("shipped", nil)
+                    """
+                )
+                .Concat(
+                    Output(
+                        Host().Runner,
+                        """
+                        shop.on("Shipped", (e, sender) => { print("shipped ${e.id} by ${sender == shop ? "the shop" : "?"}") })
+                        shop.ship(8)
+                        """
+                    )
+                )
+                .Concat(
+                    Output(
+                        Host().Runner,
+                        """
+                        shop.on("logged", (text) => { print("log: ${text}") })
+                        shop.log("hello")
+                        """
+                    )
+                )
+        );
     }
 
     [Fact]
@@ -115,14 +141,20 @@ public class CallbackTests
     {
         var (runner, shop) = Host();
 
-        Assert.Equal(["shipped 1", "true", "false"], Output(runner, """
-            let handler = (e) => { print("shipped ${e.id}") }
-            shop.on("shipped", handler)
-            shop.ship(1)
-            print(shop.off("shipped", handler))
-            shop.ship(2)
-            print(shop.off("shipped", handler))
-            """));
+        Assert.Equal(
+            ["shipped 1", "true", "false"],
+            Output(
+                runner,
+                """
+                let handler = (e) => { print("shipped ${e.id}") }
+                shop.on("shipped", handler)
+                shop.ship(1)
+                print(shop.off("shipped", handler))
+                shop.ship(2)
+                print(shop.off("shipped", handler))
+                """
+            )
+        );
         Assert.False(shop.HasHandlers);
     }
 
@@ -131,17 +163,23 @@ public class CallbackTests
     {
         var (runner, _) = Host();
 
-        Assert.Contains("Shop has no event 'sold'; it has shipped, logged.", runner.Run("shop.on(\"sold\", (e) => nil)").Errors);
+        Assert.Contains(
+            "Shop has no event 'sold'; it has shipped, logged.",
+            runner.Run("shop.on(\"sold\", (e) => nil)").Errors
+        );
     }
 
     [Fact]
     public async Task A_handler_raised_when_the_script_is_idle_runs_on_its_interpreter()
     {
         var (runner, shop) = Host();
-        Output(runner, """
+        Output(
+            runner,
+            """
             let shipped = []
             shop.on("shipped", (e) => shipped.add(e.id))
-            """);
+            """
+        );
 
         shop.Ship(3);
         await Task.Run(() => shop.Ship(4));
@@ -155,18 +193,28 @@ public class CallbackTests
         var (runner, shop) = Host();
         List<string> order = [];
         using ManualResetEventSlim handled = new();
-        runner.Smolt.SetGlobal("note", (string text) => { lock (order) order.Add(text); });
+        runner.Smolt.SetGlobal("note", (string text) =>
+        {
+            lock (order)
+                order.Add(text);
+        });
         runner.Smolt.SetGlobal("handled", () => handled.Set());
-        runner.Smolt.SetGlobal("raiseLater", () => { Task.Run(() => shop.Ship(9)); });
+        runner.Smolt.SetGlobal("raiseLater", () =>
+        {
+            Task.Run(() => shop.Ship(9));
+        });
         Output(runner, """shop.on("shipped", (e) => { note("handler"); handled() })""");
 
         // The run raises the event on another thread, then keeps going: the handler waits its turn.
-        Output(runner, """
+        Output(
+            runner,
+            """
             raiseLater()
             let n = 0
             for (let i = 0; i < 200000; i++) n += 1
             note("script")
-            """);
+            """
+        );
 
         Assert.True(handled.Wait(TimeSpan.FromSeconds(10)));
         Assert.Equal(["script", "handler"], order);
@@ -198,7 +246,9 @@ public class CallbackTests
         var (runner, _) = Host();
         Output(runner, "fun discount(total) { return total > 100 ? 10 : 0 }");
 
-        Func<decimal, decimal> discount = runner.Smolt.GetGlobal<Func<decimal, decimal>>("discount");
+        Func<decimal, decimal> discount = runner.Smolt.GetGlobal<Func<decimal, decimal>>(
+            "discount"
+        );
 
         Assert.Equal(10m, discount(150m));
         Assert.Equal(0m, discount(50m));

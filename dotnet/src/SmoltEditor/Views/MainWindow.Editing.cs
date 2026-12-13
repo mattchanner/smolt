@@ -58,7 +58,9 @@ public partial class MainWindow
 
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         OutputList.SelectionChanged += (_, _) =>
-            ViewModel.GoToOutputLineCommand.Execute(OutputList.SelectedItem as ViewModels.OutputLine);
+            ViewModel.GoToOutputLineCommand.Execute(
+                OutputList.SelectedItem as ViewModels.OutputLine
+            );
 
         ConfigureTabs();
         ConfigureDragAndDrop();
@@ -84,7 +86,9 @@ public partial class MainWindow
         {
             // Panels, with the keys VS Code uses: Ctrl+B the left side, Ctrl+Alt+B the right, Ctrl+J the bottom.
             case Key.B when !shift:
-                (alt ? ViewModel.ToggleVariablesCommand : ViewModel.ToggleSidePanelCommand).Execute(null);
+                (alt ? ViewModel.ToggleVariablesCommand : ViewModel.ToggleSidePanelCommand).Execute(
+                    null
+                );
                 break;
             case Key.J when !shift && !alt:
                 ViewModel.ToggleOutputCommand.Execute(null);
@@ -93,7 +97,9 @@ public partial class MainWindow
                 ViewModel.ToggleFilesCommand.Execute(null);
                 break;
             case Key.Tab:
-                (shift ? ViewModel.PreviousDocumentCommand : ViewModel.NextDocumentCommand).Execute(null);
+                (shift ? ViewModel.PreviousDocumentCommand : ViewModel.NextDocumentCommand).Execute(
+                    null
+                );
                 break;
             // Zoom applies to the script only.
             case Key.OemPlus or Key.Add:
@@ -139,7 +145,7 @@ public partial class MainWindow
             Key.F9 when !shift => ViewModel.ToggleBreakpointCommand,
             Key.F10 when !shift => ViewModel.StepOverCommand,
             Key.F11 => shift ? ViewModel.StepOutCommand : ViewModel.StepIntoCommand,
-            _ => null
+            _ => null,
         };
         if (command == null)
             return false;
@@ -167,10 +173,16 @@ public partial class MainWindow
     {
         TextDocument document = Editor.Document;
         int first = document.GetLineByOffset(Editor.SelectionStart).LineNumber;
-        int last = document.GetLineByOffset(Editor.SelectionStart + Editor.SelectionLength).LineNumber;
+        int last = document
+            .GetLineByOffset(Editor.SelectionStart + Editor.SelectionLength)
+            .LineNumber;
 
         // A selection that ends at the start of a line doesn't include that line.
-        if (last > first && document.GetLineByNumber(last).Offset == Editor.SelectionStart + Editor.SelectionLength)
+        if (
+            last > first
+            && document.GetLineByNumber(last).Offset
+                == Editor.SelectionStart + Editor.SelectionLength
+        )
             last--;
 
         EditorCommands.ToggleComment(document, first, last);
@@ -178,7 +190,11 @@ public partial class MainWindow
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || ActiveCompletionWindow != null || Editor.SelectionLength > 0)
+        if (
+            e.KeyModifiers != KeyModifiers.None
+            || ActiveCompletionWindow != null
+            || Editor.SelectionLength > 0
+        )
             return;
 
         TextDocument document = Editor.Document;
@@ -189,11 +205,18 @@ public partial class MainWindow
             document.Remove(caret - 1, 2);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && caret > 0 && caret < document.TextLength
-                 && document.GetCharAt(caret - 1) == '{' && document.GetCharAt(caret) == '}')
+        else if (
+            e.Key == Key.Enter
+            && caret > 0
+            && caret < document.TextLength
+            && document.GetCharAt(caret - 1) == '{'
+            && document.GetCharAt(caret) == '}'
+        )
         {
             // "{|}" + Enter: the '}' goes on its own line and the caret on an indented line between.
-            string indent = EditorCommands.Indentation(document.GetText(document.GetLineByOffset(caret)));
+            string indent = EditorCommands.Indentation(
+                document.GetText(document.GetLineByOffset(caret))
+            );
             string inner = indent + new string(' ', IndentSize);
             document.Insert(caret, "\n" + inner + "\n" + indent);
             Editor.CaretOffset = caret + 1 + inner.Length;
@@ -204,8 +227,11 @@ public partial class MainWindow
     /// <summary>Typing a closer just after the same auto-inserted closer steps over it.</summary>
     private bool TryStepOver(TextInputEventArgs e)
     {
-        if (e.Text is not { Length: 1 } text || Editor.SelectionLength > 0
-            || !EditorCommands.ShouldStepOver(text[0], Editor.Document.Text, Editor.CaretOffset))
+        if (
+            e.Text is not { Length: 1 } text
+            || Editor.SelectionLength > 0
+            || !EditorCommands.ShouldStepOver(text[0], Editor.Document.Text, Editor.CaretOffset)
+        )
             return false;
 
         Editor.CaretOffset++;
@@ -239,7 +265,10 @@ public partial class MainWindow
 
     private void UpdateBracketHighlight()
     {
-        BracketPair? pair = Editor.Document == null ? null : EditorCommands.FindMatchingBracket(Editor.Document.Text, Editor.CaretOffset);
+        BracketPair? pair =
+            Editor.Document == null
+                ? null
+                : EditorCommands.FindMatchingBracket(Editor.Document.Text, Editor.CaretOffset);
         if (pair == bracketRenderer.Pair)
             return;
 
@@ -284,21 +313,33 @@ public partial class MainWindow
     private void ConfigureTabs()
     {
         // The mouse wheel scrolls the tab strip sideways when the tabs don't fit.
-        DocumentTabs.AddHandler(PointerWheelChangedEvent, (_, e) =>
-        {
-            if (DocumentTabs.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is not { } scroller)
-                return;
+        DocumentTabs.AddHandler(
+            PointerWheelChangedEvent,
+            (_, e) =>
+            {
+                if (
+                    DocumentTabs.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()
+                    is not { } scroller
+                )
+                    return;
 
-            double delta = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
-            scroller.Offset = scroller.Offset.WithX(Math.Max(0, scroller.Offset.X - delta * 60));
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel);
+                double delta = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;
+                scroller.Offset = scroller.Offset.WithX(
+                    Math.Max(0, scroller.Offset.X - delta * 60)
+                );
+                e.Handled = true;
+            },
+            RoutingStrategies.Tunnel
+        );
     }
 
     private void BringSelectedTabIntoView()
     {
         if (ViewModel.SelectedDocument is { } selected)
-            Dispatcher.UIThread.Post(() => DocumentTabs.ScrollIntoView(selected), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(
+                () => DocumentTabs.ScrollIntoView(selected),
+                DispatcherPriority.Loaded
+            );
     }
 
     // ---- Drag and drop ----
@@ -308,7 +349,9 @@ public partial class MainWindow
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File)
+                ? DragDropEffects.Copy
+                : DragDropEffects.None;
         });
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
@@ -363,9 +406,14 @@ public partial class MainWindow
             maximized,
             OutputHeightToSave,
             VariablesWidthToSave,
-            SideWidthToSave);
+            SideWidthToSave
+        );
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel) =>
-        await new ConfirmDialog(title, message, confirm, cancel).ShowDialog<bool?>(this) == true;
+    public async Task<bool> ConfirmAsync(
+        string title,
+        string message,
+        string confirm,
+        string cancel
+    ) => await new ConfirmDialog(title, message, confirm, cancel).ShowDialog<bool?>(this) == true;
 }

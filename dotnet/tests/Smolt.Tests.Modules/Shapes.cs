@@ -23,7 +23,8 @@ public static class Shapes
     }
 
     [Doc("Returns the sum of the radii of some circles.")]
-    public static double TotalRadius(IList<object?> circles) => circles.Cast<Circle>().Sum(c => c.Radius);
+    public static double TotalRadius(IList<object?> circles) =>
+        circles.Cast<Circle>().Sum(c => c.Radius);
 
     [Doc("Adds a side count to each entry of a map of shape names.")]
     public static void Label(IDictionary<string, object?> shapes)
@@ -40,12 +41,13 @@ public static class Shapes
     }
 
     [Doc("Returns a list, a map and a set made in .NET.")]
-    public static object Made3() => new object[]
-    {
-        new List<int> { 1, 2 },
-        new Dictionary<string, object?> { ["a"] = 1, ["b"] = null },
-        new HashSet<string> { "x" }
-    };
+    public static object Made3() =>
+        new object[]
+        {
+            new List<int> { 1, 2 },
+            new Dictionary<string, object?> { ["a"] = 1, ["b"] = null },
+            new HashSet<string> { "x" },
+        };
 
     [Doc("Returns the full path of a path written in the script.")]
     public static string Where(IScriptContext script, string path) => script.ResolvePath(path);

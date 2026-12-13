@@ -4,5 +4,5 @@ public enum ClassType
 {
     None,
     Class,
-    Subclass
+    Subclass,
 }

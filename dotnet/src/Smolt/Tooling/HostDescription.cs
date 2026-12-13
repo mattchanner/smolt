@@ -26,9 +26,14 @@ public sealed class HostDescription
     public const int Format = 1;
 
     /// <summary>What a described function or value says if something tries to run it: only the host can.</summary>
-    internal const string OnlyDescribed = "This is only described in smolt-host.json: the host runs it.";
+    internal const string OnlyDescribed =
+        "This is only described in smolt-host.json: the host runs it.";
 
-    private HostDescription(IReadOnlyList<Builtin> natives, ImportPolicy imports, IReadOnlyList<string> withheld)
+    private HostDescription(
+        IReadOnlyList<Builtin> natives,
+        ImportPolicy imports,
+        IReadOnlyList<string> withheld
+    )
     {
         Natives = natives;
         Imports = imports;
@@ -49,12 +54,17 @@ public sealed class HostDescription
 
     /// <summary>Analyses of imported files for the host's scripts: they see its built-ins and its import policy.</summary>
     /// <param name="readFile">Reads a script by full path, as for <see cref="ImportedFiles"/>.</param>
-    public ImportedFiles Files(Func<string, string?>? readFile = null) => new(readFile, natives: Natives) { Policy = Imports };
+    public ImportedFiles Files(Func<string, string?>? readFile = null) =>
+        new(readFile, natives: Natives) { Policy = Imports };
 
     /// <summary>The nearest <c>smolt-host.json</c>: in the folder or the folders above it; null if there is none.</summary>
     public static string? Find(string? folder)
     {
-        for (string? current = folder; !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
+        for (
+            string? current = folder;
+            !string.IsNullOrEmpty(current);
+            current = Path.GetDirectoryName(current)
+        )
         {
             string path = Path.Combine(current, FileName);
             if (File.Exists(path))
@@ -85,7 +95,14 @@ public sealed class HostDescription
         JsonNode? root;
         try
         {
-            root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            root = JsonNode.Parse(
+                json,
+                documentOptions: new JsonDocumentOptions
+                {
+                    CommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true,
+                }
+            );
         }
         catch (JsonException e)
         {
@@ -95,14 +112,21 @@ public sealed class HostDescription
         if (root is not JsonObject description)
             throw new InvalidDataException("It should be a JSON object.");
 
-        int format = description["smoltHost"] is JsonValue number && number.TryGetValue(out int found)
-            ? found
-            : throw new InvalidDataException("It has no \"smoltHost\" format number, so it isn't a host description.");
+        int format =
+            description["smoltHost"] is JsonValue number && number.TryGetValue(out int found)
+                ? found
+                : throw new InvalidDataException(
+                    "It has no \"smoltHost\" format number, so it isn't a host description."
+                );
         if (format > Format)
-            throw new InvalidDataException($"It is format {format}, written by a newer Smolt than this one, which reads format {Format}. Update Smolt.");
+            throw new InvalidDataException(
+                $"It is format {format}, written by a newer Smolt than this one, which reads format {Format}. Update Smolt."
+            );
 
         Reader reader = new(description["types"] as JsonObject);
-        ImportPolicy imports = description["imports"] is { } policy ? reader.Policy(policy) : ImportPolicy.All;
+        ImportPolicy imports = description["imports"] is { } policy
+            ? reader.Policy(policy)
+            : ImportPolicy.All;
         List<string> withheld = Reader.Strings(description["withheld"], "withheld");
 
         List<Builtin> natives = [.. Builtins.All.Where(b => !withheld.Contains(b.Name))];
@@ -127,29 +151,41 @@ public sealed class HostDescription
     {
         Writer writer = new();
         JsonArray globals = [];
-        foreach (Builtin builtin in natives.Where(b => !Builtins.All.Any(standard => ReferenceEquals(standard, b))))
+        foreach (
+            Builtin builtin in natives.Where(b =>
+                !Builtins.All.Any(standard => ReferenceEquals(standard, b))
+            )
+        )
             globals.Add(writer.Global(builtin));
 
         JsonObject description = new()
         {
             ["smoltHost"] = Format,
             ["imports"] = imports.ToString().ToLowerInvariant(),
-            ["withheld"] = new JsonArray([.. Builtins.All.Where(s => natives.All(n => n.Name != s.Name)).Select(s => JsonValue.Create(s.Name))]),
+            ["withheld"] = new JsonArray([
+                .. Builtins
+                    .All.Where(s => natives.All(n => n.Name != s.Name))
+                    .Select(s => JsonValue.Create(s.Name)),
+            ]),
             ["globals"] = globals,
-            ["types"] = writer.Types()
+            ["types"] = writer.Types(),
         };
 
-        return description.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            NewLine = "\n",
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        }) + "\n";
+        return description.ToJsonString(
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    NewLine = "\n",
+                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                }
+            ) + "\n";
     }
 
     private sealed class Writer
     {
-        private readonly Dictionary<NativeType, string> ids = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<NativeType, string> ids = new(
+            ReferenceEqualityComparer.Instance
+        );
         private readonly HashSet<string> taken = [];
         private readonly Queue<NativeType> pending = [];
 
@@ -218,7 +254,9 @@ public sealed class HostDescription
             JsonObject entry = new() { ["name"] = type.Name };
             if (IsEnum(type))
             {
-                entry["enum"] = new JsonArray([.. Enum.GetNames(type.ClrType!).Select(n => JsonValue.Create(n))]);
+                entry["enum"] = new JsonArray([
+                    .. Enum.GetNames(type.ClrType!).Select(n => JsonValue.Create(n)),
+                ]);
                 return entry;
             }
 
@@ -235,7 +273,11 @@ public sealed class HostDescription
         private static IEnumerable<string> BasesOf(Type type)
         {
             List<string> bases = [];
-            for (Type? parent = type.BaseType; parent != null && parent != typeof(object) && parent != typeof(ValueType); parent = parent.BaseType)
+            for (
+                Type? parent = type.BaseType;
+                parent != null && parent != typeof(object) && parent != typeof(ValueType);
+                parent = parent.BaseType
+            )
                 bases.Add(parent.Name);
             bases.AddRange(type.GetInterfaces().Select(i => i.Name).Order(StringComparer.Ordinal));
             return bases.Distinct();
@@ -244,10 +286,16 @@ public sealed class HostDescription
         private JsonObject Members(JsonObject target, NativeType type)
         {
             if (type.Methods.Count > 0)
-                target["methods"] = new JsonArray([.. type.Methods.Select(m => (JsonNode)Method(new JsonObject { ["name"] = m.Name }, m, doc: true))]);
+                target["methods"] = new JsonArray([
+                    .. type.Methods.Select(m =>
+                        (JsonNode)Method(new JsonObject { ["name"] = m.Name }, m, doc: true)
+                    ),
+                ]);
 
             if (type.Properties.Count > 0)
-                target["properties"] = new JsonArray([.. type.Properties.Select(p => (JsonNode)Property(p))]);
+                target["properties"] = new JsonArray([
+                    .. type.Properties.Select(p => (JsonNode)Property(p)),
+                ]);
 
             return target;
         }
@@ -261,7 +309,8 @@ public sealed class HostDescription
             return target;
         }
 
-        private static JsonArray Signatures(NativeMethod method) => new([.. method.Signatures.Select(s => JsonValue.Create(s))]);
+        private static JsonArray Signatures(NativeMethod method) =>
+            new([.. method.Signatures.Select(s => JsonValue.Create(s))]);
 
         private JsonObject Property(NativeProperty property)
         {
@@ -287,14 +336,22 @@ public sealed class HostDescription
 
             // Framework types an object only returns, such as a Type or a Stream, are left out:
             // following them would describe much of .NET.
-            if (returnsObject?.Value is { } type && !(type.ClrType is { IsEnum: false } clr && IsFramework(clr)))
+            if (
+                returnsObject?.Value is { } type
+                && !(type.ClrType is { IsEnum: false } clr && IsFramework(clr))
+            )
                 target["returnsType"] = Id(type);
         }
 
         private static bool IsFramework(Type type) =>
             type.Assembly == typeof(object).Assembly
-            || type.Assembly.GetName().Name is { } name && (name == "System" || name == "netstandard"
-                || name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal));
+            || type.Assembly.GetName().Name is { } name
+                && (
+                    name == "System"
+                    || name == "netstandard"
+                    || name.StartsWith("System.", StringComparison.Ordinal)
+                    || name.StartsWith("Microsoft.", StringComparison.Ordinal)
+                );
 
         /// <summary>A type's id in "types": its .NET full name, or its name when it has none, made unique.</summary>
         private string Id(NativeType type)
@@ -330,7 +387,9 @@ public sealed class HostDescription
         {
             foreach ((string id, JsonNode? node) in described ?? [])
             {
-                JsonObject entry = node as JsonObject ?? throw new InvalidDataException($"The type \"{id}\" should be an object.");
+                JsonObject entry =
+                    node as JsonObject
+                    ?? throw new InvalidDataException($"The type \"{id}\" should be an object.");
                 string name = Text(entry["name"], $"The type \"{id}\"'s name");
                 if (entry["enum"] is { } names)
                 {
@@ -339,10 +398,17 @@ public sealed class HostDescription
                 }
                 else
                 {
-                    types[id] = new Lazy<NativeType>(() => new NativeType(name, Doc(entry), Methods(entry, name), Properties(entry, name))
-                    {
-                        Bases = Strings(entry["bases"], $"The type \"{id}\"'s bases")
-                    });
+                    types[id] = new Lazy<NativeType>(() =>
+                        new NativeType(
+                            name,
+                            Doc(entry),
+                            Methods(entry, name),
+                            Properties(entry, name)
+                        )
+                        {
+                            Bases = Strings(entry["bases"], $"The type \"{id}\"'s bases"),
+                        }
+                    );
                 }
             }
         }
@@ -356,7 +422,9 @@ public sealed class HostDescription
 
         public Builtin Global(JsonNode? node)
         {
-            JsonObject global = node as JsonObject ?? throw new InvalidDataException("Each of \"globals\" should be an object.");
+            JsonObject global =
+                node as JsonObject
+                ?? throw new InvalidDataException("Each of \"globals\" should be an object.");
             string name = Text(global["name"], "A global's name");
             string doc = Doc(global);
             string kind = Text(global["kind"], $"The global '{name}''s kind");
@@ -365,63 +433,126 @@ public sealed class HostDescription
                 case "function":
                     return Builtin.For(Method(global, name, doc));
                 case "module":
-                    return Builtin.For(new NativeType(name, doc, Methods(global, name), Properties(global, name)));
+                    return Builtin.For(
+                        new NativeType(name, doc, Methods(global, name), Properties(global, name))
+                    );
                 case "object":
-                    return new Builtin(name, name, doc, SmoltObject.Nil) { ObjectType = Type(global["type"], name).Value };
+                    return new Builtin(name, name, doc, SmoltObject.Nil)
+                    {
+                        ObjectType = Type(global["type"], name).Value,
+                    };
                 case "value":
                     return new Builtin(name, name, doc, SmoltObject.Nil);
                 case "type":
                     string id = Text(global["type"], $"The type '{name}''s type");
                     Lazy<NativeType> instances = Type(global["type"], name);
-                    NativeType statics = enums.TryGetValue(id, out List<string>? values)
-                        ? Library.EnumType(name, doc, values, null)
+                    NativeType statics =
+                        enums.TryGetValue(id, out List<string>? values)
+                            ? Library.EnumType(name, doc, values, null)
                         : global["statics"] is JsonObject described
-                            ? new NativeType(name, Doc(described), Methods(described, name), Properties(described, name))
-                            : new NativeType(name, doc, []);
+                            ? new NativeType(
+                                name,
+                                Doc(described),
+                                Methods(described, name),
+                                Properties(described, name)
+                            )
+                        : new NativeType(name, doc, []);
                     NativeMethod? constructor = global["constructor"] is JsonObject made
-                        ? new NativeMethod(name, Doc(made), ResultKind.Unknown, Unavailable, Signatures(made, name)) { ReturnsObject = instances }
+                        ? new NativeMethod(
+                            name,
+                            Doc(made),
+                            ResultKind.Unknown,
+                            Unavailable,
+                            Signatures(made, name)
+                        )
+                        {
+                            ReturnsObject = instances,
+                        }
                         : null;
-                    return new Builtin(name, constructor?.Signatures[0] ?? name, doc, SmoltObject.Nil)
+                    return new Builtin(
+                        name,
+                        constructor?.Signatures[0] ?? name,
+                        doc,
+                        SmoltObject.Nil
+                    )
                     {
                         Function = constructor,
                         Module = statics,
-                        InstancesOf = instances
+                        InstancesOf = instances,
                     };
                 default:
-                    throw new InvalidDataException($"The global '{name}' is of kind \"{kind}\": expected function, module, object, value or type.");
+                    throw new InvalidDataException(
+                        $"The global '{name}' is of kind \"{kind}\": expected function, module, object, value or type."
+                    );
             }
         }
 
         public ImportPolicy Policy(JsonNode node) =>
-            Text(node, "\"imports\"") is var text && Enum.TryParse(text, ignoreCase: true, out ImportPolicy policy) && Enum.IsDefined(policy)
-                && !int.TryParse(text, out _)
+            Text(node, "\"imports\"") is var text
+            && Enum.TryParse(text, ignoreCase: true, out ImportPolicy policy)
+            && Enum.IsDefined(policy)
+            && !int.TryParse(text, out _)
                 ? policy
-                : throw new InvalidDataException($"\"imports\" is \"{text}\": expected all, scripts, none or dotnet.");
+                : throw new InvalidDataException(
+                    $"\"imports\" is \"{text}\": expected all, scripts, none or dotnet."
+                );
 
         private List<NativeMethod> Methods(JsonObject owner, string ownerName) =>
-            [.. Array(owner["methods"], $"{ownerName}'s methods").Select(m => m as JsonObject ?? throw new InvalidDataException($"Each of {ownerName}'s methods should be an object."))
-                .Select(m => Method(m, Text(m["name"], $"A method of {ownerName}'s name"), Doc(m)))];
+            [
+                .. Array(owner["methods"], $"{ownerName}'s methods")
+                    .Select(m =>
+                        m as JsonObject
+                        ?? throw new InvalidDataException(
+                            $"Each of {ownerName}'s methods should be an object."
+                        )
+                    )
+                    .Select(m =>
+                        Method(m, Text(m["name"], $"A method of {ownerName}'s name"), Doc(m))
+                    ),
+            ];
 
         private NativeMethod Method(JsonObject method, string name, string doc) =>
             new(name, doc, Kind(method["returns"], name), Unavailable, Signatures(method, name))
             {
-                ReturnsObject = method["returnsType"] is { } returned ? Type(returned, name) : null
+                ReturnsObject = method["returnsType"] is { } returned ? Type(returned, name) : null,
             };
 
         private List<NativeProperty> Properties(JsonObject owner, string ownerName) =>
-            [.. Array(owner["properties"], $"{ownerName}'s properties").Select(p => p as JsonObject ?? throw new InvalidDataException($"Each of {ownerName}'s properties should be an object."))
-                .Select(Property)];
+            [
+                .. Array(owner["properties"], $"{ownerName}'s properties")
+                    .Select(p =>
+                        p as JsonObject
+                        ?? throw new InvalidDataException(
+                            $"Each of {ownerName}'s properties should be an object."
+                        )
+                    )
+                    .Select(Property),
+            ];
 
         private NativeProperty Property(JsonObject property)
         {
             string name = Text(property["name"], "A property's name");
-            return new NativeProperty(name, property["signature"] is { } signature ? Text(signature, $"{name}'s signature") : name, Doc(property),
-                Kind(property["returns"], name), (_, _) => throw new RuntimeError(OnlyDescribed))
+            return new NativeProperty(
+                name,
+                property["signature"] is { } signature
+                    ? Text(signature, $"{name}'s signature")
+                    : name,
+                Doc(property),
+                Kind(property["returns"], name),
+                (_, _) => throw new RuntimeError(OnlyDescribed)
+            )
             {
                 Module = property["module"] is JsonObject module
-                    ? new NativeType(Text(module["name"], $"{name}'s module's name"), Doc(module), Methods(module, name), Properties(module, name))
+                    ? new NativeType(
+                        Text(module["name"], $"{name}'s module's name"),
+                        Doc(module),
+                        Methods(module, name),
+                        Properties(module, name)
+                    )
                     : null,
-                ReturnsObject = property["returnsType"] is { } returned ? Type(returned, name) : null
+                ReturnsObject = property["returnsType"] is { } returned
+                    ? Type(returned, name)
+                    : null,
             };
         }
 
@@ -429,9 +560,18 @@ public sealed class HostDescription
         {
             List<string> signatures = Strings(owner["signatures"], $"{name}'s signatures");
             if (signatures.Count == 0)
-                throw new InvalidDataException($"{name} has no signatures: give at least one, as \"{name}()\".");
-            if (signatures.FirstOrDefault(s => s.IndexOf('(') is var open && (open < 1 || !s.EndsWith(')'))) is { } wrong)
-                throw new InvalidDataException($"{name}'s signature \"{wrong}\" should be a name and its parameters in brackets, as \"{name}(a, b)\".");
+                throw new InvalidDataException(
+                    $"{name} has no signatures: give at least one, as \"{name}()\"."
+                );
+            if (
+                signatures.FirstOrDefault(s =>
+                    s.IndexOf('(') is var open && (open < 1 || !s.EndsWith(')'))
+                ) is
+                { } wrong
+            )
+                throw new InvalidDataException(
+                    $"{name}'s signature \"{wrong}\" should be a name and its parameters in brackets, as \"{name}(a, b)\"."
+                );
             return [.. signatures];
         }
 
@@ -440,19 +580,28 @@ public sealed class HostDescription
             string id = Text(reference, $"{user}'s type");
             return types.TryGetValue(id, out Lazy<NativeType>? type)
                 ? type
-                : throw new InvalidDataException($"{user} names the type \"{id}\", which isn't in \"types\".");
+                : throw new InvalidDataException(
+                    $"{user} names the type \"{id}\", which isn't in \"types\"."
+                );
         }
 
         private static ResultKind Kind(JsonNode? node, string user) =>
             node == null ? ResultKind.Unknown
-            : Enum.TryParse(Text(node, $"{user}'s returns"), ignoreCase: true, out ResultKind kind) && Enum.IsDefined(kind) && !int.TryParse(Text(node, ""), out _)
+            : Enum.TryParse(Text(node, $"{user}'s returns"), ignoreCase: true, out ResultKind kind)
+            && Enum.IsDefined(kind)
+            && !int.TryParse(Text(node, ""), out _)
                 ? kind
-                : throw new InvalidDataException($"{user} returns \"{Text(node, "")}\": expected nil, bool, number, string, list, set, map or unknown.");
+            : throw new InvalidDataException(
+                $"{user} returns \"{Text(node, "")}\": expected nil, bool, number, string, list, set, map or unknown."
+            );
 
-        private static string Doc(JsonObject owner) => owner["doc"] is { } doc ? Text(doc, "A doc") : "";
+        private static string Doc(JsonObject owner) =>
+            owner["doc"] is { } doc ? Text(doc, "A doc") : "";
 
         public static JsonArray Array(JsonNode? node, string what) =>
-            node == null ? [] : node as JsonArray ?? throw new InvalidDataException($"{what} should be a list.");
+            node == null
+                ? []
+                : node as JsonArray ?? throw new InvalidDataException($"{what} should be a list.");
 
         public static List<string> Strings(JsonNode? node, string what) =>
             [.. Array(node, what).Select(item => Text(item, $"Each of {what}"))];
@@ -462,7 +611,10 @@ public sealed class HostDescription
                 ? text
                 : throw new InvalidDataException($"{what} should be a string.");
 
-        private static SmoltObject Unavailable(Interpreter interpreter, SmoltObject self, SmoltObject[] arguments) =>
-            throw new RuntimeError(OnlyDescribed);
+        private static SmoltObject Unavailable(
+            Interpreter interpreter,
+            SmoltObject self,
+            SmoltObject[] arguments
+        ) => throw new RuntimeError(OnlyDescribed);
     }
 }

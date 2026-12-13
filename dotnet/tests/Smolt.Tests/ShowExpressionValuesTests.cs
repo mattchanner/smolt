@@ -3,7 +3,10 @@ namespace Smolt.Tests;
 /// <summary>The REPL shows the value of an expression typed on its own.</summary>
 public sealed class ShowExpressionValuesTests : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), $"smolt-repl-{Guid.NewGuid():N}");
+    private readonly string folder = Path.Combine(
+        Path.GetTempPath(),
+        $"smolt-repl-{Guid.NewGuid():N}"
+    );
 
     public ShowExpressionValuesTests() => Directory.CreateDirectory(folder);
 
@@ -53,7 +56,10 @@ public sealed class ShowExpressionValuesTests : IDisposable
     [Fact]
     public void An_imported_file_does_not_show_its_values()
     {
-        File.WriteAllText(Path.Combine(folder, "lib.smolt"), "1 + 1\nfun twice(n) { return n * 2 }");
+        File.WriteAllText(
+            Path.Combine(folder, "lib.smolt"),
+            "1 + 1\nfun twice(n) { return n * 2 }"
+        );
         SmoltRunner repl = Repl();
         repl.Smolt.BaseDirectory = folder;
 

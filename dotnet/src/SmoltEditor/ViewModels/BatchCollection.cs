@@ -9,7 +9,8 @@ public class BatchCollection<T> : ObservableCollection<T>
     /// <summary>Appends items, then drops items from the start so at most <paramref name="maxCount"/> remain.</summary>
     public void AddRange(IReadOnlyCollection<T> items, int maxCount)
     {
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+            return;
 
         int overflow = Count + items.Count - maxCount;
         if (overflow > 0)
@@ -24,7 +25,9 @@ public class BatchCollection<T> : ObservableCollection<T>
 
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Item[]"));
-        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        OnCollectionChanged(
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
+        );
     }
 
     public void ReplaceAll(IEnumerable<T> items)
@@ -35,6 +38,8 @@ public class BatchCollection<T> : ObservableCollection<T>
 
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Item[]"));
-        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        OnCollectionChanged(
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset)
+        );
     }
 }

@@ -5,8 +5,10 @@ public class CliTests
 {
     private static (int Code, string Output, string Errors) RunCli(params string[] args)
     {
-        TextWriter output = Console.Out, errors = Console.Error;
-        StringWriter capturedOutput = new(), capturedErrors = new();
+        TextWriter output = Console.Out,
+            errors = Console.Error;
+        StringWriter capturedOutput = new(),
+            capturedErrors = new();
         Console.SetOut(capturedOutput);
         Console.SetError(capturedErrors);
         try
@@ -41,7 +43,10 @@ public class CliTests
         Assert.Equal(0, code);
         Assert.Equal("", errors);
         Assert.Matches(@"^smolt \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\r?\n$", output);
-        Assert.Equal($"smolt {typeof(Program).Assembly.GetName().Version!.ToString(3)}", output.TrimEnd().Split('-')[0]);
+        Assert.Equal(
+            $"smolt {typeof(Program).Assembly.GetName().Version!.ToString(3)}",
+            output.TrimEnd().Split('-')[0]
+        );
     }
 
     [Fact]
@@ -62,7 +67,10 @@ public class CliTests
 
     private static string TempFolder()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "smolt-fmt-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(
+            Path.GetTempPath(),
+            "smolt-fmt-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(folder);
         return folder;
     }
@@ -84,7 +92,10 @@ public class CliTests
 
             Assert.Equal(0, code);
             Assert.Equal("let x = 1\n", File.ReadAllText(Path.Combine(folder, "a.smolt")));
-            Assert.Equal("fun f() {\n    return 1 }\n", File.ReadAllText(Path.Combine(folder, "lib", "b.smolt")));
+            Assert.Equal(
+                "fun f() {\n    return 1 }\n",
+                File.ReadAllText(Path.Combine(folder, "lib", "b.smolt"))
+            );
             Assert.Equal("let z=3", File.ReadAllText(Path.Combine(folder, "bin", "c.smolt")));
             Assert.Contains("a.smolt: formatted", output);
             Assert.DoesNotContain("tidy.smolt", output);
@@ -149,7 +160,10 @@ public class CliTests
 
             RunCli("fmt", script);
 
-            Assert.Equal([0xEF, 0xBB, 0xBF, .. "let x = 1\n"u8.ToArray()], File.ReadAllBytes(script));
+            Assert.Equal(
+                [0xEF, 0xBB, 0xBF, .. "let x = 1\n"u8.ToArray()],
+                File.ReadAllBytes(script)
+            );
         }
         finally
         {
@@ -195,19 +209,25 @@ public class CliTests
         try
         {
             string script = Path.Combine(folder, "app.smolt");
-            File.WriteAllText(script, "fun half(n) {\n  return n / missing\n}\nfun main() {\n  return half(4)\n}\nmain()\n");
+            File.WriteAllText(
+                script,
+                "fun half(n) {\n  return n / missing\n}\nfun main() {\n  return half(4)\n}\nmain()\n"
+            );
 
             (int code, _, string errors) = RunCli(script);
 
             Assert.Equal(70, code);
-            Assert.Equal("""
+            Assert.Equal(
+                """
                 Undefined variable 'missing'.
                 [line 2]
                   in half (line 2)
                   in main (line 5)
                   in script (line 7)
 
-                """, errors.Replace("\r\n", "\n"));
+                """,
+                errors.Replace("\r\n", "\n")
+            );
         }
         finally
         {
@@ -218,7 +238,10 @@ public class CliTests
     [Fact]
     public void An_error_at_the_top_level_has_no_stack_trace()
     {
-        Diagnostic error = new(DiagnosticKind.Runtime, 2, 1, 1, "No.") { StackTrace = [new ScriptStackFrame("script", null, 2, 1)] };
+        Diagnostic error = new(DiagnosticKind.Runtime, 2, 1, 1, "No.")
+        {
+            StackTrace = [new ScriptStackFrame("script", null, 2, 1)],
+        };
 
         Assert.Empty(Program.StackTraceLines(error));
     }
@@ -226,15 +249,24 @@ public class CliTests
     [Fact]
     public void Deep_recursion_prints_each_run_of_the_same_frame_once()
     {
-        ScriptStackFrame f = new("f", null, 2, 10), script = new("script", null, 4, 1);
+        ScriptStackFrame f = new("f", null, 2, 10),
+            script = new("script", null, 4, 1);
         Diagnostic error = new(DiagnosticKind.Runtime, 2, 10, 1, "Stack overflow.")
         {
             StackTrace = [.. Enumerable.Repeat(f, 49), script],
-            OmittedFrames = 9_951
+            OmittedFrames = 9_951,
         };
 
         Assert.Equal(
-            ["  in f (line 2)", "  ... 39 more times", "  ... 9,951 more calls", "  in f (line 2)", "  ... 8 more times", "  in script (line 4)"],
-            Program.StackTraceLines(error));
+            [
+                "  in f (line 2)",
+                "  ... 39 more times",
+                "  ... 9,951 more calls",
+                "  in f (line 2)",
+                "  ... 8 more times",
+                "  in script (line 4)",
+            ],
+            Program.StackTraceLines(error)
+        );
     }
 }

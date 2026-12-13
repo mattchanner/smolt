@@ -6,6 +6,7 @@ namespace SmoltEditor.Theming;
 public static class ThemeLabels
 {
     /// <summary>"Imported" beside a theme the user added; nothing beside a built-in one.</summary>
-    public static readonly IValueConverter Kind =
-        new FuncValueConverter<bool, string>(isBuiltIn => isBuiltIn ? "" : "Imported");
+    public static readonly IValueConverter Kind = new FuncValueConverter<bool, string>(isBuiltIn =>
+        isBuiltIn ? "" : "Imported"
+    );
 }

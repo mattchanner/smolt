@@ -24,14 +24,17 @@ public static class EditorCommands
     /// </summary>
     public static void ToggleComment(TextDocument document, int firstLine, int lastLine)
     {
-        List<DocumentLine> lines = Enumerable.Range(firstLine, lastLine - firstLine + 1)
+        List<DocumentLine> lines = Enumerable
+            .Range(firstLine, lastLine - firstLine + 1)
             .Select(document.GetLineByNumber)
             .Where(l => document.GetText(l).Trim().Length > 0)
             .ToList();
         if (lines.Count == 0)
             return;
 
-        bool uncomment = lines.All(l => document.GetText(l).TrimStart().StartsWith("//", StringComparison.Ordinal));
+        bool uncomment = lines.All(l =>
+            document.GetText(l).TrimStart().StartsWith("//", StringComparison.Ordinal)
+        );
         int indent = lines.Min(l => Indentation(document.GetText(l)).Length);
 
         document.BeginUpdate();
@@ -58,7 +61,8 @@ public static class EditorCommands
         }
     }
 
-    public static string Indentation(string line) => line[..(line.Length - line.TrimStart().Length)];
+    public static string Indentation(string line) =>
+        line[..(line.Length - line.TrimStart().Length)];
 
     // ---- Bracket matching ----
 
@@ -75,11 +79,16 @@ public static class EditorCommands
             if (at < 0 || at >= text.Length || !code[at])
                 continue;
 
-            int open = Openers.IndexOf(text[at]), close = Closers.IndexOf(text[at]);
+            int open = Openers.IndexOf(text[at]),
+                close = Closers.IndexOf(text[at]);
             if (open >= 0)
-                return Scan(text, code, at, +1) is { } match && text[match] == Closers[open] ? new BracketPair(at, match) : null;
+                return Scan(text, code, at, +1) is { } match && text[match] == Closers[open]
+                    ? new BracketPair(at, match)
+                    : null;
             if (close >= 0)
-                return Scan(text, code, at, -1) is { } match && text[match] == Openers[close] ? new BracketPair(match, at) : null;
+                return Scan(text, code, at, -1) is { } match && text[match] == Openers[close]
+                    ? new BracketPair(match, at)
+                    : null;
         }
 
         return null;
@@ -109,7 +118,8 @@ public static class EditorCommands
     private static bool[] CodeMask(string text)
     {
         bool[] code = new bool[text.Length];
-        bool inString = false, inComment = false;
+        bool inString = false,
+            inComment = false;
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
@@ -159,7 +169,8 @@ public static class EditorCommands
             return null;
 
         char next = caret < text.Length ? text[caret] : '\0';
-        bool roomAfter = next == '\0' || char.IsWhiteSpace(next) || Closers.Contains(next) || next is ';' or ',';
+        bool roomAfter =
+            next == '\0' || char.IsWhiteSpace(next) || Closers.Contains(next) || next is ';' or ',';
         if (!roomAfter)
             return null;
 
@@ -180,7 +191,9 @@ public static class EditorCommands
             return false;
 
         LineState state = StateBefore(text, caret);
-        return typed == '"' ? state == LineState.String : Closers.Contains(typed) && state == LineState.Code;
+        return typed == '"'
+            ? state == LineState.String
+            : Closers.Contains(typed) && state == LineState.Code;
     }
 
     /// <summary>True when the caret sits between a bracket or quote pair with nothing inside, like "(|)".</summary>
@@ -189,7 +202,8 @@ public static class EditorCommands
         if (caret <= 0 || caret >= text.Length)
             return false;
 
-        char before = text[caret - 1], after = text[caret];
+        char before = text[caret - 1],
+            after = text[caret];
         int open = Openers.IndexOf(before);
         return open >= 0 ? Closers[open] == after : before == '"' && after == '"';
     }
@@ -201,7 +215,7 @@ public static class EditorCommands
 
         /// <summary>In a string, straight after a '\\', so the next character is escaped.</summary>
         Escape,
-        Comment
+        Comment,
     }
 
     /// <summary>Whether a position is in code, a string or a comment, judging from its line.</summary>

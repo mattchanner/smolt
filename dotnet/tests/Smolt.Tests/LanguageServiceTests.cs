@@ -46,12 +46,14 @@ public class LanguageServiceTests
     [Fact]
     public void Completes_globals_including_ones_declared_later()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             let first = 1;
             |
             fun later() {}
             class Shape {}
-            """);
+            """
+        );
 
         Assert.Contains("first", labels);
         Assert.Contains("later", labels);
@@ -61,13 +63,15 @@ public class LanguageServiceTests
     [Fact]
     public void Completes_parameters_and_locals_declared_before_the_caret()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             fun f(alpha) {
                 let beta = 1;
                 |
                 let gamma = 2;
             }
-            """);
+            """
+        );
 
         Assert.Contains("alpha", labels);
         Assert.Contains("beta", labels);
@@ -77,10 +81,12 @@ public class LanguageServiceTests
     [Fact]
     public void Locals_are_not_offered_outside_their_scope()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             fun f(alpha) { let beta = 1; }
             |
-            """);
+            """
+        );
 
         Assert.DoesNotContain("alpha", labels);
         Assert.DoesNotContain("beta", labels);
@@ -90,11 +96,13 @@ public class LanguageServiceTests
     [Fact]
     public void For_loop_variable_is_offered_inside_the_loop()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             for (let index = 0; index < 3; index++) {
                 |
             }
-            """);
+            """
+        );
 
         Assert.Contains("index", labels);
     }
@@ -102,14 +110,18 @@ public class LanguageServiceTests
     [Fact]
     public void Inner_declarations_shadow_outer_ones()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             let value = 1;
             fun f(value) {
                 |
             }
-            """);
+            """
+        );
 
-        CompletionItem item = Assert.Single(service.GetCompletions(line, column).Items, i => i.Label == "value");
+        CompletionItem item = Assert.Single(service.GetCompletions(line, column).Items, i =>
+            i.Label == "value"
+        );
         Assert.Equal(CompletionKind.Parameter, item.Kind);
     }
 
@@ -146,14 +158,20 @@ public class LanguageServiceTests
     [Fact]
     public void Item_kinds_and_details_describe_the_symbol()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             fun area(width, height) {}
             class Box {}
             |
-            """);
+            """
+        );
 
-        CompletionItem function = service.GetCompletions(line, column).Items.Single(i => i.Label == "area");
-        CompletionItem @class = service.GetCompletions(line, column).Items.Single(i => i.Label == "Box");
+        CompletionItem function = service
+            .GetCompletions(line, column)
+            .Items.Single(i => i.Label == "area");
+        CompletionItem @class = service
+            .GetCompletions(line, column)
+            .Items.Single(i => i.Label == "Box");
 
         Assert.Equal(CompletionKind.Function, function.Kind);
         Assert.Equal("fun area(width, height)", function.Detail);
@@ -190,7 +208,10 @@ public class LanguageServiceTests
         string[] onVariable = Labels("let items = [1, 2];\nitems.|");
         string[] onLiteral = Labels("[1, 2].|");
 
-        string[] expected = Smolt.Runtime.Library.List.Methods.Select(m => m.Name).Order().ToArray();
+        string[] expected = Smolt
+            .Runtime.Library.List.Methods.Select(m => m.Name)
+            .Order()
+            .ToArray();
         Assert.Contains("map", expected);
         Assert.Equal(expected, onVariable.Order().ToArray());
         Assert.Equal(expected, onLiteral.Order().ToArray());
@@ -215,12 +236,14 @@ public class LanguageServiceTests
     [Fact]
     public void Completes_inside_a_function_while_the_current_statement_is_incomplete()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             fun f(alpha) {
                 let beta = 1;
                 be|
             }
-            """);
+            """
+        );
 
         Assert.Contains("beta", labels);
         Assert.Contains("alpha", labels);
@@ -229,11 +252,13 @@ public class LanguageServiceTests
     [Fact]
     public void Math_dot_inside_a_function_keeps_the_function_scope()
     {
-        string[] labels = Labels("""
+        string[] labels = Labels(
+            """
             fun f(alpha) {
                 print(Math.|)
             }
-            """);
+            """
+        );
 
         Assert.Contains("sqrt", labels);
     }
@@ -243,10 +268,12 @@ public class LanguageServiceTests
     [Fact]
     public void Hover_on_a_function_call_shows_its_signature_and_declaration()
     {
-        HoverInfo? hover = Hover("""
+        HoverInfo? hover = Hover(
+            """
             fun fib(n) { return n; }
             print(fi|b(3));
-            """);
+            """
+        );
 
         Assert.NotNull(hover);
         Assert.Equal("fun fib(n)", hover.Title);
@@ -344,12 +371,14 @@ public class LanguageServiceTests
     [Fact]
     public void Definition_of_a_local_use_is_its_declaration()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             fun f() {
                 let total = 1;
                 return to|tal;
             }
-            """);
+            """
+        );
 
         SourceLocation? definition = service.GetDefinition(line, column);
 
@@ -359,10 +388,12 @@ public class LanguageServiceTests
     [Fact]
     public void Definition_of_a_global_function_declared_later()
     {
-        var (service, line, column) = At("""
+        var (service, line, column) = At(
+            """
             fun a() { return |b(); }
             fun b() {}
-            """);
+            """
+        );
 
         Assert.Equal(new SourceLocation(2, 5, 1), service.GetDefinition(line, column));
     }
