@@ -127,13 +127,11 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
         string source = await File.ReadAllTextAsync(path, cancellationToken);
         int before = problems.Count;
 
-        // Imports must stay in the shop's folder. (ImportPolicy.Scripts refuses assemblies, not paths.)
-        problems.AddRange(rules.ImportsOutside(shop, file, source).Select(d => Problem(staged, file, d)));
-
         // The problems the editor shows, for the shop's real setup: syntax, scope, names that aren't
-        // declared, imports that can't be found, and values that don't fit a hint (warnings).
+        // declared, imports that can't be found or leave the shop's folder, and values that don't
+        // fit a hint (warnings).
         SmoltLang setUp = new(TextWriter.Null, TextWriter.Null);
-        scripts.Prepare(setUp, copy, Path.GetDirectoryName(path)!);
+        scripts.Prepare(setUp, copy, Path.GetDirectoryName(path)!, staged);
         LanguageService tooling = setUp.LanguageServiceFor(source, path);
         problems.AddRange(tooling.Analysis.Diagnostics
             .Concat(tooling.GetImportDiagnostics())
@@ -151,7 +149,7 @@ public sealed class RulesCheck(RulesStore rules, ShopScripts scripts)
         TestOptions options = new()
         {
             Imports = ImportPolicy.Scripts,
-            Prepare = smolt => scripts.Prepare(smolt, copy, Path.GetDirectoryName(path)!),
+            Prepare = smolt => scripts.Prepare(smolt, copy, Path.GetDirectoryName(path)!, staged),
         };
         TestResults results = await TestRunner.RunAsync(source, Path.GetDirectoryName(path), options, cancellationToken);
         Dictionary<string, Token> names = TestRunner.Find(tooling.Analysis).DistinctBy(f => f.Name.Lexeme).ToDictionary(f => f.Name.Lexeme, f => f.Name);

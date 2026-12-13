@@ -170,7 +170,7 @@ public class RulesEditingTests
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         JsonElement result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Contains(result.GetProperty("problems").EnumerateArray(), p => p.Text("message").Contains("outside the shop's rules"));
+        Assert.Contains(result.GetProperty("problems").EnumerateArray(), p => p.Text("message").Contains("is outside the folder scripts may import from"));
         Assert.Equal(15m, (await app.QuoteAsync("harbour-books", Ada)).Number("percent"));
     }
 

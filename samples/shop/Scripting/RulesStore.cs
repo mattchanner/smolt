@@ -92,28 +92,6 @@ public sealed partial class RulesStore(string folder)
             .Select(i => i.Path.Literal?.AsString() is { } written ? Locator.Find(written, Path.GetDirectoryName(path)) : null)
             .OfType<string>();
 
-    /// <summary>
-    /// The imports in a rules file that would reach outside the shop's folder, such as
-    /// import "../other-shop/pricing.smolt". ImportPolicy.Scripts stops assemblies and .NET
-    /// namespaces but not paths, so the host checks every file before running any.
-    /// </summary>
-    public IEnumerable<Diagnostic> ImportsOutside(Shop shop, string file, string source)
-    {
-        string path = PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
-        foreach (ImportStmt import in SmoltLang.Analyze(source).Statements.OfType<ImportStmt>())
-        {
-            if (import.DotNet != null || import.Path.Literal?.AsString() is not { } written)
-                continue;
-
-            string? target = Locator.Find(written, Path.GetDirectoryName(path));
-            if (target != null && !IsInside(shop, target))
-            {
-                yield return new Diagnostic(DiagnosticKind.Semantic, import.Path.Line, import.Path.Column, import.Path.Lexeme.Length,
-                    $"'{written}' is outside the shop's rules; a rules file can only import the shop's own files.");
-            }
-        }
-    }
-
     [GeneratedRegex(@"^([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.smolt$")]
     private static partial Regex FileName();
 

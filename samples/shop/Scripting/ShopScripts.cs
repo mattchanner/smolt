@@ -39,7 +39,7 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
         SmoltLang smolt = new(
             new LogWriter(logger, LogLevel.Information, shop.Id, file),
             new LogWriter(logger, LogLevel.Warning, shop.Id, file));
-        Prepare(smolt, shop, rules.FolderOf(shop));
+        Prepare(smolt, shop, rules.FolderOf(shop), rules.FolderOf(shop));
         return smolt;
     }
 
@@ -49,11 +49,13 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     /// change goes live sets each test up with this too, given a copy of the shop.
     /// </summary>
     /// <param name="folder">The folder imports are found from: the rules file's own.</param>
-    public void Prepare(SmoltLang smolt, Shop shop, string folder)
+    /// <param name="root">The shop's folder, which imports may not leave.</param>
+    public void Prepare(SmoltLang smolt, Shop shop, string folder, string root)
     {
         smolt.UseBuiltins(Builtins.Safe);
         smolt.Imports = ImportPolicy.Scripts;
-        smolt.Locator = new ModuleLocator(null, []);
+        // Imports stay in the shop's own folder: import "../other-shop/pricing.smolt" is an error.
+        smolt.Locator = ModuleLocator.Within(root);
         smolt.BaseDirectory = folder;
         smolt.Timeout = limits.Timeout;
         smolt.MaxSteps = limits.MaxSteps;
@@ -79,7 +81,7 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     {
         string path = rules.PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
-        Prepare(smolt, shop, Path.GetDirectoryName(path)!);
+        Prepare(smolt, shop, Path.GetDirectoryName(path)!, rules.FolderOf(shop));
         return smolt.LanguageServiceFor(source, path);
     }
 
@@ -201,18 +203,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
 
     private ShopRuleSet Load(Shop shop)
     {
-        // Every file of the shop is checked for imports that leave its folder; if any does, none
-        // of the shop's rules run.
-        ScriptException? outside = ImportsOutside(shop);
-
         SmoltPool PoolFor(string file)
         {
             SmoltScript script = Compile(shop, file);
             return new SmoltPool(async cancellationToken =>
             {
-                if (outside != null)
-                    throw outside;
-
                 SmoltLang smolt = Create(shop, file);
                 await smolt.RunAsync(script, cancellationToken);
                 if (smolt.HasError || smolt.HasRuntimeError)
@@ -225,37 +220,18 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
 
         // events.smolt runs once, in a SmoltLang of its own that stays subscribed. Pooling it
         // would subscribe each SmoltLang in the pool, and every handler would run once per copy.
-        if (outside == null)
-        {
-            SmoltLang events = Create(shop, RulesStore.Events);
-            IReadOnlyList<EventHandler<OrderPlacedEventArgs>> before = shop.Orders.OrderPlacedHandlers;
-            events.Run(Compile(shop, RulesStore.Events));
-            set.Subscribed([.. shop.Orders.OrderPlacedHandlers.Except(before)]);
-            if (events.HasError || events.HasRuntimeError)
-                Report(shop, RulesStore.Events, new ScriptException([.. events.Diagnostics.Where(d => !d.IsWarning)]));
-        }
-        else
-        {
-            Report(shop, RulesStore.Events, outside);
-        }
+        SmoltLang events = Create(shop, RulesStore.Events);
+        IReadOnlyList<EventHandler<OrderPlacedEventArgs>> before = shop.Orders.OrderPlacedHandlers;
+        events.Run(Compile(shop, RulesStore.Events));
+        set.Subscribed([.. shop.Orders.OrderPlacedHandlers.Except(before)]);
+        if (events.HasError || events.HasRuntimeError)
+            Report(shop, RulesStore.Events, new ScriptException([.. events.Diagnostics.Where(d => !d.IsWarning)]));
 
         return set;
     }
 
     private SmoltScript Compile(Shop shop, string file) =>
         SmoltLang.Compile(rules.Read(shop, file) ?? "");
-
-    private ScriptException? ImportsOutside(Shop shop)
-    {
-        List<Diagnostic> found = [];
-        foreach (string file in rules.Files(shop))
-        {
-            string path = rules.PathOf(shop, file)!;
-            found.AddRange(rules.ImportsOutside(shop, file, File.ReadAllText(path)).Select(d => d with { File = path }));
-        }
-
-        return found.Count == 0 ? null : new ScriptException(found);
-    }
 
     private static async Task<object?> CallAsync(SmoltPool pool, string function, Order order, CancellationToken cancellationToken)
     {
