@@ -313,6 +313,55 @@ built-in).
   real `print` statements change, never strings or comments.
 - The changelog lists it as a breaking change, with the quick fix and the timeline.
 
+## 12. Setters
+
+A class can run code when a property is assigned, to pair with getters:
+
+```js
+class Circle {
+  init(radius) { self.radius = radius }
+
+  area { return Math.PI * self.radius ^ 2 }
+  set area(value) { self.radius = Math.sqrt(value / Math.PI) }
+}
+
+let c = Circle(1)
+c.area = 50          // runs the setter
+c.area += 10         // the getter, then the setter
+```
+
+Hosts care because it lets a script class keep its own invariants (validating, converting,
+updating a related field) behind ordinary property syntax, the same way the .NET objects a host
+gives it already behave.
+
+Decision: `set name(value) { ... }` in a class body, with exactly one parameter, its value
+ignored as the assignment's result (`c.area = 50` gives 50, as any assignment does).
+
+- `set` is matched by its lexeme, not a keyword: it means a setter only in a class body when
+  followed by a name and `(`, so a method named `set(key, value)` and `Set(...)` keep working.
+  `static set name(value)` is a static setter.
+- Parser and AST: `FunctionStmt.IsSetter`; a setter must take exactly one parameter (no default
+  or rest), reported as a syntax error otherwise.
+- Runtime: `SmoltClass` keeps setters in their own table (inherited, as methods are), since a
+  getter and a setter share a name. `Interpreter.SetMember` checks for a setter before writing a
+  field, so `c.area = v`, compound assignment, `++`/`--` and `base.area = v` all run it; the
+  getter is used for the read half. Inside the setter, `self.area = v` calls the setter again,
+  so a setter keeps its value in a field of another name, by convention `_area` (private by the
+  leading `_`); the recursion otherwise ends at `MaxCallDepth` with the usual error.
+- A getter without a setter becomes read-only: assigning it is a runtime error ("'area' has a
+  getter but no setter."), where today the field silently hides the getter. This is the one
+  breaking change, listed in the changelog. A setter without a getter is allowed (write-only),
+  and reading it is an error.
+- Tooling: completion lists a property with a getter and a setter once, and hover shows its
+  getter's type and says it can be set; the outline lists a setter beside its getter; go to definition on `c.area = ...` goes to the setter; rename renames both; the
+  formatter lays out `set name(value)` as it does a method. An editor problem for assigning a
+  getter that has no setter, when the receiver's class is known.
+- Debugger: the Variables panel and `VariableNode` show fields only, as now; a setter never runs
+  for display.
+- Docs, samples and extension in the same change: `docs/reference/classes.md`, the tour's class
+  section, a `samples/features/setters.smolt`, the VS Code grammar and `Smolt.xshd` colouring
+  `set` before a name in a class body, `KeywordDocs`, the CHANGELOG and CLAUDE.md.
+
 ## Not planned
 
 - Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These
