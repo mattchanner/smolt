@@ -58,6 +58,19 @@ together under one version. The heading of each release is what its GitHub Relea
 - `CallAsync<T>(name, cancellationToken, ...)`, and `Call<T>`, `CallAsync` and `CallAsync<T>` for
   a `ScriptValue`, with or without a token.
 
+- **Editor help for a host's scripts, outside the host.** `SmoltLang.DescribeHost()` writes what
+  a host gives its scripts (its globals, modules, types with their constructors, members and
+  documentation, the types those return, enums, the built-ins it withheld and its import policy)
+  as JSON, which the host saves as `smolt-host.json` beside its scripts. The language server, and
+  so VS Code, uses the nearest one in a script's folder or above: completion, hover, signature
+  help, hint warnings and undeclared names then know the host's names, without running its code.
+  The extension watches the file and checks it against its schema. See "Editor help outside the
+  host" in the embedding guide.
+- The editor tooling follows a .NET object's property to the object it holds, so
+  `order.customer.` completes; reports a built-in the host withheld as "'File' isn't available to
+  this script.", as the script would be told; and reports imports the host's `Imports` policy
+  refuses.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:

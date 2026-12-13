@@ -757,8 +757,87 @@ SignatureHelp? help =
 
 `Analysis.Diagnostics` are the syntax and scope errors that stop a script running;
 `GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
-line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
-Lines and columns count from 1.
+line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs, as "'File'
+isn't available to this script.", and `GetImportDiagnostics` reports imports the host's
+`Imports` policy refuses. Lines and columns count from 1.
+
+### Editor help outside the host
+
+Developers who write the host's scripts in VS Code, or another editor with the Smolt language
+server, get none of this by default: to `smolt lsp`, `Order` and `shop` are names nobody
+declared. `DescribeHost` writes what the `SmoltLang` gives its scripts as JSON, which the host
+saves as `smolt-host.json` in the folder its scripts live in:
+
+```csharp
+File.WriteAllText(
+    Path.Combine(rulesFolder,
+        HostDescription.FileName),
+    smolt.DescribeHost());
+```
+
+Call it once the `SmoltLang` is set up, as for a real run, and write the file again whenever
+the setup changes, at start-up or as a build step. It describes, without values:
+
+- every global the host added, with its documentation: `SetGlobal` values, functions and objects,
+  modules from `AddModule` (static or instance), and types from `AddType` with their
+  constructors and static members;
+- the types those give scripts, by their .NET full name: each object type's properties and
+  methods with their signatures and documentation, the types they in turn return (so
+  `order.customer.` completes), the types it derives from (so a hint naming a base type fits),
+  and each enum's names;
+- the standard built-ins the host withheld with `UseBuiltins`, and its `Imports` policy.
+
+The language server looks for `smolt-host.json` in each script's folder and the folders above
+it, and uses the nearest. Completion, hover, signature help, hint warnings and undeclared names
+then match `LanguageServiceFor`'s, without loading or running any of the host's code. The
+[VS Code extension](tools/vscode.md#what-it-does) tells the server when the file changes, and
+the [Smolt editor](tools/smolt-editor.md) reads it too. A short one looks like this:
+
+```json
+{
+  "smoltHost": 1,
+  "imports": "scripts",
+  "withheld": ["File", "Http"],
+  "globals": [
+    {
+      "name": "Order",
+      "kind": "type",
+      "type": "Shop.Order",
+      "constructor": {
+        "signatures": [
+          "Order(code, customer, total)"
+        ]
+      }
+    }
+  ],
+  "types": {
+    "Shop.Order": {
+      "name": "Order",
+      "properties": [
+        {
+          "name": "customer",
+          "doc": "Who placed the order.",
+          "returnsType": "Shop.Customer"
+        }
+      ]
+    }
+  }
+}
+```
+
+(The `"Shop.Customer"` entry is left out here.) The schema,
+[`smolt-host.schema.json`](../editors/vscode/schemas/smolt-host.schema.json), documents every
+field, and VS Code checks the file against it. `smoltHost` is the format's version: a reader
+refuses a newer number than its own, and within one number later versions only add fields,
+which older readers ignore, so a file written by one release keeps working with the next.
+`HostDescription.Parse` and `Load` read one, for tooling of your own.
+
+Some things aren't described. Values aren't, only names, so `rate` is known to exist but not to
+be a number. The `Locator` isn't, so an import outside the folder `ModuleLocator.Within` allows
+is reported only by `LanguageServiceFor`. .NET framework types that are only reached through a
+member, such as a property of type `Stream`, are left out, so their members don't complete. And
+the `smolt` command, `smolt test` included, never uses the file: it can't run the host's code,
+so the host runs its scripts' tests itself, as the next section shows.
 
 ## Running a script's tests
 
