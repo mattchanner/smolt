@@ -90,6 +90,9 @@ together under one version. The heading of each release is what its GitHub Relea
   reads imports through it too. Compiled imports keep a few texts per path, so a draft and the
   saved file don't keep recompiling each other.
 
+- **`LineWriter`**, a `TextWriter` that calls a function with each line written to it, so a host
+  sends a script's output and errors to its logger without an adapter class of its own.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:

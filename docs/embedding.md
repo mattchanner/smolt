@@ -37,6 +37,23 @@ if (smolt.HasError || smolt.HasRuntimeError)
 started and then failed. Each `Diagnostic` has the line, column, length and message, and `File`
 when the problem is in a file the script imported.
 
+To send what a script prints, and its errors, to a log, give `LineWriter`s, which call a
+function once for each line written, without its line break:
+
+```csharp
+SmoltLang smolt = new(
+    new LineWriter(line =>
+        logger.LogInformation(
+            "{Name}: {Line}", name, line)),
+    new LineWriter(line =>
+        logger.LogWarning(
+            "{Name}: {Line}", name, line)));
+```
+
+Text after the last line break waits for the rest of its line, or for `Flush` or `Dispose`. A
+`LineWriter` can be shared by several `SmoltLang`s on different threads: each line goes out whole.
+The library has no logging dependency, so any logger will do.
+
 A `SmoltLang` keeps its globals between runs, as the REPL does, so a second `Run` sees what the
 first defined. `Reset()` clears them and keeps what the host added.
 
@@ -647,7 +664,7 @@ ScriptFunction? discount = rules.Functions
         f => f.Name == "discount");
 
 if (discount == null)
-    Console.WriteLine("There's no discount.");
+    Console.WriteLine("No discount.");
 else if (!discount.Accepts(1))
     Console.WriteLine(
         $"{discount.Signature} at line "
