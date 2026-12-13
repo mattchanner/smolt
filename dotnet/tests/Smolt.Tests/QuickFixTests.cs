@@ -184,6 +184,14 @@ public class QuickFixTests
     }
 
     [Fact]
+    public void A_misspelt_enum_member_offers_the_members()
+    {
+        Assert.Equal("enum Status { Pending, Shipped }\nprint(Status.Shipped)",
+            Fixed("enum Status { Pending, Shipped }\nprint(Status.Shiped)"));
+        Assert.Empty(FixTitles("enum Status { Pending, Shipped }\nprint(Status.Lost)"));
+    }
+
+    [Fact]
     public void Problems_without_a_fix_offer_none()
     {
         Assert.Empty(FixTitles("print(xyzzy);"));

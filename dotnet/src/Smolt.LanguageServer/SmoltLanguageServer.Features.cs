@@ -217,6 +217,8 @@ public sealed partial class SmoltLanguageServer
                 OutlineKind.Method => 6,
                 OutlineKind.Field => 8,
                 OutlineKind.Function => 12,
+                OutlineKind.Enum => 10,
+                OutlineKind.EnumMember => 22,
                 _ => 13
             },
             ["range"] = Lsp.Range(startLine, 1, endLine, lines[endLine - 1].Length + 1),

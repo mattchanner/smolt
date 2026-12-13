@@ -198,6 +198,9 @@ public sealed partial class LanguageService
             };
         }
 
+        if (expected.Class is { Kind: SymbolKind.Enum } enumSymbol)
+            return type is { Kind: TypeKind.EnumValue } && type.Symbol == enumSymbol;
+
         if (expected.Class is { } classSymbol)
         {
             return type is { Kind: TypeKind.Instance, Symbol: { } instanceClass }
@@ -340,8 +343,10 @@ public sealed partial class LanguageService
 
         switch (symbol.Kind)
         {
-            case SymbolKind.Class:
+            case SymbolKind.Class or SymbolKind.Enum:
                 return new InferredType(TypeKind.Class, symbol);
+            case SymbolKind.EnumMember:
+                return new InferredType(TypeKind.EnumValue, symbol.Owner);
             case SymbolKind.Module:
                 return TypeOfSymbol(symbol);
             case SymbolKind.Method:
@@ -417,7 +422,7 @@ public sealed partial class LanguageService
     private InferredType KnownResultOf(InferredType callee)
     {
         if (callee.Kind == TypeKind.Class)
-            return new InferredType(TypeKind.Instance, callee.Symbol);
+            return callee.Symbol?.Kind == SymbolKind.Enum ? InferredType.Unknown : new InferredType(TypeKind.Instance, callee.Symbol);
 
         if (callee is not { Kind: TypeKind.Function, Symbol: { } function })
             return InferredType.Unknown;
