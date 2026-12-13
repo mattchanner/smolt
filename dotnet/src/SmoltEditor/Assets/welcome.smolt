@@ -506,14 +506,18 @@ print(box.grow(1).grow(2).describe())
 
 // 'static' methods belong to the class itself, and a method written
 // without parentheses is a getter: it runs when the property is read.
+// 'set name(value)' is its setter, which runs when the property is assigned.
 class Temperature {
   init(celsius) { self.celsius = celsius }
 
   static freezing() { return self(0) }    // 'self' here is the class
   fahrenheit { return self.celsius * 9 / 5 + 32 }
+  set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
 }
 print(Temperature.freezing().fahrenheit)   // 32
-print(Temperature(100).fahrenheit)         // 212
+let kettle = Temperature(20)
+kettle.fahrenheit = 212                    // runs the setter
+print(kettle.celsius)                      // 100
 
 // A class with an iterate() method can be looped over: the loop runs
 // over the list, set, map or string that iterate() returns.
