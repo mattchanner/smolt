@@ -1,12 +1,13 @@
 fun slug(title) {
-    return title.lower().trim().split(" ").join("-")
+    let words = title.trim().split(" ")
+    return words.join("-").lower()
 }
 
-// smolt test runs every fun test...() and reports each one.
+// smolt test runs every fun test...()
 fun testSlugJoinsWords() {
-    assert(slug("Hello Smolt") == "hello-smolt")
+    assert(slug("Hi Smolt") == "hi-smolt")
 }
 
 fun testSlugTrims() {
-    assert(slug("  Tea ") == "tea", "spaces around the title")
+    assert(slug("  Tea ") == "tea", "trims")
 }

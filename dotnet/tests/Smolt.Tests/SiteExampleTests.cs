@@ -54,6 +54,15 @@ public class SiteExampleTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Examples))]
+    public void Fits_a_phone_screen_without_scrolling(string name)
+    {
+        // site.css sizes the code so that 44 columns fit a 390-pixel-wide phone.
+        string[] tooLong = File.ReadAllLines(Path.Combine(FindFolder(), name)).Where(line => line.Length > 44).ToArray();
+        Assert.Empty(tooLong);
+    }
+
     [Fact]
     public void The_tests_example_passes()
     {

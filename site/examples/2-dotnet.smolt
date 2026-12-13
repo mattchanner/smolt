@@ -1,14 +1,15 @@
 import dotnet "System" as sys
-import dotnet "System.Globalization" as globalization
-import dotnet "System.Numerics" as numerics
+import dotnet "System.Numerics" as num
 
-let big = numerics.BigInteger.pow(numerics.BigInteger(2), 100)
-print(big)                              // 1267650600228229401496703205376
+let two = num.BigInteger(2)
+print(num.BigInteger.pow(two, 100))
+// 1267650600228229401496703205376
 
-let german = globalization.CultureInfo("de-DE")
-let christmas = sys.DateTime(2026, 12, 25)
-print(christmas.toString("D", german))  // Freitag, 25. Dezember 2026
+let party = sys.DateTime(2026, 12, 31)
+print(party.dayOfWeek)        // Thursday
+print(party is sys.DateTime)  // true
 
-fun nextWeek(day: sys.DateTime) { return day.addDays(7) }
-print(nextWeek(christmas).dayOfWeek)    // Friday
-print(christmas is sys.DateTime)        // true
+fun nextWeek(day: sys.DateTime) {
+    return day.addDays(7)
+}
+print(nextWeek(party).year)   // 2027
