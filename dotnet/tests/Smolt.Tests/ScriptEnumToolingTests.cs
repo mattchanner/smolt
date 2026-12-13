@@ -37,6 +37,19 @@ public class ScriptEnumToolingTests
         return [.. service.Analysis.Diagnostics, .. service.GetNameDiagnostics()];
     }
 
+    [Theory]
+    [InlineData("|")]
+    [InlineData("en|")]
+    [InlineData("fun f() {\n  en|\n}")]
+    public void Enum_is_offered_as_a_keyword(string marked)
+    {
+        var (service, line, column) = At(marked);
+        CompletionItem item = service.GetCompletions(line, column).Items.Single(i => i.Label == "enum");
+
+        Assert.Equal(CompletionKind.Keyword, item.Kind);
+        Assert.Equal(KeywordDocs.For("enum"), item.Documentation);
+    }
+
     [Fact]
     public void Completion_after_the_enum_lists_its_members_then_values_and_parse()
     {

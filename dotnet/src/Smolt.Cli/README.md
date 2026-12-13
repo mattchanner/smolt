@@ -14,6 +14,7 @@ smolt test script.smolt    run its tests
 smolt fmt [--check] path   format scripts
 smolt lsp                  language server
 smolt dap                  debug adapter
+smolt --version            the version
 ```
 
 The [VS Code extension](https://smolt-lang.org/docs/tools/vscode.html)
