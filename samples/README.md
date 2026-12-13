@@ -32,7 +32,8 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/map-dot-keys.smolt` | `map.name` reading and setting a map's keys, as with JSON, and methods winning over keys. |
 | `features/in-operator.smolt` | `x in xs` for lists, sets, map keys and text in a string. |
 | `features/is-operator.smolt` | `x is Shape` testing a value's class, subclasses included. |
-| `features/enums.smolt` | .NET enum values from a host: printing, comparing, `values()`, `parse` and `has`. It needs a host that adds the enums, so the tests run it rather than `smolt`. |
+| `features/enums.smolt` | `enum Status { Pending, Shipped, Delivered }`: members that print as their names, `name` and `value`, `values()` and `parse`, and match arms naming a member. |
+| `features/host-enums.smolt` | .NET enum values from a host: printing, comparing, `values()`, `parse` and `has`. It needs a host that adds the enums, so the tests run it rather than `smolt`. |
 | `features/dotnet-import.smolt` | `import dotnet` using .NET namespaces: constructing `StringBuilder`, statics, enums and a hint naming a .NET type. `smolt` runs it; a host must allow it with `ImportPolicy.DotNet`. |
 | `features/destructuring.smolt` | `let [a, b]` and `let { name, email: e }` from maps and instances, nested, and in `for` loops. |
 | `features/rest-and-spread.smolt` | `...rest` parameters, and spreading into calls, lists and maps. |

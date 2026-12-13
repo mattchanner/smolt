@@ -469,6 +469,33 @@ is for.
   reworked to declare its own enum first and then show a host's, the VS Code grammar and
   `Smolt.xshd` colouring `enum` before a name, `KeywordDocs`, the CHANGELOG and CLAUDE.md.
 
+Done. Decisions made along the way:
+
+- The enum itself is a class to scripts (`type(Status)` is `"class"`, as for a host's enum), so it
+  binds, exports, works with `is` and class patterns (`Status s`) and hints with no new kind of
+  value; calling it is an error naming a member to use instead. Its members share `SmoltType.Enum`
+  with host values and are made once per run of the declaration, so `==` is identity: an enum
+  declared in a function makes new members each call.
+- Member values are worked out by the parser, as `long`s, and may be negative (`Cold = -2`);
+  repeated values are allowed, as in C#. A repeated name, a value that isn't whole, and a member
+  called `values` or `parse` (which would hide the enum's own) are syntax errors. An empty enum,
+  `enum E {}`, is allowed.
+- Value patterns are any dotted name with nothing after it, so `limits.max =>` matches a module's
+  constant too. A dotted name with no binding, which used to be a syntax error asking for one, now
+  means this.
+- `name` and `value` were added to host enum values; `value` is the number as an exact number.
+  `has` stays a host flags enum's only.
+- A host asking for a `string`, `int` or `long` gets the name or the value; an `int` that doesn't
+  fit is an error. Anything else, `object` included, gets a `ScriptValue`, which `Json.stringify`
+  writes as the name.
+- The editor's problem for a member the enum doesn't have is an error, as it fails every time it
+  runs; the uncovered match is a warning, only for match expressions (a match statement may leave
+  members out on purpose), only when the subject is known to be the enum (`KnownTypeOf`), and a
+  guarded arm doesn't count as covering its member.
+- The formatter needed no change: it already lays out `{ A, B }` on one line and one member a line
+  as written. The Modules panel shows an enum as a class and its members as values, and the
+  Variables panel gives a member's type as its enum's name, for host enum values too.
+
 ## Not planned
 
 - Compiling to IL, static typing, and Smolt types that C# can subclass or implement. These

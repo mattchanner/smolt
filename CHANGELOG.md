@@ -9,6 +9,26 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Enums declared in scripts.** `enum Status { Pending, Shipped, Delivered }` declares a set of
+  named values, with members separated by commas or line breaks and an optional whole-number
+  value (`Low = 1`; the rest count on from the one before, from 0). A member behaves as a host's
+  enum value does: it prints as its name, `type()` is `"enum"`, `==` holds only for the same
+  member, it works as a map key and in a set, and `Json.stringify` writes its name. `Status.values()`,
+  `Status.parse(name)`, `is` and hints (`s: Status`) work, an enum is exported from a module like
+  any global, and every member, a host's too, has `name` and `value`. `enum` is a keyword only
+  before a name and `{`, so a variable called `enum` keeps working. A host reads a member as its
+  name for a `string` and its value for an `int` or `long`.
+- **Value patterns in `match`.** A dotted name with nothing after it, `Status.Shipped =>` or
+  `orders.Status.Shipped =>`, fits a value equal to it, for script and host enums alike, where a
+  guard was needed before. `Status s` is still a class pattern. A dotted name that was a mistake
+  for a class pattern (`shapes.Circle =>`, with no name) is now this pattern rather than a syntax
+  error.
+- The editor completes an enum's members, shows each one's value on hover, follows and renames
+  them, lists the enum in the outline, reports a member the enum doesn't have (with a fix to the
+  nearest name), and warns about a match expression over an enum that leaves a member out with no
+  `_`. Both grammars colour `enum` declarations. The Variables panel shows a member as
+  `Status.Shipped`.
+
 - The Smolt editor's Smolt Dark (the default) and Smolt Light themes now use the website's
   colours: navy, teal and coral, with code coloured as on smolt-lang.org.
 - `smolt fmt` and Format Document indent a ternary's `: else` part on a line of its own like its
