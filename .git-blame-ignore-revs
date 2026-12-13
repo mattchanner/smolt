@@ -1,0 +1,3 @@
+# Formatting only: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Format all C# with CSharpier
+9de03f353907ff4b1a76ea15078fe5d43ef29f46
