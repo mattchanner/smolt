@@ -19,6 +19,9 @@ together under one version. The heading of each release is what its GitHub Relea
   line, column, file) and what it printed. `TestOptions.Prepare` is called with each test's fresh
   `SmoltLang`, so the tests run with the host's types, modules, globals, capabilities and limits;
   `smolt test` honours it too. See "Running a script's tests" in the embedding guide.
+- **A host showcase.** `samples/shop` is an ASP.NET Core service whose shops each write their
+  own pricing, approval and event rules as scripts, showing compiling once, a pool of set-up
+  `SmoltLang`s, host types and events, limits, and falling back when a rule fails.
 
 ## 0.3.0
 
