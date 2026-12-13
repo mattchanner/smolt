@@ -103,6 +103,9 @@
     <!-- Name after 'fun' or 'class' -->
     <Rule color="FunctionName">(?&lt;=\b(fun|class)\s+)[A-Za-z_][A-Za-z0-9_]*</Rule>
 
+    <!-- 'dotnet' is a keyword only right after 'import', so it stays an ordinary name elsewhere. -->
+    <Rule color="Declaration">(?&lt;=\bimport\s+)dotnet\b</Rule>
+
     <Rule color="Number">\b[0-9]+(\.[0-9]+)?\b</Rule>
   </RuleSet>
 </SyntaxDefinition>

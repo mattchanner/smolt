@@ -810,7 +810,9 @@ public partial class MainWindowViewModel : ObservableObject
         SmoltLang smolt = new(runOutput, runErrors, input)
         {
             BaseDirectory = document.FilePath is { } path ? Path.GetDirectoryName(path) : null,
-            Debugger = StartDebugging(document, token)
+            Debugger = StartDebugging(document, token),
+            // As on the command line: the editor runs the user's own scripts.
+            Imports = Smolt.Runtime.ImportPolicy.DotNet
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
         Exception? crash = null;

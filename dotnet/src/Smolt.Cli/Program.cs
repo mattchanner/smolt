@@ -1,4 +1,5 @@
 using System.Text;
+using Smolt.Runtime;
 
 namespace Smolt;
 
@@ -62,7 +63,7 @@ public static class Program
         if (!testing)
             return RunFile(script, args[1..]);
 
-        TestOptions options = new() { Only = testArguments[1..], Json = args[1..].Contains("--json") };
+        TestOptions options = new() { Only = testArguments[1..], Json = args[1..].Contains("--json"), Imports = ImportPolicy.DotNet };
         return TestRunner.Run(script, Console.Out, Console.Error, options);
     }
 
@@ -75,7 +76,9 @@ public static class Program
         SmoltLang smolt = new(output, Console.Error)
         {
             BaseDirectory = Path.GetDirectoryName(Path.GetFullPath(path)),
-            Arguments = arguments
+            Arguments = arguments,
+            // Scripts run from the command line may use .NET namespaces: the user runs them as programs.
+            Imports = ImportPolicy.DotNet
         };
 
         smolt.Run(File.ReadAllText(path));
@@ -104,7 +107,7 @@ public static class Program
     private static int RunPrompt()
     {
         Terminal.WriteBanner();
-        Repl.Run(new SmoltLang(), Console.In, Console.Out);
+        Repl.Run(new SmoltLang { Imports = ImportPolicy.DotNet }, Console.In, Console.Out);
         return 0;
     }
 }

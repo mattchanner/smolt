@@ -197,6 +197,16 @@ print(shapes.square(3))
 ```
 
 A module can also be a .NET assembly, whose static methods become functions the script calls.
+Where the host allows it (the `smolt` command does), a script can import a .NET namespace and use
+its types directly:
+
+```js
+import dotnet "System.Text" as text
+let sb = text.StringBuilder("Hello")
+sb.append(", world")
+print(str(sb))                                         // Hello, world
+```
+
 [Imports and modules](reference/modules.md)
 
 ## The standard library
