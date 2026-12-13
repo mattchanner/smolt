@@ -70,6 +70,22 @@ has to put the script's globals back.
 - The sample's `shop.order(...)` helper goes (scripts call `Order(...)`), and
   `lib/loyalty.smolt` uses `Date` directly.
 
+Done: collections, properties and dates as above (`HostConversionTests`). Decisions:
+- A script's list is copied into a new `List<T>` (or `T[]`), so the host's object doesn't change
+  with the script's list afterwards; a host's own live list of the right type still goes back as
+  itself, and a collection of `object` still gets the live `ScriptList`/`ScriptMap`. Items are
+  named by index, `lines[1]`, as scripts index (from 0); nested ones by path, `rows[0][1]`.
+- Only a .NET object's instance properties can be set; an `init` setter counts as read-only, as
+  do statics and a module's properties. The editor reports a read-only property where the
+  receiver's type is known, with the runtime's message.
+- A `DateOnly` is midnight UTC (as `Date.of`), a `DateTime` UTC unless `Kind` is `Local` (as
+  `Date.parse` without an offset), and a `Date` goes back to a `DateTime` as UTC and to a
+  `DateOnly` as the day it shows in its own offset. This replaces a .NET namespace's `DateTime`
+  objects too: `sys.DateTime(...)` makes a `Date`, and `is sys.DateTime` and hints naming the date
+  types accept any `Date`.
+- Host properties now carry the object type they hold (`NativeProperty.ReturnsObject`), so the
+  editor completes `order.placed.` and `order.customer.`, as it already did for a function's result.
+
 ## 5. Events a host controls
 
 - `SmoltLang` remembers the subscriptions its scripts made with `on`; `Unsubscribe()` removes
