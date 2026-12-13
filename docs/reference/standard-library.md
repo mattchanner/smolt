@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| `print value` | A statement, not a function: prints the value and a new line. |
+| `print(value, ...)` | Print the values on one line, separated by spaces, then a new line; `print()` prints an empty line. Strings print without quotes, other values as `str` writes them. It is a function, so it can be passed along (`xs.forEach(print)`) or piped into (`total \|> print`). Before 0.2 it was a statement, `print value`; that form still runs, with a warning and a quick fix, until the next minor release. |
 | `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
 | `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. `abs`, `floor`, `ceiling`, `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact; the rest give doubles (see [Numbers](values.md#numbers)). |
@@ -52,20 +52,20 @@ An application that embeds Smolt can add its own globals, modules and types (see
 `Regex` matches text against a pattern written in [.NET's regular expression language](https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-language-quick-reference), given as a string. A backslash in a Smolt string is written twice, so the pattern `\d+` is `"\\d+"`.
 
 ```js
-print Regex.test("^\\d{4}-\\d\\d$", "2024-05")             // true
-print "Hello".matches("^hello", "i")                     // true: s.matches is Regex.test
+print(Regex.test("^\\d{4}-\\d\\d$", "2024-05"))            // true
+print("Hello".matches("^hello", "i"))                    // true: s.matches is Regex.test
 
 let date = Regex.find("(?<year>\\d{4})-(\\d\\d)", "due 2024-05-31")
-print date.value                                         // 2024-05
-print date.index                                         // 4
-print date.groups                                        // ["05", "2024"]
-print date.named["year"]                                 // 2024
+print(date.value)                                        // 2024-05
+print(date.index)                                        // 4
+print(date.groups)                                       // ["05", "2024"]
+print(date.named["year"])                                // 2024
 
-print Regex.findAll("\\d+", "a1b22").map((m) => m.value)   // ["1", "22"]
-print Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")  // home: ada
-print Regex.replace("\\d+", "3 pears", (m) => str(num(m.value) * 2))  // 6 pears
-print Regex.split("\\s*,\\s*", "a , b,c")                // ["a", "b", "c"]
-print Regex.escape("1+1")                                // 1\+1
+print(Regex.findAll("\\d+", "a1b22").map((m) => m.value))  // ["1", "22"]
+print(Regex.replace("(\\w+)@(\\w+)", "ada@home", "$2: $1")) // home: ada
+print(Regex.replace("\\d+", "3 pears", (m) => str(num(m.value) * 2))) // 6 pears
+print(Regex.split("\\s*,\\s*", "a , b,c"))               // ["a", "b", "c"]
+print(Regex.escape("1+1"))                               // 1\+1
 ```
 
 - `test(pattern, text)` is true if the pattern matches anywhere in the text; `s.matches(pattern)` is the same on a string.
@@ -90,9 +90,9 @@ let response = Http.get("https://api.example.com/tickets", {
   token: Env.get("API_TOKEN")                 // sent as "Authorization: Bearer ..."
 })
 if (response.ok) {
-  for (let ticket in response.json()) print ticket.title
+  for (let ticket in response.json()) print(ticket.title)
 } else {
-  print "Failed with ${response.status}: ${response.text}"
+  print("Failed with ${response.status}: ${response.text}")
 }
 ```
 
@@ -103,7 +103,7 @@ The options are `headers`, `query`, a body as `json` (any value, sent as JSON), 
 ```js
 let pages = Http.all(range(1, 6).map((n) => "https://api.example.com/tickets?page=${n}"))
 for (let page in pages) {
-  for (let ticket in page.json()) print ticket.title
+  for (let ticket in page.json()) print(ticket.title)
 }
 ```
 
@@ -122,7 +122,7 @@ let user = OAuth.password(tokenUrl, "my-client", "ada@example.com", Env.get("ADA
 let signedIn = OAuth.authorizationCode("https://login.example.com/oauth2/authorize", tokenUrl, "my-client",
   { scopes: ["openid", "profile", "api"] })
 
-print Http.get("https://api.example.com/me", { token: signedIn }).json()
+print(Http.get("https://api.example.com/me", { token: signedIn }).json())
 ```
 
 The last argument of each is an optional map of options: `secret` (the client secret, for `password` and `authorizationCode`), `scopes` (a list or a space-separated string), `params` (extra form fields, such as `audience` or `resource`) and `auth` (`"basic"` to send the client id and secret in a Basic header instead of the form). `authorizationCode` opens the browser at the sign-in page, prints the address in case it doesn't open, and waits for the browser to come back to `http://127.0.0.1` on a free port at `/callback`; set `redirectUri`, such as `"http://localhost:8400/callback"`, if the client only allows ones registered in advance, and `timeout` for how many seconds to wait (300 if not given). A token has `accessToken`, `expiresAt` (in seconds since 1970, or `nil`) and `refresh()`. A refused request is an error naming the server's reason, such as `invalid_client (Bad secret)`.
