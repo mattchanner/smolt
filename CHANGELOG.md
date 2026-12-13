@@ -30,6 +30,9 @@ together under one version. The heading of each release is what its GitHub Relea
   import of a namespace that doesn't exist. `dotnet` is a keyword only right after `import`.
 - Hosting: .NET members that take or return a ref struct such as `Span<char>`, which reflection
   can't pass, are no longer offered to scripts.
+- Hosting: a .NET type's `toString`, `equals` or `getHashCode` overloads of its own now come with
+  `object`'s method of the same name, so `sb.toString()` works on a `StringBuilder` as well as
+  `sb.toString(0, 2)`.
 - `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
   inherits from it. `is` is now a keyword, so it can't be a variable's name.
 - Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
