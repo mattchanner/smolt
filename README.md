@@ -255,6 +255,9 @@ Memory isn't limited, so run code you don't trust at all in a separate process.
 
 ## Getting started
 
+To try it first, with nothing to install, [run Smolt in your browser](https://smolt-lang.org/play/):
+the playground has the editor's checks and completion, and a link to share what you wrote.
+
 Smolt is released on NuGet and the VS Code Marketplace. You need the
 [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
