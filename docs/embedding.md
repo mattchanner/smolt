@@ -2,7 +2,7 @@
 
 Smolt can be the extension language of a .NET application: the application (the host) hands
 scripts its own objects and functions, calls the functions the scripts define, decides what the
-scripts may touch, and stops one that runs too long. Everything here is on one type, `SmoltLang`.
+scripts may touch, and stops one that runs too long. Nearly everything here is on one type, `SmoltLang`.
 
 `samples/host/` is a small console app that does all of this: a shop whose discount rules are a
 script. Run it from the repository root with `dotnet run --project samples/host`.
@@ -597,6 +597,50 @@ SignatureHelp? help =
 `GetNameDiagnostics` adds names that aren't declared anywhere, which would only fail when the
 line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
 Lines and columns count from 1.
+
+## Running a script's tests
+
+A script can carry its own tests: functions whose names start with `test` and that take no
+arguments, which `smolt test` runs (see [the command line](tools/command-line.md#tests)). A host can run
+them too, before it accepts a script, with `TestRunner.RunAsync`. It takes the source rather than
+a file, and the folder imports are found in:
+
+```csharp
+TestOptions options = new()
+{
+    Prepare = smolt =>
+    {
+        smolt.AddType<Order>();
+        smolt.AddModule(shop, "Shop");
+        smolt.UseBuiltins(Builtins.Safe);
+        smolt.Imports = ImportPolicy.None;
+        smolt.MaxSteps = 100_000;
+    }
+};
+
+TestResults results =
+    await TestRunner.RunAsync(
+        source, rulesFolder, options);
+
+foreach (TestOutcome test in results.Tests)
+{
+    if (test.Error is { } error)
+        Console.WriteLine(
+            $"{test.Name}: {error.Message}"
+            + $" at line {error.Line}");
+}
+```
+
+Each test runs in a fresh `SmoltLang`: the script is run, then the test is called. `Prepare` is
+called with that `SmoltLang` before the script runs, after `TestOptions.Imports` is applied, so it
+can set the script up as the host does for a real run, limits included. Limits count each test on
+its own, and a test that never ends fails with the limit's message. `TestOptions.Only` runs only
+the tests named, and a name the script doesn't have throws `ArgumentException`.
+
+`results.Passed` is true when the script compiled and every test passed. When it doesn't compile,
+`results.Diagnostics` has the errors and no test runs. Each `TestOutcome` has the test's `Name`,
+`Passed`, the `Error` that failed it (a `Diagnostic`, with `File` set when the error was in an
+imported file), its `Duration` and the `Output` the script and the test printed.
 
 ## The sample host
 
