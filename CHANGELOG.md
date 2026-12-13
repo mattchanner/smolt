@@ -93,6 +93,13 @@ together under one version. The heading of each release is what its GitHub Relea
 - **`LineWriter`**, a `TextWriter` that calls a function with each line written to it, so a host
   sends a script's output and errors to its logger without an adapter class of its own.
 
+- **Completion items have `SortText` and `InsertText`.** `SortText` keeps the order items are
+  listed in, with an enum's values (a host's too) first and in order rather than among `parse`
+  and `values`; `InsertText` adds a function's or method's parentheses as a snippet,
+  `total($0)`, except before a `(` or after `|>`. The language server passes both on (the
+  snippet only to clients that take snippets), so VS Code adds the parentheses and sorts enum
+  values in order. The Smolt editor still inserts the name.
+
 ## 0.4.0
 
 A web service in which users write the rules shows what embedding Smolt looks like in practice:

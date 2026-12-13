@@ -161,6 +161,9 @@ public sealed class NativeType
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
 
+    /// <summary>For an enum's type: the names of its values in order (by value), which completion keeps; null otherwise.</summary>
+    public IReadOnlyList<string>? EnumOrder { get; init; }
+
     /// <summary>Says why a name isn't a member, when there is more to say than that it isn't; null otherwise.</summary>
     public Func<string, string?>? Missing { get; init; }
 

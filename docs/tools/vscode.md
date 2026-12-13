@@ -17,7 +17,9 @@ what VS Code reports is exactly what the script will do.
 - Quick fixes (Ctrl+.): change a mistyped name to a close one in scope, add a missing `)`,
   `]` or `}`, or rewrite an old `print x` as `print(x)`.
 - Completion as you type a name and after `.`, using the types the tooling infers and any type
-  hints, with documentation from the `//` comments above a declaration.
+  hints, with documentation from the `//` comments above a declaration. Choosing a function or
+  method adds its parentheses, with the cursor between them when it takes arguments (not before
+  a `(` already there, or after `|>`), and an enum's values are listed in order.
 - Hover for what a name is, and signature help as you type a call's arguments.
 - Inlay hints: the type a `let` was worked out to hold, such as `let total: number = sum(xs)`,
   when the value doesn't make it plain, and the parameter name before an argument that is a

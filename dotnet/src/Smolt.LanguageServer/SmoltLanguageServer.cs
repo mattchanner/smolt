@@ -19,6 +19,9 @@ public sealed partial class SmoltLanguageServer
     private readonly HashSet<string> reportedProblems = [];
 
     private bool initialized;
+
+    // Whether the client takes completion snippets ("total($0)"); without, a function's completion is its name.
+    private bool snippets;
     private bool shuttingDown;
 
     /// <param name="send">Sends a message to the client: a notification such as publishDiagnostics.</param>
@@ -80,6 +83,7 @@ public sealed partial class SmoltLanguageServer
         if (method == "initialize")
         {
             initialized = true;
+            snippets = parameters?["capabilities"]?["textDocument"]?["completion"]?["completionItem"]?["snippetSupport"]?.GetValue<bool>() == true;
             return Task.FromResult<JsonNode?>(Initialize());
         }
 
