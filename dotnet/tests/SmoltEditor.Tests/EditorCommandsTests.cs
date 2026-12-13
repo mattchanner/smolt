@@ -93,7 +93,7 @@ public class EditorCommandsTests
     [Theory]
     [InlineData("f(|x", '(')]               // before a word: don't
     [InlineData("print(\"abc\"|)", '"')]    // closing a string: don't
-    [InlineData("print x\"|", '"')]         // right after a name: don't
+    [InlineData("print(x\"|", '"')]        // right after a name: don't
     [InlineData("// note (|", '(')]         // in a comment: don't
     public void Openers_are_not_closed_where_it_would_get_in_the_way(string marked, char typed)
     {
