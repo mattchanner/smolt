@@ -2,7 +2,7 @@
 // a shop's rules import must be in the shop's own folder.
 
 // The percentage a tier earns on every order.
-fun tierPercent(tier: Tier): number {
+fun tierPercent(tier): number {
     return match (tier) {
         Tier.Gold => 10
         Tier.Silver => 5
