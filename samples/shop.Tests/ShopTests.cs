@@ -167,7 +167,7 @@ public class ShopTests
         JsonElement quote = await app.QuoteAsync("harbour-books", new { customer = "ada", lines = new[] { new { sku = "BK-DUNE", quantity = 1 } } });
         Assert.Equal(0m, quote.Number("percent"));
         JsonElement problem = Assert.Single(quote.GetProperty("problems").EnumerateArray());
-        Assert.Contains("outside the shop's rules", problem.Text("message"));
+        Assert.Contains("is outside the folder scripts may import from", problem.Text("message"));
     }
 
     [Fact]
