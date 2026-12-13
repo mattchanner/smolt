@@ -1,7 +1,9 @@
-// The page: pick a shop, quote or place orders, and see its orders, notifications, rule problems
-// and rules files. Plain JavaScript over the JSON endpoints, with no build step.
+// The page: pick a shop, quote or place orders, see its orders, notifications and rule problems,
+// and edit its rules. Plain JavaScript modules over the JSON endpoints, with no build step.
 
-const state = { shop: null, details: null, file: null };
+import { createEditor } from './editor.js';
+
+const state = { shop: null, details: null, file: null, saved: '' };
 
 const $ = selector => document.querySelector(selector);
 
@@ -158,7 +160,16 @@ function renderProblems() {
     : [element('li', 'None: every rule ran.', 'quiet')]));
 }
 
-// Rules files
+// Rules files, in the editor
+
+const editor = createEditor($('#editor'), {
+  onChanged: () => {
+    const changed = editor.text !== state.saved;
+    $('#save').disabled = !changed;
+    $('#revert').disabled = !changed;
+  },
+  onChecked: showCheck,
+});
 
 function renderRulesFiles() {
   $('#rules-files').replaceChildren(...state.details.rules.map(file => {
@@ -167,15 +178,62 @@ function renderRulesFiles() {
     button.addEventListener('click', () => showRules(file));
     return button;
   }));
-  showRules(state.details.rules.includes('pricing.smolt') ? 'pricing.smolt' : state.details.rules[0]);
+  showRules(state.details.rules.includes('pricing.smolt') ? 'pricing.smolt' : state.details.rules[0], true);
 }
 
-async function showRules(file) {
+async function showRules(file, force = false) {
+  if (!force && file === state.file) return;
+  if (!force && editor.text !== state.saved && !confirm(`Leave ${state.file} without saving your changes?`)) return;
   state.file = file;
   for (const button of $('#rules-files').children) button.classList.toggle('selected', button.textContent === file);
   const response = await fetch(`/shops/${state.shop}/rules/${file}`);
-  $('#rules-text').textContent = response.ok ? await response.text() : '';
+  state.saved = response.ok ? await response.text() : '';
+  $('#check-status').textContent = 'Checking...';
+  $('#check-status').className = 'quiet';
+  editor.open(state.shop, file, state.saved);
 }
+
+/** What the last check or save found: the tests it ran and the problems in every file it checked. */
+function showCheck(result, saving) {
+  const errors = result.problems.filter(p => p.severity === 'error').length;
+  const failed = result.tests.filter(t => !t.passed).length;
+  const status = $('#check-status');
+  if (saving) {
+    status.textContent = result.accepted
+      ? `Saved: ${state.file} is live.`
+      : `Not saved: ${errors} ${errors === 1 ? 'problem' : 'problems'} to fix first. The old version is still live.`;
+  } else {
+    status.textContent = result.passed
+      ? 'No problems: this version would go live.'
+      : `${errors} ${errors === 1 ? 'problem' : 'problems'}${failed ? `, ${failed} failing ${failed === 1 ? 'test' : 'tests'}` : ''}.`;
+  }
+  status.className = result.passed ? 'ok' : 'error';
+
+  $('#check-tests').replaceChildren(...(result.tests.length
+    ? result.tests.map(t => element('li', `${t.passed ? '\u2713' : '\u2717'} ${t.file === state.file ? '' : `${t.file}: `}${t.name}`, t.passed ? 'ok' : 'error'))
+    : [element('li', 'None ran.', 'quiet')]));
+  $('#check-problems').replaceChildren(...(result.problems.length
+    ? result.problems.map(p => element('li', describeProblem(p), p.severity === 'error' ? 'error' : 'warning'))
+    : [element('li', 'None.', 'quiet')]));
+}
+
+$('#save').addEventListener('click', async () => {
+  $('#save').disabled = true;
+  const text = editor.text;
+  const { status, result } = await editor.save();
+  if (status === 200 && result.accepted) {
+    state.saved = text;
+    $('#revert').disabled = editor.text === state.saved;
+    await refresh();
+  } else {
+    $('#save').disabled = false;
+    if (!result) $('#check-status').textContent = `Not saved: the service answered ${status}.`;
+  }
+});
+
+$('#revert').addEventListener('click', () => {
+  editor.open(state.shop, state.file, state.saved);
+});
 
 $('#order').addEventListener('submit', submitOrder);
 loadShops();
