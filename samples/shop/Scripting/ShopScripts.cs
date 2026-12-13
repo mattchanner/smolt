@@ -25,9 +25,15 @@ public sealed class ScriptOptions
 /// limit never fails a request: pricing falls back to no discount and approval to Hold, and the
 /// problem is logged and kept on the shop for the page to show.
 /// </summary>
-public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> options, ILogger<ShopScripts> logger) : IDisposable
+public sealed class ShopScripts(
+    RulesStore rules,
+    IOptions<ScriptOptions> options,
+    ILogger<ShopScripts> logger
+) : IDisposable
 {
-    private readonly ConcurrentDictionary<string, Lazy<ShopRuleSet>> live = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<ShopRuleSet>> live = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly ScriptOptions limits = options.Value;
 
     // The problems of the event handlers run by the order being placed on this flow, if any:
@@ -41,8 +47,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     public SmoltLang Create(Shop shop, string file)
     {
         SmoltLang smolt = new(
-            new LineWriter(line => logger.LogInformation("{Shop}/{File}: {Text}", shop.Id, file, line)),
-            new LineWriter(line => logger.LogWarning("{Shop}/{File}: {Text}", shop.Id, file, line)));
+            new LineWriter(line =>
+                logger.LogInformation("{Shop}/{File}: {Text}", shop.Id, file, line)
+            ),
+            new LineWriter(line => logger.LogWarning("{Shop}/{File}: {Text}", shop.Id, file, line))
+        );
         Prepare(smolt, shop, rules.FolderOf(shop), rules.FolderOf(shop));
         return smolt;
     }
@@ -73,7 +82,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
         smolt.AddType<Tier>();
         smolt.AddType<Decision>();
         smolt.AddModule(new ShopModule(shop, logger), "shop");
-        smolt.SetGlobal("orders", shop.Orders, "The shop's orders: all, forCustomer(id), and the event orderPlaced.");
+        smolt.SetGlobal(
+            "orders",
+            shop.Orders,
+            "The shop's orders: all, forCustomer(id), and the event orderPlaced."
+        );
     }
 
     /// <summary>
@@ -83,7 +96,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     /// </summary>
     public LanguageService ToolingFor(Shop shop, string file, string source)
     {
-        string path = rules.PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
+        string path = rules.PathOf(shop, file)
+            ?? throw new ArgumentException(
+                $"'{file}' isn't a rules file of {shop.Id}.",
+                nameof(file)
+            );
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
         Prepare(smolt, shop, Path.GetDirectoryName(path)!, rules.FolderOf(shop));
         return smolt.LanguageServiceFor(source, path);
@@ -132,13 +149,18 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     }
 
     /// <summary>Sets the order's discount from the shop's pricing.smolt, or none if the rules fail.</summary>
-    public async Task<RuleProblem?> PriceAsync(Shop shop, Order order, CancellationToken cancellationToken)
+    public async Task<RuleProblem?> PriceAsync(
+        Shop shop,
+        Order order,
+        CancellationToken cancellationToken
+    )
     {
         decimal percent = 0;
         RuleProblem? problem = null;
         try
         {
-            object? result = await RulesOf(shop).Pricing.CallAsync("discount", cancellationToken, order);
+            object? result = await RulesOf(shop)
+                .Pricing.CallAsync("discount", cancellationToken, order);
             percent = result switch
             {
                 null => 0,
@@ -160,13 +182,18 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     }
 
     /// <summary>Decides the order with the shop's approval.smolt, or holds it if the rules fail.</summary>
-    public async Task<RuleProblem?> ApproveAsync(Shop shop, Order order, CancellationToken cancellationToken)
+    public async Task<RuleProblem?> ApproveAsync(
+        Shop shop,
+        Order order,
+        CancellationToken cancellationToken
+    )
     {
         Approval approval;
         RuleProblem? problem = null;
         try
         {
-            object? result = await RulesOf(shop).Approval.CallAsync("approve", cancellationToken, order);
+            object? result = await RulesOf(shop)
+                .Approval.CallAsync("approve", cancellationToken, order);
             approval = result switch
             {
                 Approval given => given,
@@ -177,7 +204,10 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
         catch (ScriptException e)
         {
             problem = Report(shop, RulesStore.Approval, e);
-            approval = new Approval(Decision.Hold, "held for a person to check: the approval rules failed");
+            approval = new Approval(
+                Decision.Hold,
+                "held for a person to check: the approval rules failed"
+            );
         }
 
         order.Decision = approval.Decision;
@@ -186,7 +216,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     }
 
     /// <summary>Prices, decides and places an order, which runs the shop's handlers of OrderPlaced.</summary>
-    public async Task<IReadOnlyList<RuleProblem>> PlaceAsync(Shop shop, Order order, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleProblem>> PlaceAsync(
+        Shop shop,
+        Order order,
+        CancellationToken cancellationToken
+    )
     {
         List<RuleProblem> problems = [];
         if (await PriceAsync(shop, order, cancellationToken) is { } pricing)
@@ -225,7 +259,8 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
 
     private ShopRuleSet Load(Shop shop)
     {
-        SmoltPool PoolFor(string file) => new(Compile(shop, file), () => Create(shop, file), limits.PoolSize);
+        SmoltPool PoolFor(string file) =>
+            new(Compile(shop, file), () => Create(shop, file), limits.PoolSize);
 
         // events.smolt runs once, in a SmoltLang of its own that stays subscribed. Pooling it
         // would subscribe each SmoltLang in the pool, and every handler would run once per copy.
@@ -237,7 +272,11 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
         };
         events.Run(Compile(shop, RulesStore.Events));
         if (events.HasError || events.HasRuntimeError)
-            Report(shop, RulesStore.Events, new ScriptException([.. events.Diagnostics.Where(d => !d.IsWarning)]));
+            Report(
+                shop,
+                RulesStore.Events,
+                new ScriptException([.. events.Diagnostics.Where(d => !d.IsWarning)])
+            );
 
         return new ShopRuleSet(PoolFor(RulesStore.Pricing), PoolFor(RulesStore.Approval), events);
     }
@@ -249,30 +288,48 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     /// <summary>Logs a rule's failure with where it happened and keeps it on the shop for the page.</summary>
     private RuleProblem Report(Shop shop, string file, ScriptException e)
     {
-        Diagnostic? first = e.Diagnostics.FirstOrDefault(d => !d.IsWarning) ?? e.Diagnostics.FirstOrDefault();
+        Diagnostic? first = e.Diagnostics.FirstOrDefault(d => !d.IsWarning)
+            ?? e.Diagnostics.FirstOrDefault();
         // Only the service's own complaints about a result (Wrong) have no file.
-        string where = first?.File is { } path ? Path.GetRelativePath(rules.FolderOf(shop), path).Replace('\\', '/') : file;
-        RuleProblem problem = new(where, first?.Line ?? 0, first?.Column ?? 0, first?.Message ?? e.Message, DateTimeOffset.UtcNow);
+        string where = first?.File is { } path
+            ? Path.GetRelativePath(rules.FolderOf(shop), path).Replace('\\', '/')
+            : file;
+        RuleProblem problem = new(
+            where,
+            first?.Line ?? 0,
+            first?.Column ?? 0,
+            first?.Message ?? e.Message,
+            DateTimeOffset.UtcNow
+        );
         shop.Report(problem);
         // The script's stack, innermost first: "tierPercent (loyalty.smolt line 2), discount (pricing.smolt line 14)".
         string trace = string.Join(", ", first?.StackTrace ?? []);
-        logger.LogWarning("{Shop}/{File}:{Line}:{Column}: {Message} The service carried on without the rule. {Trace}",
-            shop.Id, problem.File, problem.Line, problem.Column, problem.Message, trace);
+        logger.LogWarning(
+            "{Shop}/{File}:{Line}:{Column}: {Message} The service carried on without the rule. {Trace}",
+            shop.Id,
+            problem.File,
+            problem.Line,
+            problem.Column,
+            problem.Message,
+            trace
+        );
         return problem;
     }
 
     private static ScriptException Wrong(string message) =>
         new([new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, message)]);
 
-    private static string Describe(object? value) => value switch
-    {
-        null => "nil",
-        string text => $"the string \"{text}\"",
-        _ => value.GetType().Name,
-    };
+    private static string Describe(object? value) =>
+        value switch
+        {
+            null => "nil",
+            string text => $"the string \"{text}\"",
+            _ => value.GetType().Name,
+        };
 
     /// <summary>One version of a shop's rules: the pools for pricing and approval, and the SmoltLang handling its events.</summary>
-    private sealed record ShopRuleSet(SmoltPool Pricing, SmoltPool Approval, SmoltLang Events) : IDisposable
+    private sealed record ShopRuleSet(SmoltPool Pricing, SmoltPool Approval, SmoltLang Events)
+        : IDisposable
     {
         public void Dispose()
         {

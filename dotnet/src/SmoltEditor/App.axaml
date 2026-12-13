@@ -1,8 +1,9 @@
-<Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="SmoltEditor.App"
-             RequestedThemeVariant="Dark">
-
+<Application
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="SmoltEditor.App"
+  RequestedThemeVariant="Dark"
+>
   <Application.Resources>
     <!-- The window's colours. These are Smolt Dark's; Theming/ThemeApplier.cs replaces them with
          the chosen theme's at start-up and whenever the theme changes, so use them through
@@ -41,21 +42,25 @@
     <SolidColorBrush x:Key="ModuleSymbolBorderBrush" Color="#3F7A70" />
 
     <!-- The code font, also replaced from the preferences. -->
-    <FontFamily x:Key="CodeFont">Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace</FontFamily>
+    <FontFamily x:Key="CodeFont">
+      Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace
+    </FontFamily>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark"
-                               Accent="#5FC6B4"
-                               AltHigh="#1A2633"
-                               RegionColor="#15202B"
-                               BaseHigh="#E3ECF2"
-                               ChromeMediumLow="#15202B"
-                               ChromeMedium="#24364A"
-                               ChromeHigh="#2B3E52"
-                               ErrorText="#F47A60" />
+        <ColorPaletteResources
+          x:Key="Dark"
+          Accent="#5FC6B4"
+          AltHigh="#1A2633"
+          RegionColor="#15202B"
+          BaseHigh="#E3ECF2"
+          ChromeMediumLow="#15202B"
+          ChromeMedium="#24364A"
+          ChromeHigh="#2B3E52"
+          ErrorText="#F47A60"
+        />
         <!-- Filled in from a light theme by ThemeApplier. -->
         <ColorPaletteResources x:Key="Light" />
       </FluentTheme.Palettes>

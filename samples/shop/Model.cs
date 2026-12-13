@@ -4,9 +4,19 @@ namespace ShopRules;
 // camelCase (order.customer.tier, line.product.price) and can make an Order, its Lines and an
 // Approval.
 
-public enum Tier { Standard, Silver, Gold }
+public enum Tier
+{
+    Standard,
+    Silver,
+    Gold,
+}
 
-public enum Decision { Approve, Hold, Reject }
+public enum Decision
+{
+    Approve,
+    Hold,
+    Reject,
+}
 
 public sealed record Customer(string Id, string Name, string Email, Tier Tier, DateOnly Joined);
 

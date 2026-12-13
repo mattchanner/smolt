@@ -31,6 +31,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: C# is formatted
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet tool restore
+          dotnet csharpier check .
+
       - name: Build
         run: dotnet build dotnet/Smolt.slnx -c Release
 

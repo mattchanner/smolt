@@ -48,12 +48,15 @@ public sealed class SmoltPool : IDisposable
     /// <param name="setUp">Makes a SmoltLang with what the host gives the script: limits, types, globals.</param>
     /// <param name="size">The most SmoltLangs kept idle.</param>
     public SmoltPool(SmoltScript script, Func<SmoltLang> setUp, int size)
-        : this(async cancellationToken =>
-        {
-            SmoltLang smolt = setUp();
-            await smolt.RunAsync(script, cancellationToken);
-            return smolt;
-        }, size)
+        : this(
+            async cancellationToken =>
+            {
+                SmoltLang smolt = setUp();
+                await smolt.RunAsync(script, cancellationToken);
+                return smolt;
+            },
+            size
+        )
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(setUp);
@@ -106,14 +109,22 @@ public sealed class SmoltPool : IDisposable
     }
 
     /// <summary>Rents one, calls a function the script defined and gives it back: see <see cref="SmoltLang.CallAsync(string, CancellationToken, object?[])"/>.</summary>
-    public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments)
+    public async Task<object?> CallAsync(
+        string function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    )
     {
         using Lease lease = await RentAsync(cancellationToken);
         return await lease.Smolt.CallAsync(function, cancellationToken, arguments);
     }
 
     /// <summary>As <see cref="CallAsync(string, CancellationToken, object?[])"/>, converting the result as <see cref="SmoltLang.CallAsync{T}(string, CancellationToken, object?[])"/> does.</summary>
-    public async Task<T> CallAsync<T>(string function, CancellationToken cancellationToken, params object?[] arguments)
+    public async Task<T> CallAsync<T>(
+        string function,
+        CancellationToken cancellationToken,
+        params object?[] arguments
+    )
     {
         using Lease lease = await RentAsync(cancellationToken);
         return await lease.Smolt.CallAsync<T>(function, cancellationToken, arguments);

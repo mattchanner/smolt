@@ -32,12 +32,16 @@ public static class MathModule
 
     public static decimal Floor(decimal x) => Math.Floor(x);
 
-    [Doc("Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2.")]
+    [Doc(
+        "Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2."
+    )]
     public static double Round(double x) => Math.Round(x);
 
     public static decimal Round(decimal x) => Math.Round(x);
 
-    [Doc("Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2.")]
+    [Doc(
+        "Rounds to the nearest whole number, or to a number of decimal places. A half rounds to the even neighbour: Math.round(2.5) is 2."
+    )]
     public static double Round(double x, int digits) => Math.Round(x, digits);
 
     public static decimal Round(decimal x, int digits) => Math.Round(x, digits);
@@ -118,8 +122,12 @@ public static class MathModule
 
     [Doc("Returns the value, raised to min or lowered to max if it is outside them.")]
     public static double Clamp(double value, double min, double max) =>
-        max < min ? throw new ScriptError($"The max {max} is less than the min {min}.") : Math.Clamp(value, min, max);
+        max < min
+            ? throw new ScriptError($"The max {max} is less than the min {min}.")
+            : Math.Clamp(value, min, max);
 
     public static decimal Clamp(decimal value, decimal min, decimal max) =>
-        max < min ? throw new ScriptError($"The max {max} is less than the min {min}.") : Math.Clamp(value, min, max);
+        max < min
+            ? throw new ScriptError($"The max {max} is less than the min {min}.")
+            : Math.Clamp(value, min, max);
 }

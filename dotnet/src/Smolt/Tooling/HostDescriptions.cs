@@ -19,8 +19,10 @@ public sealed record ScriptHost(ImportedFiles Files, string? DescriptionPath, st
 /// <param name="readFile">Reads a script by full path, as for <see cref="ImportedFiles"/>.</param>
 public sealed class HostDescriptions(Func<string, string?>? readFile = null)
 {
-    private readonly Dictionary<string, (DateTime Written, long Length, ScriptHost Host)> loaded = new(
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly Dictionary<string, (DateTime Written, long Length, ScriptHost Host)> loaded =
+        new(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+        );
     private readonly object gate = new();
 
     /// <summary>The imported files of scripts no description applies to: the standard built-ins, and every import allowed.</summary>
@@ -29,7 +31,10 @@ public sealed class HostDescriptions(Func<string, string?>? readFile = null)
     /// <summary>The host for a script saved at a path; with no path, or no description above it, the default.</summary>
     public ScriptHost For(string? scriptPath)
     {
-        string? path = scriptPath == null ? null : HostDescription.Find(Path.GetDirectoryName(Path.GetFullPath(scriptPath)));
+        string? path =
+            scriptPath == null
+                ? null
+                : HostDescription.Find(Path.GetDirectoryName(Path.GetFullPath(scriptPath)));
         if (path == null)
             return new ScriptHost(Default, null, null);
 
@@ -39,7 +44,11 @@ public sealed class HostDescriptions(Func<string, string?>? readFile = null)
             try
             {
                 (DateTime written, long length) = (file.LastWriteTimeUtc, file.Length);
-                if (loaded.TryGetValue(path, out var known) && known.Written == written && known.Length == length)
+                if (
+                    loaded.TryGetValue(path, out var known)
+                    && known.Written == written
+                    && known.Length == length
+                )
                     return known.Host;
 
                 ScriptHost host;

@@ -19,11 +19,18 @@ public class DebuggerTests
         """;
 
     /// <summary>Runs a script, pausing where the debugger says, answering each pause from the list.</summary>
-    private static (List<PauseInfo> Pauses, RunResult Result) Debug(string source, int[] breakpoints, params DebugAction[] actions) =>
-        Debug(source, breakpoints, PauseOnErrors.Never, actions);
+    private static (List<PauseInfo> Pauses, RunResult Result) Debug(
+        string source,
+        int[] breakpoints,
+        params DebugAction[] actions
+    ) => Debug(source, breakpoints, PauseOnErrors.Never, actions);
 
-    private static (List<PauseInfo> Pauses, RunResult Result) Debug(string source, int[] breakpoints, PauseOnErrors onErrors,
-        params DebugAction[] actions)
+    private static (List<PauseInfo> Pauses, RunResult Result) Debug(
+        string source,
+        int[] breakpoints,
+        PauseOnErrors onErrors,
+        params DebugAction[] actions
+    )
     {
         List<PauseInfo> pauses = [];
         Queue<DebugAction> answers = new(actions);
@@ -60,7 +67,10 @@ public class DebuggerTests
 
         Assert.Equal(["add", "script"], first.Frames.Select(f => f.Name));
         Assert.Equal([4, 8], first.Frames.Select(f => f.Line));
-        Assert.Equal(["n = 1", "doubled = 2"], first.Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}"));
+        Assert.Equal(
+            ["n = 1", "doubled = 2"],
+            first.Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}")
+        );
         Assert.Equal(["total = 0"], first.Globals.Select(v => $"{v.Name} = {v.Value}"));
         Assert.Equal(["i = 1"], first.Frames[1].Locals.Select(v => $"{v.Name} = {v.Value}"));
     }
@@ -68,7 +78,14 @@ public class DebuggerTests
     [Fact]
     public void Step_over_runs_calls_and_stays_in_the_function()
     {
-        var (pauses, _) = Debug(Script, [7], DebugAction.StepOver, DebugAction.StepOver, DebugAction.StepOver, DebugAction.Continue);
+        var (pauses, _) = Debug(
+            Script,
+            [7],
+            DebugAction.StepOver,
+            DebugAction.StepOver,
+            DebugAction.StepOver,
+            DebugAction.Continue
+        );
 
         Assert.Equal([7, 8, 8, 10], Lines(pauses));
     }
@@ -76,7 +93,14 @@ public class DebuggerTests
     [Fact]
     public void Step_into_goes_into_calls_and_step_out_returns()
     {
-        var (pauses, _) = Debug(Script, [8], DebugAction.StepInto, DebugAction.StepInto, DebugAction.StepOut, DebugAction.Stop);
+        var (pauses, _) = Debug(
+            Script,
+            [8],
+            DebugAction.StepInto,
+            DebugAction.StepInto,
+            DebugAction.StepOut,
+            DebugAction.Stop
+        );
 
         Assert.Equal([8, 3, 4, 8], Lines(pauses));
         Assert.Equal(["add", "script"], pauses[1].Frames.Select(f => f.Name));
@@ -86,11 +110,16 @@ public class DebuggerTests
     [Fact]
     public void A_statement_inside_another_on_the_same_line_does_not_pause_again()
     {
-        var (pauses, _) = Debug("""
+        var (pauses, _) = Debug(
+            """
             let n = 0;
             if (n == 0) print("zero");
             print("done");
-            """, [2], DebugAction.StepOver, DebugAction.Continue);
+            """,
+            [2],
+            DebugAction.StepOver,
+            DebugAction.Continue
+        );
 
         Assert.Equal([2, 3], Lines(pauses));
     }
@@ -128,7 +157,8 @@ public class DebuggerTests
     [Fact]
     public void Methods_show_self_and_lambdas_their_parameters()
     {
-        var (pauses, _) = Debug("""
+        var (pauses, _) = Debug(
+            """
             class Box {
               init(size) {
                 self.size = size;
@@ -138,11 +168,16 @@ public class DebuggerTests
               x * 2;
             Box(3);
             twice(4);
-            """, [3, 7]);
+            """,
+            [3, 7]
+        );
 
         Assert.Equal("3 7", string.Join(" ", Lines(pauses)));
         Assert.Equal(["init", "script"], pauses[0].Frames.Select(f => f.Name));
-        Assert.Equal(["size = 3", "self = Box instance"], pauses[0].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}"));
+        Assert.Equal(
+            ["size = 3", "self = Box instance"],
+            pauses[0].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}")
+        );
         Assert.Equal(["<lambda>", "script"], pauses[1].Frames.Select(f => f.Name));
         Assert.Equal(["x = 4"], pauses[1].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}"));
     }
@@ -160,7 +195,8 @@ public class DebuggerTests
     [Fact]
     public void A_breakpoint_where_no_statement_starts_moves_to_the_next_line_that_has_one()
     {
-        AnalysisResult analysis = SmoltLang.Analyze("""
+        AnalysisResult analysis = SmoltLang.Analyze(
+            """
             let a = 1;
 
             // a comment
@@ -171,7 +207,8 @@ public class DebuggerTests
             if (a) {
               print(b);
             }
-            """);
+            """
+        );
 
         Assert.Equal(4, analysis.BreakpointLine(2));
         Assert.Equal(4, analysis.BreakpointLine(3));
@@ -183,7 +220,11 @@ public class DebuggerTests
     [Fact]
     public void The_lines_a_breakpoint_stops_on_are_the_lines_stepping_visits()
     {
-        var (pauses, _) = Debug(Script, [1], Enumerable.Repeat(DebugAction.StepInto, 100).ToArray());
+        var (pauses, _) = Debug(
+            Script,
+            [1],
+            Enumerable.Repeat(DebugAction.StepInto, 100).ToArray()
+        );
 
         Assert.Equal(Lines(pauses).Distinct().Order(), SmoltLang.Analyze(Script).StatementLines);
     }
@@ -241,17 +282,24 @@ public class DebuggerTests
         Assert.Equal([3, 11], Lines(pauses));
         Assert.Equal("too big: 5", pauses[0].Error);
         Assert.Equal(["check", "script"], pauses[0].Frames.Select(f => f.Name));
-        Assert.Equal(["n = 5", "limit = 2"], pauses[0].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}"));
+        Assert.Equal(
+            ["n = 5", "limit = 2"],
+            pauses[0].Frames[0].Locals.Select(v => $"{v.Name} = {v.Value}")
+        );
     }
 
     [Fact]
     public void An_error_pauses_once_however_many_calls_it_leaves()
     {
-        var (pauses, _) = Debug("""
+        var (pauses, _) = Debug(
+            """
             fun inner() { return 1 + nil; }
             fun outer() { return inner(); }
             outer();
-            """, [], PauseOnErrors.Uncaught);
+            """,
+            [],
+            PauseOnErrors.Uncaught
+        );
 
         Assert.Equal([1], Lines(pauses));
     }
@@ -267,14 +315,19 @@ public class DebuggerTests
     [Fact]
     public void Stopping_at_an_error_pause_isnt_caught_by_the_script()
     {
-        var (pauses, result) = Debug("""
+        var (pauses, result) = Debug(
+            """
             try {
               let x = 1 + nil;
             } catch (e) {
               print("caught");
             }
             print("after");
-            """, [], PauseOnErrors.All, DebugAction.Stop);
+            """,
+            [],
+            PauseOnErrors.All,
+            DebugAction.Stop
+        );
 
         Assert.Single(pauses);
         Assert.Empty(result.Output);
@@ -283,14 +336,18 @@ public class DebuggerTests
     [Fact]
     public void Stopping_at_a_breakpoint_isnt_caught_by_the_script()
     {
-        var (_, result) = Debug("""
+        var (_, result) = Debug(
+            """
             try {
               print("inside");
             } catch (e) {
               print("caught");
             }
             print("after");
-            """, [2], DebugAction.Stop);
+            """,
+            [2],
+            DebugAction.Stop
+        );
 
         Assert.Empty(result.Output);
     }

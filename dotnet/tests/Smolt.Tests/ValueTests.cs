@@ -40,11 +40,13 @@ public class ValueTests
     [Fact]
     public void Uninitialized_variable_equals_nil()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let x;
             print(x == nil);
             print(x);
-            """);
+            """
+        );
 
         Assert.Equal(["true", "nil"], result.Output);
     }
@@ -52,12 +54,14 @@ public class ValueTests
     [Fact]
     public void Function_without_return_returns_nil()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             fun f() {}
             fun g() { return; }
             print(f() == nil);
             print(g() == nil);
-            """);
+            """
+        );
 
         Assert.Equal(["true", "true"], result.Output);
     }
@@ -65,10 +69,12 @@ public class ValueTests
     [Fact]
     public void Arithmetic_on_nil_is_a_runtime_error()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let x;
             print(x + 1);
-            """);
+            """
+        );
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 2]", result.Errors);
@@ -77,10 +83,12 @@ public class ValueTests
     [Fact]
     public void Property_access_on_nil_is_a_runtime_error()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let x;
             x.y;
-            """);
+            """
+        );
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("Only instances have properties", result.Errors);
@@ -105,14 +113,16 @@ public class ValueTests
     [Fact]
     public void Postfix_increment_returns_the_old_value()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let a = 1;
             print(a++);
             print(a);
             let b = 5;
             print(b--);
             print(b);
-            """);
+            """
+        );
 
         Assert.Equal(["1", "2", "5", "4"], result.Output);
     }
@@ -120,11 +130,13 @@ public class ValueTests
     [Fact]
     public void Prefix_increment_returns_the_new_value()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             let a = 1;
             print(++a);
             print(--a);
-            """);
+            """
+        );
 
         Assert.Equal(["2", "1"], result.Output);
     }
@@ -141,11 +153,13 @@ public class ValueTests
     [Fact]
     public void Set_expression_evaluates_to_the_assigned_value()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             class A {}
             let a = A();
             print(a.x = 3);
-            """);
+            """
+        );
 
         Assert.Equal(["3"], result.Output);
     }
@@ -153,13 +167,15 @@ public class ValueTests
     [Fact]
     public void Lambdas_and_natives_print_readably()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             print(lambda () {});
             print(clock);
             print(Math.sqrt);
             fun f() {}
             print(f);
-            """);
+            """
+        );
 
         Assert.Equal(["<lambda>", "<native fn>", "<native fn>", "<fn f>"], result.Output);
     }
@@ -175,11 +191,13 @@ public class ValueTests
     [Fact]
     public void Lists_compare_by_contents()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             print([1, 2] == [1, 2]);
             print([1, 2] == [1, 3]);
             print([1, 2] != [1, 2]);
-            """);
+            """
+        );
 
         Assert.Equal(["true", "false", "false"], result.Output);
     }
@@ -204,11 +222,13 @@ public class ValueTests
     [Fact]
     public void Plus_with_a_string_uses_class_and_instance_text()
     {
-        RunResult result = SmoltRunner.RunOnce("""
+        RunResult result = SmoltRunner.RunOnce(
+            """
             class Point {}
             print("p: " + Point());
             print("c: " + Point);
-            """);
+            """
+        );
 
         Assert.Equal(["p: Point instance", "c: <class Point>"], result.Output);
     }

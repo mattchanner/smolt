@@ -8,32 +8,44 @@ public static class KeywordDocs
         ["and"] = "Logical and: evaluates the right side only if the left is truthy.",
         ["or"] = "Logical or: evaluates the right side only if the left is falsy.",
         ["class"] = "Declares a class: class Name < Base { method() { ... } }",
-        ["static"] = "Marks a method that belongs to the class rather than its instances: static origin() { ... }, called as Point.origin(). Inside it, self is the class.",
-        ["set"] = "Declares a setter in a class body: set area(value) { ... } runs when c.area is assigned, alongside the getter area { return ... } that runs when it is read. A getter with no setter is read-only.",
-        ["enum"] = "Declares an enum, a set of named values: enum Status { Pending, Shipped, Delivered }. Status.Shipped prints as Shipped and equals only itself; each member has a name and a whole-number value (from 0, or given as Low = 1). Status.values() lists the members and Status.parse(name) finds one.",
-        ["import"] = "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file. import dotnet \"System.Text\" as text; names a .NET namespace's types instead, when the host allows it: text.StringBuilder().",
+        ["static"] =
+            "Marks a method that belongs to the class rather than its instances: static origin() { ... }, called as Point.origin(). Inside it, self is the class.",
+        ["set"] =
+            "Declares a setter in a class body: set area(value) { ... } runs when c.area is assigned, alongside the getter area { return ... } that runs when it is read. A getter with no setter is read-only.",
+        ["enum"] =
+            "Declares an enum, a set of named values: enum Status { Pending, Shipped, Delivered }. Status.Shipped prints as Shipped and equals only itself; each member has a name and a whole-number value (from 0, or given as Low = 1). Status.values() lists the members and Status.parse(name) finds one.",
+        ["import"] =
+            "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file. import dotnet \"System.Text\" as text; names a .NET namespace's types instead, when the host allows it: text.StringBuilder().",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",
-        ["lambda"] = "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
+        ["lambda"] =
+            "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
         ["let"] = "Declares a variable: let name = value;",
         ["if"] = "Runs a statement when a condition is truthy: if (cond) ... else ...",
         ["else"] = "The branch an if statement takes when its condition is falsy.",
-        ["for"] = "A loop: for (let i = 0; i < n; i++) { ... }, or for (let x in items) { ... } over a list, set, map's keys or string.",
-        ["in"] = "Names the collection a for loop walks: for (let x in items) { ... }. As an operator, x in items is true when items (a list or set) holds x, a map has the key x, or a string contains the text x.",
-        ["is"] = "Tests a value's type: d is Discount is true when d is an instance of the class Discount or of a class that inherits from it, or an object or enum value of a type the host added, or a member of the enum d names.",
+        ["for"] =
+            "A loop: for (let i = 0; i < n; i++) { ... }, or for (let x in items) { ... } over a list, set, map's keys or string.",
+        ["in"] =
+            "Names the collection a for loop walks: for (let x in items) { ... }. As an operator, x in items is true when items (a list or set) holds x, a map has the key x, or a string contains the text x.",
+        ["is"] =
+            "Tests a value's type: d is Discount is true when d is an instance of the class Discount or of a class that inherits from it, or an object or enum value of a type the host added, or a member of the enum d names.",
         ["while"] = "Repeats a statement while a condition is truthy.",
         ["break"] = "Leaves the innermost for or while loop.",
         ["continue"] = "Skips to the next iteration of the innermost loop.",
-        ["try"] = "Runs a block and catches any error it raises: try { ... } catch (e) { ... }, with an optional finally { ... } that always runs after.",
-        ["finally"] = "The block after try (and catch) that runs however the try ends: normally, by return, break or continue, or with an error.",
-        ["catch"] = "The block that runs when a try block raises an error. catch (e) names the thrown value, or the error message for a runtime error.",
+        ["try"] =
+            "Runs a block and catches any error it raises: try { ... } catch (e) { ... }, with an optional finally { ... } that always runs after.",
+        ["finally"] =
+            "The block after try (and catch) that runs however the try ends: normally, by return, break or continue, or with an error.",
+        ["catch"] =
+            "The block that runs when a try block raises an error. catch (e) names the thrown value, or the error message for a runtime error.",
         ["throw"] = "Raises an error with any value: throw \"message\";",
-        ["match"] = "Runs the first arm whose pattern fits: match (value) { 0 => ...; [a, b] => ...; Circle c => ...; Status.Shipped => ...; _ => ...; }",
+        ["match"] =
+            "Runs the first arm whose pattern fits: match (value) { 0 => ...; [a, b] => ...; Circle c => ...; Status.Shipped => ...; _ => ...; }",
         ["return"] = "Returns from a function, optionally with a value.",
         ["true"] = "The boolean true.",
         ["false"] = "The boolean false. Only false and nil are falsy.",
         ["nil"] = "The absence of a value. Only false and nil are falsy.",
         ["self"] = "The instance a method was called on.",
-        ["base"] = "Calls the superclass's version of a method: base.name(...)"
+        ["base"] = "Calls the superclass's version of a method: base.name(...)",
     };
 
     public static string? For(string keyword) => Docs.GetValueOrDefault(keyword);

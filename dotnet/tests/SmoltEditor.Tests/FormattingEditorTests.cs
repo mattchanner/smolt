@@ -7,15 +7,27 @@ namespace SmoltEditor.Tests;
 /// <summary>Edit > Format document, and Format on save.</summary>
 public sealed class FormattingEditorTests : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "formatting-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "formatting-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public FormattingEditorTests() => Directory.CreateDirectory(folder);
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
-    private static MainWindowViewModel Create(string text, ISettingsStore? settings = null, FakeDialogs? dialogs = null)
+    private static MainWindowViewModel Create(
+        string text,
+        ISettingsStore? settings = null,
+        FakeDialogs? dialogs = null
+    )
     {
-        MainWindowViewModel vm = new(dialogs ?? new FakeDialogs(), openWelcome: false, settings ?? new MemorySettingsStore());
+        MainWindowViewModel vm = new(
+            dialogs ?? new FakeDialogs(),
+            openWelcome: false,
+            settings ?? new MemorySettingsStore()
+        );
         vm.SelectedDocument!.Document.Text = text;
         return vm;
     }
@@ -122,12 +134,17 @@ public sealed class FormattingEditorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("a+b", 1, "a + b", 1)]   // after a token: stays after it
+    [InlineData("a+b", 1, "a + b", 1)] // after a token: stays after it
     [InlineData("a+b", 2, "a + b", 3)]
     [InlineData("a   +b", 2, "a + b", 2)] // in spaces: the start of the next token
     [InlineData("x\n\n\ny", 3, "x\n\ny", 3)]
     [InlineData("", 0, "", 0)]
-    public void The_caret_keeps_its_place_among_the_tokens(string before, int offset, string after, int expected)
+    public void The_caret_keeps_its_place_among_the_tokens(
+        string before,
+        int offset,
+        string after,
+        int expected
+    )
     {
         Assert.Equal(expected, MainWindowViewModel.CaretAfterFormatting(before, offset, after));
     }

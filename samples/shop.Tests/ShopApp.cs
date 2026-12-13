@@ -15,7 +15,11 @@ namespace ShopRules.Tests;
 /// </summary>
 public sealed class ShopApp : WebApplicationFactory<Program>
 {
-    private readonly string data = Path.Combine(Path.GetTempPath(), "smolt-shop-tests", Guid.NewGuid().ToString("N"));
+    private readonly string data = Path.Combine(
+        Path.GetTempPath(),
+        "smolt-shop-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public ShopApp()
     {
@@ -29,18 +33,21 @@ public sealed class ShopApp : WebApplicationFactory<Program>
     public RulesStore Rules => Services.GetRequiredService<RulesStore>();
 
     /// <summary>Makes a new version of one of a shop's rules files live, as a PUT that passed its checks would.</summary>
-    public void Replace(string shop, string file, string source) => Scripts.Replace(Shop(shop), file, source);
+    public void Replace(string shop, string file, string source) =>
+        Scripts.Replace(Shop(shop), file, source);
 
     public async Task<JsonElement> QuoteAsync(string shop, object order)
     {
-        HttpResponseMessage response = await CreateClient().PostAsJsonAsync($"/shops/{shop}/quote", order);
+        HttpResponseMessage response = await CreateClient()
+            .PostAsJsonAsync($"/shops/{shop}/quote", order);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     public async Task<JsonElement> PlaceAsync(string shop, object order)
     {
-        HttpResponseMessage response = await CreateClient().PostAsJsonAsync($"/shops/{shop}/orders", order);
+        HttpResponseMessage response = await CreateClient()
+            .PostAsJsonAsync($"/shops/{shop}/orders", order);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -80,7 +87,9 @@ public static class Json
     public static IReadOnlyList<string> Strings(this JsonElement element, string property) =>
         [.. element.GetProperty(property).EnumerateArray().Select(e => e.GetString()!)];
 
-    public static decimal Number(this JsonElement element, string property) => element.GetProperty(property).GetDecimal();
+    public static decimal Number(this JsonElement element, string property) =>
+        element.GetProperty(property).GetDecimal();
 
-    public static string Text(this JsonElement element, string property) => element.GetProperty(property).GetString()!;
+    public static string Text(this JsonElement element, string property) =>
+        element.GetProperty(property).GetString()!;
 }

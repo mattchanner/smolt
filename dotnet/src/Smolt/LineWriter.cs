@@ -23,7 +23,8 @@ public sealed class LineWriter(Action<string> line) : TextWriter
 
     public override void Write(string? value) => Write(value.AsSpan());
 
-    public override void Write(char[] buffer, int index, int count) => Write(buffer.AsSpan(index, count));
+    public override void Write(char[] buffer, int index, int count) =>
+        Write(buffer.AsSpan(index, count));
 
     public override void Write(ReadOnlySpan<char> buffer) => Append(buffer, endsLine: false);
 

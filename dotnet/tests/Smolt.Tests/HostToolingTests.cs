@@ -23,7 +23,10 @@ public class HostToolingTests
         return smolt;
     }
 
-    private static (LanguageService Service, int Line, int Column) At(SmoltLang smolt, string marked)
+    private static (LanguageService Service, int Line, int Column) At(
+        SmoltLang smolt,
+        string marked
+    )
     {
         int index = marked.IndexOf('|');
         string before = marked[..index];
@@ -75,9 +78,13 @@ public class HostToolingTests
     [Fact]
     public void The_hosts_names_are_not_reported_as_undeclared()
     {
-        LanguageService service = Host().LanguageServiceFor("print(discount(Tax.add(10)))\nprint(customer)\nprint(nope)");
+        LanguageService service = Host()
+            .LanguageServiceFor("print(discount(Tax.add(10)))\nprint(customer)\nprint(nope)");
 
-        Assert.Equal(["'nope' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            ["'nope' isn't declared anywhere."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 
     [Fact]
@@ -88,13 +95,20 @@ public class HostToolingTests
         LanguageService service = smolt.LanguageServiceFor("print(File)");
 
         Assert.DoesNotContain("File", service.GetCompletions(1, 1).Items.Select(i => i.Label));
-        Assert.Equal(["'File' isn't available to this script."], service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            ["'File' isn't available to this script."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 
     [Fact]
     public void The_modules_panel_lists_the_hosts_modules()
     {
-        IEnumerable<string> builtins = Host().LanguageServiceFor("").GetModules().Single(m => m.Key == "builtin").Children.Select(c => c.Name);
+        IEnumerable<string> builtins = Host()
+            .LanguageServiceFor("")
+            .GetModules()
+            .Single(m => m.Key == "builtin")
+            .Children.Select(c => c.Name);
 
         Assert.Contains("Tax", builtins);
         Assert.Contains("discount", builtins);
@@ -106,6 +120,9 @@ public class HostToolingTests
         LanguageService service = LanguageService.Create("print(discount(1))");
 
         Assert.Same(Builtins.All, service.Natives);
-        Assert.Equal(["'discount' isn't declared anywhere."], service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            ["'discount' isn't declared anywhere."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 }

@@ -29,9 +29,21 @@ internal static class HostCollections
     }
 
     private static readonly Type[] ListTypes =
-        [typeof(List<>), typeof(IList<>), typeof(ICollection<>), typeof(IEnumerable<>), typeof(IReadOnlyList<>), typeof(IReadOnlyCollection<>)];
+    [
+        typeof(List<>),
+        typeof(IList<>),
+        typeof(ICollection<>),
+        typeof(IEnumerable<>),
+        typeof(IReadOnlyList<>),
+        typeof(IReadOnlyCollection<>),
+    ];
 
-    private static readonly Type[] MapTypes = [typeof(Dictionary<,>), typeof(IDictionary<,>), typeof(IReadOnlyDictionary<,>)];
+    private static readonly Type[] MapTypes =
+    [
+        typeof(Dictionary<,>),
+        typeof(IDictionary<,>),
+        typeof(IReadOnlyDictionary<,>),
+    ];
 
     /// <summary>
     /// The item type of a collection type a script's list is copied into: a T[], List&lt;T&gt; or
@@ -40,7 +52,8 @@ internal static class HostCollections
     /// </summary>
     public static Type? ItemTypeOfList(Type type) =>
         type.IsArray ? (type.GetArrayRank() == 1 ? type.GetElementType() : null)
-        : type.IsGenericType && ListTypes.Contains(type.GetGenericTypeDefinition()) ? type.GetGenericArguments()[0]
+        : type.IsGenericType && ListTypes.Contains(type.GetGenericTypeDefinition())
+            ? type.GetGenericArguments()[0]
         : null;
 
     /// <summary>
@@ -48,25 +61,36 @@ internal static class HostCollections
     /// IDictionary&lt;string, T&gt; or IReadOnlyDictionary&lt;string, T&gt;. Null for any other type.
     /// </summary>
     public static Type? ValueTypeOfMap(Type type) =>
-        type.IsGenericType && MapTypes.Contains(type.GetGenericTypeDefinition()) && type.GetGenericArguments() is [{ } key, { } value] && key == typeof(string)
+        type.IsGenericType
+        && MapTypes.Contains(type.GetGenericTypeDefinition())
+        && type.GetGenericArguments() is [{ } key, { } value]
+        && key == typeof(string)
             ? value
             : null;
 
     private static Type[]? Generic(Type type, Type definition) =>
-        (type.IsGenericType && type.GetGenericTypeDefinition() == definition ? type : null)
-        ?.GetGenericArguments()
-        ?? type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)?.GetGenericArguments();
+        (
+            type.IsGenericType && type.GetGenericTypeDefinition() == definition ? type : null
+        )?.GetGenericArguments()
+        ?? type.GetInterfaces()
+            .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == definition)
+            ?.GetGenericArguments();
 
     private static Func<object, SmoltObject?> Factory(string method, Type argument) =>
-        typeof(HostCollections).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!
+        typeof(HostCollections)
+            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(argument)
             .CreateDelegate<Func<object, SmoltObject?>>();
 
     private static SmoltObject? WrapList<T>(object value) =>
-        value is IList<T> { IsReadOnly: false } list ? new SmoltObject(new SmoltList(new HostList<T>(list), list)) : null;
+        value is IList<T> { IsReadOnly: false } list
+            ? new SmoltObject(new SmoltList(new HostList<T>(list), list))
+            : null;
 
     private static SmoltObject? WrapMap<T>(object value) =>
-        value is IDictionary<string, T> { IsReadOnly: false } dictionary ? new SmoltObject(new SmoltMap(new HostEntries<T>(dictionary))) : null;
+        value is IDictionary<string, T> { IsReadOnly: false } dictionary
+            ? new SmoltObject(new SmoltMap(new HostEntries<T>(dictionary)))
+            : null;
 }
 
 /// <summary>A .NET list as a Smolt list's items, converting each item as it is read or written.</summary>

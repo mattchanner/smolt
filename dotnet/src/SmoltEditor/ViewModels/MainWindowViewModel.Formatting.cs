@@ -26,7 +26,7 @@ public partial class MainWindowViewModel
         {
             null => $"Can't format {document.FileName} until its syntax errors are fixed.",
             false => $"{document.FileName} is already formatted.",
-            true => $"Formatted {document.FileName}."
+            true => $"Formatted {document.FileName}.",
         };
     }
 
@@ -51,10 +51,17 @@ public partial class MainWindowViewModel
         while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix])
             prefix++;
         int suffix = 0;
-        while (suffix < before.Length - prefix && suffix < after.Length - prefix
-               && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix])
+        while (
+            suffix < before.Length - prefix
+            && suffix < after.Length - prefix
+            && before[before.Length - 1 - suffix] == after[after.Length - 1 - suffix]
+        )
             suffix++;
-        text.Replace(prefix, before.Length - prefix - suffix, after.Substring(prefix, after.Length - prefix - suffix));
+        text.Replace(
+            prefix,
+            before.Length - prefix - suffix,
+            after.Substring(prefix, after.Length - prefix - suffix)
+        );
 
         if (selected)
         {

@@ -13,8 +13,8 @@ public static class CodeFonts
     {
         try
         {
-            return FontManager.Current.SystemFonts
-                .Select(f => f.Name)
+            return FontManager
+                .Current.SystemFonts.Select(f => f.Name)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(IsFixedWidth)
                 .Order(StringComparer.CurrentCultureIgnoreCase)
@@ -30,10 +30,13 @@ public static class CodeFonts
     {
         try
         {
-            return FontManager.Current.TryGetGlyphTypeface(new Typeface(family), out GlyphTypeface? glyphs)
-                   && (glyphs.Metrics.IsFixedPitch || SameWidths(glyphs, "iW.m"));
+            return FontManager.Current.TryGetGlyphTypeface(
+                    new Typeface(family),
+                    out GlyphTypeface? glyphs
+                ) && (glyphs.Metrics.IsFixedPitch || SameWidths(glyphs, "iW.m"));
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or NotSupportedException)
+        catch (Exception e)
+            when (e is InvalidOperationException or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -45,8 +48,13 @@ public static class CodeFonts
         HashSet<ushort> widths = [];
         foreach (char c in sample)
         {
-            if (!glyphs.CharacterToGlyphMap.ContainsGlyph(c)
-                || !glyphs.TryGetHorizontalGlyphAdvance(glyphs.CharacterToGlyphMap.GetGlyph(c), out ushort width))
+            if (
+                !glyphs.CharacterToGlyphMap.ContainsGlyph(c)
+                || !glyphs.TryGetHorizontalGlyphAdvance(
+                    glyphs.CharacterToGlyphMap.GetGlyph(c),
+                    out ushort width
+                )
+            )
                 return false;
             widths.Add(width);
         }

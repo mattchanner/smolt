@@ -21,7 +21,8 @@ public class HighlightingTests
         return colours;
     }
 
-    private static string? ColourAt(string text, string part) => ColoursOf(text)[text.IndexOf(part)];
+    private static string? ColourAt(string text, string part) =>
+        ColoursOf(text)[text.IndexOf(part)];
 
     [AvaloniaTheory]
     [InlineData("in")]

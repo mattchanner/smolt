@@ -35,9 +35,13 @@ public sealed class SmoltMap
     public SmoltObject Get(SmoltObject key, SmoltObject? missing = null)
     {
         if (entries != null)
-            return entries.TryGetValue(key, out SmoltObject? value) ? value : missing ?? SmoltObject.Nil;
+            return entries.TryGetValue(key, out SmoltObject? value)
+                ? value
+                : missing ?? SmoltObject.Nil;
 
-        return key.AsString() is { } name && host!.TryGet(name, out SmoltObject found) ? found : missing ?? SmoltObject.Nil;
+        return key.AsString() is { } name && host!.TryGet(name, out SmoltObject found)
+            ? found
+            : missing ?? SmoltObject.Nil;
     }
 
     public void Set(SmoltObject key, SmoltObject value)
@@ -45,7 +49,13 @@ public sealed class SmoltMap
         if (entries != null)
             entries[key] = value;
         else
-            host!.Set(key.AsString() ?? throw new RuntimeError($"The keys of this map must be strings, not {key.TypeName}."), value);
+            host!.Set(
+                key.AsString()
+                    ?? throw new RuntimeError(
+                        $"The keys of this map must be strings, not {key.TypeName}."
+                    ),
+                value
+            );
     }
 
     public bool Has(SmoltObject key) =>
@@ -57,7 +67,9 @@ public sealed class SmoltMap
         if (entries != null)
             return entries.Remove(key, out SmoltObject? value) ? value : SmoltObject.Nil;
 
-        return key.AsString() is { } name && host!.Remove(name, out SmoltObject removed) ? removed : SmoltObject.Nil;
+        return key.AsString() is { } name && host!.Remove(name, out SmoltObject removed)
+            ? removed
+            : SmoltObject.Nil;
     }
 
     public void Clear()
@@ -69,7 +81,8 @@ public sealed class SmoltMap
     }
 
     /// <summary>A copy of a script's own map's entries, for a snapshot; null for a host's dictionary, which is the host's to keep.</summary>
-    internal KeyValuePair<SmoltObject, SmoltObject>[]? CopyEntries() => entries == null ? null : [.. entries];
+    internal KeyValuePair<SmoltObject, SmoltObject>[]? CopyEntries() =>
+        entries == null ? null : [.. entries];
 
     /// <summary>Puts a script's own map's entries back as a snapshot copied them, unless they are still the same.</summary>
     internal void PutBack(KeyValuePair<SmoltObject, SmoltObject>[] copied)
@@ -80,7 +93,9 @@ public sealed class SmoltMap
             for (int i = 0; i < copied.Length && same; i++)
             {
                 KeyValuePair<SmoltObject, SmoltObject> entry = entries.GetAt(i);
-                same = ReferenceEquals(entry.Key, copied[i].Key) && ReferenceEquals(entry.Value, copied[i].Value);
+                same =
+                    ReferenceEquals(entry.Key, copied[i].Key)
+                    && ReferenceEquals(entry.Value, copied[i].Value);
             }
 
             if (same)
@@ -94,7 +109,8 @@ public sealed class SmoltMap
 
     public bool ContentEquals(SmoltMap other) =>
         ReferenceEquals(this, other)
-        || Count == other.Count && Entries.All(e => other.Has(e.Key) && other.Get(e.Key) == e.Value);
+        || Count == other.Count
+            && Entries.All(e => other.Has(e.Key) && other.Get(e.Key) == e.Value);
 
     public override string ToString() =>
         "Map {" + string.Join(", ", Entries.Select(e => $"{e.Key.Repr()}: {e.Value.Repr()}")) + "}";
@@ -125,7 +141,9 @@ internal sealed class HostEntries<T>(IDictionary<string, T> dictionary) : HostEn
     public override int Count => dictionary.Count;
 
     public override IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> Entries =>
-        dictionary.Select(p => KeyValuePair.Create(new SmoltObject(p.Key), Interop.FromClr(p.Value)));
+        dictionary.Select(p =>
+            KeyValuePair.Create(new SmoltObject(p.Key), Interop.FromClr(p.Value))
+        );
 
     public override bool TryGet(string key, out SmoltObject value)
     {
@@ -134,7 +152,8 @@ internal sealed class HostEntries<T>(IDictionary<string, T> dictionary) : HostEn
         return found;
     }
 
-    public override void Set(string key, SmoltObject value) => dictionary[key] = (T)Interop.Item(value, typeof(T), "value")!;
+    public override void Set(string key, SmoltObject value) =>
+        dictionary[key] = (T)Interop.Item(value, typeof(T), "value")!;
 
     public override bool Remove(string key, out SmoltObject value)
     {

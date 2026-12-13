@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
-
 using Smolt.Runtime;
 
 namespace Smolt.Tests;
@@ -14,7 +13,8 @@ public sealed class ScriptThreadCollection;
 [Collection(nameof(ScriptThreadTests))]
 public sealed class ScriptThreadTests
 {
-    private readonly StringWriter output = new(), errors = new();
+    private readonly StringWriter output = new(),
+        errors = new();
 
     private SmoltLang Create() => new(output, errors) { Locator = new ModuleLocator(null, []) };
 
@@ -23,7 +23,11 @@ public sealed class ScriptThreadTests
     {
         HashSet<Thread> threads = [];
         SmoltLang smolt = Create();
-        smolt.SetGlobal("note", () => { lock (threads) threads.Add(Thread.CurrentThread); });
+        smolt.SetGlobal("note", () =>
+        {
+            lock (threads)
+                threads.Add(Thread.CurrentThread);
+        });
         SmoltScript script = SmoltLang.Compile("note()\nfun f() { note(); return 1 }");
 
         for (int i = 0; i < 300; i++)
@@ -66,22 +70,30 @@ public sealed class ScriptThreadTests
             const int count = 20;
             using Barrier together = new(count);
             ConcurrentBag<Thread> threads = [];
-            Task[] runs = Enumerable.Range(0, count).Select(_ =>
-            {
-                SmoltLang smolt = Create();
-                smolt.SetGlobal("meet", () =>
+            Task[] runs = Enumerable
+                .Range(0, count)
+                .Select(_ =>
                 {
-                    threads.Add(Thread.CurrentThread);
-                    Assert.True(together.SignalAndWait(TimeSpan.FromSeconds(30)), "The runs didn't all run at once.");
-                });
-                return smolt.RunAsync("meet()");
-            }).ToArray();
+                    SmoltLang smolt = Create();
+                    smolt.SetGlobal("meet", () =>
+                    {
+                        threads.Add(Thread.CurrentThread);
+                        Assert.True(
+                            together.SignalAndWait(TimeSpan.FromSeconds(30)),
+                            "The runs didn't all run at once."
+                        );
+                    });
+                    return smolt.RunAsync("meet()");
+                })
+                .ToArray();
 
             await Task.WhenAll(runs);
             Assert.Equal(count, threads.Distinct().Count());
 
             Stopwatch clock = Stopwatch.StartNew();
-            while (threads.Any(thread => thread.IsAlive) && clock.Elapsed < TimeSpan.FromSeconds(10))
+            while (
+                threads.Any(thread => thread.IsAlive) && clock.Elapsed < TimeSpan.FromSeconds(10)
+            )
                 await Task.Delay(50);
 
             Assert.DoesNotContain(threads, thread => thread.IsAlive);
@@ -97,7 +109,10 @@ public sealed class ScriptThreadTests
     {
         HashSet<Thread> threads = [];
         SmoltLang smolt = Create();
-        smolt.SetGlobal("note", () => { threads.Add(Thread.CurrentThread); });
+        smolt.SetGlobal("note", () =>
+        {
+            threads.Add(Thread.CurrentThread);
+        });
 
         for (int i = 0; i < 3; i++)
         {
@@ -143,8 +158,14 @@ public sealed class ScriptThreadTests
 
         for (int i = 0; i < 3; i++)
         {
-            Assert.StartsWith("boom", Assert.Throws<ScriptException>(() => smolt.Call("fail")).Message);
-            Assert.StartsWith("boom", (await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync("fail"))).Message);
+            Assert.StartsWith(
+                "boom",
+                Assert.Throws<ScriptException>(() => smolt.Call("fail")).Message
+            );
+            Assert.StartsWith(
+                "boom",
+                (await Assert.ThrowsAsync<ScriptException>(() => smolt.CallAsync("fail"))).Message
+            );
             Assert.Equal(2.0, smolt.Call<double>("ok"));
         }
 

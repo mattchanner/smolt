@@ -12,7 +12,11 @@ namespace Smolt.Runtime;
 /// <param name="userFolder">The user's modules folder; null for none.</param>
 /// <param name="pathFolders">The folders from SMOLT_PATH.</param>
 /// <param name="root">The folder every import must stay inside; null for anywhere.</param>
-public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> pathFolders, string? root = null)
+public sealed class ModuleLocator(
+    string? userFolder,
+    IReadOnlyList<string> pathFolders,
+    string? root = null
+)
 {
     public const string ScriptExtension = ".smolt";
     public const string AssemblyExtension = ".dll";
@@ -23,11 +27,17 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
     /// <summary>Searches the user's modules folder and SMOLT_PATH, as they are now.</summary>
     public static ModuleLocator FromEnvironment()
     {
-        string appData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+        string appData = System.Environment.GetFolderPath(
+            System.Environment.SpecialFolder.ApplicationData
+        );
         string? path = System.Environment.GetEnvironmentVariable(PathVariable);
         return new ModuleLocator(
             appData.Length == 0 ? null : System.IO.Path.Combine(appData, "Smolt", "modules"),
-            path?.Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
+            path?.Split(
+                System.IO.Path.PathSeparator,
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            ) ?? []
+        );
     }
 
     /// <summary>
@@ -40,16 +50,23 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
     public string? UserFolder { get; } = userFolder;
 
     /// <summary>The folder every import must stay inside, as a full path; null for anywhere.</summary>
-    public string? Root { get; } = root == null ? null : System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(root));
+    public string? Root { get; } =
+        root == null
+            ? null
+            : System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(root));
 
     public IReadOnlyList<string> PathFolders { get; } = pathFolders;
 
     public static bool IsAssembly(string path) =>
-        System.IO.Path.GetExtension(path).Equals(AssemblyExtension, StringComparison.OrdinalIgnoreCase);
+        System
+            .IO.Path.GetExtension(path)
+            .Equals(AssemblyExtension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True for "shapes" or "shapes.smolt", which are looked for; false for "lib/shapes.smolt".</summary>
     public static bool IsBareName(string written) =>
-        written.Length > 0 && written.IndexOfAny(['/', '\\']) < 0 && !System.IO.Path.IsPathRooted(written);
+        written.Length > 0
+        && written.IndexOfAny(['/', '\\']) < 0
+        && !System.IO.Path.IsPathRooted(written);
 
     /// <summary>The folders a bare name is looked for in, in order.</summary>
     /// <param name="scriptFolder">The importing script's folder; null if it hasn't one.</param>
@@ -74,7 +91,9 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
     {
         exists ??= File.Exists;
         if (!IsBareName(written))
-            return scriptFolder == null && !System.IO.Path.IsPathRooted(written) ? null : System.IO.Path.GetFullPath(written, scriptFolder ?? "");
+            return scriptFolder == null && !System.IO.Path.IsPathRooted(written)
+                ? null
+                : System.IO.Path.GetFullPath(written, scriptFolder ?? "");
 
         string[] names = HasModuleExtension(written)
             ? [written]
@@ -107,9 +126,15 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
             return false;
 
         // A link inside the root (to a file or a folder) mustn't lead out of it.
-        for (string? entry = full; entry != null && !IsSame(entry, Root); entry = System.IO.Path.GetDirectoryName(entry))
+        for (
+            string? entry = full;
+            entry != null && !IsSame(entry, Root);
+            entry = System.IO.Path.GetDirectoryName(entry)
+        )
         {
-            FileSystemInfo info = Directory.Exists(entry) ? new DirectoryInfo(entry) : new FileInfo(entry);
+            FileSystemInfo info = Directory.Exists(entry)
+                ? new DirectoryInfo(entry)
+                : new FileInfo(entry);
             if (!info.Exists || info.LinkTarget == null)
                 continue;
 
@@ -142,16 +167,25 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
     }
 
     private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
     private static bool IsSame(string a, string b) =>
-        string.Equals(System.IO.Path.TrimEndingDirectorySeparator(a), System.IO.Path.TrimEndingDirectorySeparator(b), PathComparison);
+        string.Equals(
+            System.IO.Path.TrimEndingDirectorySeparator(a),
+            System.IO.Path.TrimEndingDirectorySeparator(b),
+            PathComparison
+        );
 
     private static bool IsUnder(string path, string folder) =>
         path.Length > folder.Length
         && path.StartsWith(folder, PathComparison)
-        && (path[folder.Length] == System.IO.Path.DirectorySeparatorChar || path[folder.Length] == System.IO.Path.AltDirectorySeparatorChar
-            || folder.EndsWith(System.IO.Path.DirectorySeparatorChar));
+        && (
+            path[folder.Length] == System.IO.Path.DirectorySeparatorChar
+            || path[folder.Length] == System.IO.Path.AltDirectorySeparatorChar
+            || folder.EndsWith(System.IO.Path.DirectorySeparatorChar)
+        );
 
     /// <summary>Why a bare name wasn't found, naming where it was looked for.</summary>
     public string NotFound(string written, string? scriptFolder) =>

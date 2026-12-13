@@ -11,7 +11,8 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
 {
     public IPen ErrorPen { get; set; } = new Pen(new SolidColorBrush(Color.Parse("#F0716A")), 1.4);
 
-    public IPen WarningPen { get; set; } = new Pen(new SolidColorBrush(Color.Parse("#CCA700")), 1.4);
+    public IPen WarningPen { get; set; } =
+        new Pen(new SolidColorBrush(Color.Parse("#CCA700")), 1.4);
 
     public IReadOnlyList<Diagnostic> Diagnostics { get; set; } = [];
 
@@ -33,7 +34,8 @@ public sealed class DiagnosticRenderer : IBackgroundRenderer
                 continue;
 
             DocumentLine line = document.GetLineByNumber(diagnostic.Line);
-            int start, length;
+            int start,
+                length;
             if (diagnostic.Column > 0)
             {
                 start = line.Offset + Math.Min(diagnostic.Column - 1, line.Length);

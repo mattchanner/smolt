@@ -35,8 +35,11 @@ public class DotNetImportToolingTests
     }
 
     private static string[] Problems(LanguageService service) =>
-        service.Analysis.Diagnostics.Concat(service.GetNameDiagnostics()).Concat(service.GetImportDiagnostics())
-            .Select(d => d.Message).ToArray();
+        service
+            .Analysis.Diagnostics.Concat(service.GetNameDiagnostics())
+            .Concat(service.GetImportDiagnostics())
+            .Select(d => d.Message)
+            .ToArray();
 
     [Fact]
     public void The_alias_completes_the_namespaces_types_but_not_generic_ones()
@@ -48,7 +51,10 @@ public class DotNetImportToolingTests
         Assert.Equal(CompletionKind.Class, builder.Kind);
         Assert.Equal("The .NET class System.Text.StringBuilder.", builder.Documentation);
         Assert.Contains("Encoding", items.Select(i => i.Label));
-        Assert.DoesNotContain("List", Labels("import dotnet \"System.Collections.Generic\" as generic\ngeneric.|"));
+        Assert.DoesNotContain(
+            "List",
+            Labels("import dotnet \"System.Collections.Generic\" as generic\ngeneric.|")
+        );
     }
 
     [Fact]
@@ -100,33 +106,47 @@ public class DotNetImportToolingTests
     [Fact]
     public void A_script_using_a_namespace_has_no_problems()
     {
-        Assert.Empty(Problems(Service("""
-            let sb = text.StringBuilder()
-            fun size(b: text.StringBuilder, day: sys.DayOfWeek) { return b.length }
-            print(size(sb, sys.DayOfWeek.Monday))
-            print(sb is text.StringBuilder)
-            """)));
+        Assert.Empty(
+            Problems(
+                Service(
+                    """
+                    let sb = text.StringBuilder()
+                    fun size(b: text.StringBuilder, day: sys.DayOfWeek) { return b.length }
+                    print(size(sb, sys.DayOfWeek.Monday))
+                    print(sb is text.StringBuilder)
+                    """
+                )
+            )
+        );
     }
 
     [Fact]
     public void A_namespace_that_doesnt_exist_is_reported_on_the_import()
     {
-        LanguageService service = Service("import dotnet \"System.Nope\" as nope\nimport dotnet \"System.Text.StringBuilder\" as sb\n");
+        LanguageService service = Service(
+            "import dotnet \"System.Nope\" as nope\nimport dotnet \"System.Text.StringBuilder\" as sb\n"
+        );
 
-        Assert.Equal(["There's no .NET namespace 'System.Nope'.",
-                "'System.Text.StringBuilder' is a .NET type, not a namespace: import \"System.Text\" and use its StringBuilder."],
-            service.GetImportDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            [
+                "There's no .NET namespace 'System.Nope'.",
+                "'System.Text.StringBuilder' is a .NET type, not a namespace: import \"System.Text\" and use its StringBuilder.",
+            ],
+            service.GetImportDiagnostics().Select(d => d.Message)
+        );
         Assert.Equal(3, service.GetImportDiagnostics()[0].Line);
     }
 
     [Fact]
     public void A_hint_naming_a_type_checks_arguments_and_completes()
     {
-        LanguageService service = Service("""
+        LanguageService service = Service(
+            """
             fun size(b: text.StringBuilder) { return b.length }
             size("abc")
             size(text.StringBuilder())
-            """);
+            """
+        );
 
         Diagnostic warning = Assert.Single(service.GetNameDiagnostics());
         Assert.True(warning.IsWarning);

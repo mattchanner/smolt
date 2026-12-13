@@ -7,7 +7,12 @@ namespace SmoltEditor.Theming;
 /// window, keyed by VS Code's names ("editor.background", "sideBar.background"), and token
 /// rules that colour code by TextMate scope ("keyword.control", "string.quoted").
 /// </summary>
-public sealed class ColorTheme(string name, bool isDark, IReadOnlyDictionary<string, Color> colors, IReadOnlyList<TokenRule> rules)
+public sealed class ColorTheme(
+    string name,
+    bool isDark,
+    IReadOnlyDictionary<string, Color> colors,
+    IReadOnlyList<TokenRule> rules
+)
 {
     public string Name { get; } = name;
 
@@ -32,8 +37,11 @@ public sealed class ColorTheme(string name, bool isDark, IReadOnlyDictionary<str
     public TokenStyle Style(string scope)
     {
         Color? foreground = null;
-        bool? bold = null, italic = null, underline = null;
-        int foregroundScore = -1, fontScore = -1;
+        bool? bold = null,
+            italic = null,
+            underline = null;
+        int foregroundScore = -1,
+            fontScore = -1;
 
         foreach (TokenRule rule in Rules)
         {
@@ -90,6 +98,10 @@ public sealed class ColorTheme(string name, bool isDark, IReadOnlyDictionary<str
 /// <summary>One token colour rule: the scopes it applies to and how to draw them.</summary>
 /// <param name="Selectors">Scope selectors, such as "string" or "keyword.control"; empty for the theme's defaults.</param>
 /// <param name="FontStyle">"bold", "italic", "underline", a combination of them, or "" to clear them.</param>
-public sealed record TokenRule(IReadOnlyList<string> Selectors, Color? Foreground, string? FontStyle);
+public sealed record TokenRule(
+    IReadOnlyList<string> Selectors,
+    Color? Foreground,
+    string? FontStyle
+);
 
 public sealed record TokenStyle(Color? Foreground, bool Bold, bool Italic, bool Underline);

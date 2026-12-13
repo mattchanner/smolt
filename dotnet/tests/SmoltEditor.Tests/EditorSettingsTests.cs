@@ -6,7 +6,11 @@ namespace SmoltEditor.Tests;
 
 public sealed class EditorSettingsTests : IDisposable
 {
-    private readonly string folder = Path.Combine(AppContext.BaseDirectory, "settings-tests", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(
+        AppContext.BaseDirectory,
+        "settings-tests",
+        Guid.NewGuid().ToString("N")
+    );
 
     public EditorSettingsTests() => Directory.CreateDirectory(folder);
 
@@ -19,8 +23,10 @@ public sealed class EditorSettingsTests : IDisposable
         return path;
     }
 
-    private static MainWindowViewModel Create(ISettingsStore settings, FakeDialogs? dialogs = null) =>
-        new(dialogs ?? new FakeDialogs(), openWelcome: false, settings);
+    private static MainWindowViewModel Create(
+        ISettingsStore settings,
+        FakeDialogs? dialogs = null
+    ) => new(dialogs ?? new FakeDialogs(), openWelcome: false, settings);
 
     // ---- Recent scripts ----
 
@@ -29,7 +35,8 @@ public sealed class EditorSettingsTests : IDisposable
     {
         MemorySettingsStore settings = new();
         MainWindowViewModel vm = Create(settings);
-        string a = Script("a.smolt"), b = Script("b.smolt");
+        string a = Script("a.smolt"),
+            b = Script("b.smolt");
 
         await vm.OpenFileAsync(a);
         await vm.OpenFileAsync(b);
@@ -61,7 +68,10 @@ public sealed class EditorSettingsTests : IDisposable
             await vm.OpenFileAsync(Script($"s{i}.smolt"));
 
         Assert.Equal(MainWindowViewModel.MaxRecentFiles, vm.RecentFiles.Count);
-        Assert.Equal($"s{MainWindowViewModel.MaxRecentFiles + 2}.smolt", vm.RecentFiles[0].FileName);
+        Assert.Equal(
+            $"s{MainWindowViewModel.MaxRecentFiles + 2}.smolt",
+            vm.RecentFiles[0].FileName
+        );
     }
 
     [AvaloniaFact]
@@ -89,7 +99,10 @@ public sealed class EditorSettingsTests : IDisposable
 
         Assert.Empty(vm.RecentFiles);
         Assert.Empty(settings.Current.RecentFiles);
-        Assert.Equal("gone.smolt no longer exists, so it was removed from recent scripts", vm.Status);
+        Assert.Equal(
+            "gone.smolt no longer exists, so it was removed from recent scripts",
+            vm.Status
+        );
     }
 
     [AvaloniaFact]
@@ -145,7 +158,10 @@ public sealed class EditorSettingsTests : IDisposable
         vm.ZoomInCommand.Execute(null);
 
         Assert.True(vm.IsZoomed);
-        Assert.Equal($"{Math.Round(vm.EditorFontSize / MainWindowViewModel.DefaultFontSize * 100)}%", vm.ZoomText);
+        Assert.Equal(
+            $"{Math.Round(vm.EditorFontSize / MainWindowViewModel.DefaultFontSize * 100)}%",
+            vm.ZoomText
+        );
     }
 
     [AvaloniaFact]
@@ -179,8 +195,9 @@ public sealed class EditorSettingsTests : IDisposable
     [Fact]
     public void Settings_saved_before_the_rename_are_carried_over()
     {
-        new JsonSettingsStore(Path.Combine(folder, "LoxEditor", "settings.json"))
-            .Save(new EditorSettings { RecentFiles = ["old.lox"], EditorFontSize = 20 });
+        new JsonSettingsStore(Path.Combine(folder, "LoxEditor", "settings.json")).Save(
+            new EditorSettings { RecentFiles = ["old.lox"], EditorFontSize = 20 }
+        );
 
         EditorSettings loaded = JsonSettingsStore.ForFolder(folder).Load();
 
@@ -192,10 +209,12 @@ public sealed class EditorSettingsTests : IDisposable
     [Fact]
     public void Existing_settings_are_not_replaced_by_the_old_ones()
     {
-        new JsonSettingsStore(Path.Combine(folder, "LoxEditor", "settings.json"))
-            .Save(new EditorSettings { EditorFontSize = 20 });
-        new JsonSettingsStore(Path.Combine(folder, "SmoltEditor", "settings.json"))
-            .Save(new EditorSettings { EditorFontSize = 16 });
+        new JsonSettingsStore(Path.Combine(folder, "LoxEditor", "settings.json")).Save(
+            new EditorSettings { EditorFontSize = 20 }
+        );
+        new JsonSettingsStore(Path.Combine(folder, "SmoltEditor", "settings.json")).Save(
+            new EditorSettings { EditorFontSize = 16 }
+        );
 
         Assert.Equal(16, JsonSettingsStore.ForFolder(folder).Load().EditorFontSize);
     }

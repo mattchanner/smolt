@@ -8,8 +8,11 @@ internal static class Terminal
 {
     public static void WriteBanner()
     {
-        if (Console.IsOutputRedirected || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"))
-            || !CanShow("▀▄"))
+        if (
+            Console.IsOutputRedirected
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"))
+            || !CanShow("▀▄")
+        )
         {
             Console.Write(Repl.Banner);
             return;
@@ -20,7 +23,10 @@ internal static class Terminal
             // The console reads escapes only with virtual terminal processing on; put the mode
             // back afterwards, as scripts' output was never written for it.
             nint handle = GetStdHandle(StandardOutput);
-            if (!GetConsoleMode(handle, out uint mode) || !SetConsoleMode(handle, mode | VirtualTerminalProcessing))
+            if (
+                !GetConsoleMode(handle, out uint mode)
+                || !SetConsoleMode(handle, mode | VirtualTerminalProcessing)
+            )
             {
                 Console.Write(Repl.Banner);
                 return;

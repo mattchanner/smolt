@@ -1,17 +1,21 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:SmoltEditor.ViewModels"
-        xmlns:smolt="using:Smolt"
-        xmlns:ae="using:AvaloniaEdit"
-        xmlns:views="using:SmoltEditor.Views"
-        x:Class="SmoltEditor.Views.MainWindow"
-        Icon="/Assets/smolt.ico"
-        x:DataType="vm:MainWindowViewModel"
-        Title="{Binding WindowTitle}"
-        Width="1280" Height="820" MinWidth="760" MinHeight="480"
-        Background="{DynamicResource ChromeBrush}"
-        WindowStartupLocation="CenterScreen">
-
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:SmoltEditor.ViewModels"
+  xmlns:smolt="using:Smolt"
+  xmlns:ae="using:AvaloniaEdit"
+  xmlns:views="using:SmoltEditor.Views"
+  x:Class="SmoltEditor.Views.MainWindow"
+  Icon="/Assets/smolt.ico"
+  x:DataType="vm:MainWindowViewModel"
+  Title="{Binding WindowTitle}"
+  Width="1280"
+  Height="820"
+  MinWidth="760"
+  MinHeight="480"
+  Background="{DynamicResource ChromeBrush}"
+  WindowStartupLocation="CenterScreen"
+>
   <Window.KeyBindings>
     <KeyBinding Gesture="F5" Command="{Binding RunOrContinueCommand}" />
     <KeyBinding Gesture="Shift+F5" Command="{Binding StopCommand}" />
@@ -28,23 +32,38 @@
   </Window.KeyBindings>
 
   <Grid RowDefinitions="Auto,40,*,26">
-
     <!-- Menu bar. Menu shortcuts are shown for reference: the keys themselves are handled by the window. -->
     <Border Grid.Row="0" Classes="menuBar">
       <Menu x:Name="MainMenu" Classes="main" VerticalAlignment="Center">
         <MenuItem Header="_File">
-          <MenuItem Header="_New script" InputGesture="Ctrl+N" Command="{Binding NewDocumentCommand}" />
+          <MenuItem
+            Header="_New script"
+            InputGesture="Ctrl+N"
+            Command="{Binding NewDocumentCommand}"
+          />
           <MenuItem Header="_Open..." InputGesture="Ctrl+O" Command="{Binding OpenCommand}" />
           <MenuItem Header="Open _folder..." Command="{Binding OpenFolderCommand}" />
           <MenuItem Header="Close fol_der" Command="{Binding CloseFolderCommand}" />
           <Separator />
           <MenuItem Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
-          <MenuItem Header="Save _as..." InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
+          <MenuItem
+            Header="Save _as..."
+            InputGesture="Ctrl+Shift+S"
+            Command="{Binding SaveAsCommand}"
+          />
           <Separator />
-          <MenuItem Header="_Close script" InputGesture="Ctrl+W" Command="{Binding CloseDocumentCommand}" />
+          <MenuItem
+            Header="_Close script"
+            InputGesture="Ctrl+W"
+            Command="{Binding CloseDocumentCommand}"
+          />
           <MenuItem Header="Close a_ll scripts" Command="{Binding CloseAllDocumentsCommand}" />
           <Separator />
-          <MenuItem Header="_Preferences..." InputGesture="Ctrl+OemComma" Command="{Binding ShowPreferencesCommand}" />
+          <MenuItem
+            Header="_Preferences..."
+            InputGesture="Ctrl+OemComma"
+            Command="{Binding ShowPreferencesCommand}"
+          />
           <Separator />
           <MenuItem Header="E_xit" InputGesture="Alt+F4" x:Name="ExitMenuItem" />
         </MenuItem>
@@ -59,17 +78,49 @@
           <MenuItem Header="_Find" InputGesture="Ctrl+F" x:Name="FindMenuItem" />
           <MenuItem Header="Replac_e" InputGesture="Ctrl+H" x:Name="ReplaceMenuItem" />
           <Separator />
-          <MenuItem Header="Toggle co_mment" InputGesture="Ctrl+OemQuestion" x:Name="CommentMenuItem" />
-          <MenuItem Header="Re_name symbol..." InputGesture="F2" Command="{Binding RenameCommand}" />
-          <MenuItem Header="_Quick fix..." InputGesture="Ctrl+OemPeriod" x:Name="QuickFixMenuItem" />
-          <MenuItem Header="_Format document" InputGesture="Shift+Alt+F" Command="{Binding FormatDocumentCommand}" />
+          <MenuItem
+            Header="Toggle co_mment"
+            InputGesture="Ctrl+OemQuestion"
+            x:Name="CommentMenuItem"
+          />
+          <MenuItem
+            Header="Re_name symbol..."
+            InputGesture="F2"
+            Command="{Binding RenameCommand}"
+          />
+          <MenuItem
+            Header="_Quick fix..."
+            InputGesture="Ctrl+OemPeriod"
+            x:Name="QuickFixMenuItem"
+          />
+          <MenuItem
+            Header="_Format document"
+            InputGesture="Shift+Alt+F"
+            Command="{Binding FormatDocumentCommand}"
+          />
         </MenuItem>
         <MenuItem Header="_Go">
-          <MenuItem Header="Go to _definition" InputGesture="F12" Command="{Binding GoToDefinitionCommand}" />
-          <MenuItem Header="Find _references" InputGesture="Shift+F12" Command="{Binding FindReferencesCommand}" />
+          <MenuItem
+            Header="Go to _definition"
+            InputGesture="F12"
+            Command="{Binding GoToDefinitionCommand}"
+          />
+          <MenuItem
+            Header="Find _references"
+            InputGesture="Shift+F12"
+            Command="{Binding FindReferencesCommand}"
+          />
           <Separator />
-          <MenuItem Header="_Next script" InputGesture="Ctrl+Tab" Command="{Binding NextDocumentCommand}" />
-          <MenuItem Header="_Previous script" InputGesture="Ctrl+Shift+Tab" Command="{Binding PreviousDocumentCommand}" />
+          <MenuItem
+            Header="_Next script"
+            InputGesture="Ctrl+Tab"
+            Command="{Binding NextDocumentCommand}"
+          />
+          <MenuItem
+            Header="_Previous script"
+            InputGesture="Ctrl+Shift+Tab"
+            Command="{Binding PreviousDocumentCommand}"
+          />
         </MenuItem>
         <MenuItem Header="_Run">
           <MenuItem Header="_Run script" InputGesture="F5" Command="{Binding RunCommand}" />
@@ -79,161 +130,345 @@
           <MenuItem Header="_Pause" Command="{Binding PauseCommand}" />
           <MenuItem Header="Step _over" InputGesture="F10" Command="{Binding StepOverCommand}" />
           <MenuItem Header="Step _into" InputGesture="F11" Command="{Binding StepIntoCommand}" />
-          <MenuItem Header="Step o_ut" InputGesture="Shift+F11" Command="{Binding StepOutCommand}" />
+          <MenuItem
+            Header="Step o_ut"
+            InputGesture="Shift+F11"
+            Command="{Binding StepOutCommand}"
+          />
           <Separator />
-          <MenuItem Header="Toggle _breakpoint" InputGesture="F9" Command="{Binding ToggleBreakpointCommand}" />
+          <MenuItem
+            Header="Toggle _breakpoint"
+            InputGesture="F9"
+            Command="{Binding ToggleBreakpointCommand}"
+          />
           <Separator />
           <MenuItem Header="_Clear output" Command="{Binding ClearOutputCommand}" />
         </MenuItem>
         <MenuItem Header="_View">
           <!-- The command flips the setting; the check mark only shows it. -->
-          <MenuItem Header="_Left side" InputGesture="Ctrl+B" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowSidePanel, Mode=OneWay}" Command="{Binding ToggleSidePanelCommand}" />
-          <MenuItem Header="_Files" InputGesture="Ctrl+Shift+E" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowFiles, Mode=OneWay}" Command="{Binding ToggleFilesCommand}" />
-          <MenuItem Header="_Modules" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowModules, Mode=OneWay}" Command="{Binding ToggleModulesCommand}" />
-          <MenuItem Header="_Variables" InputGesture="Ctrl+Alt+B" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowVariables, Mode=OneWay}" Command="{Binding ToggleVariablesCommand}" />
-          <MenuItem Header="Output _panel" InputGesture="Ctrl+J" ToggleType="CheckBox"
-                    IsChecked="{Binding ShowOutput, Mode=OneWay}" Command="{Binding ToggleOutputCommand}" />
+          <MenuItem
+            Header="_Left side"
+            InputGesture="Ctrl+B"
+            ToggleType="CheckBox"
+            IsChecked="{Binding ShowSidePanel, Mode=OneWay}"
+            Command="{Binding ToggleSidePanelCommand}"
+          />
+          <MenuItem
+            Header="_Files"
+            InputGesture="Ctrl+Shift+E"
+            ToggleType="CheckBox"
+            IsChecked="{Binding ShowFiles, Mode=OneWay}"
+            Command="{Binding ToggleFilesCommand}"
+          />
+          <MenuItem
+            Header="_Modules"
+            ToggleType="CheckBox"
+            IsChecked="{Binding ShowModules, Mode=OneWay}"
+            Command="{Binding ToggleModulesCommand}"
+          />
+          <MenuItem
+            Header="_Variables"
+            InputGesture="Ctrl+Alt+B"
+            ToggleType="CheckBox"
+            IsChecked="{Binding ShowVariables, Mode=OneWay}"
+            Command="{Binding ToggleVariablesCommand}"
+          />
+          <MenuItem
+            Header="Output _panel"
+            InputGesture="Ctrl+J"
+            ToggleType="CheckBox"
+            IsChecked="{Binding ShowOutput, Mode=OneWay}"
+            Command="{Binding ToggleOutputCommand}"
+          />
           <MenuItem Header="_REPL" Command="{Binding ShowReplCommand}" />
           <Separator />
-          <MenuItem Header="Zoom _in" InputGesture="Ctrl+OemPlus" Command="{Binding ZoomInCommand}" />
-          <MenuItem Header="Zoom _out" InputGesture="Ctrl+OemMinus" Command="{Binding ZoomOutCommand}" />
-          <MenuItem Header="_Reset zoom" InputGesture="Ctrl+D0" Command="{Binding ResetZoomCommand}" />
+          <MenuItem
+            Header="Zoom _in"
+            InputGesture="Ctrl+OemPlus"
+            Command="{Binding ZoomInCommand}"
+          />
+          <MenuItem
+            Header="Zoom _out"
+            InputGesture="Ctrl+OemMinus"
+            Command="{Binding ZoomOutCommand}"
+          />
+          <MenuItem
+            Header="_Reset zoom"
+            InputGesture="Ctrl+D0"
+            Command="{Binding ResetZoomCommand}"
+          />
         </MenuItem>
       </Menu>
     </Border>
 
     <!-- Toolbar, under the menus: file, edit and search actions, then Run and the debugging controls;
          panel toggles on the right. -->
-    <Border Grid.Row="1" Classes="toolbar" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-    <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,8,0">
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <Button Classes="tool" Command="{Binding NewDocumentCommand}" ToolTip.Tip="New script (Ctrl+N)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6" /></Viewbox>
-        </Button>
-        <Button Classes="tool" Command="{Binding OpenCommand}" ToolTip.Tip="Open script (Ctrl+O)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" /></Viewbox>
-        </Button>
-        <Button Classes="tool menu" x:Name="RecentButton" ToolTip.Tip="Recent scripts">
-          <StackPanel Orientation="Horizontal" Spacing="1">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2" /></Viewbox>
-            <Viewbox Classes="chevron"><Path Classes="glyph" Data="M6 9l6 6l6-6" /></Viewbox>
-          </StackPanel>
-          <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedLeft">
-              <StackPanel Width="340" Spacing="2" Margin="2">
-                <TextBlock Classes="panelTitle" Text="Recent scripts" Margin="8,2,8,6" />
-                <TextBlock Text="Scripts you open or save will be listed here."
-                           IsVisible="{Binding !RecentFiles.Count}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource FaintBrush}" Margin="8,0,8,8" />
-                <ItemsControl ItemsSource="{Binding RecentFiles}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RecentFile">
-                      <Button Classes="recent"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRecentCommand}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding Path}">
-                        <StackPanel Spacing="1">
-                          <TextBlock Text="{Binding FileName}" />
-                          <TextBlock Text="{Binding Folder}" FontSize="11" TextTrimming="PathSegmentEllipsis"
-                                     Foreground="{DynamicResource FaintBrush}" />
-                        </StackPanel>
-                      </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Classes="recent" Command="{Binding ClearRecentFilesCommand}"
-                        IsVisible="{Binding !!RecentFiles.Count}" Margin="0,4,0,0">
-                  <TextBlock Text="Clear list" Foreground="{DynamicResource MutedBrush}" />
-                </Button>
+    <Border
+      Grid.Row="1"
+      Classes="toolbar"
+      BorderBrush="{DynamicResource LineBrush}"
+      BorderThickness="0,0,0,1"
+    >
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,8,0">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button
+            Classes="tool"
+            Command="{Binding NewDocumentCommand}"
+            ToolTip.Tip="New script (Ctrl+N)"
+          >
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6"
+              />
+            </Viewbox>
+          </Button>
+          <Button Classes="tool" Command="{Binding OpenCommand}" ToolTip.Tip="Open script (Ctrl+O)">
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"
+              />
+            </Viewbox>
+          </Button>
+          <Button Classes="tool menu" x:Name="RecentButton" ToolTip.Tip="Recent scripts">
+            <StackPanel Orientation="Horizontal" Spacing="1">
+              <Viewbox Classes="icon">
+                <Path
+                  Classes="glyph"
+                  Data="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2"
+                />
+              </Viewbox>
+              <Viewbox Classes="chevron">
+                <Path Classes="glyph" Data="M6 9l6 6l6-6" />
+              </Viewbox>
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Width="340" Spacing="2" Margin="2">
+                  <TextBlock Classes="panelTitle" Text="Recent scripts" Margin="8,2,8,6" />
+                  <TextBlock
+                    Text="Scripts you open or save will be listed here."
+                    IsVisible="{Binding !RecentFiles.Count}"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource FaintBrush}"
+                    Margin="8,0,8,8"
+                  />
+                  <ItemsControl ItemsSource="{Binding RecentFiles}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RecentFile">
+                        <Button
+                          Classes="recent"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRecentCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding Path}"
+                        >
+                          <StackPanel Spacing="1">
+                            <TextBlock Text="{Binding FileName}" />
+                            <TextBlock
+                              Text="{Binding Folder}"
+                              FontSize="11"
+                              TextTrimming="PathSegmentEllipsis"
+                              Foreground="{DynamicResource FaintBrush}"
+                            />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button
+                    Classes="recent"
+                    Command="{Binding ClearRecentFilesCommand}"
+                    IsVisible="{Binding !!RecentFiles.Count}"
+                    Margin="0,4,0,0"
+                  >
+                    <TextBlock Text="Clear list" Foreground="{DynamicResource MutedBrush}" />
+                  </Button>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Classes="tool" Command="{Binding SaveCommand}" ToolTip.Tip="Save (Ctrl+S)">
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M15.2 3a2 2 0 0 1 1.4 0.6l3.8 3.8a2 2 0 0 1 0.6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7 M7 3v4a1 1 0 0 0 1 1h7"
+              />
+            </Viewbox>
+          </Button>
+          <Rectangle Classes="toolSeparator" />
+          <Button Classes="tool" x:Name="UndoButton" ToolTip.Tip="Undo (Ctrl+Z)">
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"
+              />
+            </Viewbox>
+          </Button>
+          <Button Classes="tool" x:Name="RedoButton" ToolTip.Tip="Redo (Ctrl+Y)">
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M15 14l5-5l-5-5 M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"
+              />
+            </Viewbox>
+          </Button>
+          <Rectangle Classes="toolSeparator" />
+          <Button Classes="tool" x:Name="FindButton" ToolTip.Tip="Find (Ctrl+F)">
+            <Viewbox Classes="icon">
+              <Path Classes="glyph" Data="M11 3a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M21 21l-4.3-4.3" />
+            </Viewbox>
+          </Button>
+          <Rectangle Classes="toolSeparator" />
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,6,0">
+            <Button Classes="run" Command="{Binding RunCommand}" ToolTip.Tip="Run this script (F5)">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Path
+                  Data="M0 0L8 5L0 10Z"
+                  Fill="{Binding $parent[Button].Foreground}"
+                  VerticalAlignment="Center"
+                />
+                <TextBlock Text="Run" />
+                <TextBlock Classes="shortcut" Text="F5" />
               </StackPanel>
-            </Flyout>
-          </Button.Flyout>
-        </Button>
-        <Button Classes="tool" Command="{Binding SaveCommand}" ToolTip.Tip="Save (Ctrl+S)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M15.2 3a2 2 0 0 1 1.4 0.6l3.8 3.8a2 2 0 0 1 0.6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7 M7 3v4a1 1 0 0 0 1 1h7" /></Viewbox>
-        </Button>
-        <Rectangle Classes="toolSeparator" />
-        <Button Classes="tool" x:Name="UndoButton" ToolTip.Tip="Undo (Ctrl+Z)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></Viewbox>
-        </Button>
-        <Button Classes="tool" x:Name="RedoButton" ToolTip.Tip="Redo (Ctrl+Y)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M15 14l5-5l-5-5 M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" /></Viewbox>
-        </Button>
-        <Rectangle Classes="toolSeparator" />
-        <Button Classes="tool" x:Name="FindButton" ToolTip.Tip="Find (Ctrl+F)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M11 3a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M21 21l-4.3-4.3" /></Viewbox>
-        </Button>
-        <Rectangle Classes="toolSeparator" />
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,6,0">
-          <Button Classes="run" Command="{Binding RunCommand}" ToolTip.Tip="Run this script (F5)">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Path Data="M0 0L8 5L0 10Z" Fill="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
-              <TextBlock Text="Run" />
-              <TextBlock Classes="shortcut" Text="F5" />
-            </StackPanel>
-          </Button>
-          <Button Classes="stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
-                  ToolTip.Tip="Stop the running script (Shift+F5)">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Rectangle Width="8" Height="8" RadiusX="1" RadiusY="1" Fill="{DynamicResource ErrorBrush}"
-                         VerticalAlignment="Center" />
-              <TextBlock Text="Stop" />
-            </StackPanel>
-          </Button>
+            </Button>
+            <Button
+              Classes="stop"
+              Command="{Binding StopCommand}"
+              IsVisible="{Binding IsRunning}"
+              ToolTip.Tip="Stop the running script (Shift+F5)"
+            >
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Rectangle
+                  Width="8"
+                  Height="8"
+                  RadiusX="1"
+                  RadiusY="1"
+                  Fill="{DynamicResource ErrorBrush}"
+                  VerticalAlignment="Center"
+                />
+                <TextBlock Text="Stop" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <!-- Debugging, while a script runs: pause or continue, then the steps, enabled while paused. -->
+          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsRunning}">
+            <Button
+              Classes="tool"
+              Command="{Binding PauseCommand}"
+              IsVisible="{Binding !IsPaused}"
+              ToolTip.Tip="Pause the script at the line it is on"
+            >
+              <Viewbox Classes="icon">
+                <Path Classes="glyph" Data="M9 5v14 M15 5v14" />
+              </Viewbox>
+            </Button>
+            <Button
+              Classes="tool"
+              Command="{Binding ContinueCommand}"
+              IsVisible="{Binding IsPaused}"
+              ToolTip.Tip="Continue to the next breakpoint (F5)"
+            >
+              <Viewbox Classes="icon">
+                <Path Classes="glyph" Data="M7 4l12 8l-12 8z" />
+              </Viewbox>
+            </Button>
+            <Button
+              Classes="tool"
+              Command="{Binding StepOverCommand}"
+              ToolTip.Tip="Step over: run this line, then pause (F10)"
+            >
+              <Viewbox Classes="icon">
+                <Path
+                  Classes="glyph"
+                  Data="M4 13a8 8 0 0 1 15-4 M20 4v5h-5 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"
+                />
+              </Viewbox>
+            </Button>
+            <Button
+              Classes="tool"
+              Command="{Binding StepIntoCommand}"
+              ToolTip.Tip="Step into the function this line calls (F11)"
+            >
+              <Viewbox Classes="icon">
+                <Path
+                  Classes="glyph"
+                  Data="M12 3v10 M8 9l4 4l4-4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"
+                />
+              </Viewbox>
+            </Button>
+            <Button
+              Classes="tool"
+              Command="{Binding StepOutCommand}"
+              ToolTip.Tip="Step out: finish this function, then pause (Shift+F11)"
+            >
+              <Viewbox Classes="icon">
+                <Path
+                  Classes="glyph"
+                  Data="M12 13V3 M8 7l4-4l4 4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"
+                />
+              </Viewbox>
+            </Button>
+          </StackPanel>
         </StackPanel>
-        <!-- Debugging, while a script runs: pause or continue, then the steps, enabled while paused. -->
-        <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsRunning}">
-          <Button Classes="tool" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}"
-                  ToolTip.Tip="Pause the script at the line it is on">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M9 5v14 M15 5v14" /></Viewbox>
-          </Button>
-          <Button Classes="tool" Command="{Binding ContinueCommand}" IsVisible="{Binding IsPaused}"
-                  ToolTip.Tip="Continue to the next breakpoint (F5)">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M7 4l12 8l-12 8z" /></Viewbox>
-          </Button>
-          <Button Classes="tool" Command="{Binding StepOverCommand}" ToolTip.Tip="Step over: run this line, then pause (F10)">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M4 13a8 8 0 0 1 15-4 M20 4v5h-5 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
-          </Button>
-          <Button Classes="tool" Command="{Binding StepIntoCommand}" ToolTip.Tip="Step into the function this line calls (F11)">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 3v10 M8 9l4 4l4-4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
-          </Button>
-          <Button Classes="tool" Command="{Binding StepOutCommand}" ToolTip.Tip="Step out: finish this function, then pause (Shift+F11)">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 13V3 M8 7l4-4l4 4 M12 17a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" /></Viewbox>
-          </Button>
-        </StackPanel>
-      </StackPanel>
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-        <ToggleButton Classes="tool" x:Name="SidePanelToggle" IsChecked="{Binding ShowSidePanel, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the left side: Files and Modules (Ctrl+B)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18" /></Viewbox>
-        </ToggleButton>
-        <ToggleButton Classes="tool" x:Name="OutputToggle" IsChecked="{Binding ShowOutput, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Output panel (Ctrl+J)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M3 15h18" /></Viewbox>
-        </ToggleButton>
-        <ToggleButton Classes="tool" x:Name="VariablesToggle" IsChecked="{Binding ShowVariables, Mode=TwoWay}"
-                      ToolTip.Tip="Show or hide the Variables (Ctrl+Alt+B)">
-          <Viewbox Classes="icon"><Path Classes="glyph" Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18" /></Viewbox>
-        </ToggleButton>
-      </StackPanel>
-    </Grid>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <ToggleButton
+            Classes="tool"
+            x:Name="SidePanelToggle"
+            IsChecked="{Binding ShowSidePanel, Mode=TwoWay}"
+            ToolTip.Tip="Show or hide the left side: Files and Modules (Ctrl+B)"
+          >
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18"
+              />
+            </Viewbox>
+          </ToggleButton>
+          <ToggleButton
+            Classes="tool"
+            x:Name="OutputToggle"
+            IsChecked="{Binding ShowOutput, Mode=TwoWay}"
+            ToolTip.Tip="Show or hide the Output panel (Ctrl+J)"
+          >
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M3 15h18"
+              />
+            </Viewbox>
+          </ToggleButton>
+          <ToggleButton
+            Classes="tool"
+            x:Name="VariablesToggle"
+            IsChecked="{Binding ShowVariables, Mode=TwoWay}"
+            ToolTip.Tip="Show or hide the Variables (Ctrl+Alt+B)"
+          >
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M15 3v18"
+              />
+            </Viewbox>
+          </ToggleButton>
+        </StackPanel>
+      </Grid>
     </Border>
 
     <!-- Body: files and modules on the left and variables on the right, full height; between them the open scripts' tabs and the editor, with output and problems below -->
     <Grid Grid.Row="2" x:Name="BodyGrid" RowDefinitions="*,1,230" ColumnDefinitions="220,1,*,1,270">
-
       <DockPanel Grid.Row="0" Grid.Column="2">
         <Border DockPanel.Dock="Top" Classes="panelHeader" Padding="0">
           <!-- AlwaysSelected: Ctrl+click on the selected tab must not leave the editor with no script. -->
-          <ListBox x:Name="DocumentTabs" Classes="tabs" SelectionMode="Single,AlwaysSelected"
-                   ItemsSource="{Binding Documents}"
-                   SelectedItem="{Binding SelectedDocument}"
-                   ScrollViewer.HorizontalScrollBarVisibility="Hidden">
+          <ListBox
+            x:Name="DocumentTabs"
+            Classes="tabs"
+            SelectionMode="Single,AlwaysSelected"
+            ItemsSource="{Binding Documents}"
+            SelectedItem="{Binding SelectedDocument}"
+            ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+          >
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" />
@@ -241,17 +476,25 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:DocumentViewModel">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                            ToolTip.Tip="{Binding FilePath}">
+                <StackPanel
+                  Orientation="Horizontal"
+                  Spacing="6"
+                  VerticalAlignment="Center"
+                  ToolTip.Tip="{Binding FilePath}"
+                >
                   <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" />
                   <!-- Unsaved changes show as a dot, which turns into the close button under the pointer. -->
                   <Panel Classes="tabEnd" Classes.dirty="{Binding IsDirty}">
                     <Ellipse Classes="dirtyDot" />
-                    <Button Classes="tabClose"
-                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CloseDocumentCommand}"
-                            CommandParameter="{Binding}"
-                            ToolTip.Tip="Close (Ctrl+W)">
-                      <Viewbox Classes="icon" Width="14" Height="14"><Path Classes="glyph" Data="M18 6L6 18 M6 6l12 12" /></Viewbox>
+                    <Button
+                      Classes="tabClose"
+                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CloseDocumentCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="Close (Ctrl+W)"
+                    >
+                      <Viewbox Classes="icon" Width="14" Height="14">
+                        <Path Classes="glyph" Data="M18 6L6 18 M6 6l12 12" />
+                      </Viewbox>
                     </Button>
                   </Panel>
                 </StackPanel>
@@ -260,171 +503,338 @@
           </ListBox>
         </Border>
 
-        <ae:TextEditor x:Name="Editor"
-                       Document="{Binding SelectedDocument.Document}"
-                       ShowLineNumbers="True"
-                       FontFamily="{DynamicResource CodeFont}"
-                       FontSize="{Binding EditorFontSize}"
-                       Background="{DynamicResource GroundBrush}"
-                       Foreground="{DynamicResource EditorTextBrush}"
-                       LineNumbersForeground="{DynamicResource FaintBrush}"
-                       Padding="10,8,0,0"
-                       HorizontalScrollBarVisibility="Auto"
-                       VerticalScrollBarVisibility="Auto" />
+        <ae:TextEditor
+          x:Name="Editor"
+          Document="{Binding SelectedDocument.Document}"
+          ShowLineNumbers="True"
+          FontFamily="{DynamicResource CodeFont}"
+          FontSize="{Binding EditorFontSize}"
+          Background="{DynamicResource GroundBrush}"
+          Foreground="{DynamicResource EditorTextBrush}"
+          LineNumbersForeground="{DynamicResource FaintBrush}"
+          Padding="10,8,0,0"
+          HorizontalScrollBarVisibility="Auto"
+          VerticalScrollBarVisibility="Auto"
+        />
       </DockPanel>
 
       <!-- Left: the scripts in the open folder, then the script's classes, functions and variables, following the caret. -->
-      <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" x:Name="SidePanel" RowDefinitions="2*,1,3*" ClipToBounds="True"
-            Background="{DynamicResource ChromeBrush}">
-      <DockPanel Grid.Row="0" x:Name="FilesPanel">
-        <Border DockPanel.Dock="Top" Classes="panelHeader">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Grid.Column="0" Classes="panelTitle" Text="Files" />
-            <!-- New entries go in the selected folder, or the folder of the selected file. -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="4,0,8,0">
-              <Button Classes="tool small" Command="{Binding NewFileCommand}" CommandParameter="{Binding #FileTree.SelectedItem}"
-                      IsVisible="{Binding HasFolder}" ToolTip.Tip="New file (Ctrl+N in this panel)">
-                <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6" /></Viewbox>
+      <Grid
+        Grid.Row="0"
+        Grid.RowSpan="3"
+        Grid.Column="0"
+        x:Name="SidePanel"
+        RowDefinitions="2*,1,3*"
+        ClipToBounds="True"
+        Background="{DynamicResource ChromeBrush}"
+      >
+        <DockPanel Grid.Row="0" x:Name="FilesPanel">
+          <Border DockPanel.Dock="Top" Classes="panelHeader">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Classes="panelTitle" Text="Files" />
+              <!-- New entries go in the selected folder, or the folder of the selected file. -->
+              <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="2"
+                VerticalAlignment="Center"
+                Margin="4,0,8,0"
+              >
+                <Button
+                  Classes="tool small"
+                  Command="{Binding NewFileCommand}"
+                  CommandParameter="{Binding #FileTree.SelectedItem}"
+                  IsVisible="{Binding HasFolder}"
+                  ToolTip.Tip="New file (Ctrl+N in this panel)"
+                >
+                  <Viewbox Classes="icon">
+                    <Path
+                      Classes="glyph"
+                      Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6"
+                    />
+                  </Viewbox>
+                </Button>
+                <Button
+                  Classes="tool small"
+                  Command="{Binding NewFolderCommand}"
+                  CommandParameter="{Binding #FileTree.SelectedItem}"
+                  IsVisible="{Binding HasFolder}"
+                  ToolTip.Tip="New folder (Ctrl+Shift+N in this panel)"
+                >
+                  <Viewbox Classes="icon">
+                    <Path
+                      Classes="glyph"
+                      Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z M12 10v6 M9 13h6"
+                    />
+                  </Viewbox>
+                </Button>
+                <Button
+                  Classes="tool small"
+                  Command="{Binding RevealCurrentFileCommand}"
+                  IsVisible="{Binding HasFolder}"
+                  ToolTip.Tip="Find the open script in the list"
+                >
+                  <Viewbox Classes="icon">
+                    <Path
+                      Classes="glyph"
+                      Data="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M12 1v2 M12 21v2 M1 12h2 M21 12h2"
+                    />
+                  </Viewbox>
+                </Button>
+                <Button
+                  Classes="tool small"
+                  Command="{Binding OpenFolderCommand}"
+                  ToolTip.Tip="Open a folder"
+                >
+                  <Viewbox Classes="icon">
+                    <Path
+                      Classes="glyph"
+                      Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"
+                    />
+                  </Viewbox>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <!-- Where the list starts: up to the folder above, then the folder's name. -->
+          <Border DockPanel.Dock="Top" Classes="folderBar" IsVisible="{Binding HasFolder}">
+            <DockPanel>
+              <Button
+                DockPanel.Dock="Left"
+                Classes="tool small"
+                Command="{Binding FolderUpCommand}"
+                ToolTip.Tip="Show the folder above (Alt+Up in this panel)"
+              >
+                <Viewbox Classes="icon">
+                  <Path Classes="glyph" Data="M14 9L9 4L4 9 M20 20h-7a4 4 0 0 1-4-4V4" />
+                </Viewbox>
               </Button>
-              <Button Classes="tool small" Command="{Binding NewFolderCommand}" CommandParameter="{Binding #FileTree.SelectedItem}"
-                      IsVisible="{Binding HasFolder}" ToolTip.Tip="New folder (Ctrl+Shift+N in this panel)">
-                <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z M12 10v6 M9 13h6" /></Viewbox>
-              </Button>
-              <Button Classes="tool small" Command="{Binding RevealCurrentFileCommand}" IsVisible="{Binding HasFolder}"
-                      ToolTip.Tip="Find the open script in the list">
-                <Viewbox Classes="icon"><Path Classes="glyph" Data="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M12 1v2 M12 21v2 M1 12h2 M21 12h2" /></Viewbox>
-              </Button>
-              <Button Classes="tool small" Command="{Binding OpenFolderCommand}" ToolTip.Tip="Open a folder">
-                <Viewbox Classes="icon"><Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" /></Viewbox>
-              </Button>
+              <TextBlock
+                Classes="folderName"
+                Text="{Binding FolderName}"
+                TextTrimming="CharacterEllipsis"
+                ToolTip.Tip="{Binding FolderPath}"
+              />
+            </DockPanel>
+          </Border>
+          <Panel>
+            <TreeView
+              x:Name="FileTree"
+              Classes="files"
+              ItemsSource="{Binding Files}"
+              SelectedItem="{Binding CurrentFile, Mode=OneWay}"
+            >
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="vm:FileNode" ItemsSource="{Binding Children}">
+                  <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding FullPath}">
+                    <Viewbox Classes="fileIcon" IsVisible="{Binding IsFolder}">
+                      <Path
+                        Classes="glyph"
+                        Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"
+                      />
+                    </Viewbox>
+                    <Viewbox
+                      Classes="fileIcon"
+                      Classes.script="{Binding IsScript}"
+                      IsVisible="{Binding IsFile}"
+                    >
+                      <Path
+                        Classes="glyph"
+                        Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6"
+                      />
+                    </Viewbox>
+                    <TextBlock
+                      Classes="fileName"
+                      Classes.placeholder="{Binding IsPlaceholder}"
+                      Text="{Binding Name}"
+                    />
+                  </StackPanel>
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+            <StackPanel IsVisible="{Binding !Files.Count}" Margin="14,8" Spacing="10">
+              <TextBlock
+                Text="{Binding FilesPlaceholder}"
+                Foreground="{DynamicResource FaintBrush}"
+                TextWrapping="Wrap"
+              />
+              <Button
+                Classes="fix"
+                Content="Open folder"
+                Command="{Binding OpenFolderCommand}"
+                IsVisible="{Binding !HasFolder}"
+                HorizontalAlignment="Left"
+              />
             </StackPanel>
-          </Grid>
-        </Border>
-        <!-- Where the list starts: up to the folder above, then the folder's name. -->
-        <Border DockPanel.Dock="Top" Classes="folderBar" IsVisible="{Binding HasFolder}">
-          <DockPanel>
-            <Button DockPanel.Dock="Left" Classes="tool small" Command="{Binding FolderUpCommand}"
-                    ToolTip.Tip="Show the folder above (Alt+Up in this panel)">
-              <Viewbox Classes="icon"><Path Classes="glyph" Data="M14 9L9 4L4 9 M20 20h-7a4 4 0 0 1-4-4V4" /></Viewbox>
-            </Button>
-            <TextBlock Classes="folderName" Text="{Binding FolderName}" TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding FolderPath}" />
-          </DockPanel>
-        </Border>
-        <Panel>
-          <TreeView x:Name="FileTree" Classes="files" ItemsSource="{Binding Files}"
-                    SelectedItem="{Binding CurrentFile, Mode=OneWay}">
+          </Panel>
+        </DockPanel>
+
+        <GridSplitter Grid.Row="1" x:Name="FilesSplitter" ResizeDirection="Rows" />
+
+        <DockPanel Grid.Row="2" x:Name="ModulesPanel">
+          <Border DockPanel.Dock="Top" Classes="panelHeader">
+            <TextBlock Classes="panelTitle" Text="Modules" />
+          </Border>
+          <!-- Help for the selected entry: how to use it, what it does and what it gives back. -->
+          <Border
+            DockPanel.Dock="Bottom"
+            x:Name="ModuleHelp"
+            Classes="moduleHelp"
+            DataContext="{Binding #ModulesTree.SelectedItem}"
+            x:DataType="vm:ModuleEntry"
+            IsVisible="{Binding HasHelp, FallbackValue=False}"
+          >
+            <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="8" Margin="14,10">
+                <SelectableTextBlock
+                  Classes="helpUsage"
+                  Text="{Binding Usage}"
+                  IsVisible="{Binding HasUsage}"
+                />
+                <SelectableTextBlock
+                  Classes="helpText"
+                  Text="{Binding Documentation}"
+                  IsVisible="{Binding HasDocumentation}"
+                />
+                <SelectableTextBlock
+                  Classes="helpReturns"
+                  Text="{Binding Returns}"
+                  IsVisible="{Binding HasReturns}"
+                />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+          <TreeView
+            x:Name="ModulesTree"
+            Classes="modules"
+            ItemsSource="{Binding Modules}"
+            SelectedItem="{Binding CurrentModuleEntry, Mode=OneWay}"
+          >
+            <TreeView.ItemContainerTheme>
+              <ControlTheme
+                TargetType="TreeViewItem"
+                BasedOn="{StaticResource {x:Type TreeViewItem}}"
+                x:DataType="vm:ModuleEntry"
+              >
+                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+              </ControlTheme>
+            </TreeView.ItemContainerTheme>
             <TreeView.ItemTemplate>
-              <TreeDataTemplate x:DataType="vm:FileNode" ItemsSource="{Binding Children}">
-                <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding FullPath}">
-                  <Viewbox Classes="fileIcon" IsVisible="{Binding IsFolder}">
-                    <Path Classes="glyph" Data="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
-                  </Viewbox>
-                  <Viewbox Classes="fileIcon" Classes.script="{Binding IsScript}" IsVisible="{Binding IsFile}">
-                    <Path Classes="glyph" Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6" />
-                  </Viewbox>
-                  <TextBlock Classes="fileName" Classes.placeholder="{Binding IsPlaceholder}" Text="{Binding Name}" />
+              <TreeDataTemplate x:DataType="vm:ModuleEntry" ItemsSource="{Binding Children}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border
+                    Classes="glyph"
+                    Classes.type="{Binding IsType}"
+                    Classes.module="{Binding IsModule}"
+                    Classes.callable="{Binding IsCallable}"
+                    Classes.value="{Binding IsValue}"
+                  >
+                    <TextBlock Text="{Binding Glyph}" />
+                  </Border>
+                  <TextBlock Classes="symbolName" Text="{Binding Name}" />
+                  <TextBlock Classes="symbolDetail" Text="{Binding Detail}" />
                 </StackPanel>
               </TreeDataTemplate>
             </TreeView.ItemTemplate>
           </TreeView>
-          <StackPanel IsVisible="{Binding !Files.Count}" Margin="14,8" Spacing="10">
-            <TextBlock Text="{Binding FilesPlaceholder}" Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" />
-            <Button Classes="fix" Content="Open folder" Command="{Binding OpenFolderCommand}"
-                    IsVisible="{Binding !HasFolder}" HorizontalAlignment="Left" />
-          </StackPanel>
-        </Panel>
-      </DockPanel>
-
-      <GridSplitter Grid.Row="1" x:Name="FilesSplitter" ResizeDirection="Rows" />
-
-      <DockPanel Grid.Row="2" x:Name="ModulesPanel">
-        <Border DockPanel.Dock="Top" Classes="panelHeader">
-          <TextBlock Classes="panelTitle" Text="Modules" />
-        </Border>
-        <!-- Help for the selected entry: how to use it, what it does and what it gives back. -->
-        <Border DockPanel.Dock="Bottom" x:Name="ModuleHelp" Classes="moduleHelp"
-                DataContext="{Binding #ModulesTree.SelectedItem}" x:DataType="vm:ModuleEntry"
-                IsVisible="{Binding HasHelp, FallbackValue=False}">
-          <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="8" Margin="14,10">
-              <SelectableTextBlock Classes="helpUsage" Text="{Binding Usage}" IsVisible="{Binding HasUsage}" />
-              <SelectableTextBlock Classes="helpText" Text="{Binding Documentation}" IsVisible="{Binding HasDocumentation}" />
-              <SelectableTextBlock Classes="helpReturns" Text="{Binding Returns}" IsVisible="{Binding HasReturns}" />
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
-        <TreeView x:Name="ModulesTree" Classes="modules" ItemsSource="{Binding Modules}"
-                  SelectedItem="{Binding CurrentModuleEntry, Mode=OneWay}">
-          <TreeView.ItemContainerTheme>
-            <ControlTheme TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}" x:DataType="vm:ModuleEntry">
-              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-            </ControlTheme>
-          </TreeView.ItemContainerTheme>
-          <TreeView.ItemTemplate>
-            <TreeDataTemplate x:DataType="vm:ModuleEntry" ItemsSource="{Binding Children}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Border Classes="glyph"
-                        Classes.type="{Binding IsType}"
-                        Classes.module="{Binding IsModule}"
-                        Classes.callable="{Binding IsCallable}"
-                        Classes.value="{Binding IsValue}">
-                  <TextBlock Text="{Binding Glyph}" />
-                </Border>
-                <TextBlock Classes="symbolName" Text="{Binding Name}" />
-                <TextBlock Classes="symbolDetail" Text="{Binding Detail}" />
-              </StackPanel>
-            </TreeDataTemplate>
-          </TreeView.ItemTemplate>
-        </TreeView>
-      </DockPanel>
+        </DockPanel>
       </Grid>
 
-      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" x:Name="SideSplitter" ResizeDirection="Columns" />
-      <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="3" x:Name="VariablesSplitter" ResizeDirection="Columns" />
+      <GridSplitter
+        Grid.Row="0"
+        Grid.RowSpan="3"
+        Grid.Column="1"
+        x:Name="SideSplitter"
+        ResizeDirection="Columns"
+      />
+      <GridSplitter
+        Grid.Row="0"
+        Grid.RowSpan="3"
+        Grid.Column="3"
+        x:Name="VariablesSplitter"
+        ResizeDirection="Columns"
+      />
 
       <!-- Right: the global variables of the last run. -->
-      <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" x:Name="VariablesPanel" Background="{DynamicResource ChromeBrush}">
+      <Border
+        Grid.Row="0"
+        Grid.RowSpan="3"
+        Grid.Column="4"
+        x:Name="VariablesPanel"
+        Background="{DynamicResource ChromeBrush}"
+      >
         <DockPanel>
           <Border DockPanel.Dock="Top" Classes="panelHeader">
             <TextBlock Classes="panelTitle" Text="Variables" />
           </Border>
-          <TextBlock DockPanel.Dock="Top" Classes="panelNote" Text="{Binding VariablesNote}"
-                     IsVisible="{Binding VariablesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock
+            DockPanel.Dock="Top"
+            Classes="panelNote"
+            Text="{Binding VariablesNote}"
+            IsVisible="{Binding VariablesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+          />
           <Panel>
-            <TreeView Classes="variables" ItemsSource="{Binding Variables}"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <TreeView
+              Classes="variables"
+              ItemsSource="{Binding Variables}"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            >
               <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="smolt:VariableNode" ItemsSource="{Binding Children}">
                   <!-- Name on the left, type on the right; the value fills the rest and is cut short if needed. -->
                   <DockPanel ToolTip.Tip="{Binding Value}">
                     <TextBlock DockPanel.Dock="Left" Classes="variableName" Text="{Binding Name}" />
-                    <TextBlock DockPanel.Dock="Right" Classes="variableType" Text="{Binding Type}" />
+                    <TextBlock
+                      DockPanel.Dock="Right"
+                      Classes="variableType"
+                      Text="{Binding Type}"
+                    />
                     <TextBlock Classes="variableValue" Text="{Binding Value}" />
                   </DockPanel>
                 </TreeDataTemplate>
               </TreeView.ItemTemplate>
             </TreeView>
-            <TextBlock Text="{Binding VariablesPlaceholder}"
-                       IsVisible="{Binding !Variables.Count}"
-                       Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" Margin="14,8" />
+            <TextBlock
+              Text="{Binding VariablesPlaceholder}"
+              IsVisible="{Binding !Variables.Count}"
+              Foreground="{DynamicResource FaintBrush}"
+              TextWrapping="Wrap"
+              Margin="14,8"
+            />
           </Panel>
         </DockPanel>
       </Border>
 
       <GridSplitter Grid.Row="1" Grid.Column="2" x:Name="OutputSplitter" ResizeDirection="Rows" />
 
-      <Grid Grid.Row="2" Grid.Column="2" x:Name="OutputPanel" Background="{DynamicResource ChromeBrush}">
+      <Grid
+        Grid.Row="2"
+        Grid.Column="2"
+        x:Name="OutputPanel"
+        Background="{DynamicResource ChromeBrush}"
+      >
         <TabControl Classes="panel" SelectedIndex="{Binding SelectedPanel}">
           <TabItem Header="Output">
             <DockPanel>
               <!-- Shown while the script waits in input(): its prompt, then a box to type the answer. -->
-              <Border DockPanel.Dock="Bottom" Classes="inputBar" IsVisible="{Binding IsWaitingForInput}">
+              <Border
+                DockPanel.Dock="Bottom"
+                Classes="inputBar"
+                IsVisible="{Binding IsWaitingForInput}"
+              >
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Left" Classes="inputPrompt" Text="{Binding InputPrompt}"
-                             IsVisible="{Binding InputPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBox x:Name="InputBox" Classes="scriptInput" Text="{Binding InputText}"
-                           PlaceholderText="Type a line for the script and press Enter">
+                  <TextBlock
+                    DockPanel.Dock="Left"
+                    Classes="inputPrompt"
+                    Text="{Binding InputPrompt}"
+                    IsVisible="{Binding InputPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  />
+                  <TextBox
+                    x:Name="InputBox"
+                    Classes="scriptInput"
+                    Text="{Binding InputText}"
+                    PlaceholderText="Type a line for the script and press Enter"
+                  >
                     <TextBox.KeyBindings>
                       <KeyBinding Gesture="Enter" Command="{Binding SubmitInputCommand}" />
                     </TextBox.KeyBindings>
@@ -432,88 +842,159 @@
                 </DockPanel>
               </Border>
               <Panel>
-              <ListBox x:Name="OutputList" Classes="output" ItemsSource="{Binding Output}"
-                       Background="Transparent">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="vm:OutputLine">
-                    <TextBlock Classes="outputLine"
-                               Classes.error="{Binding IsError}"
-                               Classes.info="{Binding IsInfo}"
-                               Classes.link="{Binding HasSourceLine}"
-                               Text="{Binding Text}" />
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
-              <TextBlock Text="Run a script with F5 to see what it prints."
-                         IsVisible="{Binding !Output.Count}"
-                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
+                <ListBox
+                  x:Name="OutputList"
+                  Classes="output"
+                  ItemsSource="{Binding Output}"
+                  Background="Transparent"
+                >
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OutputLine">
+                      <TextBlock
+                        Classes="outputLine"
+                        Classes.error="{Binding IsError}"
+                        Classes.info="{Binding IsInfo}"
+                        Classes.link="{Binding HasSourceLine}"
+                        Text="{Binding Text}"
+                      />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock
+                  Text="Run a script with F5 to see what it prints."
+                  IsVisible="{Binding !Output.Count}"
+                  Foreground="{DynamicResource FaintBrush}"
+                  Margin="14,8"
+                />
               </Panel>
             </DockPanel>
           </TabItem>
           <TabItem Header="{Binding ProblemsHeader}">
             <Panel>
-              <ListBox x:Name="ProblemList" Classes="problems" ItemsSource="{Binding Problems}"
-                       Background="Transparent">
+              <ListBox
+                x:Name="ProblemList"
+                Classes="problems"
+                ItemsSource="{Binding Problems}"
+                Background="Transparent"
+              >
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:ProblemItem">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Ellipse Grid.Column="0" Classes="severity" Classes.warning="{Binding IsWarning}"
-                               Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,10,0" />
+                      <Ellipse
+                        Grid.Column="0"
+                        Classes="severity"
+                        Classes.warning="{Binding IsWarning}"
+                        Width="7"
+                        Height="7"
+                        VerticalAlignment="Center"
+                        Margin="0,0,10,0"
+                      />
                       <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
-                        <Button Classes="fix" Content="Fix" IsVisible="{Binding HasFixes}"
-                                ToolTip.Tip="Show the fixes for this problem (Ctrl+.)" Click="OnFixButtonClick" />
-                        <TextBlock Text="{Binding Source}" Foreground="{DynamicResource FaintBrush}" />
-                        <TextBlock Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
-                                   MinWidth="90" />
+                      <StackPanel
+                        Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="12"
+                        Margin="16,0,0,0"
+                      >
+                        <Button
+                          Classes="fix"
+                          Content="Fix"
+                          IsVisible="{Binding HasFixes}"
+                          ToolTip.Tip="Show the fixes for this problem (Ctrl+.)"
+                          Click="OnFixButtonClick"
+                        />
+                        <TextBlock
+                          Text="{Binding Source}"
+                          Foreground="{DynamicResource FaintBrush}"
+                        />
+                        <TextBlock
+                          Text="{Binding Location}"
+                          Foreground="{DynamicResource MutedBrush}"
+                          MinWidth="90"
+                        />
                       </StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Text="No problems found."
-                         IsVisible="{Binding !Problems.Count}"
-                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
+              <TextBlock
+                Text="No problems found."
+                IsVisible="{Binding !Problems.Count}"
+                Foreground="{DynamicResource FaintBrush}"
+                Margin="14,8"
+              />
             </Panel>
           </TabItem>
           <TabItem Header="{Binding ReferencesHeader}">
             <Panel>
-              <ListBox x:Name="ReferenceList" Classes="problems" ItemsSource="{Binding References}"
-                       Background="Transparent">
+              <ListBox
+                x:Name="ReferenceList"
+                Classes="problems"
+                ItemsSource="{Binding References}"
+                Background="Transparent"
+              >
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReferenceItem">
                     <Grid ColumnDefinitions="Auto,*">
-                      <TextBlock Grid.Column="0" Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
-                                 MinWidth="110" />
-                      <TextBlock Grid.Column="1" Text="{Binding Preview}" FontFamily="{DynamicResource CodeFont}"
-                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock
+                        Grid.Column="0"
+                        Text="{Binding Location}"
+                        Foreground="{DynamicResource MutedBrush}"
+                        MinWidth="110"
+                      />
+                      <TextBlock
+                        Grid.Column="1"
+                        Text="{Binding Preview}"
+                        FontFamily="{DynamicResource CodeFont}"
+                        TextTrimming="CharacterEllipsis"
+                      />
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Text="Put the caret on a name and press Shift+F12 to list where it's used."
-                         IsVisible="{Binding !References.Count}"
-                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
+              <TextBlock
+                Text="Put the caret on a name and press Shift+F12 to list where it's used."
+                IsVisible="{Binding !References.Count}"
+                Foreground="{DynamicResource FaintBrush}"
+                Margin="14,8"
+              />
             </Panel>
           </TabItem>
           <TabItem Header="Call stack">
             <Panel>
-              <ListBox x:Name="CallStackList" Classes="problems" ItemsSource="{Binding CallStack}"
-                       SelectedItem="{Binding SelectedFrame}" Background="Transparent">
+              <ListBox
+                x:Name="CallStackList"
+                Classes="problems"
+                ItemsSource="{Binding CallStack}"
+                SelectedItem="{Binding SelectedFrame}"
+                Background="Transparent"
+              >
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:CallStackItem">
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontFamily="{DynamicResource CodeFont}"
-                                 TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Text="{Binding Location}" Foreground="{DynamicResource MutedBrush}"
-                                 Margin="16,0,0,0" />
+                      <TextBlock
+                        Grid.Column="0"
+                        Text="{Binding Name}"
+                        FontFamily="{DynamicResource CodeFont}"
+                        TextTrimming="CharacterEllipsis"
+                      />
+                      <TextBlock
+                        Grid.Column="1"
+                        Text="{Binding Location}"
+                        Foreground="{DynamicResource MutedBrush}"
+                        Margin="16,0,0,0"
+                      />
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Text="Click left of a line number or press F9 to set a breakpoint. When the script stops there, the calls it is in are listed here."
-                         IsVisible="{Binding !CallStack.Count}" TextWrapping="Wrap"
-                         Foreground="{DynamicResource FaintBrush}" Margin="14,8" />
+              <TextBlock
+                Text="Click left of a line number or press F9 to set a breakpoint. When the script stops there, the calls it is in are listed here."
+                IsVisible="{Binding !CallStack.Count}"
+                TextWrapping="Wrap"
+                Foreground="{DynamicResource FaintBrush}"
+                Margin="14,8"
+              />
             </Panel>
           </TabItem>
           <TabItem Header="REPL">
@@ -521,78 +1002,158 @@
               <!-- The entry being typed: Enter runs it once it is whole, Shift+Enter starts a new line. -->
               <Border DockPanel.Dock="Bottom" Classes="inputBar">
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Left" Classes="inputPrompt replPrompt" Text="&gt;" VerticalAlignment="Top" Margin="0,6,8,0" />
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="8,0,0,0">
-                    <Button Classes="tool" x:Name="StopReplButton" Command="{Binding StopReplCommand}" ToolTip.Tip="Stop the entry that is running">
-                      <Viewbox Classes="icon"><Path Classes="glyph" Data="M6 6h12v12H6z" /></Viewbox>
+                  <TextBlock
+                    DockPanel.Dock="Left"
+                    Classes="inputPrompt replPrompt"
+                    Text="&gt;"
+                    VerticalAlignment="Top"
+                    Margin="0,6,8,0"
+                  />
+                  <StackPanel
+                    DockPanel.Dock="Right"
+                    Orientation="Horizontal"
+                    Spacing="2"
+                    VerticalAlignment="Top"
+                    Margin="8,0,0,0"
+                  >
+                    <Button
+                      Classes="tool"
+                      x:Name="StopReplButton"
+                      Command="{Binding StopReplCommand}"
+                      ToolTip.Tip="Stop the entry that is running"
+                    >
+                      <Viewbox Classes="icon">
+                        <Path Classes="glyph" Data="M6 6h12v12H6z" />
+                      </Viewbox>
                     </Button>
-                    <Button Classes="tool" x:Name="ResetReplButton" Command="{Binding ResetReplCommand}"
-                            ToolTip.Tip="Reset: forget every variable, function and class defined in the REPL">
-                      <Viewbox Classes="icon"><Path Classes="glyph" Data="M3 12a9 9 0 1 0 3-6.7 M3 3v6h6" /></Viewbox>
+                    <Button
+                      Classes="tool"
+                      x:Name="ResetReplButton"
+                      Command="{Binding ResetReplCommand}"
+                      ToolTip.Tip="Reset: forget every variable, function and class defined in the REPL"
+                    >
+                      <Viewbox Classes="icon">
+                        <Path Classes="glyph" Data="M3 12a9 9 0 1 0 3-6.7 M3 3v6h6" />
+                      </Viewbox>
                     </Button>
                   </StackPanel>
-                  <TextBox x:Name="ReplBox" Classes="scriptInput" Text="{Binding ReplText}"
-                           AcceptsReturn="True" TextWrapping="NoWrap" MaxHeight="160"
-                           PlaceholderText="{Binding ReplPlaceholder}" />
+                  <TextBox
+                    x:Name="ReplBox"
+                    Classes="scriptInput"
+                    Text="{Binding ReplText}"
+                    AcceptsReturn="True"
+                    TextWrapping="NoWrap"
+                    MaxHeight="160"
+                    PlaceholderText="{Binding ReplPlaceholder}"
+                  />
                 </DockPanel>
               </Border>
               <Panel>
-                <ListBox x:Name="ReplList" Classes="output" ItemsSource="{Binding ReplLines}" Background="Transparent">
+                <ListBox
+                  x:Name="ReplList"
+                  Classes="output"
+                  ItemsSource="{Binding ReplLines}"
+                  Background="Transparent"
+                >
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:OutputLine">
-                      <TextBlock Classes="outputLine"
-                                 Classes.error="{Binding IsError}"
-                                 Classes.info="{Binding IsInfo}"
-                                 Classes.entry="{Binding IsEntry}"
-                                 Text="{Binding Text}" />
+                      <TextBlock
+                        Classes="outputLine"
+                        Classes.error="{Binding IsError}"
+                        Classes.info="{Binding IsInfo}"
+                        Classes.entry="{Binding IsEntry}"
+                        Text="{Binding Text}"
+                      />
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock IsVisible="{Binding !ReplLines.Count}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource FaintBrush}" Margin="14,8"
-                           Text="Try out Smolt a line at a time. What you define stays until Reset, and an expression on its own shows its value. help() lists the built-ins and help(x) describes x." />
+                <TextBlock
+                  IsVisible="{Binding !ReplLines.Count}"
+                  TextWrapping="Wrap"
+                  Foreground="{DynamicResource FaintBrush}"
+                  Margin="14,8"
+                  Text="Try out Smolt a line at a time. What you define stays until Reset, and an expression on its own shows its value. help() lists the built-ins and help(x) describes x."
+                />
               </Panel>
             </DockPanel>
           </TabItem>
         </TabControl>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Margin="0,4,10,0" Spacing="2">
+        <StackPanel
+          Orientation="Horizontal"
+          HorizontalAlignment="Right"
+          VerticalAlignment="Top"
+          Margin="0,4,10,0"
+          Spacing="2"
+        >
           <Button Classes="tool" x:Name="CopyOutputButton" ToolTip.Tip="Copy output">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z M4 16c-1.1 0-2-0.9-2-2V4c0-1.1 0.9-2 2-2h10c1.1 0 2 0.9 2 2" /></Viewbox>
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z M4 16c-1.1 0-2-0.9-2-2V4c0-1.1 0.9-2 2-2h10c1.1 0 2 0.9 2 2"
+              />
+            </Viewbox>
           </Button>
           <Button Classes="tool" Command="{Binding ClearOutputCommand}" ToolTip.Tip="Clear output">
-            <Viewbox Classes="icon"><Path Classes="glyph" Data="M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></Viewbox>
+            <Viewbox Classes="icon">
+              <Path
+                Classes="glyph"
+                Data="M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"
+              />
+            </Viewbox>
           </Button>
         </StackPanel>
       </Grid>
     </Grid>
 
     <!-- Status bar: the name, the problem count, what's happening, then zoom and the caret. Coloured while a script runs. -->
-    <Border Grid.Row="3" x:Name="StatusBar" Classes="statusBar" Classes.running="{Binding IsRunning}">
+    <Border
+      Grid.Row="3"
+      x:Name="StatusBar"
+      Classes="statusBar"
+      Classes.running="{Binding IsRunning}"
+    >
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,0,8,0">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <views:LogoMark x:Name="StatusLogo" Width="14" Height="14" />
           <TextBlock Classes="statusText" Text="smolt" FontWeight="SemiBold" />
         </StackPanel>
         <Rectangle Grid.Column="1" Classes="statusSeparator" />
-        <Button Grid.Column="2" x:Name="ProblemsStatusButton" Classes="status problemCount"
-                Classes.hasProblems="{Binding HasErrors}"
-                Classes.hasWarnings="{Binding HasOnlyWarnings}"
-                Command="{Binding ShowProblemsCommand}" Margin="-6,0,10,0"
-                ToolTip.Tip="Problems in this script. Click to list them.">
+        <Button
+          Grid.Column="2"
+          x:Name="ProblemsStatusButton"
+          Classes="status problemCount"
+          Classes.hasProblems="{Binding HasErrors}"
+          Classes.hasWarnings="{Binding HasOnlyWarnings}"
+          Command="{Binding ShowProblemsCommand}"
+          Margin="-6,0,10,0"
+          ToolTip.Tip="Problems in this script. Click to list them."
+        >
           <StackPanel Orientation="Horizontal" Spacing="5">
-            <Viewbox Classes="icon" Width="13" Height="13"><Path Classes="glyph" Data="M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20z M15 9l-6 6 M9 9l6 6" /></Viewbox>
+            <Viewbox Classes="icon" Width="13" Height="13">
+              <Path
+                Classes="glyph"
+                Data="M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20z M15 9l-6 6 M9 9l6 6"
+              />
+            </Viewbox>
             <TextBlock Text="{Binding Problems.Count}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <TextBlock Grid.Column="3" Classes="statusText" Text="{Binding Status}" />
         <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12">
-          <Button Classes="status" Content="{Binding ZoomText}" IsVisible="{Binding IsZoomed}"
-                  Command="{Binding ResetZoomCommand}"
-                  ToolTip.Tip="Editor zoom. Click or press Ctrl+0 to reset; Ctrl+plus, Ctrl+minus or Ctrl+mouse wheel to change." />
-          <TextBlock Classes="statusText" Text="{Binding CaretSymbol}" FontFamily="{DynamicResource CodeFont}"
-                     ToolTip.Tip="The name at the caret. F12 goes to its declaration." />
+          <Button
+            Classes="status"
+            Content="{Binding ZoomText}"
+            IsVisible="{Binding IsZoomed}"
+            Command="{Binding ResetZoomCommand}"
+            ToolTip.Tip="Editor zoom. Click or press Ctrl+0 to reset; Ctrl+plus, Ctrl+minus or Ctrl+mouse wheel to change."
+          />
+          <TextBlock
+            Classes="statusText"
+            Text="{Binding CaretSymbol}"
+            FontFamily="{DynamicResource CodeFont}"
+            ToolTip.Tip="The name at the caret. F12 goes to its declaration."
+          />
           <TextBlock Classes="statusText" Text="{Binding CaretText}" Margin="0,0,6,0" />
         </StackPanel>
       </Grid>
