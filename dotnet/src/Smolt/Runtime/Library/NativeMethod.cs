@@ -129,7 +129,10 @@ public sealed record NativeProperty(
     /// </summary>
     public Action<Interpreter, SmoltObject, SmoltObject>? Set { get; init; }
 
-    /// <summary>For a property holding a .NET object (or a date, which reads as a Date): that object's members, for the editor.</summary>
+    /// <summary>
+    /// For a property of a .NET object whose value is another object (order.customer) an enum
+    /// value or a date (read as a Date): what that value has, so the editor can complete order.customer.
+    /// </summary>
     public Lazy<NativeType>? ReturnsObject { get; init; }
 
     /// <summary>What the editor completes after the value and a '.': a module's members or a type's statics.</summary>
@@ -160,6 +163,12 @@ public sealed class NativeType
 
     /// <summary>For the members of a .NET object's type: that type, which type hints match on; null otherwise.</summary>
     public Type? ClrType { get; init; }
+
+    /// <summary>
+    /// For an object's type read from a host description, which has no <see cref="ClrType"/>: the
+    /// names of the types it derives from or implements, so a hint naming one of them fits.
+    /// </summary>
+    public IReadOnlyList<string> Bases { get; init; } = [];
 
     /// <summary>As used in messages: "List", "String", "Random".</summary>
     public string Name { get; }

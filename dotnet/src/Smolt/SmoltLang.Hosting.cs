@@ -92,8 +92,18 @@ public sealed partial class SmoltLang
     public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
     {
         IReadOnlyList<Builtin> natives = Builtins;
-        return new LanguageService(source, Analyze(source), filePath, imports ?? new ImportedFiles(locator: Locator, natives: natives), natives);
+        return new LanguageService(source, Analyze(source), filePath,
+            imports ?? new ImportedFiles(locator: Locator, natives: natives) { Policy = Imports }, natives);
     }
+
+    /// <summary>
+    /// Describes what this host gives its scripts, as JSON for a <c>smolt-host.json</c> file beside
+    /// them (<see cref="HostDescription.FileName"/>): the globals, modules and types it added, with
+    /// their members, the types those return and their documentation, the standard built-ins it
+    /// withheld and its <see cref="Imports"/> policy. The language server reads the nearest such
+    /// file, so an editor offers the host's names without running the host.
+    /// </summary>
+    public string DescribeHost() => HostDescription.Write(Builtins, Imports);
 
     /// <summary>What scripts may import: scripts and assemblies (the default), scripts only, or nothing.</summary>
     public ImportPolicy Imports

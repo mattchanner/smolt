@@ -820,7 +820,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
 
         if (Imports == ImportPolicy.None)
-            throw new RuntimeError(import.Path, "This script can't import other files.");
+            throw new RuntimeError(import.Path, ImportRefusal.AnyFile);
 
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
         string path = Locator.Find(written, directory)
@@ -829,8 +829,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (!Locator.Allows(path))
             throw new RuntimeError(import.Path, ModuleLocator.Outside(written));
 
-        if (Imports == ImportPolicy.Scripts && ModuleLocator.IsAssembly(path))
-            throw new RuntimeError(import.Path, $"This script can't import .NET assemblies such as '{Path.GetFileName(path)}'.");
+        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
+            throw new RuntimeError(import.Path, refused);
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -853,8 +853,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>'import dotnet "System.Text" as text;': the namespace's public types, when the host allows it.</summary>
     private NativeType ImportNamespace(ImportStmt import, string written)
     {
-        if (Imports != ImportPolicy.DotNet)
-            throw new RuntimeError(import.Path, $"This script can't import .NET namespaces such as '{written}': its host doesn't allow it.");
+        if (ImportRefusal.Of(Imports, written, dotNet: true, null) is { } refused)
+            throw new RuntimeError(import.Path, refused);
 
         return DotNetNamespaces.Find(written) ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
     }

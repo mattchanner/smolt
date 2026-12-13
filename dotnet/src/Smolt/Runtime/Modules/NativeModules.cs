@@ -117,7 +117,7 @@ public static class NativeModules
                 (interpreter, self) => Guarded($"{name}.{propertyName}", interpreter, () => property.GetValue(Target(self, instance))))
             {
                 Set = settable && IsSettable(property) ? Setter(property, name, propertyName) : null,
-                ReturnsObject = ObjectType(Awaited(property.PropertyType)) is { } objectType ? new Lazy<NativeType>(() => TypeOfObject(objectType)) : null
+                ReturnsObject = ObjectTypeOf(Awaited(property.PropertyType))
             });
         }
 
@@ -234,14 +234,32 @@ public static class NativeModules
         string qualified = owner == "" ? name : $"{owner}.{name}";
 
         Type[] results = candidates.Select(o => Awaited(o.ReturnType)).Distinct().ToArray();
-        Type? returned = results is [{ } result] ? ObjectType(result) : null;
 
         return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
             (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures)
         {
-            // Lazy, as an object's methods can return objects of its own type.
-            ReturnsObject = returned != null ? new Lazy<NativeType>(() => TypeOfObject(returned)) : null
+            ReturnsObject = results is [var result] ? ObjectTypeOf(result) : null
         };
+    }
+
+    /// <summary>
+    /// What a value of a .NET type has, when a script sees it as an object (a class other than
+    /// object, string and the collections), an enum value or a Date (the date types); null for
+    /// other types. Lazy, as an
+    /// object's members can be of its own type.
+    /// </summary>
+    private static Lazy<NativeType>? ObjectTypeOf(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (Dates.Is(type))
+            return new Lazy<NativeType>(() => TypeOfObject(typeof(StandardLibrary.Date)));
+
+        if (type.IsEnum)
+            return new Lazy<NativeType>(() => Library.EnumValues(type, type.Name));
+
+        bool isObject = type.IsClass && type != typeof(object) && type != typeof(ScriptValue) && !typeof(Delegate).IsAssignableFrom(type)
+                        && Interop.KindOf(type) == ResultKind.Unknown;
+        return isObject ? new Lazy<NativeType>(() => TypeOfObject(type)) : null;
     }
 
     /// <summary>

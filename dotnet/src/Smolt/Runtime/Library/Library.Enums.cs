@@ -56,17 +56,29 @@ public static partial class Library
         enumValues.GetOrAdd((type, name), key => new NativeType(key.Item2, Enum.Documentation, Enum.Methods, Enum.Properties) { ClrType = key.Item1 });
 
     /// <summary>A .NET enum type's values by name, and values() listing them.</summary>
-    internal static NativeType EnumType(System.Type type, string name)
+    internal static NativeType EnumType(System.Type type, string name) =>
+        EnumType(name, $"The .NET enum {type.Name}.", System.Enum.GetNames(type), type);
+
+    /// <summary>
+    /// An enum's values by name, values() and parse(name). For an enum read from a host
+    /// description there is no .NET type: the members are the same for the editor, and can't run.
+    /// </summary>
+    internal static NativeType EnumType(string name, string documentation, IEnumerable<string> names, System.Type? type)
     {
-        List<NativeProperty> values = System.Enum.GetNames(type)
-            .Select(n => new NativeProperty(n, n, "", ResultKind.Unknown, (_, _) => new SmoltObject((System.Enum)System.Enum.Parse(type, n))))
+        List<NativeProperty> values = names
+            .Select(n => new NativeProperty(n, n, "", ResultKind.Unknown, (_, _) => new SmoltObject((System.Enum)System.Enum.Parse(Runnable(type), n))))
             .ToList();
 
         NativeMethod list = Method("values", $"Returns the values of {name}, in order.", ResultKind.List,
-            (_, _, _) => ListOf(System.Enum.GetValues(type).Cast<System.Enum>().Select(v => new SmoltObject(v))), "values()");
+            (_, _, _) => ListOf(System.Enum.GetValues(Runnable(type)).Cast<System.Enum>().Select(v => new SmoltObject(v))), "values()");
         NativeMethod parse = Method("parse", $"Returns the value of {name} with that name (ignoring case), or nil if there is none.", ResultKind.Unknown,
-            (_, _, a) => Interop.EnumByName(type, a[0].GetString()) is { } value ? new SmoltObject(value) : SmoltObject.Nil, "parse(name)");
+            (_, _, a) => Interop.EnumByName(Runnable(type), a[0].GetString()) is { } value ? new SmoltObject(value) : SmoltObject.Nil, "parse(name)");
 
-        return new NativeType(name, $"The .NET enum {type.Name}.", [list, parse], values);
+        return new NativeType(name, documentation, [list, parse], values);
     }
+
+    /// <summary>The members of a value of an enum read from a host description: those of <see cref="Enum"/>, for the editor.</summary>
+    internal static NativeType EnumValues(string name) => new(name, Enum.Documentation, Enum.Methods, Enum.Properties);
+
+    private static System.Type Runnable(System.Type? type) => type ?? throw new RuntimeError(Tooling.HostDescription.OnlyDescribed);
 }
