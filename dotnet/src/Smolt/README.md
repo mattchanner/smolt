@@ -1,6 +1,6 @@
 # Smolt
 
-Smolt is a small scripting language for .NET. This package runs Smolt scripts inside your
+Smolt is the scripting language for your .NET application. This package runs Smolt scripts inside your
 application: give scripts your own objects and functions, call the functions they define, choose
 what they may touch, and stop one that runs too long.
 
