@@ -34,14 +34,29 @@ public sealed class ScriptEnum : ISmoltCallable
     public string? Documentation { get; init; }
 
     /// <summary>The member with exactly that name, or null.</summary>
-    public SmoltObject? Find(string name) => byName.GetValueOrDefault(name);
+    public SmoltObject? Find(string name) =>
+        byName.TryGetValue(name, out SmoltObject member) ? member : null;
 
     /// <summary>The member with that name ignoring case, as parse(name) finds it, or null.</summary>
-    public SmoltObject? Parse(string name) =>
-        Find(name)
-        ?? Members.FirstOrDefault(m =>
-            string.Equals(m.AsScriptEnumMember()!.Name, name, StringComparison.OrdinalIgnoreCase)
-        );
+    public SmoltObject? Parse(string name)
+    {
+        if (Find(name) is { } exact)
+            return exact;
+
+        foreach (SmoltObject member in Members)
+        {
+            if (
+                string.Equals(
+                    member.AsScriptEnumMember()!.Name,
+                    name,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+                return member;
+        }
+
+        return null;
+    }
 
     /// <summary>'Status.name': a member, or values and parse.</summary>
     public SmoltObject Get(SmoltObject self, Token name) =>

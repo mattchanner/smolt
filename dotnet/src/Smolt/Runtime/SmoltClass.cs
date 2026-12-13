@@ -1,6 +1,6 @@
 namespace Smolt.Runtime;
 
-public class SmoltClass : ISmoltCallable
+public class SmoltClass : IScriptCallable
 {
     private readonly SmoltClass? superclass;
     private readonly Dictionary<string, SmoltFunction> methods;
@@ -86,6 +86,17 @@ public class SmoltClass : ISmoltCallable
         initializer?.Bind(instance).Call(interpreter, arguments);
         return new SmoltObject(instance);
     }
+
+    // A call from a script makes the instance first and runs init in a scope for it, with no bound copy of init.
+    Environment? IScriptCallable.NewScope() =>
+        initializer == null
+            ? Environment.Scope(null, 0)
+            : initializer.ScopeFor(new SmoltObject(new SmoltInstance(this)));
+
+    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given) =>
+        initializer == null
+            ? new SmoltObject(new SmoltInstance(this))
+            : ((IScriptCallable)initializer).Run(interpreter, env, given);
 
     public override string ToString() => Name;
 }

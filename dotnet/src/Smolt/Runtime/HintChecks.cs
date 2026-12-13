@@ -28,7 +28,7 @@ internal static class HintChecks
     {
         foreach (int i in function.HintedParameters)
         {
-            SmoltObject value = env.Values[i] ?? SmoltObject.Nil;
+            SmoltObject value = env.Values[i];
             TypeHint hint = function.ParameterHints[i]!;
             if (!Fits(interpreter, value, hint, closure, globals))
                 throw new RuntimeError(
