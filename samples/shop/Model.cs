@@ -63,6 +63,7 @@ public sealed class OrderPlacedEventArgs(Order order) : EventArgs
 public sealed class OrderBook
 {
     private readonly List<Order> orders = [];
+    private int numbered;
 
     public event EventHandler<OrderPlacedEventArgs>? OrderPlaced;
 
@@ -88,6 +89,19 @@ public sealed class OrderBook
     {
         lock (orders)
             return [.. orders.Where(o => o.Customer.Id == customerId)];
+    }
+
+    /// <summary>
+    /// The number for a new order: 1001 for the first, and never the same twice, even for orders
+    /// being placed at once. Internal, so scripts don't see it.
+    /// </summary>
+    internal int NextNumber()
+    {
+        lock (orders)
+        {
+            numbered = Math.Max(numbered, orders.Count) + 1;
+            return 1000 + numbered;
+        }
     }
 
     /// <summary>Records an order that was placed before the service started, without raising the event.</summary>

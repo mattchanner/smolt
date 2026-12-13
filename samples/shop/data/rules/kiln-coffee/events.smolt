@@ -19,3 +19,11 @@ fun placed(e) {
 }
 
 orders.on("orderPlaced", placed)
+
+// Tests run against a copy of the shop, so a message sent here goes nowhere.
+
+fun testOnlyApprovedOrdersAreHandled() {
+    let order = shop.order("lin", { "GRINDER": 1 })
+    placed({ order: order })
+    assert(order.tags.isEmpty(), "an order that isn't approved is left alone")
+}

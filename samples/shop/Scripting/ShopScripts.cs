@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 using Smolt;
 using Smolt.Runtime;
+using Smolt.Tooling;
 
 namespace ShopRules.Scripting;
 
@@ -30,20 +31,30 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
     private readonly ScriptOptions limits = options.Value;
 
     /// <summary>
-    /// A SmoltLang set up as every one of the shop's scripts is: the safe built-ins, imports of
-    /// the shop's own files only, the limits, the host's types, the shop module and its orders.
-    /// The pools use it, and so can anything that must check or test a script as it will run.
+    /// A SmoltLang set up as every one of the shop's scripts is (see <see cref="Prepare"/>), writing
+    /// what the script prints to the log. The pools use it, and so does the editor help.
     /// </summary>
     public SmoltLang Create(Shop shop, string file)
     {
         SmoltLang smolt = new(
             new LogWriter(logger, LogLevel.Information, shop.Id, file),
             new LogWriter(logger, LogLevel.Warning, shop.Id, file));
+        Prepare(smolt, shop, rules.FolderOf(shop));
+        return smolt;
+    }
 
+    /// <summary>
+    /// Sets a SmoltLang up as the shop's scripts run: the safe built-ins, imports of the shop's own
+    /// files only, the limits, the host's types, the shop module and its orders. A check before a
+    /// change goes live sets each test up with this too, given a copy of the shop.
+    /// </summary>
+    /// <param name="folder">The folder imports are found from: the rules file's own.</param>
+    public void Prepare(SmoltLang smolt, Shop shop, string folder)
+    {
         smolt.UseBuiltins(Builtins.Safe);
         smolt.Imports = ImportPolicy.Scripts;
         smolt.Locator = new ModuleLocator(null, []);
-        smolt.BaseDirectory = rules.FolderOf(shop);
+        smolt.BaseDirectory = folder;
         smolt.Timeout = limits.Timeout;
         smolt.MaxSteps = limits.MaxSteps;
         smolt.MaxOutput = limits.MaxOutput;
@@ -57,7 +68,19 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
         smolt.AddType<Decision>();
         smolt.AddModule(new ShopModule(shop, logger), "shop");
         smolt.SetGlobal("orders", shop.Orders, "The shop's orders: all, forCustomer(id), and the event orderPlaced.");
-        return smolt;
+    }
+
+    /// <summary>
+    /// Editor help for a rules file being edited in the page: completion, hover and signature help
+    /// that know the host's types, the shop module and the orders, as the file will run. Imports
+    /// are read as saved. Nothing runs, so the SmoltLang is only set up, never used.
+    /// </summary>
+    public LanguageService ToolingFor(Shop shop, string file, string source)
+    {
+        string path = rules.PathOf(shop, file) ?? throw new ArgumentException($"'{file}' isn't a rules file of {shop.Id}.", nameof(file));
+        SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
+        Prepare(smolt, shop, Path.GetDirectoryName(path)!);
+        return smolt.LanguageServiceFor(source, path);
     }
 
     /// <summary>Loads every shop's rules, so mistakes are logged at start-up and event handlers are in place.</summary>
@@ -72,7 +95,8 @@ public sealed class ShopScripts(RulesStore rules, IOptions<ScriptOptions> option
 
     /// <summary>
     /// Saves a new version of a rules file and makes the shop's rules from it: compiled again, new
-    /// pools, and the old event handlers swapped for the new. Nothing here checks the file first.
+    /// pools, and the old event handlers swapped for the new. Nothing here checks the file first:
+    /// <see cref="RulesCheck.AcceptAsync"/> calls this only for a version that passed its checks.
     /// </summary>
     public void Replace(Shop shop, string file, string source)
     {

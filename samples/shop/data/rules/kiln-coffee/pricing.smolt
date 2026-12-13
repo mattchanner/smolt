@@ -32,3 +32,17 @@ fun discount(order: Order): number {
 
     return percent
 }
+
+// The service runs these tests before a new version of this file goes live,
+// against a copy of the shop, and refuses the version if one fails.
+
+fun testFourBagsEarnTheBagRate() {
+    let order = shop.order("mo", { "BEANS-HOUSE": 4 })
+    assert(discount(order) == 10, "four bags of beans earn 10%")
+}
+
+fun testTheWelcomeCodeIsForAFirstOrder() {
+    let order = shop.order("lin", { "KETTLE": 1 }, "FIRSTBREW")
+    discount(order)
+    assert("FIRSTBREW is for a first order" in order.reasons, "Lin has ordered before")
+}
