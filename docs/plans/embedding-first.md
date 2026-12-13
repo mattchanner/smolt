@@ -334,6 +334,10 @@ built-in).
   real `print` statements change, never strings or comments.
 - The changelog lists it as a breaking change, with the quick fix and the timeline.
 
+In 0.4.0 the old form became a syntax error, "print is a function: write print(x).", at the
+`print`. The parser still recognises it, so the rest of the script parses, every one is
+reported at once, and the quick fix still rewrites it.
+
 ## 12. Setters
 
 A class can run code when a property is assigned, to pair with getters:
