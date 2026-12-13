@@ -14,9 +14,63 @@ public class RuntimeError : Exception
     }
 
     /// <summary>Where the error happened; null until the interpreter attributes it.</summary>
-    public Token? Token { get; }
+    public Token? Token { get; private set; }
 
-    public RuntimeError WithToken(Token token) => Token == null ? new RuntimeError(token, Message) : this;
+    /// <summary>Gives the error a place if it has none yet, and returns it.</summary>
+    public RuntimeError WithToken(Token token)
+    {
+        Token ??= token;
+        return this;
+    }
+
+    // The script's call stack, kept as the error passes out through it, innermost first: the
+    // interpreter's exception filters add to it while the error unwinds, so a run that doesn't
+    // fail pays nothing for it.
+    private List<ScriptStackFrame>? frames;
+
+    // Where the frame the error is leaving stands: the call it made that failed, or null when
+    // the error started there (its own token is the place then).
+    private Token? site;
+
+    /// <summary>For an exception filter: the error is leaving a call made at the paren. Never catches.</summary>
+    internal bool LeftCall(Token paren)
+    {
+        Token ??= paren;
+        site = paren;
+        return false;
+    }
+
+    /// <summary>For an exception filter: the error is leaving a function, or an imported file's top level. Never catches.</summary>
+    /// <param name="calledFrom">For an imported file, its import statement, which is where the next frame out stands.</param>
+    internal bool LeftFrame(string name, Token? calledFrom = null)
+    {
+        Token? at = site ?? Token;
+        (frames ??= []).Add(new ScriptStackFrame(name, at?.File, at?.Line ?? 0, at?.Column ?? 0));
+        site = calledFrom;
+        return false;
+    }
+
+    /// <summary>
+    /// The frames the error passed out of, innermost first, ending with the script's top level
+    /// when the outermost call was made there (not when the host made it).
+    /// </summary>
+    internal List<ScriptStackFrame> ScriptFrames()
+    {
+        List<ScriptStackFrame> trace = frames == null ? [] : [.. frames];
+        Token? top = site ?? (trace.Count == 0 ? Token : null);
+        if (top is { Line: > 0 })
+            trace.Add(new ScriptStackFrame("script", top.File, top.Line, top.Column));
+        return trace;
+    }
+
+    /// <summary>The same error told another way, keeping its place and stack.</summary>
+    internal RuntimeError Retold(string message)
+    {
+        RuntimeError error = Token == null ? new RuntimeError(message) : new RuntimeError(Token, message);
+        error.frames = frames;
+        error.site = site;
+        return error;
+    }
 }
 
 /// <summary>An imported file that has syntax or scope errors, so it can't run.</summary>

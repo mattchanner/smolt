@@ -42,11 +42,11 @@ public static partial class Library
         Method("replace", "Returns the string with every occurrence of old replaced by new.", ResultKind.String,
             (_, s, a) => new SmoltObject(Replace(Text(s), a[0].GetString(), a[1].GetString())), "replace(old, new)"),
         Method("repeat", "Returns the string repeated count times.", ResultKind.String,
-            (_, s, a) => new SmoltObject(Repeat(Text(s), Native.Whole(a[0], "count"))), "repeat(count)"),
+            (i, s, a) => new SmoltObject(Repeat(i, Text(s), Native.Whole(a[0], "count"))), "repeat(count)"),
         Method("padStart", "Returns the string made up to at least width characters by adding fill (a space if not given) at the start: \"7\".padStart(3, \"0\") is \"007\".", ResultKind.String,
-            (_, s, a) => new SmoltObject(Pad(Text(s), a, atStart: true)), "padStart(width)", "padStart(width, fill)"),
+            (i, s, a) => new SmoltObject(Pad(i, Text(s), a, atStart: true)), "padStart(width)", "padStart(width, fill)"),
         Method("padEnd", "Returns the string made up to at least width characters by adding fill (a space if not given) at the end.", ResultKind.String,
-            (_, s, a) => new SmoltObject(Pad(Text(s), a, atStart: false)), "padEnd(width)", "padEnd(width, fill)")
+            (i, s, a) => new SmoltObject(Pad(i, Text(s), a, atStart: false)), "padEnd(width)", "padEnd(width, fill)")
     ]);
 
     private static bool Matches(string text, SmoltObject[] arguments)
@@ -61,7 +61,7 @@ public static partial class Library
         }
     }
 
-    private static string Pad(string text, SmoltObject[] arguments, bool atStart)
+    private static string Pad(Interpreter interpreter, string text, SmoltObject[] arguments, bool atStart)
     {
         int width = Native.Whole(arguments[0], "width");
         string fill = arguments.Length > 1 ? arguments[1].GetString() : " ";
@@ -69,6 +69,9 @@ public static partial class Library
             throw new RuntimeError("The fill can't be empty.");
         if (text.Length >= width)
             return text;
+
+        // The padding, then the result.
+        interpreter.Reserve(2L * sizeof(char) * width);
 
         // A fill longer than one character is repeated and cut to fit, as in JavaScript.
         string padding = string.Concat(Enumerable.Repeat(fill, (width - text.Length) / fill.Length + 1))[..(width - text.Length)];
@@ -98,8 +101,14 @@ public static partial class Library
     private static string Replace(string text, string old, string replacement) =>
         old.Length == 0 ? throw new RuntimeError("The text to replace can't be empty.") : text.Replace(old, replacement, StringComparison.Ordinal);
 
-    private static string Repeat(string text, int count) =>
-        count < 0 ? throw new RuntimeError("The count can't be negative.") : string.Concat(Enumerable.Repeat(text, count));
+    private static string Repeat(Interpreter interpreter, string text, int count)
+    {
+        if (count < 0)
+            throw new RuntimeError("The count can't be negative.");
+
+        interpreter.Reserve(sizeof(char) * (long)text.Length * count);
+        return string.Concat(Enumerable.Repeat(text, count));
+    }
 
     private static SmoltObject Strings(IEnumerable<string> values) => new(new SmoltList(values.Select(v => new SmoltObject(v))));
 }

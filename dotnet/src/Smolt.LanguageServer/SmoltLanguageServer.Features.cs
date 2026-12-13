@@ -65,9 +65,13 @@ public sealed partial class SmoltLanguageServer
                 ["textEdit"] = new JsonObject
                 {
                     ["range"] = Lsp.Range(line, result.ReplaceStartColumn, line, column),
-                    ["newText"] = item.Label
+                    ["newText"] = snippets && item.InsertText != null ? item.InsertText : item.Label
                 }
             };
+            if (item.SortText != null)
+                entry["sortText"] = item.SortText;
+            if (snippets && item.InsertText != null)
+                entry["insertTextFormat"] = 2; // a snippet: "$0" is where the caret goes
             if (item.Documentation != null)
                 entry["documentation"] = Markdown(item.Documentation);
             items.Add(entry);

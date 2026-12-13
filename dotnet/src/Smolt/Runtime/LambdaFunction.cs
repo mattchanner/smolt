@@ -4,6 +4,12 @@ namespace Smolt.Runtime;
 
 internal class LambdaFunction(LambdaExpression expression, Environment? closure, GlobalBinding globals) : ISmoltCallable
 {
+    /// <summary>The scope it was made in; null at the top level of a file.</summary>
+    internal Environment? Closure => closure;
+
+    /// <summary>The globals of the file it was made in.</summary>
+    internal GlobalBinding Globals => globals;
+
     public int Arity => expression.HasRest ? ISmoltCallable.Variadic : expression.Parameters.Count;
 
     public int MinArity => Parameters.FixedCount(expression.Parameters.Count, expression.Defaults, expression.HasRest);

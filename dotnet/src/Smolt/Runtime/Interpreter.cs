@@ -180,6 +180,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Finds the files imports name.</summary>
     public ModuleLocator Locator { get; set; } = ModuleLocator.FromEnvironment();
 
+    /// <summary>
+    /// Reads an imported script's text by full path, null when there is no such file; from disk
+    /// when null. Also decides whether a script an import names is there to be found.
+    /// </summary>
+    public Func<string, string?>? Sources { get; set; }
+
     /// <summary>Set when the script is stopped.</summary>
     public CancellationToken Cancellation => cancellation;
 
@@ -194,7 +200,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         output.Flush();
         string? line = Input.ReadLine();
-        CheckCancelled();
+        CheckCancelled(null);
         return line == null ? SmoltObject.Nil : new SmoltObject(line);
     }
 
@@ -205,6 +211,22 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         environment = null;
         modules.Clear();
         DefineNatives(rootGlobals);
+    }
+
+    /// <summary>The script's state now, for <see cref="RestoreState"/>: see <see cref="ScriptState"/>.</summary>
+    internal ScriptState TakeState() => ScriptState.Take(rootGlobals, modules, Subscriptions);
+
+    /// <summary>
+    /// Puts the script's state back as it was taken, and removes the event subscriptions made
+    /// since; false, changing nothing, when one made before has been removed.
+    /// </summary>
+    internal bool RestoreState(ScriptState state)
+    {
+        if (!state.CanRestore(Subscriptions))
+            return false;
+
+        state.Restore(modules, Subscriptions);
+        return true;
     }
 
     private void DefineNatives(Globals target)
@@ -222,6 +244,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
         importing.Clear();
+
+        // A script compiled with its path imports from its own folder, and a file importing it back is a cycle.
+        if (script.Path != null)
+        {
+            currentDirectory = Path.GetDirectoryName(script.Path);
+            importing.Add(script.Path);
+        }
 
         try
         {
@@ -308,6 +337,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// then calls the function as the host would. Set by SmoltLang.
     /// </summary>
     internal Func<SmoltObject, SmoltObject[], SmoltObject>? CallWhenIdle { get; set; }
+
+    /// <summary>
+    /// Given a handler's failure when it was called from outside the script's run; true when the
+    /// host took it (SmoltLang.HandlerFailed), false to throw it into the code that raised the event.
+    /// </summary>
+    internal Func<ScriptException, string?, bool>? ReportHandlerFailure { get; set; }
+
+    /// <summary>The event subscriptions this interpreter's scripts made with on.</summary>
+    internal ScriptSubscriptions Subscriptions { get; } = new();
 
     /// <summary>Calls a function from .NET code the running script called, on the script's thread.</summary>
     internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
@@ -431,14 +469,21 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
 
-    /// <summary>Counts a step against <see cref="MaxSteps"/>, and stops if the script was stopped or ran out of time.</summary>
-    private void CheckCancelled()
+    /// <summary>
+    /// Counts a step against <see cref="MaxSteps"/>, checks <see cref="MaxMemory"/>, and stops if
+    /// the script was stopped or ran out of time.
+    /// </summary>
+    /// <param name="at">The loop or call being run, which a limit's error names as its place.</param>
+    private void CheckCancelled(Token? at)
     {
         if (MaxSteps is { } most && ++steps > most)
-            Stop($"The script took more than {most:N0} steps.");
+            Stop($"The script took more than {most:N0} steps.", at);
+
+        if (MaxMemory is { } memory && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart > memory)
+            Stop(MemoryMessage(memory), at);
 
         if (cancellation.IsCancellationRequested)
-            Stop(StopMessage);
+            Stop(StopMessage, at);
     }
 
     // ---- Limits ----
@@ -451,6 +496,49 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     /// <summary>The most characters a run, call or evaluation may write; no limit when null.</summary>
     public long? MaxOutput { get; set; }
+
+    /// <summary>
+    /// The most bytes a run, call or evaluation may allocate, counted on its thread (so what the
+    /// host code it calls allocates counts too); no limit when null. Allocation only goes up:
+    /// memory the garbage collector has since freed still counts.
+    /// </summary>
+    public long? MaxMemory { get; set; }
+
+    // The bytes the script's thread had allocated when the run began.
+    private long allocatedAtStart;
+
+    /// <summary>
+    /// For natives about to build a large value in one go: stops the script if allocating about
+    /// this many more bytes would take it past <see cref="MaxMemory"/>, before anything is allocated.
+    /// </summary>
+    /// <param name="at">Where the value is being built; when null, the native's call gives the place.</param>
+    internal void Reserve(long bytes, Token? at = null)
+    {
+        if (MaxMemory is { } most && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart + Math.Min(bytes, 1L << 60) > most)
+            Stop(MemoryMessage(most), at);
+    }
+
+    /// <summary>Under a memory limit, reserves room for '+' joining two lists or two strings before it does.</summary>
+    private void ReserveForPlus(SmoltObject left, SmoltObject right, Token at)
+    {
+        if (left.AsList() is { } list)
+            Reserve(sizeof(long) * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)), at);
+        else if (left.AsString() is { } first && right.AsString() is { } second)
+            Reserve(sizeof(char) * ((long)first.Length + second.Length), at);
+    }
+
+    /// <summary>About how many bytes a list of this many items takes: each item's value and its reference.</summary>
+    internal const long BytesPerItem = 48;
+
+    private static string MemoryMessage(long most) => $"The script used more than {DescribeBytes(most)}.";
+
+    private static string DescribeBytes(long bytes) => bytes switch
+    {
+        >= 1L << 30 when bytes % (1L << 30) == 0 => $"{bytes >> 30:N0} GB",
+        >= 1L << 20 when bytes % (1L << 20) == 0 => $"{bytes >> 20:N0} MB",
+        >= 1L << 10 when bytes % (1L << 10) == 0 => $"{bytes >> 10:N0} KB",
+        _ => $"{bytes:N0} bytes"
+    };
 
     private long steps;
     private CancellationToken given;
@@ -467,11 +555,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             ? $"The script took longer than {Describe(Timeout!.Value)}."
             : "Execution cancelled.");
 
+    /// <param name="at">Where the script was when it stopped; when null, the call it was in gives the place.</param>
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-    internal void Stop(string reason)
+    internal void Stop(string reason, Token? at = null)
     {
         stopped ??= reason;
-        throw new RuntimeError(stopped);
+        throw at == null ? new RuntimeError(stopped) : new RuntimeError(at, stopped);
     }
 
     /// <summary>Stops the run without throwing, for an exception filter: the error under way ends it, uncaught.</summary>
@@ -485,6 +574,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private void StartLimits(CancellationToken cancellationToken)
     {
         steps = 0;
+        allocatedAtStart = GC.GetAllocatedBytesForCurrentThread();
         stopped = null;
         given = cancellationToken;
         timer?.Dispose();
@@ -504,7 +594,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>A module that gave up because the script ran out of time says "Execution cancelled."; say why.</summary>
     private RuntimeError Explained(RuntimeError error) =>
         error.Message == "Execution cancelled." && StopMessage != error.Message
-            ? error.Token is { } token ? new RuntimeError(token, StopMessage) : new RuntimeError(StopMessage)
+            ? error.Retold(StopMessage)
             : error;
 
     /// <summary>Passes writes on until there have been too many characters, then stops the script.</summary>
@@ -730,6 +820,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             returnValue = SmoltObject.Nil;
             return value;
         }
+        catch (RuntimeError error) when (error.LeftFrame(name))
+        {
+            throw; // never reached: the filter only adds the function to the error's stack trace
+        }
         finally
         {
             Use(previousGlobals);
@@ -748,17 +842,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
 
         if (Imports == ImportPolicy.None)
-            throw new RuntimeError(import.Path, "This script can't import other files.");
+            throw new RuntimeError(import.Path, ImportRefusal.AnyFile);
 
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
-        string path = Locator.Find(written, directory)
+        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
             ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
 
         if (!Locator.Allows(path))
             throw new RuntimeError(import.Path, ModuleLocator.Outside(written));
 
-        if (Imports == ImportPolicy.Scripts && ModuleLocator.IsAssembly(path))
-            throw new RuntimeError(import.Path, $"This script can't import .NET assemblies such as '{Path.GetFileName(path)}'.");
+        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
+            throw new RuntimeError(import.Path, refused);
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -781,8 +875,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>'import dotnet "System.Text" as text;': the namespace's public types, when the host allows it.</summary>
     private NativeType ImportNamespace(ImportStmt import, string written)
     {
-        if (Imports != ImportPolicy.DotNet)
-            throw new RuntimeError(import.Path, $"This script can't import .NET namespaces such as '{written}': its host doesn't allow it.");
+        if (ImportRefusal.Of(Imports, written, dotNet: true, null) is { } refused)
+            throw new RuntimeError(import.Path, refused);
 
         return DotNetNamespaces.Find(written) ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
     }
@@ -799,18 +893,30 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
-    private SmoltModule RunModule(ImportStmt import, string path)
+    /// <summary>Whether an import finds a file: an assembly on disk, a script as <see cref="Sources"/> reads it.</summary>
+    private bool Exists(string path) =>
+        ModuleLocator.IsAssembly(path) ? File.Exists(path) : Read(path, null) != null;
+
+    /// <summary>A script's text through <see cref="Sources"/>, or from disk; null when a reader has no such file.</summary>
+    private string? Read(string path, ImportStmt? import)
     {
-        string source;
         try
         {
-            source = File.ReadAllText(path);
+            return Sources == null ? File.ReadAllText(path) : Sources(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            if (import == null)
+                return null;
             throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}");
         }
+    }
+
+    /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
+    private SmoltModule RunModule(ImportStmt import, string path)
+    {
+        string source = Read(path, import)
+            ?? throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': there's no such file.");
 
         SmoltScript script = SmoltScript.ForImport(path, source);
         if (script.HasErrors)
@@ -832,6 +938,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             foreach (Stmt stmt in script.Statements)
                 Execute(stmt);
+        }
+        catch (RuntimeError error) when (error.LeftFrame(Path.GetFileName(path), import.Keyword))
+        {
+            throw; // never reached: the filter only adds the file to the error's stack trace
         }
         finally
         {
@@ -861,7 +971,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         while (true)
         {
-            CheckCancelled();
+            CheckCancelled(whileStatement.Keyword);
             if (!Evaluate(whileStatement.Condition).IsTruthy())
                 return Completion.Normal;
 
@@ -884,7 +994,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
             while (true)
             {
-                CheckCancelled();
+                CheckCancelled(forStatement.Keyword);
                 if (forStatement.Condition != null && !Evaluate(forStatement.Condition).IsTruthy())
                     return Completion.Normal;
 
@@ -933,7 +1043,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             foreach (SmoltObject item in items)
             {
-                CheckCancelled();
+                CheckCancelled(forIn.Keyword);
 
                 // A fresh environment each pass, so closures keep that pass's values.
                 environment = new Environment(previous, forIn.SlotCount, forIn.SlotNames);
@@ -1306,7 +1416,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         _ => throw new RuntimeError($"'in' needs a list, set, map or string on the right, not {collection.TypeName}.")
     };
 
-    private static SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
+    private SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
         TokenType op = @operator.Type;
 
@@ -1328,6 +1438,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 case TokenType.LESS_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) <= 0);
             }
         }
+
+        if (op == TokenType.PLUS && MaxMemory != null)
+            ReserveForPlus(left, right, @operator);
 
         try
         {
@@ -1587,6 +1700,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             IEnumerable<SmoltObject> items = value.AsList()?.Items as IEnumerable<SmoltObject>
                 ?? value.AsSet()?.Items
                 ?? throw new RuntimeError(spread.Dots, $"Only a list or a set can be spread here, not {value.TypeName}.");
+            if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
+                Reserve(sizeof(long) * ((long)values.Count + count), spread.Dots);
             values.AddRange(items);
         }
 
@@ -1609,7 +1724,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Invoke(ISmoltCallable function, Token paren, SmoltObject[] arguments)
     {
-        CheckCancelled();
+        CheckCancelled(paren);
         if (callDepth >= MaxCallDepth)
             throw new RuntimeError(paren, "Stack overflow.");
 
@@ -1618,9 +1733,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             return function.Call(this, arguments);
         }
-        catch (RuntimeError error) when (error.Token == null)
+        catch (RuntimeError error) when (error.LeftCall(paren))
         {
-            throw error.WithToken(paren);
+            throw; // never reached: the filter gives the error its place and notes the call for its stack trace
         }
         finally
         {
@@ -1676,10 +1791,18 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>
     /// The object of 'obj.name = ...', checked before the value is evaluated: an instance, a
     /// map whose key 'name' doesn't share its name with a Map method (that key could be set but
-    /// never read back with '.'), or a class with a static setter 'name'.
+    /// never read back with '.'), a class with a static setter 'name', or a .NET object with a
+    /// settable property 'name'.
     /// </summary>
     private static SmoltObject Fields(SmoltObject target, Token name)
     {
+        if (target.AsNative() is { } native)
+        {
+            return native.Type.FindProperty(name.Lexeme) is { Set: not null }
+                ? target
+                : throw new RuntimeError(name, NotSettable(native.Type, name.Lexeme));
+        }
+
         if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
             throw new RuntimeError(name, $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"].");
 
@@ -1712,6 +1835,17 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             case SmoltType.Class:
                 RunSetter(target.GetClass().FindStaticSetter(name.Lexeme)!.Bind(target), name, value);
                 return;
+            case SmoltType.Native:
+                try
+                {
+                    target.AsNative()!.Type.FindProperty(name.Lexeme)!.Set!(this, target, value);
+                }
+                catch (RuntimeError error) when (error.Token == null)
+                {
+                    throw error.WithToken(name);
+                }
+
+                return;
         }
 
         SmoltInstance instance = target.GetSmoltInstance();
@@ -1731,6 +1865,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     private static string NoSetter(Token name) => $"'{name.Lexeme}' has a getter but no setter.";
+
+    /// <summary>Why 'obj.name = ...' can't set a .NET object's member; the editor reports the same.</summary>
+    internal static string NotSettable(NativeType type, string name) =>
+        type.FindProperty(name) != null ? $"'{name}' is a read-only property of {type.Name}."
+        : type.Find(name) != null ? $"'{name}' is a method of {type.Name}, which can't be set."
+        : $"{type.Name} has no property '{name}'.";
 
     /// <summary>'base.name = value' and friends: the superclass's setter, run on 'self'.</summary>
     public SmoltObject VisitSuperSet(SuperSetExpr superSet)

@@ -98,6 +98,9 @@ public sealed class NativeMethod
     {
         public NativeMethod Method => method;
 
+        /// <summary>The value the method is called on.</summary>
+        public SmoltObject Self => self;
+
         public int Arity => method.ArgumentCounts.Count == 1 && !method.IsVariadic ? method.ArgumentCounts[0] : ISmoltCallable.Variadic;
 
         public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) => method.Invoke(interpreter, self, arguments);
@@ -123,6 +126,18 @@ public sealed record NativeProperty(
     /// </summary>
     public Lazy<HostType>? HostType { get; init; }
 
+    /// <summary>
+    /// Writes the value on the receiver, converting it as an argument is; null when the property
+    /// is read-only. Only a .NET object's settable properties have one.
+    /// </summary>
+    public Action<Interpreter, SmoltObject, SmoltObject>? Set { get; init; }
+
+    /// <summary>
+    /// For a property of a .NET object whose value is another object (order.customer) an enum
+    /// value or a date (read as a Date): what that value has, so the editor can complete order.customer.
+    /// </summary>
+    public Lazy<NativeType>? ReturnsObject { get; init; }
+
     /// <summary>What the editor completes after the value and a '.': a module's members or a type's statics.</summary>
     public NativeType? Members => Module ?? HostType?.Value.Statics;
 }
@@ -146,11 +161,20 @@ public sealed class NativeType
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
 
+    /// <summary>For an enum's type: the names of its values in order (by value), which completion keeps; null otherwise.</summary>
+    public IReadOnlyList<string>? EnumOrder { get; init; }
+
     /// <summary>Says why a name isn't a member, when there is more to say than that it isn't; null otherwise.</summary>
     public Func<string, string?>? Missing { get; init; }
 
     /// <summary>For the members of a .NET object's type: that type, which type hints match on; null otherwise.</summary>
     public Type? ClrType { get; init; }
+
+    /// <summary>
+    /// For an object's type read from a host description, which has no <see cref="ClrType"/>: the
+    /// names of the types it derives from or implements, so a hint naming one of them fits.
+    /// </summary>
+    public IReadOnlyList<string> Bases { get; init; } = [];
 
     /// <summary>As used in messages: "List", "String", "Random".</summary>
     public string Name { get; }
