@@ -152,14 +152,19 @@ class Circle < Shape {
 
   area() { return Math.PI * self.radius ^ 2 }
   diameter { return self.radius * 2 }                  // a getter
+  set diameter(d) { self.radius = d / 2 }              // and its setter
   static unit() { return self(1) }
 }
 
 let c = Circle(2)
 print(c.describe())                                    // circle with area 12.6
 print(c.diameter)                                      // 4
+c.diameter = 10                                        // runs the setter
+print(c.radius)                                        // 5
 print(Circle.unit().area())
 ```
+
+A getter with no setter is read-only: assigning it is an error.
 
 [Classes](reference/classes.md)
 

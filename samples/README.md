@@ -39,6 +39,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/rest-patterns.smolt` | `...rest` in list and map patterns, in `let` and in `match`. |
 | `features/finally.smolt` | `try` with `finally`, with and without `catch`. |
 | `features/iterate.smolt` | Looping over your own classes with `iterate()`. |
+| `features/setters.smolt` | Setters, `set name(value)`, paired with getters: converting, checking, inherited through `base`, and static. |
 | `features/match-patterns.smolt` | Match patterns naming a class from an imported module (`geometry.smolt`). |
 | `features/private-names.smolt` | Names starting with `_` kept private to their module. |
 | `features/type-hints.smolt` | Type hints on parameters, variables and results, and what the editor does with them. |

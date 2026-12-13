@@ -1,0 +1,79 @@
+// Setters: 'set name(value) { ... }' runs when a property is assigned, and pairs
+// with a getter, 'name { return ... }', that runs when it is read. A class keeps
+// its own rules behind ordinary property syntax.
+
+class Temperature {
+    init(celsius) { self.celsius = celsius }
+
+    // The fahrenheit reading, worked out from celsius each time.
+    fahrenheit { return self.celsius * 9 / 5 + 32 }
+    set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
+
+    // Read-only: with no setter, 't.kelvin = 0' is an error, which the editor
+    // underlines before the script runs.
+    kelvin { return self.celsius + 273.15 }
+}
+
+let t = Temperature(20)
+print(t.fahrenheit)                             // 68
+t.fahrenheit = 212                              // runs the setter
+print(t.celsius)                                // 100
+t.fahrenheit -= 18                              // the getter, then the setter
+print(t.celsius)                                // 90
+
+print(t.kelvin)                                 // 363.15
+
+// A setter can check what it is given. It keeps the value in a field of another
+// name: 'self.quantity = q' inside the setter would run the setter again.
+class Line {
+    init(item, quantity) {
+        self.item = item
+        self.quantity = quantity                // the setter checks this one too
+    }
+
+    quantity { return self._quantity }
+    set quantity(q) {
+        if (q < 0 or !q.isWhole()) throw "a quantity is a whole number, not ${q}"
+        self._quantity = q
+    }
+}
+
+let line = Line("pencils", 3)
+line.quantity++
+print("${line.quantity} ${line.item}")          // 4 pencils
+try {
+    line.quantity = 2.5
+} catch (e) {
+    print(e)
+}
+
+// Setters are inherited, and 'base.name = value' reaches the superclass's.
+class LoudLine < Line {
+    set quantity(q) {
+        print("setting ${self.item} to ${q}")
+        base.quantity = q
+    }
+}
+
+let loud = LoudLine("pens", 1)
+loud.quantity += 1
+print(loud.quantity)                            // 2
+
+// A static setter is assigned on the class.
+let logLevel = "info"
+
+class Settings {
+    static level { return logLevel }
+    static set level(value) { logLevel = value.lower() }
+}
+
+Settings.level = "DEBUG"
+print(Settings.level)                           // debug
+
+// 'set' is only special before a name and '(': a method can still be called set.
+class Store {
+    init() { self.items = {} }
+    set(key, value) { self.items[key] = value; return self }
+}
+
+print(Store().set("a", 1).set("b", 2).items)

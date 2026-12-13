@@ -187,6 +187,31 @@ public class FormatterTests
     }
 
     [Fact]
+    public void Lays_out_setters_as_methods()
+    {
+        Formats("""
+            class Circle {
+              area { return self._area }
+                set   area( value ){
+                  self._area = value
+                }
+              static   set  count(n){ print(n) }
+              set(k,v){ return k }
+            }
+            """, """
+            class Circle {
+                area { return self._area }
+                set area(value) {
+                    self._area = value
+                }
+                static set count(n) { print(n) }
+                set(k, v) { return k }
+            }
+
+            """);
+    }
+
+    [Fact]
     public void Leaves_a_script_with_syntax_errors_alone()
     {
         string broken = "fun f( {\n  print(1)\n";
