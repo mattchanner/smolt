@@ -180,6 +180,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>Finds the files imports name.</summary>
     public ModuleLocator Locator { get; set; } = ModuleLocator.FromEnvironment();
 
+    /// <summary>
+    /// Reads an imported script's text by full path, null when there is no such file; from disk
+    /// when null. Also decides whether a script an import names is there to be found.
+    /// </summary>
+    public Func<string, string?>? Sources { get; set; }
+
     /// <summary>Set when the script is stopped.</summary>
     public CancellationToken Cancellation => cancellation;
 
@@ -839,7 +845,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             throw new RuntimeError(import.Path, ImportRefusal.AnyFile);
 
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
-        string path = Locator.Find(written, directory)
+        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
             ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
 
         if (!Locator.Allows(path))
@@ -887,18 +893,30 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         }
     }
 
-    /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
-    private SmoltModule RunModule(ImportStmt import, string path)
+    /// <summary>Whether an import finds a file: an assembly on disk, a script as <see cref="Sources"/> reads it.</summary>
+    private bool Exists(string path) =>
+        ModuleLocator.IsAssembly(path) ? File.Exists(path) : Read(path, null) != null;
+
+    /// <summary>A script's text through <see cref="Sources"/>, or from disk; null when a reader has no such file.</summary>
+    private string? Read(string path, ImportStmt? import)
     {
-        string source;
         try
         {
-            source = File.ReadAllText(path);
+            return Sources == null ? File.ReadAllText(path) : Sources(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            if (import == null)
+                return null;
             throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': {e.Message}");
         }
+    }
+
+    /// <summary>Reads, checks and runs an imported file with its own globals.</summary>
+    private SmoltModule RunModule(ImportStmt import, string path)
+    {
+        string source = Read(path, import)
+            ?? throw new RuntimeError(import.Path, $"Can't read '{import.Path.Literal!.GetString()}': there's no such file.");
 
         SmoltScript script = SmoltScript.ForImport(path, source);
         if (script.HasErrors)

@@ -88,12 +88,15 @@ public sealed partial class SmoltLang
     /// Problems know the host's own globals and modules, and not the built-ins it left out.
     /// </summary>
     /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
-    /// <param name="imports">Shared analyses of imported files; when null, a new set that sees the host's built-ins and finds imports with <see cref="Locator"/>.</param>
+    /// <param name="imports">
+    /// Shared analyses of imported files; when null, a new set that sees the host's built-ins,
+    /// finds imports with <see cref="Locator"/> and reads them through <see cref="Sources"/>.
+    /// </param>
     public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
     {
         IReadOnlyList<Builtin> natives = Builtins;
         return new LanguageService(source, Analyze(source), filePath,
-            imports ?? new ImportedFiles(locator: Locator, natives: natives) { Policy = Imports }, natives);
+            imports ?? new ImportedFiles(Sources, Locator, natives) { Policy = Imports }, natives);
     }
 
     /// <summary>

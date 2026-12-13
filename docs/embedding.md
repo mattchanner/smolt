@@ -635,6 +635,38 @@ A `SmoltScript` never changes once compiled. Everything a run changes, its globa
 imported and its limits, belongs to the `SmoltLang` that ran it, so one `SmoltScript` can be run
 by any number of `SmoltLang`s, on any threads, at the same time.
 
+### Checking what a script defines
+
+A host that calls `discount(order)` can check that a script defines it, and how, before running
+anything. `SmoltScript.Functions` lists the functions declared at the script's top level, with
+`fun` or as a `let` holding a lambda, in the order they are declared:
+
+```csharp
+ScriptFunction? discount = rules.Functions
+    .FirstOrDefault(
+        f => f.Name == "discount");
+
+if (discount == null)
+    Console.WriteLine("There's no discount.");
+else if (!discount.Accepts(1))
+    Console.WriteLine(
+        $"{discount.Signature} at line "
+        + $"{discount.Line} can't take one "
+        + "argument.");
+```
+
+Each `ScriptFunction` has its `Name`, `Parameters` (each a `ScriptParameter` with its `Name`,
+its `Hint` and `Default` as written, and `IsRest`), `ReturnHint`, `MinArity` (the parameters
+without a default), `MaxArity` (null with a rest parameter), `HasRest`, `Accepts(count)`, whether
+it `IsLambda`, its `Documentation` and where its name is (`Line`, `Column`, and `File` when
+compiled with a path). `Signature` shows it as hover does, `discount(order: Order, rate = 5)`. A
+name declared twice is listed once, as the declaration a run would leave. Nested functions and
+methods aren't listed, nor is a `let` whose value isn't a lambda written there.
+
+`AnalysisResult.Functions` gives the same for a `SmoltLang.Analyze` or the tooling's
+`Analysis`, where a script with syntax errors still lists the functions that parsed, so an editor
+can report a missing one as the user types.
+
 ## Threads
 
 - A `SmoltLang` does one thing at a time: a run, a call or an evaluation. Starting another
@@ -897,6 +929,35 @@ the tests named, and a name the script doesn't have throws `ArgumentException`.
 `results.Diagnostics` has the errors and no test runs. Each `TestOutcome` has the test's `Name`,
 `Passed`, the `Error` that failed it (a `Diagnostic`, with `File` set when the error was in an
 imported file), its `Duration` and the `Output` the script and the test printed.
+
+## Checking a draft with the files around it
+
+A script being edited usually imports others, and others import it, so checking a change means
+running files as they would be with the change saved. `Sources` reads the scripts imports name,
+so a host can give a draft in place of the file on disk without copying anything:
+
+```csharp
+smolt.Sources = ScriptSources.Overlay(
+    new Dictionary<string, string>
+    {
+        [loyaltyPath] = draft
+    });
+```
+
+`ScriptSources.Overlay(drafts)` gives each draft's text for its path (compared as full paths,
+ignoring case) and reads every other file from disk, or through another reader given as its
+second argument. Any `Func<string, string?>` will do: it is given a full path and returns the
+text, or null when there is no such file. Imports are found through it too, so a draft that isn't
+on disk yet can be imported; assemblies are still loaded from disk. `TestOptions.Sources` does the
+same for `TestRunner.RunAsync`, so a file's tests can run against a draft of a file it imports,
+and `LanguageServiceFor` reads imports through `Sources`, so the editor sees the drafts as the run
+does.
+
+Compiled imports are shared by the whole process, by path, and each is compiled again only when
+its text changes. A few texts are kept for each path, so checking a draft doesn't make runs of
+the saved file compile it again, or the other way round, and checks of different drafts can run
+at the same time.
+
 
 ## The sample host
 
