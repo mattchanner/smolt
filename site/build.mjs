@@ -4,6 +4,7 @@
 // Links between docs pages become links between the HTML pages; links to anything else in the
 // repository go to it on GitHub. `node build.mjs --serve` also serves the result on a local port.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
@@ -420,6 +421,25 @@ function buildPlay() {
   const framework = path.join(here, ".playground", "wwwroot", "_framework");
   if (fs.existsSync(framework)) fs.cpSync(framework, path.join(out, "play", "_framework"), { recursive: true });
   else console.log("No playground in site/.playground: the page is built without Smolt (npm run playground).");
+  versionPlayScripts();
+}
+
+// The runtime's other files have a fingerprint in their names, but dotnet.js and the page's own
+// scripts don't, so a copy a browser (or the CDN) still holds from an earlier deploy could start
+// the wrong or a broken runtime. Each is loaded with ?v= and a hash of what it will load.
+function versionPlayScripts() {
+  const dir = path.join(out, "play");
+  const hash = (file) => fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 10) : "none";
+  const rewrite = (name, from, to) => {
+    const file = path.join(dir, name);
+    const text = fs.readFileSync(file, "utf8");
+    if (!text.includes(from)) throw new Error(`play/${name} no longer has ${from}`);
+    fs.writeFileSync(file, text.replace(from, to));
+  };
+  rewrite("worker.js", "'./_framework/dotnet.js'", `'./_framework/dotnet.js?v=${hash(path.join(dir, "_framework", "dotnet.js"))}'`);
+  rewrite("play.js", "'worker.js'", `'worker.js?v=${hash(path.join(dir, "worker.js"))}'`);
+  rewrite("play.js", "'./editor.js'", `'./editor.js?v=${hash(path.join(dir, "editor.js"))}'`);
+  rewrite("index.html", 'src="play.js"', `src="play.js?v=${hash(path.join(dir, "play.js"))}"`);
 }
 
 // CodeMirror 6 as ES modules from esm.sh, as samples/shop's page has it. The '*' leaves each

@@ -110,7 +110,7 @@ function fail(message) {
   setStatus('failed', "Smolt couldn't start");
   output.replaceChildren();
   writeLine(message, 'error');
-  writeLine('You can still read and edit the examples, and install Smolt to run them.', 'note');
+  writeLine('Reloading the page usually fixes this. You can still read and edit the examples, and install Smolt to run them.', 'note');
   updateButtons();
 }
 
