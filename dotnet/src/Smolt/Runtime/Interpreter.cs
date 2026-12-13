@@ -194,7 +194,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         output.Flush();
         string? line = Input.ReadLine();
-        CheckCancelled();
+        CheckCancelled(null);
         return line == null ? SmoltObject.Nil : new SmoltObject(line);
     }
 
@@ -222,6 +222,13 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         // Imported files are read again on each run, so changes to them are picked up.
         modules.Clear();
         importing.Clear();
+
+        // A script compiled with its path imports from its own folder, and a file importing it back is a cycle.
+        if (script.Path != null)
+        {
+            currentDirectory = Path.GetDirectoryName(script.Path);
+            importing.Add(script.Path);
+        }
 
         try
         {
@@ -440,14 +447,21 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Evaluate(Expr expr) => expr.Accept(this);
 
-    /// <summary>Counts a step against <see cref="MaxSteps"/>, and stops if the script was stopped or ran out of time.</summary>
-    private void CheckCancelled()
+    /// <summary>
+    /// Counts a step against <see cref="MaxSteps"/>, checks <see cref="MaxMemory"/>, and stops if
+    /// the script was stopped or ran out of time.
+    /// </summary>
+    /// <param name="at">The loop or call being run, which a limit's error names as its place.</param>
+    private void CheckCancelled(Token? at)
     {
         if (MaxSteps is { } most && ++steps > most)
-            Stop($"The script took more than {most:N0} steps.");
+            Stop($"The script took more than {most:N0} steps.", at);
+
+        if (MaxMemory is { } memory && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart > memory)
+            Stop(MemoryMessage(memory), at);
 
         if (cancellation.IsCancellationRequested)
-            Stop(StopMessage);
+            Stop(StopMessage, at);
     }
 
     // ---- Limits ----
@@ -460,6 +474,49 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     /// <summary>The most characters a run, call or evaluation may write; no limit when null.</summary>
     public long? MaxOutput { get; set; }
+
+    /// <summary>
+    /// The most bytes a run, call or evaluation may allocate, counted on its thread (so what the
+    /// host code it calls allocates counts too); no limit when null. Allocation only goes up:
+    /// memory the garbage collector has since freed still counts.
+    /// </summary>
+    public long? MaxMemory { get; set; }
+
+    // The bytes the script's thread had allocated when the run began.
+    private long allocatedAtStart;
+
+    /// <summary>
+    /// For natives about to build a large value in one go: stops the script if allocating about
+    /// this many more bytes would take it past <see cref="MaxMemory"/>, before anything is allocated.
+    /// </summary>
+    /// <param name="at">Where the value is being built; when null, the native's call gives the place.</param>
+    internal void Reserve(long bytes, Token? at = null)
+    {
+        if (MaxMemory is { } most && GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart + Math.Min(bytes, 1L << 60) > most)
+            Stop(MemoryMessage(most), at);
+    }
+
+    /// <summary>Under a memory limit, reserves room for '+' joining two lists or two strings before it does.</summary>
+    private void ReserveForPlus(SmoltObject left, SmoltObject right, Token at)
+    {
+        if (left.AsList() is { } list)
+            Reserve(sizeof(long) * ((long)list.Items.Count + (right.AsList()?.Items.Count ?? 1)), at);
+        else if (left.AsString() is { } first && right.AsString() is { } second)
+            Reserve(sizeof(char) * ((long)first.Length + second.Length), at);
+    }
+
+    /// <summary>About how many bytes a list of this many items takes: each item's value and its reference.</summary>
+    internal const long BytesPerItem = 48;
+
+    private static string MemoryMessage(long most) => $"The script used more than {DescribeBytes(most)}.";
+
+    private static string DescribeBytes(long bytes) => bytes switch
+    {
+        >= 1L << 30 when bytes % (1L << 30) == 0 => $"{bytes >> 30:N0} GB",
+        >= 1L << 20 when bytes % (1L << 20) == 0 => $"{bytes >> 20:N0} MB",
+        >= 1L << 10 when bytes % (1L << 10) == 0 => $"{bytes >> 10:N0} KB",
+        _ => $"{bytes:N0} bytes"
+    };
 
     private long steps;
     private CancellationToken given;
@@ -476,11 +533,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             ? $"The script took longer than {Describe(Timeout!.Value)}."
             : "Execution cancelled.");
 
+    /// <param name="at">Where the script was when it stopped; when null, the call it was in gives the place.</param>
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
-    internal void Stop(string reason)
+    internal void Stop(string reason, Token? at = null)
     {
         stopped ??= reason;
-        throw new RuntimeError(stopped);
+        throw at == null ? new RuntimeError(stopped) : new RuntimeError(at, stopped);
     }
 
     /// <summary>Stops the run without throwing, for an exception filter: the error under way ends it, uncaught.</summary>
@@ -494,6 +552,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private void StartLimits(CancellationToken cancellationToken)
     {
         steps = 0;
+        allocatedAtStart = GC.GetAllocatedBytesForCurrentThread();
         stopped = null;
         given = cancellationToken;
         timer?.Dispose();
@@ -513,7 +572,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     /// <summary>A module that gave up because the script ran out of time says "Execution cancelled."; say why.</summary>
     private RuntimeError Explained(RuntimeError error) =>
         error.Message == "Execution cancelled." && StopMessage != error.Message
-            ? error.Token is { } token ? new RuntimeError(token, StopMessage) : new RuntimeError(StopMessage)
+            ? error.Retold(StopMessage)
             : error;
 
     /// <summary>Passes writes on until there have been too many characters, then stops the script.</summary>
@@ -739,6 +798,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             returnValue = SmoltObject.Nil;
             return value;
         }
+        catch (RuntimeError error) when (error.LeftFrame(name))
+        {
+            throw; // never reached: the filter only adds the function to the error's stack trace
+        }
         finally
         {
             Use(previousGlobals);
@@ -842,6 +905,10 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             foreach (Stmt stmt in script.Statements)
                 Execute(stmt);
         }
+        catch (RuntimeError error) when (error.LeftFrame(Path.GetFileName(path), import.Keyword))
+        {
+            throw; // never reached: the filter only adds the file to the error's stack trace
+        }
         finally
         {
             if (Debugger != null)
@@ -870,7 +937,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     {
         while (true)
         {
-            CheckCancelled();
+            CheckCancelled(whileStatement.Keyword);
             if (!Evaluate(whileStatement.Condition).IsTruthy())
                 return Completion.Normal;
 
@@ -893,7 +960,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
             while (true)
             {
-                CheckCancelled();
+                CheckCancelled(forStatement.Keyword);
                 if (forStatement.Condition != null && !Evaluate(forStatement.Condition).IsTruthy())
                     return Completion.Normal;
 
@@ -942,7 +1009,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             foreach (SmoltObject item in items)
             {
-                CheckCancelled();
+                CheckCancelled(forIn.Keyword);
 
                 // A fresh environment each pass, so closures keep that pass's values.
                 environment = new Environment(previous, forIn.SlotCount, forIn.SlotNames);
@@ -1315,7 +1382,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         _ => throw new RuntimeError($"'in' needs a list, set, map or string on the right, not {collection.TypeName}.")
     };
 
-    private static SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
+    private SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
         TokenType op = @operator.Type;
 
@@ -1337,6 +1404,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 case TokenType.LESS_EQUAL: return SmoltObject.FromBool(SmoltObject.Order(left, right) <= 0);
             }
         }
+
+        if (op == TokenType.PLUS && MaxMemory != null)
+            ReserveForPlus(left, right, @operator);
 
         try
         {
@@ -1596,6 +1666,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             IEnumerable<SmoltObject> items = value.AsList()?.Items as IEnumerable<SmoltObject>
                 ?? value.AsSet()?.Items
                 ?? throw new RuntimeError(spread.Dots, $"Only a list or a set can be spread here, not {value.TypeName}.");
+            if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
+                Reserve(sizeof(long) * ((long)values.Count + count), spread.Dots);
             values.AddRange(items);
         }
 
@@ -1618,7 +1690,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
     private SmoltObject Invoke(ISmoltCallable function, Token paren, SmoltObject[] arguments)
     {
-        CheckCancelled();
+        CheckCancelled(paren);
         if (callDepth >= MaxCallDepth)
             throw new RuntimeError(paren, "Stack overflow.");
 
@@ -1627,9 +1699,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         {
             return function.Call(this, arguments);
         }
-        catch (RuntimeError error) when (error.Token == null)
+        catch (RuntimeError error) when (error.LeftCall(paren))
         {
-            throw error.WithToken(paren);
+            throw; // never reached: the filter gives the error its place and notes the call for its stack trace
         }
         finally
         {

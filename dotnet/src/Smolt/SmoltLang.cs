@@ -52,7 +52,7 @@ public record AnalysisResult(
 /// every error in <see cref="Diagnostics"/>.
 /// Global state persists between <see cref="Run(string, CancellationToken)"/> calls (REPL style) until <see cref="Reset"/>.
 /// One run, call or evaluation at a time per instance: use one SmoltLang per script running at
-/// the same time. A <see cref="SmoltScript"/> from <see cref="Compile"/> can be run by any of them.
+/// the same time. A <see cref="SmoltScript"/> from <see cref="Compile(string)"/> can be run by any of them.
 /// </summary>
 public sealed partial class SmoltLang
 {
@@ -242,15 +242,24 @@ public sealed partial class SmoltLang
     /// Mistakes don't throw: they are the script's <see cref="SmoltScript.Diagnostics"/>, as
     /// <see cref="Check"/> gives them, and running it reports them instead of running.
     /// </summary>
-    public static SmoltScript Compile(string source)
+    public static SmoltScript Compile(string source) => Compile(source, null);
+
+    /// <summary>
+    /// As <see cref="Compile(string)"/>, for a script saved at <paramref name="path"/>: its errors,
+    /// at compile time and at run time, name the file (<see cref="Diagnostic.File"/>), as errors in
+    /// the files it imports do, and its imports are found from its own folder.
+    /// </summary>
+    /// <param name="path">Where the script is saved; null for none, as <see cref="Compile(string)"/>.</param>
+    public static SmoltScript Compile(string source, string? path)
     {
+        string? file = path == null ? null : System.IO.Path.GetFullPath(path);
         SmoltScript? script = null;
-        RunWithLargeStack(() => script = CompileOnCurrentThread(source));
+        RunWithLargeStack(() => script = CompileOnCurrentThread(source, file));
         return script!;
     }
 
-    private static SmoltScript CompileOnCurrentThread(string source) =>
-        new(source, AnalyzeOnCurrentThread(source, collectSymbols: false));
+    private static SmoltScript CompileOnCurrentThread(string source, string? file = null) =>
+        new(source, AnalyzeOnCurrentThread(source, collectSymbols: false, file), file);
 
     /// <summary>Reports syntax and scope errors without running anything.</summary>
     public IReadOnlyList<Diagnostic> Check(string source) => Analyze(source).Diagnostics;
@@ -320,12 +329,13 @@ public sealed partial class SmoltLang
         }
 
         Token? token = error.Token;
+        (IReadOnlyList<ScriptStackFrame> trace, int omitted) = ScriptStackFrame.Trimmed(error.ScriptFrames());
         yield return new Diagnostic(
             DiagnosticKind.Runtime,
             token?.Line ?? 0,
             token?.Column ?? 0,
             token?.Lexeme.Length ?? 0,
-            error.Message) { File = token?.File };
+            error.Message) { File = token?.File, StackTrace = trace, OmittedFrames = omitted };
     }
 
     // 1 while a run, call or evaluation is in progress: a SmoltLang does one thing at a time.

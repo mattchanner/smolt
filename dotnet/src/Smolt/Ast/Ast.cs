@@ -184,8 +184,10 @@ public class ForStatement(Token keyword, Stmt? initializer, Expr? condition, Stm
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitFor(this);
 }
 
-public class WhileStmt(Expr condition, Stmt body) : Stmt
+public class WhileStmt(Token keyword, Expr condition, Stmt body) : Stmt
 {
+    /// <summary>The 'while', which a limit stopping the loop names as its place.</summary>
+    public Token Keyword { get; } = keyword;
     public Expr Condition { get; } = condition;
     public Stmt Body { get; } = body;
 

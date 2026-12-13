@@ -323,6 +323,26 @@ where, as `Run` would have reported them. So does asking for a global the script
 ("The script has no global named 'discount'.") or calling one that isn't a function;
 `HasGlobal("discount")` asks first.
 
+A runtime error's `Diagnostic` also has a `StackTrace`: the script's calls in progress when it
+happened, innermost first, each a `ScriptStackFrame` with the function's name, the file (null
+for the script itself) and the line it was on. `ScriptException.ScriptStackTrace` is the same
+list, ready for a log or a problem response:
+
+```csharp
+catch (ScriptException e)
+{
+    foreach (var f in e.ScriptStackTrace)
+        log.LogWarning("  in {Frame}", f);
+}
+```
+
+A frame prints as `area (shapes.smolt line 3)`. Lambdas are `<lambda>`, a getter `area
+(getter)`, and the last frame is `script`, the top level of the file, when the call started
+there; a function the host called has no `script` frame above it. Calls into native functions
+aren't frames, but a function they call back is. A deep stack keeps its innermost 40 frames and
+its outermost 10, and `OmittedFrames` says how many were left out between them. The trace costs
+nothing until an error happens: it is gathered as the error leaves each call.
+
 ### Functions as values
 
 A script can hand the host a function, as a callback or a rule to keep:
@@ -504,11 +524,13 @@ until set:
 smolt.Timeout = TimeSpan.FromSeconds(2);
 smolt.MaxSteps = 1_000_000;
 smolt.MaxOutput = 100_000;
+smolt.MaxMemory = 50 * 1024 * 1024;
 ```
 
 A script that goes past one stops with an error saying which: "The script took longer than 2
-seconds.", "The script took more than 1,000,000 steps." or "The script wrote more than 100,000
-characters."
+seconds.", "The script took more than 1,000,000 steps.", "The script wrote more than 100,000
+characters." or "The script used more than 50 MB." The error's line and column are where the
+script was when it stopped: the loop or call it was running, or the `print` that wrote too much.
 
 A step is a pass of a loop or a call of a function, so `MaxSteps` stops the same script at the
 same place on any machine, where a timeout depends on how fast the machine is. `MaxOutput`
@@ -518,8 +540,20 @@ A script can't catch these errors, and its `finally` blocks don't run once one i
 timeout also cancels `IScriptContext.Cancellation`, so a module function that is waiting on it
 gives up. `Run` and the async forms also take a `CancellationToken` of the host's own.
 
-Memory isn't limited, and a script can still use as much as it likes within its steps. Run
-scripts you don't trust at all in a separate process.
+`MaxMemory` (bytes) counts what the run allocates, not what it still holds: it reads
+`GC.GetAllocatedBytesForCurrentThread()` at each step, against its value when the run began.
+Allocation is cheap to read, only goes up, and doesn't need a garbage collection, and a script
+that allocates without end is the one to stop; but a script that makes and drops large values
+over and over reaches the limit too, so set it for the whole of a call, not for what it keeps.
+Each run has a thread of its own, so the count is the script's, plus whatever the host code it
+calls allocates (which the script asked for). One step can build a large value in one go, so
+the natives that do (`range`, `repeat`, `padStart` and `padEnd`, `join`, `+` on lists or
+strings, `...` spread, and `File.read` and `File.lines`) work out the size first and stop the
+script before allocating it. Setting a limit costs about 1% on loop-heavy scripts; without one
+the check costs nothing measurable.
+
+Run scripts you don't trust at all in a separate process: the limits stop a script, not host
+code it calls that never returns.
 
 ## Async
 
@@ -536,7 +570,16 @@ bool large =
         "order.total > 100");
 ```
 
-They behave as their synchronous forms do, throwing the same exceptions.
+They behave as their synchronous forms do, throwing the same exceptions. `CallAsync` and
+`CallAsync<T>` also take a `CancellationToken` after the function, such as ASP.NET's
+`HttpContext.RequestAborted`, and both forms take a `ScriptValue` (a function the script gave
+the host) in place of a name:
+
+```csharp
+double percent =
+    await smolt.CallAsync<double>(
+        "discount", ct, order);
+```
 
 A delegate or module function that returns `Task` or `Task<T>` is awaited on the script's
 thread, so the script sees its result and needs no `await` of its own. The timeout and
@@ -581,6 +624,12 @@ syntax and scope errors `Check` gives, and running a script that has any reports
 globals stay in the `SmoltLang` afterwards for `Call`, `GetGlobal` and `Evaluate`, a runtime
 error is in `Diagnostics`, and the files the script imports are read again on each run (each
 file is compiled again only when its text has changed).
+
+`SmoltLang.Compile(source, path)` compiles a script saved at `path`. Its errors then name the
+file, at compile time and when it runs, as errors in the files it imports do
+(`Diagnostic.File`, and "[rules.smolt line 3]" in a message), and its imports are found from
+the file's own folder rather than `BaseDirectory`. `SmoltScript.Path` is the full path. A
+debugger keys the script's breakpoints by that path too, rather than null.
 
 A `SmoltScript` never changes once compiled. Everything a run changes, its globals, the files it
 imported and its limits, belongs to the `SmoltLang` that ran it, so one `SmoltScript` can be run

@@ -187,4 +187,54 @@ public class CliTests
             Directory.Delete(folder, true);
         }
     }
+
+    [Fact]
+    public void A_runtime_error_is_followed_by_the_script_stack_trace()
+    {
+        string folder = TempFolder();
+        try
+        {
+            string script = Path.Combine(folder, "app.smolt");
+            File.WriteAllText(script, "fun half(n) {\n  return n / missing\n}\nfun main() {\n  return half(4)\n}\nmain()\n");
+
+            (int code, _, string errors) = RunCli(script);
+
+            Assert.Equal(70, code);
+            Assert.Equal("""
+                Undefined variable 'missing'.
+                [line 2]
+                  in half (line 2)
+                  in main (line 5)
+                  in script (line 7)
+
+                """, errors.Replace("\r\n", "\n"));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void An_error_at_the_top_level_has_no_stack_trace()
+    {
+        Diagnostic error = new(DiagnosticKind.Runtime, 2, 1, 1, "No.") { StackTrace = [new ScriptStackFrame("script", null, 2, 1)] };
+
+        Assert.Empty(Program.StackTraceLines(error));
+    }
+
+    [Fact]
+    public void Deep_recursion_prints_each_run_of_the_same_frame_once()
+    {
+        ScriptStackFrame f = new("f", null, 2, 10), script = new("script", null, 4, 1);
+        Diagnostic error = new(DiagnosticKind.Runtime, 2, 10, 1, "Stack overflow.")
+        {
+            StackTrace = [.. Enumerable.Repeat(f, 49), script],
+            OmittedFrames = 9_951
+        };
+
+        Assert.Equal(
+            ["  in f (line 2)", "  ... 39 more times", "  ... 9,951 more calls", "  in f (line 2)", "  ... 8 more times", "  in script (line 4)"],
+            Program.StackTraceLines(error));
+    }
 }
