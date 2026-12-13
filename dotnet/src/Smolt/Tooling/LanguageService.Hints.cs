@@ -85,7 +85,7 @@ public sealed partial class LanguageService
         InferredType type = callee is SuperExpr ? TypeOf(callee) : KnownTypeOf(callee);
         switch (type)
         {
-            case { Kind: TypeKind.Function, Symbol: { IsGetter: false, Function: { } function } symbol }:
+            case { Kind: TypeKind.Function, Symbol: { IsGetter: false, IsSetter: false, Function: { } function } symbol }:
                 return (function, ServiceOf(symbol.Declaration), symbol.Name);
             case { Kind: TypeKind.Class, Symbol: { } classSymbol }:
                 LanguageService owner = ServiceOf(classSymbol.Declaration);
@@ -335,7 +335,9 @@ public sealed partial class LanguageService
             case SymbolKind.Module:
                 return TypeOfSymbol(symbol);
             case SymbolKind.Method:
-                return symbol.IsGetter ? KnownResultOf(new InferredType(TypeKind.Function, symbol)) : new InferredType(TypeKind.Function, symbol);
+                return symbol.IsGetter ? KnownResultOf(new InferredType(TypeKind.Function, symbol))
+                    : symbol.IsSetter ? InferredType.Unknown
+                    : new InferredType(TypeKind.Function, symbol);
         }
 
         if (IsReassigned(symbol))

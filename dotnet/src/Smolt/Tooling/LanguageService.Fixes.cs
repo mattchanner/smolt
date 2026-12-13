@@ -37,7 +37,7 @@ public sealed partial class LanguageService
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
-            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || token.Lexeme == "_"
+            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || symbols.IsSetKeyword(token) || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null
                 || hostTypeHints.Contains(token))
                 continue;
@@ -72,6 +72,7 @@ public sealed partial class LanguageService
                 $"'{hint.Text}' isn't a type: use {string.Join(", ", TypeHint.BuiltinNames)} or a class."));
         }
 
+        found.AddRange(ReadOnlyAssignments());
         found.AddRange(MethodNamedKeys());
         found.AddRange(HintDiagnostics());
 
@@ -110,6 +111,24 @@ public sealed partial class LanguageService
             if (access.IsWrite && Library.Map.Find(name) != null && TypeOf(access.Object).Kind == TypeKind.Map)
                 yield return new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, name.Length,
                     $"'{name}' is a Map method; set the key with [\"{name}\"].");
+        }
+    }
+
+    /// <summary>
+    /// Assignments to a getter that has no setter, when the receiver's class is known. An error,
+    /// not a warning: the assignment fails every time it runs, as 'm.count = ...' on a map does.
+    /// </summary>
+    private IEnumerable<Diagnostic> ReadOnlyAssignments()
+    {
+        foreach (MemberAccess access in symbols.MemberAccesses)
+        {
+            if (!(access.IsWrite || access.IsUpdate))
+                continue;
+
+            Token name = access.Name;
+            if (MemberOf(MemberReceiverType(name, IndexOf(name)), name.Lexeme, write: true) is { IsGetter: true })
+                yield return new Diagnostic(DiagnosticKind.Semantic, name.Line, name.Column, name.Lexeme.Length,
+                    $"'{name.Lexeme}' has a getter but no setter.");
         }
     }
 

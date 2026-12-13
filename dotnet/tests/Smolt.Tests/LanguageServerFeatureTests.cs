@@ -235,6 +235,19 @@ public class LanguageServerFeatureTests
     }
 
     [Fact]
+    public async Task Document_symbols_list_a_setter_beside_its_getter()
+    {
+        Client client = await Opened("class Circle {\n    area { return 1 }\n    set area(value) { }\n}\n");
+
+        JsonArray symbols = (await client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } }))!.AsArray();
+
+        JsonArray members = symbols[0]!["children"]!.AsArray();
+        Assert.Equal(["area getter", "area setter (value)"],
+            members.Select(m => $"{m!["name"]!.GetValue<string>()} {m["detail"]!.GetValue<string>()}"));
+        Assert.Equal((2, 8), Start(members[1]!["selectionRange"]));
+    }
+
+    [Fact]
     public async Task Folding_ranges_cover_blocks()
     {
         Client client = await Opened("fun f() {\n    print(1)\n    print(2)\n}\n");
