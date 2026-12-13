@@ -1,0 +1,13 @@
+// Exact decimals, so money adds up
+print(0.1 + 0.2 == 0.3)       // true
+
+let prices = [19.99, 5.01, 0.1]
+let total = 0
+for (let p in prices) total += p
+print(total)                  // 25.1
+print((total * 1.2).fixed(2)) // 30.12
+
+// until something inexact comes along
+let root = Math.sqrt(2)
+print(root)          // 1.4142135623730951
+print(type(root))    // number
