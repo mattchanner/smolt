@@ -107,6 +107,12 @@ the `output` it printed), `failed` (those, and the error's `message`, `line`, `c
 `file`, which is `null` for the script itself), or `error` (the script doesn't compile: the
 `message`, `line` and `column`). The [VS Code extension](vscode.md) uses it.
 
+`smolt test` and `smolt script.smolt` give scripts the standard built-ins only. A script written
+for an application that embeds Smolt uses names only that application gives it, so the
+`smolt-host.json` such an application may write beside its scripts helps the editor, not these:
+the application runs those scripts' tests itself (see
+[Running a script's tests](../embedding.md#running-a-scripts-tests)).
+
 ## Formatting
 
 `smolt fmt` lays scripts out in Smolt's one style, in place. Give it files, folders, or both;
