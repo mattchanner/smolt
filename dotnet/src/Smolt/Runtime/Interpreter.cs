@@ -725,6 +725,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     public Completion VisitImport(ImportStmt import)
     {
         string written = import.Path.Literal!.GetString();
+        if (import.DotNet != null)
+        {
+            DefineVariable(import.Slot, import.Alias, new SmoltObject(new SmoltModule(ImportNamespace(import, written))));
+            return Completion.Normal;
+        }
+
         if (Imports == ImportPolicy.None)
             throw new RuntimeError(import.Path, "This script can't import other files.");
 
@@ -751,6 +757,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         DefineVariable(import.Slot, import.Alias, new SmoltObject(module));
         return Completion.Normal;
+    }
+
+    /// <summary>'import dotnet "System.Text" as text;': the namespace's public types, when the host allows it.</summary>
+    private NativeType ImportNamespace(ImportStmt import, string written)
+    {
+        if (Imports != ImportPolicy.DotNet)
+            throw new RuntimeError(import.Path, $"This script can't import .NET namespaces such as '{written}': its host doesn't allow it.");
+
+        return DotNetNamespaces.Find(written) ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
     }
 
     private static SmoltModule LoadAssembly(ImportStmt import, string path)

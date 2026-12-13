@@ -1,6 +1,7 @@
 using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Text.Json.Nodes;
 using Smolt.Ast;
+using Smolt.Runtime;
 
 namespace Smolt;
 
@@ -12,6 +13,9 @@ public sealed record TestOptions
 
     /// <summary>Report one JSON object a line, for editors, instead of text for people.</summary>
     public bool Json { get; init; }
+
+    /// <summary>What the script may import; the command line allows .NET namespaces.</summary>
+    public ImportPolicy Imports { get; init; } = ImportPolicy.All;
 }
 
 /// <summary>How one test went.</summary>
@@ -89,7 +93,8 @@ public static class TestRunner
 
             // Output and errors are kept, and shown only for a test that fails.
             StringWriter captured = new(), capturedErrors = new();
-            TestOutcome outcome = RunTestAsync(source, path, test, captured, options.Json ? capturedErrors : captured)
+            TestOutcome outcome = RunTestAsync(source, path, test, captured, options.Json ? capturedErrors : captured,
+                    smolt => smolt.Imports = options.Imports)
                 .GetAwaiter().GetResult();
             if (!outcome.Passed)
                 failed++;

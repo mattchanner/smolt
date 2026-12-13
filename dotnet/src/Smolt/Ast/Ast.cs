@@ -518,14 +518,21 @@ public class LetPatternStmt(Token keyword, Pattern pattern, Expr initializer) : 
 }
 
 /// <summary>'import "path" as name;': runs another file once and names its globals as a module.</summary>
-public class ImportStmt(Token keyword, Token path, Token alias) : Declaration
+/// <summary>
+/// 'import "shapes.smolt" as shapes;', or with <see cref="DotNet"/>, 'import dotnet "System.Text" as text;',
+/// which names a .NET namespace rather than a file.
+/// </summary>
+public class ImportStmt(Token keyword, Token path, Token alias, Token? dotNet = null) : Declaration
 {
     public Token Keyword { get; } = keyword;
 
-    /// <summary>The quoted file name; its literal is the path as written.</summary>
+    /// <summary>The quoted file name, or namespace; its literal is the path as written.</summary>
     public Token Path { get; } = path;
 
     public Token Alias { get; } = alias;
+
+    /// <summary>The word 'dotnet' when the import names a .NET namespace; null for a file.</summary>
+    public Token? DotNet { get; } = dotNet;
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitImport(this);
 }
