@@ -1,0 +1,19 @@
+// Harbour Books' approval rules. The service calls approve(order) when an
+// order is placed, after pricing, and does what the Approval says: Approve,
+// Hold for a person to look at, or Reject.
+
+let tradeLimit = 1000
+let firstOrderLimit = 150
+
+fun approve(order: Order): Approval {
+    if (order.pays > tradeLimit) {
+        return Approval(Decision.Reject, "over ${tradeLimit} ${shop.currency} needs a trade account")
+    }
+
+    let earlier = orders.forCustomer(order.customer.id)
+    if (earlier.isEmpty() and order.pays > firstOrderLimit) {
+        return Approval(Decision.Hold, "a first order over ${firstOrderLimit} ${shop.currency}")
+    }
+
+    return Approval(Decision.Approve, "")
+}
