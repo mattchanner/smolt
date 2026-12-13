@@ -16,6 +16,21 @@ together under one version. The heading of each release is what its GitHub Relea
   may go: 10,000 as before, or 250 in place, where the stack is far smaller.
 - A `SmoltLang` given no input reads nothing where there is no console, as in a browser, rather
   than failing.
+- **Loops and calls allocate far less, and run faster.** Numbers, booleans and nil are no longer
+  objects of their own, and a loop body with no variables of its own makes nothing each pass, so
+  a counting loop allocates nothing: `while (true) {}` now meets `MaxSteps` rather than
+  `MaxMemory`, and a loop of millions of passes fits in a small memory limit. Calls to Smolt
+  functions and methods no longer make an array of their arguments or a bound copy of the
+  method, and a `for (let x in ...)` loop whose body makes no functions reuses one scope. `fib`
+  runs about a quarter faster and the loop benchmark a fifth.
+
+### Breaking changes
+
+- **`SmoltObject` is a struct.** Hosts that used the runtime's types directly (`ISmoltCallable`,
+  `NativeMethod` and the like) need recompiling, and code that compared values with
+  `ReferenceEquals`, or used null for a missing `SmoltObject`, needs changing: `default` is nil,
+  and `SmoltObject?` is a `Nullable`. `Environment.Values` is a `SmoltObject[]`. The hosting API
+  (`SmoltLang`, `ScriptValue`, the module contract) doesn't change.
 
 ## 0.5.0
 

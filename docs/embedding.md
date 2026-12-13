@@ -571,7 +571,10 @@ Allocation is cheap to read, only goes up, and doesn't need a garbage collection
 that allocates without end is the one to stop; but a script that makes and drops large values
 over and over reaches the limit too, so set it for the whole of a call, not for what it keeps.
 Each run has a thread of its own, so the count is the script's, plus whatever the host code it
-calls allocates (which the script asked for). One step can build a large value in one go, so
+calls allocates (which the script asked for). Numbers, booleans and nil take no memory of their
+own, and a loop pass or a call that makes nothing new allocates nothing or little, so a script
+that only counts or computes uses almost none, and an endless empty loop meets `MaxSteps` or the
+timeout, not `MaxMemory`: set one of those with it. One step can build a large value in one go, so
 the natives that do (`range`, `repeat`, `padStart` and `padEnd`, `join`, `+` on lists or
 strings, `...` spread, and `File.read` and `File.lines`) work out the size first and stop the
 script before allocating it. Setting a limit costs about 1% on loop-heavy scripts; without one
