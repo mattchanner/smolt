@@ -104,6 +104,12 @@
         }
       }
     },
+    "jsonValidation": [
+      {
+        "fileMatch": "smolt-host.json",
+        "url": "./schemas/smolt-host.schema.json"
+      }
+    ],
     "commands": [
       {
         "command": "smolt.restartServer",
