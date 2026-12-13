@@ -104,8 +104,8 @@ public class ShopTests
         Assert.Equal("Hold", placed.GetProperty("order").Text("decision"));
         JsonElement problem = Assert.Single(placed.GetProperty("problems").EnumerateArray());
         Assert.Equal("approval.smolt", problem.Text("file"));
-        // A limit's error doesn't say where the script was when it stopped.
-        Assert.Equal(0, problem.GetProperty("line").GetInt32());
+        // A limit's error says where the script was when it stopped: the loop.
+        Assert.Equal(2, problem.GetProperty("line").GetInt32());
     }
 
     [Theory]
