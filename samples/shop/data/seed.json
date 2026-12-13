@@ -1,0 +1,49 @@
+{
+  "shops": [
+    {
+      "id": "harbour-books",
+      "name": "Harbour Books",
+      "currency": "GBP",
+      "maxDiscount": 25,
+      "liveCodes": ["READMORE"],
+      "customers": [
+        { "id": "ada", "name": "Ada Lovelace", "email": "ada@example.com", "tier": "Gold", "joined": "2016-03-01" },
+        { "id": "grace", "name": "Grace Hopper", "email": "grace@example.com", "tier": "Silver", "joined": "2022-09-14" },
+        { "id": "alan", "name": "Alan Turing", "email": "alan@example.com", "tier": "Standard", "joined": "2026-11-20" }
+      ],
+      "products": [
+        { "sku": "BK-DUNE", "name": "Dune", "category": "fiction", "price": 9.99 },
+        { "sku": "BK-EARTHSEA", "name": "A Wizard of Earthsea", "category": "fiction", "price": 8.99 },
+        { "sku": "BK-SICP", "name": "Structure and Interpretation of Computer Programs", "category": "computing", "price": 54.00 },
+        { "sku": "BK-TAOCP", "name": "The Art of Computer Programming (boxed set)", "category": "computing", "price": 189.00 },
+        { "sku": "GIFT-25", "name": "Gift card", "category": "gift card", "price": 25.00 }
+      ],
+      "orders": [
+        { "id": "HA-1001", "customer": "ada", "lines": [{ "sku": "BK-SICP", "quantity": 1 }], "percent": 10, "decision": "Approve", "placedAt": "2026-11-02T10:15:00Z" },
+        { "id": "HA-1002", "customer": "grace", "lines": [{ "sku": "BK-DUNE", "quantity": 2 }, { "sku": "GIFT-25", "quantity": 1 }], "percent": 3, "decision": "Approve", "placedAt": "2026-11-28T16:40:00Z" }
+      ]
+    },
+    {
+      "id": "kiln-coffee",
+      "name": "Kiln Coffee Roasters",
+      "currency": "EUR",
+      "maxDiscount": 15,
+      "liveCodes": ["FIRSTBREW"],
+      "customers": [
+        { "id": "lin", "name": "Lin Wei", "email": "lin@example.com", "tier": "Gold", "joined": "2019-05-10" },
+        { "id": "sam", "name": "Sam Okafor", "email": "sam@example.com", "tier": "Silver", "joined": "2024-01-22" },
+        { "id": "mo", "name": "Mo Jensen", "email": "mo@example.com", "tier": "Standard", "joined": "2026-12-01" }
+      ],
+      "products": [
+        { "sku": "BEANS-HOUSE", "name": "House espresso, 250 g", "category": "beans", "price": 8.50 },
+        { "sku": "BEANS-ETHIOPIA", "name": "Ethiopia Guji, 250 g", "category": "beans", "price": 11.00 },
+        { "sku": "SUB-MONTH", "name": "Monthly subscription", "category": "subscription", "price": 22.00 },
+        { "sku": "GRINDER", "name": "Burr grinder", "category": "equipment", "price": 120.00 },
+        { "sku": "KETTLE", "name": "Pour-over kettle", "category": "equipment", "price": 65.00 }
+      ],
+      "orders": [
+        { "id": "KI-1001", "customer": "lin", "lines": [{ "sku": "BEANS-HOUSE", "quantity": 4 }], "percent": 10, "decision": "Approve", "placedAt": "2026-11-15T08:05:00Z" }
+      ]
+    }
+  ]
+}

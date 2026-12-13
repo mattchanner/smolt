@@ -2,7 +2,7 @@
 
 Smolt can be the extension language of a .NET application: the application (the host) hands
 scripts its own objects and functions, calls the functions the scripts define, decides what the
-scripts may touch, and stops one that runs too long. Everything here is on one type, `SmoltLang`.
+scripts may touch, and stops one that runs too long. Nearly everything here is on one type, `SmoltLang`.
 
 `samples/host/` is a small console app that does all of this: a shop whose discount rules are a
 script. Run it from the repository root with `dotnet run --project samples/host`.
@@ -149,9 +149,10 @@ after `Discount(...)`, an instance's members.
 ### Type hints
 
 A script's hints can name a type the host added with `AddType`, by the name scripts use, or the
-type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. The
-editor tooling then completes `order.` inside the function and warns where a call passes
-something else (an object of a derived type fits). A function checks its hinted parameters as it
+type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. An
+enum added with `AddType` works too: `fun percent(tier: Tier)`. The editor tooling then completes
+`order.` (or `tier.`) inside the function and warns where a call passes something else (an
+object of a derived type fits). A function checks its hinted parameters as it
 starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
 "discount(order: Order) was given a string." Hosts that run scripts written before hints were
 checked can turn that off:
@@ -355,6 +356,19 @@ script."
 `Locator` decides where imports are looked for. By default that is the script's folder, a
 `modules` folder beside it, the user's modules folder and the folders on `SMOLT_PATH`;
 `new ModuleLocator(null, [])` keeps to the first two.
+
+Neither keeps a script in its folder: `import "../other/rules.smolt"` reaches anything the host
+can read. When each tenant's scripts live in a folder of their own, confine imports to it:
+
+```csharp
+smolt.Locator = ModuleLocator.Within(dir);
+```
+
+`ModuleLocator.Within(root)` looks only in the script's folder and its `modules` folder, as above,
+and refuses an import that resolves outside `root` (after `..`, a full path, or a link that
+leads out) with "'../other/rules.smolt' is outside the folder scripts may import from." at the
+import, whichever file it is in. The tooling `LanguageServiceFor` gives finds imports with the
+same `Locator`, so the editor reports it too.
 
 ### .NET namespaces
 
@@ -598,6 +612,50 @@ SignatureHelp? help =
 line runs, and warnings (`Diagnostic.IsWarning`) such as values that don't fit a type hint. With `Builtins.Safe`, a script that uses `File` is reported here, before it runs.
 Lines and columns count from 1.
 
+## Running a script's tests
+
+A script can carry its own tests: functions whose names start with `test` and that take no
+arguments, which `smolt test` runs (see [the command line](tools/command-line.md#tests)). A host can run
+them too, before it accepts a script, with `TestRunner.RunAsync`. It takes the source rather than
+a file, and the folder imports are found in:
+
+```csharp
+TestOptions options = new()
+{
+    Prepare = smolt =>
+    {
+        smolt.AddType<Order>();
+        smolt.AddModule(shop, "Shop");
+        smolt.UseBuiltins(Builtins.Safe);
+        smolt.Imports = ImportPolicy.None;
+        smolt.MaxSteps = 100_000;
+    }
+};
+
+TestResults results =
+    await TestRunner.RunAsync(
+        source, rulesFolder, options);
+
+foreach (TestOutcome test in results.Tests)
+{
+    if (test.Error is { } error)
+        Console.WriteLine(
+            $"{test.Name}: {error.Message}"
+            + $" at line {error.Line}");
+}
+```
+
+Each test runs in a fresh `SmoltLang`: the script is run, then the test is called. `Prepare` is
+called with that `SmoltLang` before the script runs, after `TestOptions.Imports` is applied, so it
+can set the script up as the host does for a real run, limits included. Limits count each test on
+its own, and a test that never ends fails with the limit's message. `TestOptions.Only` runs only
+the tests named, and a name the script doesn't have throws `ArgumentException`.
+
+`results.Passed` is true when the script compiled and every test passed. When it doesn't compile,
+`results.Diagnostics` has the errors and no test runs. Each `TestOutcome` has the test's `Name`,
+`Passed`, the `Error` that failed it (a `Diagnostic`, with `File` set when the error was in an
+imported file), its `Duration` and the `Output` the script and the test printed.
+
 ## The sample host
 
 `samples/host/Program.cs` prices four orders with the rules in `samples/host/discounts.smolt`:
@@ -615,3 +673,8 @@ Lines and columns count from 1.
 Pass another rules file to try it: `dotnet run --project samples/host -- my-rules.smolt`. A file
 that uses `File`, or a name it never declares, is refused before it runs; one with
 `while (true) {}` in `discount` fails each order with "The script took more than 100,000 steps."
+
+The larger sample, `samples/shop`, is a web service whose shops each write their own rules: it
+pools set-up `SmoltLang`s, handles the host's events, checks a change (tests included) before it
+goes live, and has an editor in the page with completion from `LanguageServiceFor`.
+[A showcase: rules your users write](showcase.md) builds it step by step.
