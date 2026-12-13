@@ -21,6 +21,12 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
     public ModuleLocator Locator { get; } = locator ?? ModuleLocator.FromEnvironment();
 
     /// <summary>
+    /// What the scripts may import, as the host running them allows; imports it refuses are
+    /// reported as problems. Everything, .NET namespaces included, by default.
+    /// </summary>
+    public ImportPolicy Policy { get; init; } = ImportPolicy.DotNet;
+
+    /// <summary>
     /// The full path of the file an import names, as <see cref="ModuleLocator.Find"/> finds it,
     /// but seeing scripts as this reads them, so one open in the editor and not yet saved counts.
     /// </summary>

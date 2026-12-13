@@ -45,8 +45,11 @@ public sealed partial class LanguageService
                 || hostTypeHints.Contains(token))
                 continue;
 
+            // A standard built-in the host left out is reported as the script would be told when it runs.
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
-                $"'{token.Lexeme}' isn't declared anywhere."));
+                Builtins.Find(token.Lexeme) != null
+                    ? $"'{token.Lexeme}' isn't available to this script."
+                    : $"'{token.Lexeme}' isn't declared anywhere."));
         }
 
         foreach (MemberAccess access in symbols.MemberAccesses)
