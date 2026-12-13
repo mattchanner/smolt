@@ -19,6 +19,7 @@ together under one version. The heading of each release is what its GitHub Relea
   where a member of a class can start.
 - The VS Code extension adds the Smolt Dark and Smolt Light colour themes, the Smolt editor's
   own, in the website's colours.
+- `smolt --version` (or `-v`) prints the version, such as `smolt 0.3.0`.
 
 ## 0.3.0
 
