@@ -17,6 +17,26 @@ dotnet run -c Release \
 
 `CLAUDE.md` describes the architecture in depth.
 
+### Formatting C#
+
+C# and the MSBuild files are formatted with [CSharpier](https://csharpier.com/), a local tool
+in `dotnet-tools.json`. The first restore or build installs a pre-commit hook with
+[Husky.Net](https://alirezanet.github.io/Husky.Net/) (`.husky/`) that formats the staged files
+and stages them again, so a commit is always formatted. CI checks it too.
+
+```bash
+dotnet tool restore
+# format everything
+dotnet csharpier format .
+# what CI runs
+dotnet csharpier check .
+```
+
+Set `HUSKY=0` to restore without installing the hook. To skip it for one commit, use
+`git commit --no-verify`. `.git-blame-ignore-revs` lists the commit that first formatted
+everything; `git config blame.ignoreRevsFile .git-blame-ignore-revs` makes `git blame` look past
+it.
+
 The VS Code extension needs [Node.js](https://nodejs.org/) too. From `editors/vscode`:
 
 ```bash
