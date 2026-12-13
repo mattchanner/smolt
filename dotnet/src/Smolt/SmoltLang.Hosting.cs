@@ -88,12 +88,25 @@ public sealed partial class SmoltLang
     /// Problems know the host's own globals and modules, and not the built-ins it left out.
     /// </summary>
     /// <param name="filePath">Where the script is saved, so imports can be found; null if it isn't.</param>
-    /// <param name="imports">Shared analyses of imported files; when null, a new set that sees the host's built-ins and finds imports with <see cref="Locator"/>.</param>
+    /// <param name="imports">
+    /// Shared analyses of imported files; when null, a new set that sees the host's built-ins,
+    /// finds imports with <see cref="Locator"/> and reads them through <see cref="Sources"/>.
+    /// </param>
     public LanguageService LanguageServiceFor(string source, string? filePath = null, ImportedFiles? imports = null)
     {
         IReadOnlyList<Builtin> natives = Builtins;
-        return new LanguageService(source, Analyze(source), filePath, imports ?? new ImportedFiles(locator: Locator, natives: natives), natives);
+        return new LanguageService(source, Analyze(source), filePath,
+            imports ?? new ImportedFiles(Sources, Locator, natives) { Policy = Imports }, natives);
     }
+
+    /// <summary>
+    /// Describes what this host gives its scripts, as JSON for a <c>smolt-host.json</c> file beside
+    /// them (<see cref="HostDescription.FileName"/>): the globals, modules and types it added, with
+    /// their members, the types those return and their documentation, the standard built-ins it
+    /// withheld and its <see cref="Imports"/> policy. The language server reads the nearest such
+    /// file, so an editor offers the host's names without running the host.
+    /// </summary>
+    public string DescribeHost() => HostDescription.Write(Builtins, Imports);
 
     /// <summary>What scripts may import: scripts and assemblies (the default), scripts only, or nothing.</summary>
     public ImportPolicy Imports
@@ -140,6 +153,19 @@ public sealed partial class SmoltLang
         set => interpreter.MaxOutput = value;
     }
 
+    /// <summary>
+    /// The most bytes a run, call or evaluation may allocate before it stops with "The script used
+    /// more than 50 MB."; no limit when null. This counts allocation on the script's thread, not
+    /// memory still in use: a script that makes and drops a large value many times can reach it.
+    /// Natives that build a large value in one go (range, repeat, padStart, join, list +, spread,
+    /// File.read) check first and stop before allocating it.
+    /// </summary>
+    public long? MaxMemory
+    {
+        get => interpreter.MaxMemory;
+        set => interpreter.MaxMemory = value;
+    }
+
     /// <summary>A global's value as a .NET value, as a module function would receive it as object.</summary>
     /// <exception cref="ScriptException">The script has no such global.</exception>
     public object? GetGlobal(string name) => Interop.ToObject(Global(name));
@@ -182,9 +208,33 @@ public sealed partial class SmoltLang
     public async Task<object?> CallAsync(string function, CancellationToken cancellationToken, params object?[] arguments) =>
         Interop.ToObject(await CallValueAsync(Global(function), function, arguments, cancellationToken));
 
-    /// <summary>As <see cref="Call{T}"/>, without blocking the caller.</summary>
-    public async Task<T> CallAsync<T>(string function, params object?[] arguments) =>
-        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, CancellationToken.None), typeof(T), $"What {function} returned", interpreter)!;
+    /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking the caller.</summary>
+    public Task<T> CallAsync<T>(string function, params object?[] arguments) =>
+        CallAsync<T>(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call{T}(string, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<T> CallAsync<T>(string function, CancellationToken cancellationToken, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Global(function), function, arguments, cancellationToken), typeof(T), $"What {function} returned", interpreter)!;
+
+    /// <summary>Calls a function the script gave the host and converts its result, as <see cref="GetGlobal{T}"/> does.</summary>
+    public T Call<T>(ScriptValue function, params object?[] arguments) =>
+        (T)Interop.To(CallValue(Interop.FromClr(function), "function", arguments), typeof(T), "What the function returned", interpreter)!;
+
+    /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking the caller.</summary>
+    public Task<object?> CallAsync(ScriptValue function, params object?[] arguments) =>
+        CallAsync(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<object?> CallAsync(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
+        Interop.ToObject(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken));
+
+    /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking the caller.</summary>
+    public Task<T> CallAsync<T>(ScriptValue function, params object?[] arguments) =>
+        CallAsync<T>(function, CancellationToken.None, arguments);
+
+    /// <summary>As <see cref="Call{T}(ScriptValue, object?[])"/>, without blocking, stopping if the token is cancelled.</summary>
+    public async Task<T> CallAsync<T>(ScriptValue function, CancellationToken cancellationToken, params object?[] arguments) =>
+        (T)Interop.To(await CallValueAsync(Interop.FromClr(function), "function", arguments, cancellationToken), typeof(T), "What the function returned", interpreter)!;
 
     /// <summary>As <see cref="Evaluate(string)"/>, without blocking the caller.</summary>
     public async Task<object?> EvaluateAsync(string source, CancellationToken cancellationToken = default) =>
@@ -237,6 +287,36 @@ public sealed partial class SmoltLang
         SmoltObject result = SmoltObject.Nil;
         WhenIdle(() => HostWork(cancellation => result = interpreter.Call(function, arguments, Output, cancellation), CancellationToken.None));
         return result;
+    }
+
+    /// <summary>
+    /// Removes every event handler this SmoltLang's scripts added with <c>on</c> and haven't
+    /// removed with <c>off</c>, as before replacing the script that added them; <see cref="Reset"/>
+    /// does this too. Safe to call from any thread, while the script runs or not. A handler
+    /// already called on another thread when this runs doesn't run. Returns how many it removed.
+    /// </summary>
+    public int Unsubscribe() => interpreter.Subscriptions.RemoveAll();
+
+    /// <summary>
+    /// Raised when a script function handling an event (or standing in for any delegate that
+    /// returns nothing) fails or hits a limit while called from outside the script's run, such as
+    /// an event the host raises. With a handler here, the failure comes here instead of being
+    /// thrown as a <see cref="ScriptException"/> into the code that raised the event, so that
+    /// code, and the event's other handlers, carry on. Raised on the thread that called the
+    /// delegate, once this SmoltLang is free again, so a handler may call into it. A function
+    /// that returns a value, or one called while the script runs, still throws: there is no
+    /// result to give, or the failure is the script's own.
+    /// </summary>
+    public event EventHandler<HandlerFailedEventArgs>? HandlerFailed;
+
+    private bool ReportHandlerFailure(ScriptException error, string? eventName)
+    {
+        EventHandler<HandlerFailedEventArgs>? handlers = HandlerFailed;
+        if (handlers == null)
+            return false;
+
+        handlers(this, new HandlerFailedEventArgs(error, eventName));
+        return true;
     }
 
     private SmoltObject EvaluateValue(string source)
@@ -302,10 +382,27 @@ public sealed partial class SmoltLang
     }
 }
 
+/// <summary>A script's event handler failed: see <see cref="SmoltLang.HandlerFailed"/>.</summary>
+public sealed class HandlerFailedEventArgs(ScriptException error, string? eventName) : EventArgs
+{
+    /// <summary>What went wrong, as a host's Call would have thrown it.</summary>
+    public ScriptException Error { get; } = error;
+
+    /// <summary>The .NET name of the event the handler was given with <c>on</c>, such as "OrderPlaced"; null for any other delegate.</summary>
+    public string? EventName { get; } = eventName;
+}
+
 /// <summary>A script failed, or had a mistake, when the host called into it.</summary>
 public sealed class ScriptException(IReadOnlyList<Diagnostic> diagnostics)
     : Exception(string.Join("\n", diagnostics.Select(d => d.ToString())))
 {
     /// <summary>What went wrong, with lines where they are known.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; } = diagnostics;
+
+    /// <summary>
+    /// For a runtime error, the script's calls in progress when it happened, innermost first
+    /// (<see cref="Diagnostic.StackTrace"/>); empty for a mistake found before running.
+    /// </summary>
+    public IReadOnlyList<ScriptStackFrame> ScriptStackTrace =>
+        Diagnostics.LastOrDefault(d => d.Kind == DiagnosticKind.Runtime)?.StackTrace ?? [];
 }

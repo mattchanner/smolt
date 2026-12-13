@@ -29,7 +29,7 @@ public static partial class Library
 
     public static NativeMethod Range { get; } = Method("range",
         "Returns a list of whole numbers from start (0 if not given) up to, but not including, end, counting by step (1 if not given). A negative step counts down.",
-        ResultKind.List, (_, _, a) => NumberRange(a), "range(end)", "range(start, end)", "range(start, end, step)");
+        ResultKind.List, (i, _, a) => NumberRange(i, a), "range(end)", "range(start, end)", "range(start, end, step)");
 
     public static NativeMethod Help { get; } = Method("help",
         "Prints what a value is and what it has: a module's functions and values, a class's methods, an instance's fields, a function's parameters, each with its documentation. With no value, lists the built-in modules and functions.",
@@ -64,7 +64,7 @@ public static partial class Library
         return SmoltObject.Nil;
     }
 
-    private static SmoltObject NumberRange(SmoltObject[] arguments)
+    private static SmoltObject NumberRange(Interpreter interpreter, SmoltObject[] arguments)
     {
         SmoltObject start = arguments.Length > 1 ? NumberArgument(arguments[0]) : Zero;
         SmoltObject end = NumberArgument(arguments[arguments.Length > 1 ? 1 : 0]);
@@ -73,6 +73,13 @@ public static partial class Library
             throw new RuntimeError("The step of a range can't be 0.");
 
         bool up = step > Zero;
+        if (interpreter.MaxMemory != null)
+        {
+            double count = Math.Ceiling((end.GetNumber() - start.GetNumber()) / step.GetNumber());
+            if (count > 0)
+                interpreter.Reserve((long)Math.Min(count * Interpreter.BytesPerItem, 1L << 60));
+        }
+
         List<SmoltObject> numbers = [];
         for (SmoltObject n = start; up ? n < end : n > end; n = SmoltObject.Add(n, step))
             numbers.Add(n);

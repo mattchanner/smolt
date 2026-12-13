@@ -31,6 +31,11 @@ public class CallbackTests
         public void Log(string text) => Logged?.Invoke(text);
 
         public bool HasHandlers => Shipped != null;
+
+        public bool HasLogHandlers => Logged != null;
+
+        // The handlers as they are now, as an event source copies them before calling each.
+        public EventHandler<ShippedEventArgs>? ShippedHandlers => Shipped;
     }
 
     private static (SmoltRunner Runner, Shop Shop) Host()

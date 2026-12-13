@@ -1,7 +1,8 @@
 namespace ShopRules;
 
 // The shop's own types, written as they would be without scripts in mind. Scripts read them in
-// camelCase (order.customer.tier, line.product.price) and can make an Approval.
+// camelCase (order.customer.tier, line.product.price) and can make an Order, its Lines and an
+// Approval.
 
 public enum Tier { Standard, Silver, Gold }
 
@@ -19,7 +20,7 @@ public sealed record Line(Product Product, int Quantity)
 /// <summary>What the approval rules decide about an order, and why.</summary>
 public sealed record Approval(Decision Decision, string Reason);
 
-public sealed class Order(string id, Customer customer, IReadOnlyList<Line> lines, string code)
+public sealed class Order(string id, Customer customer, IReadOnlyList<Line> lines, string code = "")
 {
     public string Id { get; } = id;
 
@@ -117,12 +118,4 @@ public sealed class OrderBook
         Add(order);
         OrderPlaced?.Invoke(this, new OrderPlacedEventArgs(order));
     }
-
-    /// <summary>
-    /// The handlers of OrderPlaced as they are now. ShopScripts compares this before and after
-    /// running a shop's events.smolt, to find the handlers that script added and remove them when
-    /// the rules are replaced (Smolt gives a host no way to drop a script's subscriptions).
-    /// </summary>
-    internal IReadOnlyList<EventHandler<OrderPlacedEventArgs>> OrderPlacedHandlers =>
-        OrderPlaced?.GetInvocationList().Cast<EventHandler<OrderPlacedEventArgs>>().ToArray() ?? [];
 }

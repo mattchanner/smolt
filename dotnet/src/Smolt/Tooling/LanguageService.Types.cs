@@ -131,7 +131,7 @@ public sealed partial class LanguageService
 
         // A module, or an object the host set as a global.
         Builtin? builtin = FindBuiltin(name.Lexeme);
-        return (builtin?.Module ?? builtin?.Value.AsNative()?.Type) is { } module
+        return (builtin?.Module ?? builtin?.ObjectType) is { } module
             ? new InferredType(TypeKind.Module, Module: module)
             : InferredType.Unknown;
     }
@@ -185,7 +185,7 @@ public sealed partial class LanguageService
     {
         if (NativeTypeOf(receiver)?.FindProperty(name) is { } property)
         {
-            return property.Members is { } module
+            return (property.Members ?? property.ReturnsObject?.Value) is { } module
                 ? new InferredType(TypeKind.Module, Module: module)
                 : TypeOfResult(property.Returns, receiver);
         }

@@ -43,12 +43,12 @@ fun discount(order: Order): number {
 // against a copy of the shop, and refuses the version if one fails.
 
 fun testAnEndedCodeEarnsNothing() {
-    let order = shop.order("alan", { "BK-DUNE": 1 }, "SUMMER")
+    let order = Order("test", shop.customer("alan"), [Line(shop.product("BK-DUNE"), 1)], "SUMMER")
     assert(discount(order) == 0, "an ended code gives no discount")
     assert("code SUMMER has ended" in order.reasons, "the reason says the code has ended")
 }
 
 fun testGiftCardsDontCountAsBooks() {
-    let order = shop.order("alan", { "GIFT-25": 5 })
+    let order = Order("test", shop.customer("alan"), [Line(shop.product("GIFT-25"), 5)])
     assert(discount(order) == 0, "five gift cards aren't five books")
 }

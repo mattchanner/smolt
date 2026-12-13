@@ -28,7 +28,9 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
     private void Write(string name, string source)
     {
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, name), source.Replace("\r\n", "\n"));
+        string path = Path.Combine(folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, source.Replace("\r\n", "\n"));
     }
 
     private const string Rule = """
@@ -273,6 +275,77 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
         }
     }
 
+    public enum Tier { Standard, Gold }
+
+    public sealed record Customer(string Name, Tier Tier);
+
+    public sealed class HostOrder(Customer customer, decimal total)
+    {
+        public Customer Customer { get; } = customer;
+
+        public decimal Total { get; } = total;
+
+        public int Points { get; set; }
+
+        public decimal Share(decimal part) => Total * part;
+    }
+
+    /// <summary>
+    /// The host member benchmark: a loop reading a host object's members, setting one and calling
+    /// one of its methods, against the same loop doing nothing with it. Run it as Host_benchmark.
+    /// </summary>
+    [BenchmarkFact]
+    public void Host_member_benchmark()
+    {
+        const int rounds = 1_000_000;
+        const string source = """
+            fun empty(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = i }
+                return n
+            }
+            fun reads(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = order.customer.tier }
+                return n
+            }
+            fun calls(order, rounds) {
+                let n = 0
+                for (let i = 0; i < rounds; i++) { n = order.share(0.5) }
+                return n
+            }
+            fun sets(order, rounds) {
+                for (let i = 0; i < rounds; i++) { order.points = i }
+                return order.points
+            }
+            """;
+        SmoltLang smolt = Create();
+        smolt.Run(source);
+        AssertNoErrors(smolt);
+        HostOrder order = new(new Customer("Ada", Tier.Gold), 10m);
+
+        double Time(string function)
+        {
+            // The fastest of five, as other work on the machine only ever slows a round.
+            smolt.Call(function, order, rounds / 10);
+            double fastest = double.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                smolt.Call(function, order, rounds);
+                fastest = Math.Min(fastest, watch.Elapsed.TotalNanoseconds / rounds);
+            }
+
+            return fastest;
+        }
+
+        double empty = Time("empty");
+        log.WriteLine($"An empty pass: {empty:N0} ns");
+        log.WriteLine($"order.customer.tier: {Time("reads") - empty:N0} ns more a pass");
+        log.WriteLine($"order.share(0.5): {Time("calls") - empty:N0} ns more a pass");
+        log.WriteLine($"order.points = i: {Time("sets") - empty:N0} ns more a pass");
+    }
+
     /// <summary>A test that only runs when SMOLT_BENCHMARK is set, as it takes a while.</summary>
     private sealed class BenchmarkFactAttribute : FactAttribute
     {
@@ -281,5 +354,53 @@ public sealed class CompiledScriptTests(ITestOutputHelper log) : IDisposable
             if (System.Environment.GetEnvironmentVariable("SMOLT_BENCHMARK") is null or "")
                 Skip = "A benchmark: set SMOLT_BENCHMARK=1 to run it.";
         }
+    }
+
+    [Fact]
+    public void A_script_compiled_with_its_path_names_it_in_its_errors()
+    {
+        string path = Path.Combine(folder, "pricing.smolt");
+
+        SmoltScript broken = SmoltLang.Compile("let = 1", path);
+        Assert.Equal(path, broken.Path);
+        Assert.Equal(path, broken.Diagnostics.Single().File);
+
+        SmoltScript failing = SmoltLang.Compile("fun price() {\n  return nil + 1\n}", path);
+        SmoltLang smolt = Create();
+        smolt.Run(failing);
+        ScriptException error = Assert.Throws<ScriptException>(() => smolt.Call("price"));
+        Assert.Equal(path, error.Diagnostics.Single().File);
+        Assert.Equal(2, error.Diagnostics.Single().Line);
+        Assert.Equal(path, error.ScriptStackTrace.Single().File);
+        Assert.StartsWith("[pricing.smolt line 2]", error.Message.Split('\n')[1]);
+    }
+
+    [Fact]
+    public void A_script_compiled_with_its_path_imports_from_its_own_folder()
+    {
+        Write("rules/lib/tax.smolt", "fun rate() { return 0.2 }");
+        Write("rules/pricing.smolt", "import \"lib/tax.smolt\" as tax\nlet rate = tax.rate()");
+        Write("rules/lib/loop.smolt", "import \"../cycle.smolt\" as back");
+        Write("rules/cycle.smolt", "import \"lib/loop.smolt\" as loop");
+
+        SmoltLang smolt = Create();
+        smolt.BaseDirectory = Path.GetTempPath();
+        string pricing = Path.Combine(folder, "rules", "pricing.smolt");
+        smolt.Run(SmoltLang.Compile(File.ReadAllText(pricing), pricing));
+        AssertNoErrors(smolt);
+        Assert.Equal(0.2m, smolt.GetGlobal("rate"));
+
+        string cycle = Path.Combine(folder, "rules", "cycle.smolt");
+        smolt.Run(SmoltLang.Compile(File.ReadAllText(cycle), cycle));
+        Assert.Equal("These files import each other: cycle.smolt imports loop.smolt imports cycle.smolt.", smolt.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public void A_script_compiled_without_a_path_has_none()
+    {
+        SmoltScript script = SmoltLang.Compile("let = 1");
+
+        Assert.Null(script.Path);
+        Assert.Null(script.Diagnostics.Single().File);
     }
 }

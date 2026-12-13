@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-languageclient/node";
 import { Command, resolveSmolt } from "./command";
+import { watchedFiles } from "./files";
 import { registerTesting } from "./testing";
 
 let client: LanguageClient | undefined;
@@ -44,13 +45,14 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
     smolt = resolved;
     const { command, args } = resolved;
     const serverOptions: ServerOptions = { command, args };
-    watcher = vscode.workspace.createFileSystemWatcher("**/*.{smolt,lox}");
+    watcher = vscode.workspace.createFileSystemWatcher(watchedFiles);
     const clientOptions: LanguageClientOptions = {
         documentSelector: [
             { scheme: "file", language: "smolt" },
             { scheme: "untitled", language: "smolt" }
         ],
-        // Scripts changed on disk can change the problems of open scripts that import them.
+        // Scripts changed on disk can change the problems of open scripts that import them, and a
+        // changed smolt-host.json the built-ins of the scripts below it.
         synchronize: { fileEvents: watcher }
     };
 

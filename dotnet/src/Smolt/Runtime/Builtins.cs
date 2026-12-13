@@ -40,6 +40,32 @@ public sealed record Builtin(string Name, string Signature, string Documentation
     /// <summary>For a .NET type the host added with AddType.</summary>
     public HostType? Type { get; init; }
 
+    private readonly NativeType? objectType;
+    private readonly Lazy<NativeType>? instances;
+
+    /// <summary>For a .NET object the host set as a global: its members. Given when read from a host description.</summary>
+    public NativeType? ObjectType
+    {
+        get => objectType ?? Value.AsNative()?.Type;
+        init => objectType = value;
+    }
+
+    /// <summary>
+    /// For a type the host added: what a value of it has, an instance's members or, for an enum,
+    /// its values' name, value and has. Given as <see cref="InstancesOf"/> when read from a host description.
+    /// </summary>
+    public NativeType? Instances => instances?.Value ?? (Type is { } type ? ValuesOf(type) : null);
+
+    /// <summary>Sets <see cref="Instances"/>, made when first asked for.</summary>
+    public Lazy<NativeType>? InstancesOf
+    {
+        get => instances;
+        init => instances = value;
+    }
+
+    internal static NativeType ValuesOf(HostType type) =>
+        type.ClrType.IsEnum ? Library.EnumValues(type.ClrType, type.Name) : type.Instances;
+
     /// <summary>A module made from an object: its instance members, called on it.</summary>
     public static Builtin ForInstance(NativeType module, object instance) =>
         new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))

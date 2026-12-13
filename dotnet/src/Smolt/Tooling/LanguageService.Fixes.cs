@@ -45,8 +45,11 @@ public sealed partial class LanguageService
                 || hostTypeHints.Contains(token))
                 continue;
 
+            // A standard built-in the host left out is reported as the script would be told when it runs.
             found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
-                $"'{token.Lexeme}' isn't declared anywhere."));
+                Builtins.Find(token.Lexeme) != null
+                    ? $"'{token.Lexeme}' isn't available to this script."
+                    : $"'{token.Lexeme}' isn't declared anywhere."));
         }
 
         foreach (MemberAccess access in symbols.MemberAccesses)
@@ -121,8 +124,9 @@ public sealed partial class LanguageService
     }
 
     /// <summary>
-    /// Assignments to a getter that has no setter, when the receiver's class is known. An error,
-    /// not a warning: the assignment fails every time it runs, as 'm.count = ...' on a map does.
+    /// Assignments to a getter that has no setter, or to a .NET object's read-only property, when
+    /// the receiver's type is known. An error, not a warning: the assignment fails every time it
+    /// runs, as 'm.count = ...' on a map does.
     /// </summary>
     private IEnumerable<Diagnostic> ReadOnlyAssignments()
     {
@@ -132,9 +136,15 @@ public sealed partial class LanguageService
                 continue;
 
             Token name = access.Name;
-            if (MemberOf(MemberReceiverType(name, IndexOf(name)), name.Lexeme, write: true) is { IsGetter: true })
+            InferredType receiver = MemberReceiverType(name, IndexOf(name));
+            if (MemberOf(receiver, name.Lexeme, write: true) is { IsGetter: true })
                 yield return new Diagnostic(DiagnosticKind.Semantic, name.Line, name.Column, name.Lexeme.Length,
                     $"'{name.Lexeme}' has a getter but no setter.");
+
+            // A .NET object's property with no public setter, when the object's type is known.
+            else if (NativeTypeOf(receiver) is { ClrType: not null } native && native.FindProperty(name.Lexeme) is { Set: null })
+                yield return new Diagnostic(DiagnosticKind.Semantic, name.Line, name.Column, name.Lexeme.Length,
+                    Interpreter.NotSettable(native, name.Lexeme));
         }
     }
 
