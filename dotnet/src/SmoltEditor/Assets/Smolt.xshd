@@ -100,6 +100,9 @@
       <Word>Date</Word>
     </Keywords>
 
+    <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->
+    <Rule color="Declaration">\bset(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\()</Rule>
+
     <!-- Name after 'fun' or 'class' -->
     <Rule color="FunctionName">(?&lt;=\b(fun|class)\s+)[A-Za-z_][A-Za-z0-9_]*</Rule>
 

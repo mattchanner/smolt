@@ -41,6 +41,16 @@ public class HighlightingTests
     }
 
     [AvaloniaFact]
+    public void Set_before_a_setter_name_is_highlighted_as_a_declaration()
+    {
+        Assert.Equal("Declaration", ColourAt("static set area(value) {}", "set"));
+        Assert.Equal("Declaration", ColourAt("set area(value) {}", "set"));
+        Assert.Null(ColourAt("store.set(key, value)", "set"));
+        Assert.Null(ColourAt("set(key, value) {}", "set"));
+        Assert.Equal("Builtin", ColourAt("let s = Set([1])", "Set"));
+    }
+
+    [AvaloniaFact]
     public void Range_is_highlighted_as_a_built_in()
     {
         Assert.Equal("Builtin", ColourAt("range(3)", "range"));

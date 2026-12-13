@@ -109,27 +109,29 @@ public class StaticAndGetterTests
     }
 
     [Fact]
-    public void A_field_hides_a_getter_with_the_same_name()
+    public void A_getter_without_a_setter_is_read_only()
     {
+        // Before setters, assigning made a field that hid the getter; now it is an error.
         RunResult result = SmoltRunner.RunOnce("""
             class Box { size { return 1; } }
             let b = Box();
             print(b.size);
             b.size = 5;
-            print(b.size);
-            b.size += 1;
-            print(b.size);
             """);
 
-        Assert.False(result.HasError, result.Errors);
-        Assert.Equal(["1", "5", "6"], result.Output);
+        Assert.Equal(["1"], result.Output);
+        Assert.Contains("'size' has a getter but no setter.", result.Errors);
     }
 
     [Fact]
-    public void Compound_assignment_reads_a_getter()
+    public void Compound_assignment_reads_a_getter_and_runs_its_setter()
     {
         RunResult result = SmoltRunner.RunOnce("""
-            class Counter { start { return 10; } }
+            class Counter {
+              init() { self._start = 10; }
+              start { return self._start; }
+              set start(value) { self._start = value; }
+            }
             let c = Counter();
             c.start += 5;
             print(c.start);
@@ -137,6 +139,18 @@ public class StaticAndGetterTests
 
         Assert.False(result.HasError, result.Errors);
         Assert.Equal(["15"], result.Output);
+    }
+
+    [Fact]
+    public void Compound_assignment_to_a_getter_without_a_setter_is_an_error()
+    {
+        RunResult result = SmoltRunner.RunOnce("""
+            class Counter { start { return 10; } }
+            let c = Counter();
+            c.start += 5;
+            """);
+
+        Assert.Contains("'start' has a getter but no setter.", result.Errors);
     }
 
     [Fact]

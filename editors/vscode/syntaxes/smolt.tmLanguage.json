@@ -81,6 +81,10 @@
         {
           "match": "\\b(fun|lambda|static)\\b",
           "name": "storage.modifier.smolt"
+        },
+        {
+          "match": "\\bset(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*\\()",
+          "name": "storage.modifier.smolt"
         }
       ]
     },
