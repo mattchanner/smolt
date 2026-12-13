@@ -235,6 +235,21 @@ public class LanguageServerFeatureTests
     }
 
     [Fact]
+    public async Task Document_symbols_list_an_enum_with_its_members()
+    {
+        Client client = await Opened("enum Status {\n    Pending\n    Shipped = 5\n}\n");
+
+        JsonArray symbols = (await client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri } }))!.AsArray();
+
+        JsonNode status = Assert.Single(symbols)!;
+        Assert.Equal(("Status", 10), (status["name"]!.GetValue<string>(), status["kind"]!.GetValue<int>()));
+        Assert.Equal(3, status["range"]!["end"]!["line"]!.GetValue<int>());
+        JsonArray members = status["children"]!.AsArray();
+        Assert.Equal(["Pending = 0", "Shipped = 5"], members.Select(m => $"{m!["name"]!.GetValue<string>()} {m["detail"]!.GetValue<string>()}"));
+        Assert.All(members, m => Assert.Equal(22, m!["kind"]!.GetValue<int>()));
+    }
+
+    [Fact]
     public async Task Document_symbols_list_a_setter_beside_its_getter()
     {
         Client client = await Opened("class Circle {\n    area { return 1 }\n    set area(value) { }\n}\n");

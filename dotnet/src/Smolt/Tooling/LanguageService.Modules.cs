@@ -108,13 +108,14 @@ public sealed partial class LanguageService
                 Location = new SourceLocation(item.Line, item.Column, item.Name.Length) { File = file },
                 StartLine = item.StartLine,
                 EndLine = item.EndLine,
-                StartsExpanded = item.Kind == OutlineKind.Class
+                StartsExpanded = item.Kind is OutlineKind.Class or OutlineKind.Enum
             };
         }).ToList();
 
     private static ModuleItemKind KindOf(OutlineKind kind) => kind switch
     {
-        OutlineKind.Class => ModuleItemKind.Class,
+        OutlineKind.Class or OutlineKind.Enum => ModuleItemKind.Class,
+        OutlineKind.EnumMember => ModuleItemKind.Value,
         OutlineKind.Method => ModuleItemKind.Method,
         OutlineKind.Field => ModuleItemKind.Field,
         OutlineKind.Function => ModuleItemKind.Function,
