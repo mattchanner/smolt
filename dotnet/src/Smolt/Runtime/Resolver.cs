@@ -429,6 +429,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitMatch(MatchExpr match)
     {
         ResolveMatch(match.Subject, match.Arms);
+        symbols?.AddMatch(match);
         return null;
     }
 
@@ -480,6 +481,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             case ClassPattern @class:
                 Resolve(@class.Type);
                 DeclarePattern(@class.Inner);
+                break;
+            case ValuePattern value:
+                Resolve(value.Value);
                 break;
         }
     }
@@ -609,6 +613,37 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         currentClass = enclosingClass;
         currentClassSymbol = enclosingClassSymbol;
         currentClassStmt = enclosingClassStmt;
+        return null;
+    }
+
+    /// <summary>
+    /// An enum binds its name as a class does; its members are values, not variables, so they
+    /// need no slots. For tooling, the members are recorded as the enum symbol's members.
+    /// </summary>
+    public object? VisitEnum(EnumStmt @enum)
+    {
+        @enum.Slot = Declare(@enum.Name);
+        Define(@enum.Name);
+        symbols?.AddEnumKeyword(@enum.Keyword);
+        Symbol? enumSymbol = Record(@enum.Name, SymbolKind.Enum, $"enum {@enum.Name.Lexeme}");
+        if (enumSymbol == null)
+            return null;
+
+        foreach (EnumMemberNode member in @enum.Members)
+        {
+            Symbol memberSymbol = new()
+            {
+                Name = member.Name.Lexeme,
+                Kind = SymbolKind.EnumMember,
+                Declaration = member.Name,
+                Signature = $"{@enum.Name.Lexeme}.{member.Name.Lexeme} = {member.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                Owner = enumSymbol,
+                IsStatic = true
+            };
+            enumSymbol.Members.Add(memberSymbol);
+            symbols!.AddReference(member.Name, memberSymbol);
+        }
+
         return null;
     }
 

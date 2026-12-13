@@ -75,6 +75,14 @@
           }
         },
         {
+          "comment": "'enum' starts an enum only before a name and '{', so a variable called enum stays plain.",
+          "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\{)",
+          "captures": {
+            "1": { "name": "storage.type.enum.smolt" },
+            "2": { "name": "entity.name.type.enum.smolt" }
+          }
+        },
+        {
           "match": "\\b(let)\\b",
           "name": "storage.type.smolt"
         },

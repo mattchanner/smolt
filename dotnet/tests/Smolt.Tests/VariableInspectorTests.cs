@@ -36,6 +36,14 @@ public class VariableInspectorTests
     }
 
     [Fact]
+    public void An_enum_member_shows_with_its_enum_and_the_enum_is_left_out()
+    {
+        IReadOnlyList<VariableNode> globals = Inspect("enum Status { Pending, Shipped }\nlet s = Status.Shipped\nlet all = Status.values()");
+
+        Assert.Equal(["s = Status.Shipped : Status", "all = [Status.Pending, Status.Shipped] : list (2)"], globals.Select(Describe));
+    }
+
+    [Fact]
     public void A_redefined_built_in_is_shown()
     {
         Assert.Equal(["str"], Inspect("let str = \"mine\";").Select(g => g.Name));

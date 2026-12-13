@@ -51,6 +51,16 @@ public class HighlightingTests
     }
 
     [AvaloniaFact]
+    public void Enum_before_a_name_and_brace_is_highlighted_as_a_declaration()
+    {
+        Assert.Equal("Declaration", ColourAt("enum Status { Pending, Shipped }", "enum"));
+        Assert.Equal("FunctionName", ColourAt("enum Status { Pending, Shipped }", "Status"));
+        Assert.Equal("FunctionName", ColourAt("enum Status{}", "Status"));
+        Assert.Null(ColourAt("let enum = 3", "enum"));
+        Assert.Null(ColourAt("print(enum + 1)", "enum"));
+    }
+
+    [AvaloniaFact]
     public void Range_is_highlighted_as_a_built_in()
     {
         Assert.Equal("Builtin", ColourAt("range(3)", "range"));

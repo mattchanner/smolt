@@ -18,6 +18,7 @@ public sealed partial class LanguageService
     private static readonly Regex Undeclared = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' isn't declared anywhere\\.$");
     private static readonly Regex MissingMember = new("^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
     private static readonly Regex MissingCloser = new("^Expect '(?<closer>[;)\\]])'");
+    private static readonly Regex MissingEnumMember = new("^(?<enum>[A-Za-z_][A-Za-z0-9_]*) has no member '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
     private static readonly Regex MethodNamedKey = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map method; set the key with ");
 
     // ---- Names that aren't declared ----
@@ -37,7 +38,8 @@ public sealed partial class LanguageService
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
-            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || symbols.IsSetKeyword(token) || token.Lexeme == "_"
+            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || symbols.IsSetKeyword(token)
+                || symbols.IsEnumKeyword(token) || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null
                 || hostTypeHints.Contains(token))
                 continue;
@@ -60,6 +62,8 @@ public sealed partial class LanguageService
                     : $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
         }
 
+        found.AddRange(MissingEnumMembers());
+
         // A hint that names something declared, but not a class. One that names nothing is reported above.
         foreach (TypeHint hint in symbols.ClassHints)
         {
@@ -75,6 +79,7 @@ public sealed partial class LanguageService
         found.AddRange(ReadOnlyAssignments());
         found.AddRange(MethodNamedKeys());
         found.AddRange(HintDiagnostics());
+        found.AddRange(UncoveredEnumMembers());
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
     }
@@ -132,6 +137,61 @@ public sealed partial class LanguageService
         }
     }
 
+    /// <summary>'Status.Shiped': a member the enum doesn't have, which fails every time it runs.</summary>
+    private IEnumerable<Diagnostic> MissingEnumMembers()
+    {
+        foreach (MemberAccess access in symbols.MemberAccesses)
+        {
+            string name = access.Name.Lexeme;
+            if (access.ViaBase || TypeOf(access.Object) is not { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol }
+                || enumSymbol.Members.Any(m => m.Name == name) || Library.ScriptEnumType.Find(name) != null)
+                continue;
+
+            yield return new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, name.Length,
+                $"{enumSymbol.Name} has no member '{name}'.");
+        }
+    }
+
+    /// <summary>
+    /// A match expression over a value known to be an enum member, whose arms leave a member out
+    /// and have nothing that fits any value ('_', a name, or the enum's class pattern): the value
+    /// left out is a runtime error. A warning, since the value might never be the one left out.
+    /// </summary>
+    private IEnumerable<Diagnostic> UncoveredEnumMembers()
+    {
+        foreach (MatchExpr match in symbols.MatchExpressions)
+        {
+            if (KnownTypeOf(match.Subject) is not { Kind: TypeKind.EnumValue, Symbol: { } enumSymbol })
+                continue;
+
+            HashSet<string> covered = [];
+            bool coversAll = false;
+            foreach (MatchArm arm in match.Arms.Where(a => a.Guard == null))
+            {
+                switch (arm.Pattern)
+                {
+                    case WildcardPattern or BindingPattern:
+                    case ClassPattern @class when TypeOf(@class.Type).Symbol == enumSymbol:
+                        coversAll = true;
+                        break;
+                    case ValuePattern value when TypeOf(value.Value.Object) is { Kind: TypeKind.Class } type && type.Symbol == enumSymbol:
+                        covered.Add(value.Value.Name.Lexeme);
+                        break;
+                }
+            }
+
+            List<string> missing = enumSymbol.Members.Select(m => m.Name).Where(n => !covered.Contains(n)).ToList();
+            if (coversAll || missing.Count == 0)
+                continue;
+
+            string names = string.Join(", ", missing.Select(n => $"{enumSymbol.Name}.{n}"));
+            Token keyword = match.Keyword;
+            yield return new Diagnostic(DiagnosticKind.Semantic, keyword.Line, keyword.Column, keyword.Lexeme.Length,
+                $"This match doesn't cover {names}: add {(missing.Count == 1 ? "an arm for it" : "arms for them")}, or '_'.")
+                { IsWarning = true };
+        }
+    }
+
     private static string MethodNamedKeyMessage(string key) =>
         $"The key \"{key}\" is named like a Map method, so m.{key} is the method: read the key with m[\"{key}\"].";
 
@@ -166,6 +226,13 @@ public sealed partial class LanguageService
             && TypeOf(access.Object) is { Kind: TypeKind.Import } module)
         {
             return Renames(diagnostic, member.Groups["name"].Value, ModuleMembers(module.Symbol!).Select(s => s.Name));
+        }
+
+        if (MissingEnumMember.Match(message) is { Success: true } enumMember
+            && symbols.MemberAccesses.FirstOrDefault(a => a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column) is { } enumAccess
+            && TypeOf(enumAccess.Object) is { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol })
+        {
+            return Renames(diagnostic, enumMember.Groups["name"].Value, enumSymbol.Members.Select(m => m.Name));
         }
 
         if (MissingCloser.Match(message) is { Success: true } closer && InsertAfterPrevious(diagnostic) is { } edit)

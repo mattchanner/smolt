@@ -41,6 +41,9 @@ internal static class HintChecks
         if (type?.AsClass() is { } @class)
             return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(@class);
 
+        if (type?.AsScriptEnum() is { } scriptEnum)
+            return scriptEnum.Has(value);
+
         if (type != null && HostType(type) is { } clrType)
             return value.AsNative() is { } native ? clrType.IsInstanceOfType(native.Value) : value.AsEnum() is { } member && clrType.IsInstanceOfType(member);
 
@@ -74,7 +77,7 @@ internal static class HintChecks
     {
         _ when value.AsSmoltInstance() is { } instance => WithArticle(instance.Class.Name),
         _ when value.AsNative() is { } native => WithArticle(native.Type.Name),
-        _ when value.AsEnum() is { } member => WithArticle(member.GetType().Name),
+        _ when value.EnumTypeName is { } enumName => WithArticle(enumName),
         _ when value.IsNil => "nil",
         _ => WithArticle(value.TypeName)
     };

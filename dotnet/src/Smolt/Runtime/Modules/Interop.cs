@@ -82,6 +82,19 @@ internal static class Interop
         if (value.AsEnum() is { } member)
             return target.IsInstanceOfType(member) ? member : null;
 
+        // A script's enum member reads as its name or its value; anything else takes it as a ScriptValue.
+        if (value.AsScriptEnumMember() is { } scriptMember)
+        {
+            if (target == typeof(string))
+                return scriptMember.Name;
+            if (target == typeof(long))
+                return scriptMember.Value;
+            if (target == typeof(int))
+                return scriptMember.Value is >= int.MinValue and <= int.MaxValue
+                    ? (int)scriptMember.Value
+                    : throw new RuntimeError($"{scriptMember.Enum.Name}.{scriptMember.Name} is {scriptMember.Value}, too large for an int.");
+        }
+
         if (value.AsBool() is { } flag)
             return target == typeof(bool) ? flag : null;
 
