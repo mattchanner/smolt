@@ -297,6 +297,49 @@ Compile a getter delegate per property (and an invoker per method overload) once
 `NativeType`, and measure the showcase's quote again (`QuoteTimingTests`), recording the
 before and after here.
 
+Done: `Invokers` (`Runtime/Modules/Invokers.cs`) gives each property getter, setter and method or
+constructor overload a delegate that calls through reflection at its first use and is compiled
+from an expression tree at its second; tested in `HostMemberInvokerTests`, and measured by
+`CompiledScriptTests.Host_member_benchmark` (run as the host benchmark is). Measured on a busy
+machine, Release, so the ranges are wide:
+
+| What | Before | After |
+|---|---|---|
+| `order.customer.tier` (two reads), a loop pass less an empty one | 117 to 120 ns | 52 to 57 ns |
+| `order.share(0.5)` | 257 to 268 ns | 74 to 82 ns |
+| `order.points = i` (a whole loop pass) | 126 to 132 ns | 97 to 103 ns |
+| `QuoteTimingTests`: `SmoltLang.Call` of Harbour Books' `discount` | 27 to 51 µs, median 39 | 21 to 49 µs, median 31 |
+| the same, `CallAsync` | 30 to 62 µs, median 41 | 19 to 69 µs, median 36 |
+| the same, `ShopScripts.PriceAsync` | 35 to 60 µs, median 48 | 20 to 86 µs, median 42 |
+| a `Call` of a function that does nothing | 4.3 to 5.1 µs | 4.2 to 5.5 µs |
+
+The `QuoteTimingTests` figures are from eight runs of each, alternated so both saw the same load;
+their best runs, 27.2 against 21.3 µs for `Call`, say the same as the medians: the rule is about
+a quarter quicker. The whole HTTP quote (145 to 290 µs before, 180 to 235 after) moved less than
+its noise. `benchmarks/` didn't change (fib 0.27 to 0.29 s, loops 0.47 to 0.55 s, objects 0.39
+to 0.43 s, before and after). Member reads were never a microsecond each in Release (about 60
+ns); the rest of the rule's time is the interpreter's own work (calls, interpolation,
+`filter`/`reduce`, `Date.today()`) and going to the script's thread, which this step doesn't
+touch. Decisions:
+
+- Compiled at the second use, not the first or when the type is built: building a `NativeType`
+  (for the editor too) compiles nothing, and a member a script uses once costs no compile, which
+  is about 150 to 250 µs a member. Kept for the life of the process, as the `NativeType`s are.
+- Reflection stays for what a compiled call could do differently: a struct's setters and instance
+  methods (reflection changes the boxed value, a compiled call a copy), and a call whose converted
+  arguments aren't exactly the parameters' types or leave out an optional one (`Type.Missing`),
+  so overload choice, defaults and conversions are as they were. Members an expression tree can't
+  express stay with reflection too.
+- Besides the delegates, the time went in three places that are now worked out once:
+  `Interop.FromClr` looked through a value's interfaces (`GetInterfaces`, allocating) for every
+  object it converted, and now keeps a converter per .NET type; an overload read its parameters'
+  nullability at every call (through one `NullabilityInfoContext` shared between threads, which
+  isn't safe), and now reads it once; and a single overload, most methods, skips the sorting
+  that chooses between several.
+- A getter or setter that throws now gives the script its own message ("Gauge.broken failed: No
+  reading.", or a `ScriptError`'s message), as a method always has; through reflection it was
+  "Exception has been thrown by the target of an invocation." No test depended on that.
+
 ## 9. The showcase, simpler
 
 After the steps above, `samples/shop` loses its workarounds: its pool, `shop.order`, the
