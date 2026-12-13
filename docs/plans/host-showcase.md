@@ -111,7 +111,7 @@ place to a staging folder, then for the file and every file importing it (direct
 collects `LanguageServiceFor`'s problems (`Analysis.Diagnostics`, `GetImportDiagnostics`,
 `GetNameDiagnostics`) for a `SmoltLang` set up by `ShopScripts.Prepare`; checks that
 `pricing.smolt` and `approval.smolt` have a top-level `discount`/`approve` callable with one
-argument (from the AST); runs `RulesStore.ImportsOutside`; and, when there is no error so far,
+argument (from the AST); and, when there is no error so far,
 runs the file's tests with `TestRunner.RunAsync` and `TestOptions.Prepare` set to the same
 `Prepare` over `Shop.Copy()`, so tests can't touch the real shop. Errors refuse the version (`422`
 with file, line, column, length, message and severity, and the tests run); warnings don't. A
@@ -330,7 +330,10 @@ sample checks every file's imports when a shop's rules load (`RulesStore.Imports
 none of them if one leaves the shop's folder. What it would take: a `ModuleLocator` confined to a
 root folder, refusing any import that resolves outside it. **Fixed in the library:** `ModuleLocator.Within(root)`
 refuses an import resolving outside `root` (after `..`, or through a link) at the import, and
-`LanguageServiceFor` uses the host's `Locator`, so the editor reports it too.
+`LanguageServiceFor` uses the host's `Locator`, so the editor reports it too. The sample now sets
+`smolt.Locator = ModuleLocator.Within(shopFolder)` in `ShopScripts.Prepare`, and its own check is gone;
+a file that imports outside fails on its own, and a change that does is refused by the editor's
+import problems.
 
 **Host type friction, from steps 4 and 5: found.**
 
