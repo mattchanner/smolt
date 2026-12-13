@@ -23,6 +23,7 @@ application.
 - [Functions and lambdas](reference/functions.md): defaults, rest parameters, spreading,
   closures and type hints.
 - [Classes](reference/classes.md): fields, inheritance, static methods, getters, setters and iteration.
+- [Enums](reference/enums.md): sets of named values, and matching them.
 - [Lists, sets and maps](reference/collections.md).
 - [Errors](reference/errors.md): `throw`, `try`, `catch` and `finally`.
 - [Imports and modules](reference/modules.md): splitting scripts into files, and modules
