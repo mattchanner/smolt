@@ -169,6 +169,7 @@ public class Parser
         try
         {
             if (Match(TokenType.CLASS)) return ClassDeclaration();
+            if (IsEnumAhead()) return EnumDeclaration(Advance());
             if (Match(TokenType.IMPORT)) return ImportDeclaration();
             if (Match(TokenType.FUN)) return Function("function");
             if (Match(TokenType.VAR))
@@ -255,6 +256,89 @@ public class Parser
 
         CloseBrace(open, "class body");
         return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
+    }
+
+    /// <summary>
+    /// 'enum' is a plain identifier: it starts an enum only before a name and '{', so a variable
+    /// or function called 'enum' keeps working.
+    /// </summary>
+    private bool IsEnumAhead() =>
+        Check(TokenType.IDENTIFIER) && Peek().Lexeme == "enum"
+        && PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.LEFT_BRACE;
+
+    /// <summary>
+    /// 'enum Name { A, B = 5, C }', after the 'enum': members separated by commas or line breaks,
+    /// a trailing comma allowed. A member without a value is one more than the one before, the
+    /// first 0.
+    /// </summary>
+    private Stmt EnumDeclaration(Token keyword)
+    {
+        Token name = Advance();
+        Token open = Advance();
+        List<EnumMemberNode> members = [];
+        long next = 0;
+        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+        {
+            if (!Check(TokenType.IDENTIFIER))
+            {
+                Error(Peek(), "Expect a member name in the enum.");
+                SkipEnumMember();
+                continue;
+            }
+
+            Token member = Advance();
+            long value = next;
+            Token? valueToken = null;
+            if (Match(TokenType.EQUAL))
+            {
+                Token? minus = Match(TokenType.MINUS) ? Previous() : null;
+                if (Check(TokenType.NUMBER) && Peek().Literal is { IsWhole: true } number
+                    && number.AsDecimal() is { } whole && whole >= long.MinValue && whole <= long.MaxValue)
+                {
+                    valueToken = Advance();
+                    value = minus == null ? (long)whole : -(long)whole;
+                }
+                else
+                {
+                    Error(Peek(), "Expect a whole number for the enum member's value.");
+                    SkipEnumMember();
+                    continue;
+                }
+            }
+
+            if (members.Exists(m => m.Name.Lexeme == member.Lexeme))
+                Error(member, $"The enum already has a member '{member.Lexeme}'.");
+            else if (member.Lexeme is "values" or "parse")
+                Error(member, $"An enum member can't be called '{member.Lexeme}': {name.Lexeme}.{member.Lexeme}() is the enum's own.");
+            else
+                members.Add(new EnumMemberNode(member, value, valueToken));
+
+            next = value == long.MaxValue ? value : value + 1;
+
+            // A comma, a line break or the closing '}' ends a member.
+            if (!Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && Peek().Line == Previous().Line)
+            {
+                Error(Peek(), "Expect ',' or a new line between enum members.");
+                SkipEnumMember();
+            }
+        }
+
+        CloseBrace(open, "enum");
+        return new EnumStmt(keyword, name, members) { Span = SpanFrom(keyword) };
+    }
+
+    /// <summary>After a mistake in an enum, skips to the next member: past a ',', or to a new line or the '}'.</summary>
+    private void SkipEnumMember()
+    {
+        int line = Peek().Line;
+        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd())
+        {
+            if (Match(TokenType.COMMA))
+                return;
+            Advance();
+            if (Peek().Line != line)
+                return;
+        }
     }
 
     /// <summary>A method, 'name(params) { ... }', a getter, 'name { ... }', or a setter, 'set name(value) { ... }'.</summary>
@@ -689,19 +773,22 @@ public class Parser
             if (Match(TokenType.IDENTIFIER))
                 return new ClassPattern(new VariableExpr(name), name, NameOrWildcard(Previous()));
 
-            // "shapes.Circle c": a class from an imported module.
+            // "shapes.Circle c": a class from an imported module. With no name after it,
+            // "Status.Shipped" is a value the subject must equal.
             if (Check(TokenType.DOT))
             {
                 Expr type = new VariableExpr(name);
                 Token last = name;
                 while (Match(TokenType.DOT))
                 {
-                    last = Consume(TokenType.IDENTIFIER, "Expect a class name after '.' in a pattern.");
+                    last = Consume(TokenType.IDENTIFIER, "Expect a name after '.' in a pattern.");
                     type = new GetExpr(type, last);
                 }
 
-                Token binding = Consume(TokenType.IDENTIFIER, $"Expect a name or '_' after '{last.Lexeme}' in a pattern, as in '{last.Lexeme} x'.");
-                return new ClassPattern(type, last, NameOrWildcard(binding));
+                if (!Check(TokenType.IDENTIFIER))
+                    return new ValuePattern((GetExpr)type);
+
+                return new ClassPattern(type, last, NameOrWildcard(Advance()));
             }
 
             return NameOrWildcard(name);

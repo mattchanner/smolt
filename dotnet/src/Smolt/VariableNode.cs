@@ -53,7 +53,7 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
         : value.AsSet() is { } set ? $"set ({set.Count})"
         : value.AsMap() is { } map ? $"map ({map.Count})"
         : value.AsSmoltInstance() is { } instance ? $"{instance.Class.Name} instance"
-        : value.TypeName;
+        : value.EnumTypeName ?? value.TypeName;
 
     private static IReadOnlyList<VariableNode> ChildrenOf(SmoltObject value, HashSet<object> path)
     {
@@ -114,6 +114,11 @@ public sealed record VariableNode(string Name, string Value, string Type, IReadO
         else if (items != null || value.AsMap() != null)
         {
             text.Append('…');
+        }
+        else if (value.AsScriptEnumMember() is { } member)
+        {
+            // "Status.Shipped", which says which enum as well as which member.
+            text.Append(member.Enum.Name).Append('.').Append(member.Name);
         }
         else
         {

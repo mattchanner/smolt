@@ -50,10 +50,11 @@ public sealed partial class LanguageService
     private static string? TypeLabel(InferredType type) =>
         type.Kind == TypeKind.Instance ? type.Symbol!.Name : type.Description;
 
-    /// <summary>A value whose type can be seen at a glance: a literal, a string with ${}, a lambda or a constructor call.</summary>
+    /// <summary>A value whose type can be seen at a glance: a literal, a string with ${}, a lambda, a constructor call or an enum member.</summary>
     private bool SaysItsType(Expr value) => value switch
     {
         LiteralExpr or ListExpr or MapExpr or LambdaExpression => true,
+        GetExpr get => TypeOf(get.Object) is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum },
         BinaryExpr { Operator.Type: TokenType.PLUS } plus => SaysItsType(plus.Left) && TypeOf(plus.Left).Kind == TypeKind.String,
         CallExpr call => TypeOf(call.Callee).Kind == TypeKind.Class,
         GroupingExpr grouping => SaysItsType(grouping.Expression),

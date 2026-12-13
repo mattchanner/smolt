@@ -126,6 +126,9 @@ public sealed partial class LanguageService
         InferredType type = TypeOf(callee);
         switch (type.Kind)
         {
+            case TypeKind.Class when type.Symbol!.Kind == SymbolKind.Enum:
+                return [];
+
             case TypeKind.Class:
             {
                 Symbol? init = ClassChain(type.Symbol!).SelectMany(c => c.Members).FirstOrDefault(m => m.Name == "init");
@@ -195,7 +198,7 @@ public sealed partial class LanguageService
     {
         IEnumerable<Token> found;
         bool imported = ServiceOf(symbol.Declaration) != this;
-        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field || imported)
+        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field or SymbolKind.EnumMember || imported)
         {
             // A getter and its setter are one property: both declarations and every access.
             IEnumerable<Token> declarations = symbol.Owner is { } owner && (symbol.IsGetter || symbol.IsSetter)
@@ -255,6 +258,11 @@ public sealed partial class LanguageService
     /// <returns>Where the new name would clash, or null if it's free.</returns>
     private string? IsTaken(Symbol symbol, string newName)
     {
+        if (symbol.Owner is { Kind: SymbolKind.Enum } enumSymbol)
+            return enumSymbol.Members.Any(m => m.Name == newName) ? $"in enum {enumSymbol.Name}"
+                : Library.ScriptEnumType.Find(newName) != null ? $"for every enum ({enumSymbol.Name}.{newName}())"
+                : null;
+
         if (symbol.Owner is { } owner)
             return (FindMember(owner, newName) ?? FindMember(owner, newName, onClass: true)) != null ? $"in class {owner.Name}" : null;
 

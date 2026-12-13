@@ -16,7 +16,13 @@ public enum SymbolKind
     Field,
 
     /// <summary>The name an import gives another file's globals.</summary>
-    Module
+    Module,
+
+    /// <summary>An enum declared in the script, whose members are its <see cref="Symbol.Members"/>.</summary>
+    Enum,
+
+    /// <summary>A member of an enum, such as Shipped in Status.Shipped; its owner is the enum.</summary>
+    EnumMember
 }
 
 /// <summary>A declared name: a variable, parameter, function, class or method.</summary>
@@ -72,7 +78,7 @@ public sealed class Symbol
     /// <summary>For functions and methods: the declaration, with its parameters and their hints.</summary>
     public IFunctionNode? Function { get; init; }
 
-    /// <summary>For classes: their methods.</summary>
+    /// <summary>For classes: their methods. For enums: their members, in order.</summary>
     public List<Symbol> Members { get; } = [];
 
     /// <summary>For classes: fields assigned through 'self' in their methods.</summary>
@@ -159,6 +165,20 @@ public sealed class SymbolTable
     public bool IsSetKeyword(Token token) => setKeywords.Contains(token);
 
     internal void AddSetKeyword(Token token) => setKeywords.Add(token);
+
+    private readonly HashSet<Token> enumKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the 'enum' starting an enum, which the scanner sees as a plain name.</summary>
+    public bool IsEnumKeyword(Token token) => enumKeywords.Contains(token);
+
+    internal void AddEnumKeyword(Token token) => enumKeywords.Add(token);
+
+    private readonly List<MatchExpr> matchExpressions = [];
+
+    /// <summary>Every match expression, in the order the Resolver met them.</summary>
+    public IReadOnlyList<MatchExpr> MatchExpressions => matchExpressions;
+
+    internal void AddMatch(MatchExpr match) => matchExpressions.Add(match);
 
     private readonly List<MapExpr> mapLiterals = [];
     private readonly List<IndexSetExpr> indexWrites = [];

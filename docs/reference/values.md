@@ -13,13 +13,14 @@
 | map | `{ name: "Ada", "content-type": "json" }` | Keys to values. |
 | function | `fun f() {}`, `(x) => x * 2` | Functions are values. |
 | class, instance | `class Shape {}`, `Shape()` | |
-| object, enum | `order`, `Status.Shipped` | Given by a host application: a .NET object, and a value of a .NET enum. See [Embedding](../embedding.md#enums). |
+| enum | `Status.Shipped` | A member of an enum the script declares, `enum Status { Pending, Shipped }`, or of a .NET enum a host gives it. See [Enums](enums.md). |
+| object | `order` | A .NET object, given by a host application. See [Embedding](../embedding.md). |
 
 `type(value)` names a value's type as a string: `"number"`, `"string"`, `"boolean"`, `"nil"`, `"list"`, `"set"`, `"map"`, `"function"`, `"class"`, `"instance"`, `"module"`, `"object"` or `"enum"`. To test for a class, use [`is`](classes.md): `shape is Circle`.
 
 **Truthiness.** Only `nil` and `false` are false. `0`, `""` and `[]` are all true. `and` and `or` stop early and return one of their operands, so `name or "anonymous"` gives a default.
 
-**Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. An enum value is equal only to the same value of the same enum, never to a string. Numbers compare by value, so `0.1 + 0.2 == 0.3` is true and `Math.sqrt(4) == 2` is true.
+**Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. An enum member is equal only to the same member of the same enum, never to a string. Numbers compare by value, so `0.1 + 0.2 == 0.3` is true and `Math.sqrt(4) == 2` is true.
 
 **Text and `+`.** `+` adds numbers. If either side is a string, the other side is converted to its printed form, so `"total: " + 3` is `"total: 3"`. With a list on the left, `+` joins two lists or appends an item. With two sets, it's their union.
 

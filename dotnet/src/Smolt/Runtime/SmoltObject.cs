@@ -39,6 +39,8 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(SmoltClass @class) : this(SmoltType.Class, 0, @class) { }
     public SmoltObject(HostType type) : this(SmoltType.Class, 0, type) { }
     public SmoltObject(Enum value) : this(SmoltType.Enum, 0, value) { }
+    public SmoltObject(ScriptEnum @enum) : this(SmoltType.Class, 0, @enum) { }
+    public SmoltObject(ScriptEnumMember member) : this(SmoltType.Enum, 0, member) { }
     public SmoltObject(ISmoltCallable callable) : this(SmoltType.Callable, 0, callable) { }
 
     public static SmoltObject FromBool(bool value) => value ? True : False;
@@ -77,6 +79,20 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
 
     /// <summary>A value of a .NET enum.</summary>
     public Enum? AsEnum() => reference as Enum;
+
+    /// <summary>An enum a script declared, which is a class to scripts.</summary>
+    public ScriptEnum? AsScriptEnum() => reference as ScriptEnum;
+
+    /// <summary>A member of an enum a script declared.</summary>
+    public ScriptEnumMember? AsScriptEnumMember() => reference as ScriptEnumMember;
+
+    /// <summary>For an enum value, a script's or a .NET one: the enum's name, as "Status".</summary>
+    public string? EnumTypeName => reference switch
+    {
+        ScriptEnumMember member => member.Enum.Name,
+        Enum value => value.GetType().Name,
+        _ => null
+    };
 
     public SmoltList? AsList() => reference as SmoltList;
     public SmoltList GetList() => AsList() ?? throw TypeError("a list");
@@ -271,7 +287,7 @@ public sealed partial class SmoltObject : IEquatable<SmoltObject>
         SmoltType.Bool => number != 0 ? "true" : "false",
         SmoltType.Num => NumberText(),
         SmoltType.Str => (string)reference!,
-        SmoltType.Class => reference is HostType type ? type.ToString() : $"<class {GetClass().Name}>",
+        SmoltType.Class => reference is HostType or ScriptEnum ? reference.ToString()! : $"<class {GetClass().Name}>",
         SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,
         _ => reference?.ToString() ?? "nil"
     };

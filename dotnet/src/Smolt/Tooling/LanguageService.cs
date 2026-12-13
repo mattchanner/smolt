@@ -296,8 +296,15 @@ public sealed partial class LanguageService
         InferredType receiver = ReceiverType(dot);
         switch (receiver.Kind)
         {
-            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Module:
+            case TypeKind.List or TypeKind.String or TypeKind.Number or TypeKind.Set or TypeKind.Module or TypeKind.EnumValue:
                 return NativeCompletions(NativeTypeOf(receiver)!);
+
+            // An enum's members, in the order they were declared, then values and parse.
+            case TypeKind.Class when receiver.Symbol!.Kind == SymbolKind.Enum:
+                return receiver.Symbol.Members
+                    .Select(m => new CompletionItem(m.Name, CompletionKind.Constant, m.Signature, DocFor(m.Declaration)))
+                    .Concat(NativeCompletions(Library.ScriptEnumType))
+                    .ToList();
 
             // The keys a map literal gave it, then its methods.
             case TypeKind.Map:
@@ -435,7 +442,8 @@ public sealed partial class LanguageService
     {
         SymbolKind.Parameter => CompletionKind.Parameter,
         SymbolKind.Function => CompletionKind.Function,
-        SymbolKind.Class => CompletionKind.Class,
+        SymbolKind.Class or SymbolKind.Enum => CompletionKind.Class,
+        SymbolKind.EnumMember => CompletionKind.Constant,
         SymbolKind.Method => CompletionKind.Method,
         SymbolKind.Field => CompletionKind.Field,
         SymbolKind.Builtin => CompletionKind.Builtin,
@@ -525,6 +533,9 @@ public sealed partial class LanguageService
         if (symbols.IsSetKeyword(token))
             return new HoverInfo("set", KeywordDocs.For("set"));
 
+        if (symbols.IsEnumKeyword(token))
+            return new HoverInfo("enum", KeywordDocs.For("enum"));
+
         int index = IndexOf(token);
         if (IsMemberName(index))
             return MemberHover(token, index);
@@ -601,7 +612,7 @@ public sealed partial class LanguageService
         string where = symbol.Kind switch
         {
             SymbolKind.Field => $"First assigned on line {line}.",
-            SymbolKind.Method => $"Declared on line {line}.",
+            SymbolKind.Method or SymbolKind.EnumMember => $"Declared on line {line}.",
             _ when symbol.IsGlobal => $"Declared on line {line} (global).",
             _ => $"Declared on line {line}."
         };

@@ -30,7 +30,10 @@ internal enum TypeKind
     Lambda,
 
     /// <summary>An imported file, named by the import's symbol in <see cref="InferredType.Symbol"/>.</summary>
-    Import
+    Import,
+
+    /// <summary>A member of the enum in <see cref="InferredType.Symbol"/>; the enum itself is a <see cref="Class"/>.</summary>
+    EnumValue
 }
 
 /// <summary>What a value statically appears to be. Only a best guess: Smolt is dynamically typed.</summary>
@@ -48,6 +51,7 @@ internal readonly record struct InferredType(
     public string? Description => Kind switch
     {
         TypeKind.Instance => $"{Symbol!.Name} instance",
+        TypeKind.EnumValue => Symbol!.Name,
         TypeKind.Number => "number",
         TypeKind.Bool => "boolean",
         TypeKind.List => "list",
@@ -144,6 +148,8 @@ public sealed partial class LanguageService
     /// <summary>The standard library methods a value has: string, list, set and map methods, or a module's.</summary>
     internal static NativeType? NativeTypeOf(InferredType type) => type.Kind switch
     {
+        TypeKind.EnumValue => Library.ScriptEnumValue,
+        TypeKind.Class when type.Symbol is { Kind: SymbolKind.Enum } => Library.ScriptEnumType,
         TypeKind.String => Library.String,
         TypeKind.Number => Library.Number,
         TypeKind.List => Library.List,
@@ -206,6 +212,10 @@ public sealed partial class LanguageService
         if (NativeCallee(call.Callee, out InferredType receiver) is not { } native)
             return ResultOf(TypeOf(call.Callee));
 
+        // Status.parse(name) gives one of the enum's members, if any.
+        if (receiver is { Kind: TypeKind.Class, Symbol.Kind: SymbolKind.Enum } && native.Name == "parse")
+            return new InferredType(TypeKind.EnumValue, receiver.Symbol);
+
         // An object a .NET module returns, such as an Http response, completes like a module.
         return native.ReturnsObject is { } members
             ? new InferredType(TypeKind.Module, Module: members.Value)
@@ -244,8 +254,10 @@ public sealed partial class LanguageService
                 return ImportedAssembly(symbol) is { } assembly
                     ? new InferredType(TypeKind.Module, Module: assembly)
                     : new InferredType(TypeKind.Import, symbol);
-            case SymbolKind.Class:
+            case SymbolKind.Class or SymbolKind.Enum:
                 return new InferredType(TypeKind.Class, symbol);
+            case SymbolKind.EnumMember:
+                return new InferredType(TypeKind.EnumValue, symbol.Owner);
             case SymbolKind.Method when symbol.IsGetter:
                 return ResultOf(new InferredType(TypeKind.Function, symbol));
             case SymbolKind.Method when symbol.IsSetter:
@@ -272,7 +284,7 @@ public sealed partial class LanguageService
     private InferredType ResultOf(InferredType callee)
     {
         if (callee.Kind == TypeKind.Class)
-            return new InferredType(TypeKind.Instance, callee.Symbol);
+            return callee.Symbol?.Kind == SymbolKind.Enum ? InferredType.Unknown : new InferredType(TypeKind.Instance, callee.Symbol);
 
         if (callee.Kind == TypeKind.Function && ServiceOf(callee.Symbol!.Declaration) is var owner && owner != this)
             return owner.ResultOf(callee);
@@ -317,7 +329,7 @@ public sealed partial class LanguageService
             return new InferredType(TypeKind.Module, Module: host);
 
         return TypeOf(hint.Type) is { Kind: TypeKind.Class } type
-            ? new InferredType(TypeKind.Instance, type.Symbol)
+            ? new InferredType(type.Symbol?.Kind == SymbolKind.Enum ? TypeKind.EnumValue : TypeKind.Instance, type.Symbol)
             : InferredType.Unknown;
     }
 

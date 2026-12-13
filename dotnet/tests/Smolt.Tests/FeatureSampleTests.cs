@@ -26,7 +26,7 @@ public class FeatureSampleTests
             .Where(name => name is not ("parallel-requests.smolt" or "geometry.smolt"))
             .Order()!);
 
-    // What enums.smolt needs a host to give it.
+    // What host-enums.smolt needs a host to give it.
     public enum Status { Pending, Shipped, Delivered }
 
     [Flags]
@@ -38,13 +38,13 @@ public class FeatureSampleTests
         public Access Access => Access.Read | Access.Write;
     }
 
-    /// <summary>The host a sample needs: for enums.smolt, its enums and order; for dotnet-import.smolt, .NET namespaces.</summary>
+    /// <summary>The host a sample needs: for host-enums.smolt, its enums and order; for dotnet-import.smolt, .NET namespaces.</summary>
     private static void Host(SmoltLang smolt, string name)
     {
         if (name == "dotnet-import.smolt")
             smolt.Imports = Runtime.ImportPolicy.DotNet;
 
-        if (name != "enums.smolt")
+        if (name != "host-enums.smolt")
             return;
 
         smolt.AddType<Status>();
@@ -84,13 +84,22 @@ public class FeatureSampleTests
     [Fact]
     public void The_enums_sample_prints_what_its_comments_say()
     {
-        SmoltRunner runner = new();
-        Host(runner.Smolt, "enums.smolt");
+        RunResult result = SmoltRunner.RunOnce(File.ReadAllText(Path.Combine(Folder, "enums.smolt")));
 
-        RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "enums.smolt")));
+        Assert.Equal(["Shipped", "true", "false", "enum", "Shipped 1", "2", "[Pending, Shipped, Delivered]", "Delivered", "nil", "true",
+            "Pending: waiting", "Shipped: on its way", "Delivered: here", "Map {Shipped: 2, Pending: 1}", "{\"status\":\"Shipped\"}"], result.Output);
+    }
+
+    [Fact]
+    public void The_host_enums_sample_prints_what_its_comments_say()
+    {
+        SmoltRunner runner = new();
+        Host(runner.Smolt, "host-enums.smolt");
+
+        RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "host-enums.smolt")));
 
         Assert.Equal(["Shipped", "true", "false", "true", "enum", "  Pending", "* Shipped", "  Delivered",
-            "Delivered", "Read, Write", "true", "true", "Delivered"], result.Output);
+            "Delivered", "Read, Write", "true", "true", "Shipped 1", "Delivered"], result.Output);
     }
 
     [Fact]

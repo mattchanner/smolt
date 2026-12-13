@@ -249,6 +249,24 @@ public class FormatterTests
     }
 
     [Fact]
+    public void Lays_out_an_enum_on_one_line_as_written()
+    {
+        Formats("enum Status {Pending,Shipped ,  Delivered}\nenum   E{}\n", "enum Status { Pending, Shipped, Delivered }\nenum E {}\n");
+    }
+
+    [Fact]
+    public void Lays_out_an_enum_one_member_a_line_as_written()
+    {
+        Formats("enum Level {\n  Low=1\n      Mid,\n  High = -3,\n}\n", "enum Level {\n    Low = 1\n    Mid,\n    High = -3,\n}\n");
+    }
+
+    [Fact]
+    public void Indents_value_patterns_like_other_arms()
+    {
+        Formats("let x = match (s) {\nStatus.Pending => 1,\n    _ => 2\n}\n", "let x = match (s) {\n    Status.Pending => 1,\n    _ => 2\n}\n");
+    }
+
+    [Fact]
     public void Leaves_a_script_with_syntax_errors_alone()
     {
         string broken = "fun f( {\n  print(1)\n";
