@@ -9,18 +9,64 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-### Hosting
+## 0.5.0
 
-- **Hosts control their scripts' event handlers.** A `SmoltLang` remembers the handlers its
-  scripts added with `on`; `Unsubscribe()` removes them all (and returns how many), and `Reset()`
-  does too, so a new version of a script no longer runs beside the old one's handlers. A handler
-  an event was already calling on another thread doesn't run once removed. `off` now finds only
-  handlers its own `SmoltLang` added.
-- **`SmoltLang.HandlerFailed`.** With a handler here, a script's event handler (or any script
-  function standing in for a delegate that returns nothing) that fails or hits a limit while
-  called from outside the script's run reports there, with the `ScriptException` and the event's
-  name, instead of throwing into the code that raised the event, so the event's other handlers
-  run. Functions that return a value, and handlers called while the script runs, still throw.
+What running scripts inside a real service needs, worked out by building
+[the showcase](https://smolt-lang.org/docs/showcase.html) and then put in the library: a pool of
+set-up scripts that are restored after each call, a memory limit, errors that say where they
+happened, the host's own collections, properties and dates, control of event handlers, and
+editor help for a host's scripts in VS Code through a `smolt-host.json`. The shop sample now
+uses all of it in place of its own workarounds.
+
+### Breaking changes
+
+- **A host's dates are a `Date` in scripts.** A `DateOnly`, `DateTime` or `DateTimeOffset`,
+  from the host or from `import dotnet "System"`, was a .NET object with .NET's members
+  (`date.dayOfYear`, `ticks`); it is now a Smolt `Date`, prints in ISO form, and has `Date`'s
+  members.
+- **A limit's error message ends with where the script was** (`[line 3]`), so a host that
+  compared the whole message needs to compare its start.
+- **`off` finds only handlers its own `SmoltLang` added.**
+- **A built-in the host withheld** is reported as "'File' isn't available to this script."
+- **An exception from a host property's getter or setter** reaches the script with its own
+  message, as a method's does, rather than "Exception has been thrown by the target of an
+  invocation."
+
+### Running scripts in a service
+
+- **Snapshots.** `smolt.Snapshot()` takes a script's state after set-up and `smolt.Restore(snapshot)`
+  puts it back: the globals of the script and the files it imported, and the contents of the
+  lists, maps, sets, instances and closures they reach, so a call that changed them, failed part
+  way or hit a limit leaves nothing behind. Event handlers added with `on` since are removed. It
+  costs a few microseconds for a script of about 20 globals.
+- **`SmoltPool`**: `SmoltLang`s for one script, set up and with the script run once, for many
+  threads to rent (`RentAsync`, a `Lease` that gives it back on `Dispose`) and call into. Each is
+  restored as it comes back, one that can't be is dropped, at most `size` are kept idle, and a
+  script that fails to load is remembered (`Failure`) so later rents fail at once.
+- **A memory limit.** `smolt.MaxMemory` (bytes) stops a run, call or evaluation that allocates
+  more, with "The script used more than 50 MB.", which the script can't catch. It counts what
+  the script's thread allocates, not what it still holds. `range`, `repeat`, `padStart`/`padEnd`,
+  `join`, `+` on lists and strings, spread and `File.read`/`File.lines` check the size of what
+  they would build first and stop before allocating it.
+- **A limit's error says where the script was**: the line and column of the loop or call that was
+  running (or the `print` that wrote too much), where it used to have line 0.
+- **Script stack traces.** A runtime error's `Diagnostic.StackTrace` lists the calls in progress,
+  innermost first (`ScriptStackFrame`: function, file, line, column), and
+  `ScriptException.ScriptStackTrace` gives the same for a failed call. The trace is gathered as
+  the error unwinds, so it costs nothing while a script runs. `smolt` prints it under a runtime
+  error.
+- `SmoltLang.Compile(source, path)`: errors in the compiled file name it, as errors in the files
+  it imports do, and its imports are found from its own folder (`SmoltScript.Path`).
+- `CallAsync<T>(name, cancellationToken, ...)`, and `Call<T>`, `CallAsync` and `CallAsync<T>` for
+  a `ScriptValue`, with or without a token.
+- **`LineWriter`**, a `TextWriter` that calls a function with each line written to it, so a host
+  sends a script's output and errors to its logger without an adapter class of its own.
+- **Faster host objects.** Reading a host object's property, setting one and calling its
+  methods (and a module's or type's) go through a delegate compiled for each member at its second
+  use instead of reflection every time: a member read costs about 25 ns rather than 60, a method
+  call about 80 ns rather than 260, and Harbour Books' quote in the shop sample about a quarter
+  less. What a property's getter or setter throws now reaches the script with its own message,
+  as a method's does, rather than "Exception has been thrown by the target of an invocation."
 
 ### The host's own types
 
@@ -41,31 +87,32 @@ together under one version. The heading of each release is what its GitHub Relea
   a .NET namespace's `sys.DateTime(...)` makes a `Date` too. The editor completes a host
   property's object (`order.placed.`), not only a function's result.
 
-- **A memory limit.** `smolt.MaxMemory` (bytes) stops a run, call or evaluation that allocates
-  more, with "The script used more than 50 MB.", which the script can't catch. It counts what
-  the script's thread allocates, not what it still holds. `range`, `repeat`, `padStart`/`padEnd`,
-  `join`, `+` on lists and strings, spread and `File.read`/`File.lines` check the size of what
-  they would build first and stop before allocating it.
-- **A limit's error says where the script was**: the line and column of the loop or call that was
-  running (or the `print` that wrote too much), where it used to have line 0.
-- **Script stack traces.** A runtime error's `Diagnostic.StackTrace` lists the calls in progress,
-  innermost first (`ScriptStackFrame`: function, file, line, column), and
-  `ScriptException.ScriptStackTrace` gives the same for a failed call. The trace is gathered as
-  the error unwinds, so it costs nothing while a script runs. `smolt` prints it under a runtime
-  error.
-- `SmoltLang.Compile(source, path)`: errors in the compiled file name it, as errors in the files
-  it imports do, and its imports are found from its own folder (`SmoltScript.Path`).
-- `CallAsync<T>(name, cancellationToken, ...)`, and `Call<T>`, `CallAsync` and `CallAsync<T>` for
-  a `ScriptValue`, with or without a token.
-- **Snapshots.** `smolt.Snapshot()` takes a script's state after set-up and `smolt.Restore(snapshot)`
-  puts it back: the globals of the script and the files it imported, and the contents of the
-  lists, maps, sets, instances and closures they reach, so a call that changed them, failed part
-  way or hit a limit leaves nothing behind. Event handlers added with `on` since are removed. It
-  costs a few microseconds for a script of about 20 globals.
-- **`SmoltPool`**: `SmoltLang`s for one script, set up and with the script run once, for many
-  threads to rent (`RentAsync`, a `Lease` that gives it back on `Dispose`) and call into. Each is
-  restored as it comes back, one that can't be is dropped, at most `size` are kept idle, and a
-  script that fails to load is remembered (`Failure`) so later rents fail at once.
+### Events
+
+- **Hosts control their scripts' event handlers.** A `SmoltLang` remembers the handlers its
+  scripts added with `on`; `Unsubscribe()` removes them all (and returns how many), and `Reset()`
+  does too, so a new version of a script no longer runs beside the old one's handlers. A handler
+  an event was already calling on another thread doesn't run once removed. `off` now finds only
+  handlers its own `SmoltLang` added.
+- **`SmoltLang.HandlerFailed`.** With a handler here, a script's event handler (or any script
+  function standing in for a delegate that returns nothing) that fails or hits a limit while
+  called from outside the script's run reports there, with the `ScriptException` and the event's
+  name, instead of throwing into the code that raised the event, so the event's other handlers
+  run. Functions that return a value, and handlers called while the script runs, still throw.
+
+### Checking scripts
+
+- **`SmoltScript.Functions`** (and `AnalysisResult.Functions`) lists the functions a script
+  declares at its top level, `fun` or a `let` holding a lambda, with their parameters (hints,
+  defaults, rest), return hint, `MinArity`, `MaxArity` and `Accepts(count)`, so a host checks a
+  script defines what it calls without walking the syntax tree.
+- **`SmoltLang.Sources`** reads the scripts imports name (a function from full path to text), so a
+  host can run a script, or its tests (`TestOptions.Sources`), against drafts that aren't saved:
+  `ScriptSources.Overlay(drafts)` gives drafts by path over the files on disk. `LanguageServiceFor`
+  reads imports through it too. Compiled imports keep a few texts per path, so a draft and the
+  saved file don't keep recompiling each other.
+
+### Editors and tools
 
 - **Editor help for a host's scripts, outside the host.** `SmoltLang.DescribeHost()` writes what
   a host gives its scripts (its globals, modules, types with their constructors, members and
@@ -79,20 +126,6 @@ together under one version. The heading of each release is what its GitHub Relea
   `order.customer.` completes; reports a built-in the host withheld as "'File' isn't available to
   this script.", as the script would be told; and reports imports the host's `Imports` policy
   refuses.
-
-- **`SmoltScript.Functions`** (and `AnalysisResult.Functions`) lists the functions a script
-  declares at its top level, `fun` or a `let` holding a lambda, with their parameters (hints,
-  defaults, rest), return hint, `MinArity`, `MaxArity` and `Accepts(count)`, so a host checks a
-  script defines what it calls without walking the syntax tree.
-- **`SmoltLang.Sources`** reads the scripts imports name (a function from full path to text), so a
-  host can run a script, or its tests (`TestOptions.Sources`), against drafts that aren't saved:
-  `ScriptSources.Overlay(drafts)` gives drafts by path over the files on disk. `LanguageServiceFor`
-  reads imports through it too. Compiled imports keep a few texts per path, so a draft and the
-  saved file don't keep recompiling each other.
-
-- **`LineWriter`**, a `TextWriter` that calls a function with each line written to it, so a host
-  sends a script's output and errors to its logger without an adapter class of its own.
-
 - **Completion items have `SortText` and `InsertText`.** `SortText` keeps the order items are
   listed in, with an enum's values (a host's too) first and in order rather than among `parse`
   and `values`; `InsertText` adds a function's or method's parentheses as a snippet,
@@ -108,12 +141,6 @@ together under one version. The heading of each release is what its GitHub Relea
   the shop's files to a staging folder. Its rules make orders with `Order(...)` and read a
   customer's joining date as a `Date`, and each shop's folder has a `smolt-host.json`, so VS Code
   knows the service's names. [The walkthrough](docs/showcase.md) follows.
-- **Faster host objects.** Reading a host object's property, setting one and calling its
-  methods (and a module's or type's) go through a delegate compiled for each member at its second
-  use instead of reflection every time: a member read costs about 25 ns rather than 60, a method
-  call about 80 ns rather than 260, and Harbour Books' quote in the shop sample about a quarter
-  less. What a property's getter or setter throws now reaches the script with its own message,
-  as a method's does, rather than "Exception has been thrown by the target of an invocation."
 
 ## 0.4.0
 
