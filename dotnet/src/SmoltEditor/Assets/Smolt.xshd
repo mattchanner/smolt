@@ -103,8 +103,12 @@
     <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->
     <Rule color="Declaration">\bset(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\()</Rule>
 
-    <!-- Name after 'fun' or 'class' -->
+    <!-- 'enum' starting an enum, 'enum Name {'; a variable called enum stays plain. -->
+    <Rule color="Declaration">\benum(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\{)</Rule>
+
+    <!-- Name after 'fun' or 'class', or 'enum' before a '{' -->
     <Rule color="FunctionName">(?&lt;=\b(fun|class)\s+)[A-Za-z_][A-Za-z0-9_]*</Rule>
+    <Rule color="FunctionName">(?&lt;=\benum\s+)[A-Za-z_][A-Za-z0-9_]*(?=\s*\{)</Rule>
 
     <!-- 'dotnet' is a keyword only right after 'import', so it stays an ordinary name elsewhere. -->
     <Rule color="Declaration">(?&lt;=\bimport\s+)dotnet\b</Rule>
