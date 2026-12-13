@@ -116,6 +116,15 @@ public sealed record NativeProperty(
 {
     /// <summary>For a value that is itself a module, its members, so the editor can follow it.</summary>
     public NativeType? Module { get; init; }
+
+    /// <summary>
+    /// For a type in a .NET namespace a script imported: the type, made when first asked for, so
+    /// the editor can complete its statics and its constructor's arguments.
+    /// </summary>
+    public Lazy<HostType>? HostType { get; init; }
+
+    /// <summary>What the editor completes after the value and a '.': a module's members or a type's statics.</summary>
+    public NativeType? Members => Module ?? HostType?.Value.Statics;
 }
 
 /// <summary>
@@ -136,6 +145,9 @@ public sealed class NativeType
         byName = Methods.ToDictionary(m => m.Name);
         propertiesByName = Properties.ToDictionary(p => p.Name);
     }
+
+    /// <summary>Says why a name isn't a member, when there is more to say than that it isn't; null otherwise.</summary>
+    public Func<string, string?>? Missing { get; init; }
 
     /// <summary>For the members of a .NET object's type: that type, which type hints match on; null otherwise.</summary>
     public Type? ClrType { get; init; }
@@ -162,9 +174,9 @@ public sealed class NativeType
         if (FindProperty(name.Lexeme) is { } property && interpreter != null)
             return property.Get(interpreter, self);
 
-        throw new RuntimeError(name, Properties.Count == 0
+        throw new RuntimeError(name, Missing?.Invoke(name.Lexeme) ?? (Properties.Count == 0
             ? $"{Name} does not contain a method named '{name.Lexeme}'."
-            : $"{Name} has no '{name.Lexeme}'.");
+            : $"{Name} has no '{name.Lexeme}'."));
     }
 }
 

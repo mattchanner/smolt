@@ -39,6 +39,14 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
             return (null, e.Message);
         }
     }
+
+    /// <summary>
+    /// The .NET namespace an 'import dotnet' names, its types as members, or the reason it can't be
+    /// imported. Namespaces are reflected once per process (<see cref="DotNetNamespaces"/>), so this is cheap.
+    /// </summary>
+    public (NativeType? Module, string? Problem) Namespace(string name) =>
+        DotNetNamespaces.Find(name) is { } module ? (module, null) : (null, DotNetNamespaces.Problem(name));
+
     private readonly Dictionary<string, (string Text, LanguageService Service)> analysed = new(StringComparer.OrdinalIgnoreCase);
     private readonly object gate = new();
 
