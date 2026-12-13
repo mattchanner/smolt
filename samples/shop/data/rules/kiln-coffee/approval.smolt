@@ -1,0 +1,19 @@
+// Kiln Coffee Roasters' approval rules: approve(order) returns an Approval.
+// Large equipment orders on a Standard account are held, and wholesale quantities are
+// turned away.
+
+let wholesale = 50
+let equipmentLimit = 100
+
+fun approve(order: Order): Approval {
+    if (order.lines.any(line => line.quantity > wholesale)) {
+        return Approval(Decision.Reject, "more than ${wholesale} of one item: ask about wholesale")
+    }
+
+    let equipment = order.lines.any(line => line.product.category == "equipment")
+    if (equipment and order.customer.tier == Tier.Standard and order.pays > equipmentLimit) {
+        return Approval(Decision.Hold, "equipment over ${equipmentLimit} ${shop.currency} on a Standard account")
+    }
+
+    return Approval(Decision.Approve, "")
+}
