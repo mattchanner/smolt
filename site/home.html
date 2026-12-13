@@ -21,8 +21,7 @@
       <h2>Inside your application</h2>
       <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
 <!--code:csharp-->
-SmoltLang smolt = new(
-    output, Console.Error);
+SmoltLang smolt = new(output, errors);
 // order.total, order.discounted(10)
 smolt.SetGlobal("order", order);
 smolt.SetGlobal("log",
