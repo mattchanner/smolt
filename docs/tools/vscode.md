@@ -65,6 +65,12 @@ messages.
 
 Unsaved scripts are saved before their tests run, because tests run from the file on disk.
 
+**Themes**
+
+- **Smolt Dark** and **Smolt Light**, the [Smolt editor](smolt-editor.md)'s own themes, in the
+  website's colours: pick one with **Preferences: Color Theme** (Ctrl+K Ctrl+T). They colour
+  code in any language, and Smolt code as the website and the Smolt editor do.
+
 ## Installing
 
 Install the `smolt` command and the extension as [Installation](../installation.md) describes.
