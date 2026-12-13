@@ -13,6 +13,8 @@ together under one version. The heading of each release is what its GitHub Relea
   print(x).", as 0.2.0 announced, so a script that still has one doesn't run. Every one is
   reported at once, and the quick fix in VS Code and the Smolt editor still rewrites it as
   `print(x)`.
+- On a phone, the website's docs pages no longer run off the right edge: a wide table scrolls
+  sideways in its own box, and long inline code wraps.
 
 ## 0.3.0
 
