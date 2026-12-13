@@ -296,35 +296,77 @@ ${html}
 // --- Home page ------------------------------------------------------------------------------
 
 const examples = [
-  { file: "1-classes.smolt", tab: "Classes", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
-  { file: "2-dotnet.smolt", tab: ".NET libraries", caption: "Import any .NET namespace and use its types as Smolt's own, with completion and checks in the editor. The smolt command allows it; an application opts in." },
-  { file: "3-matching.smolt", tab: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
-  { file: "4-pipelines.smolt", tab: "Pipelines", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
-  { file: "5-files.smolt", tab: "Files and JSON", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
-  { file: "6-web.smolt", tab: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
-  { file: "7-tests.smolt", tab: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+  { file: "1-classes.smolt", title: "Classes with getters", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
+  { file: "2-dotnet.smolt", title: ".NET libraries, one import away", caption: "Import any .NET namespace and use its types as Smolt's own, with completion in the editor." },
+  { file: "3-matching.smolt", title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
+  { file: "4-pipelines.smolt", title: "Pipelines and lambdas", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
+  { file: "5-files.smolt", title: "Files, JSON and dates", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
+  { file: "6-web.smolt", title: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
+  { file: "7-tests.smolt", title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
 ];
 
-function carousel() {
-  const tabs = examples.map((e, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="example-${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}>${e.tab}</button>`).join("");
-  const panels = examples.map((e, i) => {
-    const code = fs.readFileSync(path.join(here, "examples", e.file), "utf8");
-    return `<div class="example" role="tabpanel" id="example-${i}" aria-labelledby="tab-${i}"${i ? " hidden" : ""}>
-        ${highlight(code, "smolt")}
-        <p>${escapeHtml(e.caption)}</p>
-      </div>`;
-  }).join("\n      ");
-  return `<div class="examples" data-carousel>
-      <div class="tabs" role="tablist" aria-label="Examples">${tabs}</div>
-      ${panels}
+const chevron = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+let pagers = 0;
+
+// A set of slides with a title and caption above a window of code: pager buttons beside the
+// title, a dot for each slide in the window's bar. Examples turn by themselves (site.js);
+// steps wait for the reader. Every slide sits in the same grid cell, so nothing moves.
+function pager({ label, slides, turn }) {
+  const id = `pager-${++pagers}`;
+  const heads = slides.map((s, i) => `<div class="slide-head"${i ? " hidden" : ""}>
+          <h3>${escapeHtml(s.title)}</h3>
+          <p>${escapeHtml(s.caption)}</p>
+        </div>`).join("\n        ");
+  const dots = slides.map((s, i) => `<button type="button" role="tab" id="${id}-tab-${i}" aria-controls="${id}-${i}" aria-selected="${i === 0}" aria-label="${i + 1} of ${slides.length}: ${escapeHtml(s.title)}"${i ? ' tabindex="-1"' : ""}></button>`).join("");
+  const panels = slides.map((s, i) => `<div class="slide" role="tabpanel" id="${id}-${i}" aria-labelledby="${id}-tab-${i}"${i ? " hidden" : ""}>
+          ${s.body.trim()}
+        </div>`).join("\n        ");
+  return `<div class="pager" data-carousel${turn ? " data-turn" : ""} role="region" aria-label="${escapeHtml(label)}">
+      <div class="pager-head">
+        <div class="slide-heads" aria-live="polite">
+        ${heads}
+        </div>
+        <div class="pager-buttons">
+          <button type="button" class="prev" aria-label="Previous">${chevron("M15 6l-6 6 6 6")}</button>
+          <button type="button" class="next" aria-label="Next">${chevron("M9 6l6 6-6 6")}</button>
+        </div>
+      </div>
+      <div class="window">
+        <div class="window-bar" role="tablist" aria-label="${escapeHtml(label)}">${dots}</div>
+        <div class="slides">
+        ${panels}
+        </div>
+      </div>
     </div>`;
+}
+
+function exampleSlides() {
+  return examples.map((e) => ({
+    title: e.title,
+    caption: e.caption,
+    body: highlight(fs.readFileSync(path.join(here, "examples", e.file), "utf8"), "smolt"),
+  }));
+}
+
+// <div data-pager="label"> holding <div data-slide="title" data-caption="..."> becomes a pager.
+function pagersIn(html) {
+  return html.replace(/<div data-pager="([^"]*)"( data-steps)?>\n([\s\S]*?)\n {6}<\/div>\n/g, (_, label, steps, inner) => {
+    const slides = [...inner.matchAll(/<div data-slide="([^"]*)" data-caption="([^"]*)">\n([\s\S]*?)<\/div>/g)]
+      .map(([, title, caption, body]) => ({ title: unescapeAttribute(title), caption: unescapeAttribute(caption), body }));
+    return `      ${pager({ label, slides, turn: !steps })}\n`;
+  });
+}
+
+function unescapeAttribute(text) {
+  return text.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
 }
 
 function buildHome() {
   let html = fs.readFileSync(path.join(here, "home.html"), "utf8");
-  html = html.replace("{{examples}}", carousel());
   // Code in the home page is written between <!--code:lang--> and <!--/code-->.
   html = html.replace(/<!--code:(\w+)-->\n?([\s\S]*?)<!--\/code-->/g, (_, lang, code) => highlight(code, lang));
+  html = pagersIn(html);
+  html = html.replace("{{examples}}", pager({ label: "Examples", slides: exampleSlides(), turn: true }));
   html = html.replaceAll("{{version}}", version).replaceAll("{{repo}}", repo);
   write("index.html", document({
     page: "index.html",

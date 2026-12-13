@@ -113,8 +113,11 @@ the next version.
 
 [smolt-lang.org](https://smolt-lang.org/) is built from `docs/` by
 `site/build.mjs`, and the `Website` workflow publishes it whenever `main` changes it. The home
-page is `site/home.html`, and its examples, which turn by themselves, are the scripts in
-`site/examples/`; the tests run them, so they stay correct. Docs pages take their sidebar from
+page is `site/home.html`. The language examples in its hero, which turn by themselves, are
+the scripts in `site/examples/` (titles and captions in `build.mjs`); the tests run them, so
+they stay correct. A `<div data-pager>` of `<div data-slide>`s in `home.html`, like the
+embedding steps, becomes the same kind of pager. The site follows the reader's light or dark
+setting. Docs pages take their sidebar from
 the sections of `docs/README.md`, and code is coloured with the VS Code extension's grammar.
 Links between docs pages become links between the site's pages, and links to anything else in
 the repository go to GitHub.
