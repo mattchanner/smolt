@@ -53,6 +53,9 @@ public sealed class Symbol
 
     /// <summary>For methods: a getter, read as a property rather than called.</summary>
     public bool IsGetter { get; init; }
+
+    /// <summary>For methods: a setter, 'set name(value)', run when the property is assigned.</summary>
+    public bool IsSetter { get; init; }
 
     /// <summary>For methods and fields: the class that declares them.</summary>
     public Symbol? Owner { get; init; }

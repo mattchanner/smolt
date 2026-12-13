@@ -249,9 +249,15 @@ public class Parser
         return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
     }
 
-    /// <summary>A method, 'name(params) { ... }', or a getter, 'name { ... }'.</summary>
+    /// <summary>A method, 'name(params) { ... }', a getter, 'name { ... }', or a setter, 'set name(value) { ... }'.</summary>
     private FunctionStmt Method(bool isStatic)
     {
+        // 'set' is a plain identifier: it starts a setter only before a name and '(', so a
+        // method called 'set(key, value)' is still a method.
+        if (Check(TokenType.IDENTIFIER) && Peek().Lexeme == "set"
+            && PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.LEFT_PAREN)
+            return Setter(Advance(), isStatic);
+
         if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type == TokenType.LEFT_BRACE)
         {
             Token name = Advance();
@@ -267,6 +273,22 @@ public class Parser
                 ParameterHints = method.ParameterHints, ReturnHint = method.ReturnHint
             }
             : method;
+    }
+
+    /// <summary>'set name(value) { ... }': exactly one parameter, with no default and not '...rest'.</summary>
+    private FunctionStmt Setter(Token keyword, bool isStatic)
+    {
+        FunctionStmt setter = Function("setter");
+        if (setter.Parameters.Count != 1)
+            Error(setter.Name, "A setter takes exactly one parameter, the value assigned.");
+        else if (setter.HasRest || setter.Defaults[0] != null)
+            Error(setter.Parameters[0], "A setter's parameter can't have a default or be '...rest'.");
+
+        return new FunctionStmt(setter.Name, setter.Parameters, setter.Body, setter.Defaults)
+        {
+            Span = setter.Span, IsStatic = isStatic, HasRest = setter.HasRest, SetKeyword = keyword,
+            ParameterHints = setter.ParameterHints, ReturnHint = setter.ReturnHint
+        };
     }
 
     private FunctionStmt Function(string kind)
@@ -982,7 +1004,7 @@ public class Parser
             Token compound = Previous();
             Expr value = Assignment();
 
-            if (expr is VariableExpr or GetExpr or IndexExpr)
+            if (expr is VariableExpr or GetExpr or IndexExpr or SuperExpr)
             {
                 TokenType arithmetic = compound.Type switch
                 {
@@ -1012,6 +1034,9 @@ public class Parser
 
             if (expr is IndexExpr index)
                 return new IndexSetExpr(index.Object, index.Bracket, index.Index, value);
+
+            if (expr is SuperExpr super)
+                return new SuperSetExpr(super, value);
 
             Error(equals, "Invalid assignment target.");
         }
@@ -1176,7 +1201,7 @@ public class Parser
 
     private void CheckIncrementTarget(Token op, Expr target)
     {
-        if (target is not (VariableExpr or IndexExpr or GetExpr))
+        if (target is not (VariableExpr or IndexExpr or GetExpr or SuperExpr))
             Error(op, "Invalid increment target.");
     }
 
