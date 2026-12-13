@@ -1,17 +1,18 @@
 <section class="hero">
   <div class="hero-inner">
-    <div class="mascot" aria-hidden="true">
-      <img src="assets/smolt-mascot-no-tile.svg" alt="" width="300" height="300">
-      <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
-    </div>
     <div class="pitch">
+      <div class="mascot" aria-hidden="true">
+        <img src="assets/smolt-mascot-no-tile.svg" alt="" width="300" height="300">
+        <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
+      </div>
       <h1>The scripting language for your .NET application</h1>
-      <p>Let your users write the rules, automations and reports your application runs. Smolt is a .NET library: scripts work with your own objects, lists, enums and events, and run inside limits you set. Writing them is a pleasure too, in VS Code with checks, completion and a debugger, or from the command line.</p>
+      <p>Smolt reads like C#, JavaScript and the other C-like languages, without the semicolons: classes, lambdas, <code>match</code> with patterns, destructuring, <code>?.</code> and <code>??</code>, and pipelines. Your application gives its scripts your own objects and runs them inside limits you set.</p>
       <p class="actions">
-        <a class="button primary" href="docs/embedding.html">Embed Smolt</a>
-        <a class="button" href="docs/tour.html">Take the tour</a>
+        <a class="button primary" href="docs/tour.html">Take the tour</a>
+        <a class="button" href="docs/embedding.html">Embed Smolt</a>
       </p>
     </div>
+    {{examples}}
   </div>
 </section>
 
@@ -19,7 +20,9 @@
   <main class="home-main">
     <section class="embed">
       <h2>Inside your application</h2>
-      <p>Smolt is a .NET library. Give a script your own objects and functions, run it, and call what it defines. Your objects are used through their properties and methods, in camelCase; your lists and dictionaries are changed in place, your enums are values of their own, and a script function can handle your events or go wherever you take a delegate.</p>
+      <p>Smolt is a .NET library. Give a script your own objects, run it, and call the functions it defines. Your users write the script; you decide what it may touch.</p>
+      <div data-pager="Embedding Smolt, step by step" data-steps>
+        <div data-slide="Give a script your objects" data-caption="Your objects are used through their properties and methods, in camelCase. Lists and dictionaries are changed in place, enums are values of their own, and a script function can handle your events.">
 <!--code:csharp-->
 SmoltLang smolt = new(output, errors);
 // order.total, order.discounted(10)
@@ -38,7 +41,8 @@ smolt.Run(
 double off = smolt.Call<double>(
     "discount", order);
 <!--/code-->
-      <p>And the script it runs, written by your users:</p>
+        </div>
+        <div data-slide="Your users write the rules" data-caption="The script they write works with your objects as if they were Smolt's own.">
 <!--code:js-->
 // discounts.smolt
 fun discount(order) {
@@ -56,7 +60,8 @@ fun discount(order) {
     return percent
 }
 <!--/code-->
-      <p>When the scripts come from your users, decide what they may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.</p>
+        </div>
+        <div data-slide="Set the limits" data-caption="Decide what a script may touch, and stop one that runs too long, loops forever or prints without end. A script can't catch a limit.">
 <!--code:csharp-->
 // no File, Dir, Env, Http, OAuth or input
 smolt.UseBuiltins(Builtins.Safe);
@@ -67,17 +72,13 @@ smolt.Timeout = TimeSpan.FromSeconds(2);
 // or takes too many steps, on any machine
 smolt.MaxSteps = 1_000_000;
 <!--/code-->
-      <p>The editor's help is in the library too, so your users can change their scripts in a page of your own: completion knows your types, and a change is checked, its tests included, before it goes live.</p>
-      <img class="shot" src="assets/shop-editor.png" alt="A shop's pricing rules in a browser editor: a misspelt name underlined and reported, and completion listing an order's properties" width="1337" height="591" loading="lazy">
+        </div>
+        <div data-slide="Let them edit in a page of yours" data-caption="The editor's help is in the library too: completion knows your types, and a change is checked, its tests included, before it goes live.">
+        <img src="assets/shop-editor.png" alt="A shop's pricing rules in a browser editor: a misspelt name underlined and reported, and completion listing an order's properties" width="1337" height="591" loading="lazy">
+        </div>
+      </div>
       <p><a href="docs/embedding.html">Embedding Smolt in an application</a> &middot; <a href="docs/showcase.html">A showcase: rules your users write</a></p>
     </section>
-
-    <section class="intro">
-      <h2>A language your users already know</h2>
-      <p>Smolt reads like C#, JavaScript and the other C-like languages, without the semicolons. It has classes, lambdas, <code>match</code> with patterns, destructuring, <code>?.</code> and <code>??</code>, and a pipeline operator. Pick an example:</p>
-    </section>
-
-    {{examples}}
 
     <section class="features">
       <div class="feature">
