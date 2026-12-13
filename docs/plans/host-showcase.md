@@ -1,6 +1,7 @@
 # A host showcase
 
-Status: in progress. Steps 1, 2, 3 and 6 are built (`samples/shop`), with their tests; see **Findings**.
+Status: built. Steps 1 to 8 are in `samples/shop`, tested by `samples/shop.Tests`, and walked
+through in `docs/showcase.md`; see **Findings** for the next plan.
 
 Smolt's pitch is now "the scripting language for your .NET application", and 0.2.0 and 0.3.0
 built what a host needs: its own types, enums, collections and events used directly, compiling
@@ -104,6 +105,19 @@ Done: `TestOptions.Prepare` (an `Action<SmoltLang>`) sets up each test's fresh `
 returns a `TestResults` (the compile `Diagnostics`, and a `TestOutcome` per test: `Name`,
 `Passed`, `Error`, `Duration`, `Output`), for the sample's step 4 to use.
 
+Built: `Scripting/RulesCheck.cs`, behind `PUT /shops/{shop}/rules/{file}` (`AcceptAsync`) and
+`POST /shops/{shop}/rules/check` (`CheckAsync`). It copies the shop's files with the new version in
+place to a staging folder, then for the file and every file importing it (directly or not):
+collects `LanguageServiceFor`'s problems (`Analysis.Diagnostics`, `GetImportDiagnostics`,
+`GetNameDiagnostics`) for a `SmoltLang` set up by `ShopScripts.Prepare`; checks that
+`pricing.smolt` and `approval.smolt` have a top-level `discount`/`approve` callable with one
+argument (from the AST); runs `RulesStore.ImportsOutside`; and, when there is no error so far,
+runs the file's tests with `TestRunner.RunAsync` and `TestOptions.Prepare` set to the same
+`Prepare` over `Shop.Copy()`, so tests can't touch the real shop. Errors refuse the version (`422`
+with file, line, column, length, message and severity, and the tests run); warnings don't. A
+failed test is reported where it failed, or on the test's name for a limit. The shipped rules
+files now carry tests, which make orders with a new `shop.order(customer, { sku: quantity })`.
+
 ## 5. Editing in the browser
 
 The page has an editor (CodeMirror 6, loaded from a CDN so the sample needs no front-end
@@ -117,6 +131,18 @@ build) for a shop's rules, with:
 All of this comes from `LanguageServiceFor` over plain JSON endpoints, with no LSP in the
 browser. This is the step that best shows something other embeddable languages don't have, so
 the walkthrough gives it the most room.
+
+Built: `POST /shops/{shop}/rules/complete`, `hover` and `signature` take `{ file, source, line,
+column }` (1-based, UTF-16 units, as the library counts) and answer with `GetCompletions` (as `{
+from, items }`), `GetHover` and `GetSignatureHelp` from `ShopScripts.ToolingFor`, or JSON `null`.
+`wwwroot/editor.js` is the editor: CodeMirror 6 from esm.sh through an import map in
+`index.html` (each package with a `*` URL, so its own imports stay bare and there is one copy of
+`@codemirror/state`), a `StreamLanguage` tokenizer for colouring in the website's palette, a
+`linter` over the check endpoint (700 ms after typing stops; problems in other files and the
+tests' results are listed beside the editor), `autocompletion` over `complete`, `hoverTooltip`
+over `hover`, a tooltip field for `signature` refreshed as the caret moves, and Save, which PUTs
+and shows a refusal's problems. Checked in headless Edge driven over the DevTools protocol
+(typing, completion, signature help, a problem, hover, a refused save).
 
 ## 6. Events
 
@@ -136,6 +162,11 @@ it, and tests that a handler throwing or hitting a limit doesn't break placing t
   a screenshot of the browser editor.
 - `samples/README.md` lists it. CLAUDE.md describes it.
 
+Built: `docs/showcase.md` (in the sidebar under the embedding guide, linked from its "The sample
+host"), the website's "Inside your application" section with a screenshot of the editor
+(`site/assets/shop-editor.png`) and a link to the walkthrough, and the shop's README, the samples
+README, CLAUDE.md and the changelog.
+
 ## 8. Tests
 
 A test project for the sample (`samples/shop.Tests`, or in `Smolt.Tests` through
@@ -148,6 +179,14 @@ A test project for the sample (`samples/shop.Tests`, or in `Smolt.Tests` through
 - events.
 
 CI builds and tests it with the rest.
+
+Built: `ShopTests` (steps 1 to 3 and 6) and `RulesEditingTests`: every shipped file passes its
+check; a helper's check runs its importers' tests; a `PUT` that passes goes live; one with a
+syntax error or an undeclared name, one whose test fails (or never ends), one without the function
+the service calls, one importing another shop's file, and a helper that would break its importer
+are refused with their problems while the old rules keep running; warnings don't refuse; a check
+saves nothing; names outside the rules are 404; completion, hover and signature help; and orders
+placed at once get different numbers.
 
 ## What we expect to find
 
@@ -181,9 +220,9 @@ one in this plan only when the sample can't be written sensibly without it (as w
 
 ## Findings
 
-From building steps 1, 2, 3 and 6 (`samples/shop`, tested by `samples/shop.Tests`). Each guess
-above is marked found or not, with what fixing it would take; nothing here was fixed in the
-library. The sample's workarounds are small and marked where they are.
+From building the sample (`samples/shop`, tested by `samples/shop.Tests`). Each guess above is
+marked found or not, with what fixing it would take; nothing here was fixed in the library
+beyond the `TestRunner` hook. The sample's workarounds are small and marked where they are.
 
 **Pooling: found.** The pool is `Scripting/SmoltPool.cs`, about 40 lines over a
 `ConcurrentBag`: take one or make one, give it back unless the call failed, keep at most a few
@@ -227,9 +266,10 @@ turns writes into one `ILogger` entry a line (`Scripting/LogWriter.cs`, 40 lines
 with an `ILogger` writer would remove the adapter; the library itself shouldn't depend on
 `Microsoft.Extensions.Logging`.
 
-**Editor help outside the host: not reached** in these steps (it is about VS Code and the browser
-editor, steps 5 and later). Nothing built here changes the guess: the shops' scripts use `Order`,
-`Approval`, `Decision`, `shop` and `orders`, all of which `smolt lsp` would report as undeclared.
+**Editor help outside the host: found.** The browser editor gets everything through the host, but
+a shop's developer in VS Code still gets none of it: the shops' scripts use `Order`, `Approval`,
+`Decision`, `shop` and `orders`, all of which `smolt lsp` would report as undeclared. The guess
+stands: a description of what the host gives scripts that the language server can read.
 
 **Cost per request: measured.** A warm quote of Harbour Books' pricing (a two-line order with a
 code; the rule imports `lib/loyalty.smolt`, reads the customer's tier and joining date, filters
@@ -291,3 +331,58 @@ none of them if one leaves the shop's folder. What it would take: a `ModuleLocat
 root folder, refusing any import that resolves outside it. **Fixed in the library:** `ModuleLocator.Within(root)`
 refuses an import resolving outside `root` (after `..`, or through a link) at the import, and
 `LanguageServiceFor` uses the host's `Locator`, so the editor reports it too.
+
+**Host type friction, from steps 4 and 5: found.**
+
+- A Smolt list doesn't convert to a typed collection parameter. `Order("T", customer, [line], "")`
+  fails with "Order expects a list for lines but got list.": `Interop.Convert` gives a list only
+  to a parameter that a `ScriptList` (a list of `object?`) can be assigned to, and `Order` takes an
+  `IReadOnlyList<Line>`. So a script can't make one of the host's own orders. The sample's rules
+  tests use `shop.order(customer, { sku: quantity })` instead, a module function taking an
+  `IReadOnlyDictionary<string, object?>` (whose numbers arrive as `decimal`, converted by hand).
+  What it would take: `Convert` copying a list into a new `List<T>`, `T[]`, `IReadOnlyList<T>`,
+  `IEnumerable<T>` or `ICollection<T>`, converting each item as an argument; and a message naming
+  the type it wanted ("a list of Line").
+- A script can't set a host object's property. `order.decision = Decision.Approve` fails with "Only
+  instances and maps have fields." although `Order.Decision` has a public setter. The sample's
+  events test is the weaker for it. What it would take: `SetMember` on a `NativeObject` writing a
+  settable property through the same conversion as arguments.
+
+**Checking a change: found, small.**
+
+- `TestRunner.RunAsync` (and any run) reads imports from disk, so checking a helper as its
+  importers would see it, or a file that imports a helper being changed too, needs the files on
+  disk. The sample copies the shop's folder with the change in place to a staging folder for each
+  check. Since compiled imports are cached process-wide by path (`SmoltScript.ForImport`), the
+  staging folder is the same for every check of a shop, so checks of one shop wait for each other.
+  What it would take: a source reader on `SmoltLang` (as `ImportedFiles` has for tooling) that
+  imports go through, so a host could overlay drafts without copying files.
+- Checking that a script defines what the host calls means walking the syntax tree
+  (`FunctionStmt`, `IFunctionNode.Defaults`, `HasRest`, or a `let` holding a lambda). A
+  `SmoltScript` or `AnalysisResult` that lists its top-level functions with their arity (and
+  hints) would do, and could compare the hints with the host's types.
+- No way to say which files import a file; the sample works it out from each file's
+  `ImportStmt`s and `ModuleLocator.Find`. Small, and maybe not the library's job.
+- Tests need the host's data. The sample's tests run against `Shop.Copy()`, which shares the
+  `Order` objects of the real shop, so a test that tags an existing order changes the real one.
+  A host-side concern rather than Smolt's.
+
+**`LanguageServiceFor` for a browser editor: enough.** Completion, hover and signature help
+answered everything the page needed, and the library's 1-based lines and columns in UTF-16 units
+convert to CodeMirror's 0-based offsets in two lines. What it lacked was small:
+
+- Completion items have no sort order or insert text: a host enum's values come alphabetically
+  with `parse` and `values` among them, and the page can't offer `codeIsLive(` with its
+  parentheses. A `SortText` and an `InsertText` on `CompletionItem` would do.
+- Each request makes a new `SmoltLang`, sets it up and analyses the whole text, since a
+  `LanguageService` is for one text. That is cheap here (below), but a host with many types pays
+  for `AddType` reflection on every keystroke; a way to reuse a set-up host's natives for tooling
+  without a `SmoltLang` would help.
+- A limit's error still has no line (above), so a test that never ends is marked on its name.
+
+**Cost of a check: measured** (Debug build, local requests, Harbour Books): checking
+`pricing.smolt` (staging five files, the editor's problems, the contract, and its two tests, each
+in a fresh `SmoltLang` that runs the file and its import) takes 11 to 19 ms; checking
+`lib/loyalty.smolt`, which brings `pricing.smolt`'s checks and tests along, 13 to 19 ms. Each
+completion, hover or signature request takes about 2 ms, most of it setting up the `SmoltLang`.
+Fast enough to check on every pause in typing.
