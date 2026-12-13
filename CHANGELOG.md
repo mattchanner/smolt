@@ -13,6 +13,13 @@ together under one version. The heading of each release is what its GitHub Relea
   print(x).", as 0.2.0 announced, so a script that still has one doesn't run. Every one is
   reported at once, and the quick fix in VS Code and the Smolt editor still rewrites it as
   `print(x)`.
+- On a phone, the website's docs pages no longer run off the right edge: a wide table scrolls
+  sideways in its own box, and long inline code wraps.
+- Completion in VS Code and the Smolt editor offers `enum` with the other keywords, and `set`
+  where a member of a class can start.
+- The VS Code extension adds the Smolt Dark and Smolt Light colour themes, the Smolt editor's
+  own, in the website's colours.
+- `smolt --version` (or `-v`) prints the version, such as `smolt 0.3.0`.
 
 ## 0.3.0
 
