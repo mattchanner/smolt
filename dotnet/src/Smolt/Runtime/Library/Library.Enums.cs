@@ -46,6 +46,15 @@ public static partial class Library
         return value.HasFlag(other);
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(System.Type, string), NativeType> enumValues = new();
+
+    /// <summary>
+    /// The members of a value of one .NET enum, as <see cref="Enum"/>, under the enum's name and
+    /// with its <see cref="NativeType.ClrType"/>: what tooling types a hint naming the enum as.
+    /// </summary>
+    internal static NativeType EnumValues(System.Type type, string name) =>
+        enumValues.GetOrAdd((type, name), key => new NativeType(key.Item2, Enum.Documentation, Enum.Methods, Enum.Properties) { ClrType = key.Item1 });
+
     /// <summary>A .NET enum type's values by name, and values() listing them.</summary>
     internal static NativeType EnumType(System.Type type, string name)
     {

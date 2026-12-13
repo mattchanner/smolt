@@ -263,7 +263,9 @@ script coming back to the host as the record. What didn't:
 
 - A hint naming a host enum, `fun tierPercent(tier: Tier)`, is an editor error ("'Tier' isn't a
   type") although it runs and is checked at run time. The sample leaves that hint out. The
-  editor's `HostTypeOfHint` should accept an enum added with `AddType`.
+  editor's `HostTypeOfHint` should accept an enum added with `AddType`. **Fixed in the library:**
+  `HostTypeOfHint` now takes an `AddType` enum (or a namespace's) as its values' type, so the
+  hint is accepted, completes and is checked.
 - A `DateOnly` (or `DateTime`) from the host is an opaque object, not a Smolt `Date`, so a script
   can't compare it with `Date.today()` or use `daysUntil`; `lib/loyalty.smolt` reads it by parts.
   Converting `DateOnly`, `DateTime` and `DateTimeOffset` to `Date` (and back for parameters) in
@@ -286,4 +288,6 @@ script coming back to the host as the record. What didn't:
 namespaces but not paths: `import "../other-shop/pricing.smolt"` reads another shop's rules. The
 sample checks every file's imports when a shop's rules load (`RulesStore.ImportsOutside`) and runs
 none of them if one leaves the shop's folder. What it would take: a `ModuleLocator` confined to a
-root folder, refusing any import that resolves outside it.
+root folder, refusing any import that resolves outside it. **Fixed in the library:** `ModuleLocator.Within(root)`
+refuses an import resolving outside `root` (after `..`, or through a link) at the import, and
+`LanguageServiceFor` uses the host's `Locator`, so the editor reports it too.
