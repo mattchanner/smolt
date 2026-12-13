@@ -13,6 +13,20 @@ together under one version. The heading of each release is what its GitHub Relea
   print(x).", as 0.2.0 announced, so a script that still has one doesn't run. Every one is
   reported at once, and the quick fix in VS Code and the Smolt editor still rewrites it as
   `print(x)`.
+- **Hosts can run a script's tests.** `TestRunner.RunAsync(source, baseDirectory, options)` runs
+  the `fun test...()` functions of a script given as text and returns a `TestResults`: the
+  script's compile errors, and for each test its name, whether it passed, the error (message,
+  line, column, file) and what it printed. `TestOptions.Prepare` is called with each test's fresh
+  `SmoltLang`, so the tests run with the host's types, modules, globals, capabilities and limits;
+  `smolt test` honours it too. See "Running a script's tests" in the embedding guide.
+- **A host showcase.** `samples/shop` is an ASP.NET Core service whose shops each write their
+  own pricing, approval and event rules as scripts, showing compiling once, a pool of set-up
+  `SmoltLang`s, host types and events, limits, and falling back when a rule fails. A change to a
+  rules file is checked before it goes live: the editor's problems for the host's setup, the
+  functions the service calls, imports, and the file's own tests run with `TestOptions.Prepare`.
+  The page edits the rules in a browser, with problems as you type, completion, hover and
+  signature help from `LanguageServiceFor` over JSON endpoints. The new page
+  [A showcase: rules your users write](docs/showcase.md) builds it step by step.
 - On a phone, the website's docs pages no longer run off the right edge: a wide table scrolls
   sideways in its own box, and long inline code wraps.
 - Completion in VS Code and the Smolt editor offers `enum` with the other keywords, and `set`
@@ -20,6 +34,15 @@ together under one version. The heading of each release is what its GitHub Relea
 - The VS Code extension adds the Smolt Dark and Smolt Light colour themes, the Smolt editor's
   own, in the website's colours.
 - `smolt --version` (or `-v`) prints the version, such as `smolt 0.3.0`.
+- **Hosts can keep imports inside a folder.** `smolt.Locator = ModuleLocator.Within(root)` finds
+  imports only in the script's folder and its `modules` folder, and an import that resolves
+  outside `root` (through `..`, a full path or a link) stops with "'../other/rules.smolt' is
+  outside the folder scripts may import from." `ImportPolicy.Scripts` alone never did this.
+  `LanguageServiceFor` now finds imports with the `SmoltLang`'s `Locator`, so the editor reports
+  the same.
+- A hint naming a .NET enum the host added with `AddType`, `fun percent(tier: Tier)`, is no
+  longer reported as "'Tier' isn't a type" by the editor: `tier.` completes `name`, `value` and
+  `has`, and a call passing something else is warned about, as at run time.
 
 ## 0.3.0
 

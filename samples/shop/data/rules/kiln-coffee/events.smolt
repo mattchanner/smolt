@@ -1,0 +1,29 @@
+// Kiln Coffee Roasters' handlers for the service's events, subscribed once
+// when the shop's rules load.
+
+fun placed(e) {
+    let order = e.order
+    if (order.decision != Decision.Approve) return
+
+    let counts = { beans: 0, equipment: 0, subscription: 0 }
+    for (let line in order.lines) counts[line.product.category] += line.quantity
+
+    if (counts.beans >= 10) {
+        shop.notify("roastery", "Roast ${counts.beans} bags for ${order.id}")
+    }
+    if (counts.equipment > 0) shop.tag(order, "setup-guide")
+    if (orders.forCustomer(order.customer.id).count() == 1) {
+        shop.tag(order, "first-order")
+        shop.notify(order.customer.email, "Welcome to Kiln, ${order.customer.name}!")
+    }
+}
+
+orders.on("orderPlaced", placed)
+
+// Tests run against a copy of the shop, so a message sent here goes nowhere.
+
+fun testOnlyApprovedOrdersAreHandled() {
+    let order = shop.order("lin", { "GRINDER": 1 })
+    placed({ order: order })
+    assert(order.tags.isEmpty(), "an order that isn't approved is left alone")
+}

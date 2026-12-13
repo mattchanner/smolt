@@ -1,0 +1,48 @@
+// Kiln Coffee Roasters' pricing. The service calls discount(order) for each
+// quote and each order placed, and takes off the percentage it returns, up to
+// the shop's limit of 15.
+
+let bagsForRate = 4
+let firstOrderCode = "FIRSTBREW"
+
+fun discount(order: Order): number {
+    let percent = match (order.customer.tier) {
+        Tier.Gold => 5
+        Tier.Silver => 2
+        _ => 0
+    }
+    if (percent > 0) order.reasons.add("${order.customer.tier}: ${percent}%")
+
+    let bags = order.lines
+        .filter(line => line.product.category == "beans")
+        .reduce((sum, line) => sum + line.quantity, 0)
+    if (bags >= bagsForRate) {
+        percent += 10
+        order.reasons.add("${bags} bags of beans")
+    }
+
+    if (order.code == firstOrderCode and shop.codeIsLive(order.code)) {
+        if (orders.forCustomer(order.customer.id).isEmpty()) {
+            percent += 10
+            order.reasons.add("welcome: ${firstOrderCode}")
+        } else {
+            order.reasons.add("${firstOrderCode} is for a first order")
+        }
+    }
+
+    return percent
+}
+
+// The service runs these tests before a new version of this file goes live,
+// against a copy of the shop, and refuses the version if one fails.
+
+fun testFourBagsEarnTheBagRate() {
+    let order = shop.order("mo", { "BEANS-HOUSE": 4 })
+    assert(discount(order) == 10, "four bags of beans earn 10%")
+}
+
+fun testTheWelcomeCodeIsForAFirstOrder() {
+    let order = shop.order("lin", { "KETTLE": 1 }, "FIRSTBREW")
+    discount(order)
+    assert("FIRSTBREW is for a first order" in order.reasons, "Lin has ordered before")
+}

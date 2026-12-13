@@ -754,6 +754,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         string path = Locator.Find(written, directory)
             ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
 
+        if (!Locator.Allows(path))
+            throw new RuntimeError(import.Path, ModuleLocator.Outside(written));
+
         if (Imports == ImportPolicy.Scripts && ModuleLocator.IsAssembly(path))
             throw new RuntimeError(import.Path, $"This script can't import .NET assemblies such as '{Path.GetFileName(path)}'.");
 
