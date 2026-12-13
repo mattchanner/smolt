@@ -7,7 +7,29 @@ public static partial class Library
     [
         Method("has", "For a flags enum: true when the value includes the flag, as access.has(Access.Write). A flag can also be given by name.", ResultKind.Bool,
             (_, e, a) => Bool(HasFlag(e.AsEnum()!, a[0])), "has(flag)")
+    ],
+    [NameProperty, ValueProperty]);
+
+    /// <summary>The members of a value of an enum a script declared.</summary>
+    public static NativeType ScriptEnumValue { get; } = new("Enum", "A member of an enum, such as Status.Shipped. It prints as its name, and == is true only for the same member of the same enum.",
+        [], [NameProperty, ValueProperty]);
+
+    /// <summary>What an enum a script declared has besides its members: Status.values() and Status.parse(name).</summary>
+    public static NativeType ScriptEnumType { get; } = new("Enum", "An enum: a set of named values.",
+    [
+        Method("values", "Returns the enum's members, in the order they were declared.", ResultKind.List,
+            (_, e, _) => ListOf(e.AsScriptEnum()!.Members), "values()"),
+        Method("parse", "Returns the member with that name (ignoring case), or nil if there is none.", ResultKind.Unknown,
+            (_, e, a) => e.AsScriptEnum()!.Parse(a[0].GetString()) ?? SmoltObject.Nil, "parse(name)")
     ]);
+
+    private static NativeProperty NameProperty => new("name", "name", "The member's name, as a string: Status.Shipped.name is \"Shipped\".", ResultKind.String,
+        (_, e) => new SmoltObject(e.AsScriptEnumMember()?.Name ?? e.AsEnum()!.ToString()));
+
+    private static NativeProperty ValueProperty => new("value", "value", "The member's whole-number value: the one it was given, or one more than the member before it, starting at 0.", ResultKind.Number,
+        (_, e) => e.AsScriptEnumMember() is { } member
+            ? new SmoltObject(member.Value)
+            : new SmoltObject(System.Convert.ToDecimal(e.AsEnum()!, System.Globalization.CultureInfo.InvariantCulture)));
 
     private static bool HasFlag(System.Enum value, SmoltObject flag)
     {

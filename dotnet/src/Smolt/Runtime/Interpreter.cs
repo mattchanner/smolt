@@ -602,6 +602,15 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         return Completion.Normal;
     }
 
+    /// <summary>Makes the enum and its members, once, and binds it as a class is bound.</summary>
+    public Completion VisitEnum(EnumStmt @enum)
+    {
+        ScriptEnum scriptEnum = new(@enum.Name.Lexeme, @enum.Members.Select(m => (m.Name.Lexeme, m.Value)))
+            { Documentation = @enum.Documentation };
+        DefineVariable(@enum.Slot, @enum.Name, new SmoltObject(scriptEnum));
+        return Completion.Normal;
+    }
+
     private void DefineVariable(int slot, Token name, SmoltObject value)
     {
         if (slot >= 0)
@@ -1109,6 +1118,8 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 if (!type.IsClass)
                     throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
                 return IsA(value, type) && Matches(@class.Inner, value);
+            case ValuePattern expected:
+                return Evaluate(expected.Value) == value;
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
@@ -1121,7 +1132,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private static bool IsA(SmoltObject value, SmoltObject type) =>
         type.AsHostType() is { } host
             ? host.Has(value)
-            : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
+            : type.AsScriptEnum() is { } scriptEnum
+                ? scriptEnum.Has(value)
+                : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
     private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
@@ -1626,7 +1639,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     private SmoltObject GetMember(SmoltObject obj, Token name) => obj.SmoltType switch
     {
         SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
-        SmoltType.Class => obj.AsHostType() is { } type ? type.Statics.Get(SmoltObject.Nil, name, this) : StaticMember(obj.GetClass(), name),
+        SmoltType.Class => obj.AsHostType() is { } type ? type.Statics.Get(SmoltObject.Nil, name, this)
+            : obj.AsScriptEnum() is { } scriptEnum ? scriptEnum.Get(obj, name)
+            : StaticMember(obj.GetClass(), name),
         SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
         SmoltType.List => Library.List.Get(obj, name),
         SmoltType.Str => Library.String.Get(obj, name),
@@ -1634,7 +1649,7 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         SmoltType.Set => Library.Set.Get(obj, name),
         SmoltType.Map => MapMember(obj, name),
         SmoltType.Module => obj.AsModule()!.Get(name, this),
-        SmoltType.Enum => Library.Enum.Get(obj, name),
+        SmoltType.Enum => (obj.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum).Get(obj, name, this),
         _ => throw new RuntimeError(name, "Only instances have properties.")
     };
 

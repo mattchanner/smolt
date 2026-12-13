@@ -35,6 +35,10 @@ public static class DocComments
                     Walk(@class.Methods, ownLine);
                     break;
 
+                case EnumStmt @enum:
+                    @enum.Documentation = Above(@enum.Keyword.Line, ownLine);
+                    break;
+
                 case VarStmt { Initializer: LambdaExpression lambda } var:
                     lambda.Documentation = Above(var.Name.Line, ownLine);
                     break;

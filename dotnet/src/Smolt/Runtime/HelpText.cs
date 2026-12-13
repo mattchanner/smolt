@@ -46,6 +46,9 @@ public static class HelpText
             case SmoltType.Class when value.AsHostType() is { } host:
                 DescribeHostType(host, lines);
                 break;
+            case SmoltType.Class when value.AsScriptEnum() is { } scriptEnum:
+                DescribeEnum(scriptEnum, lines);
+                break;
             case SmoltType.Class:
                 DescribeClass(value.GetClass(), lines);
                 break;
@@ -70,6 +73,10 @@ public static class HelpText
                 lines.Add($"A {value.TypeName}: {Shorten(value.Repr())}");
                 Documentation(type.Documentation, Indent, lines);
                 Members(type, value.TypeName + ".", "Methods", lines);
+                break;
+            case SmoltType.Enum when value.AsScriptEnumMember() is { } member:
+                lines.Add($"A {member.Enum.Name} member: {member.Name} (value {member.Value})");
+                Documentation(Library.ScriptEnumValue.Documentation, Indent, lines);
                 break;
             case SmoltType.Enum:
                 lines.Add($"A {value.AsEnum()!.GetType().Name} value: {value}");
@@ -99,9 +106,11 @@ public static class HelpText
                 : [],
             SmoltType.Class => value.AsHostType() is { } host
                 ? NamesOf(host.Statics)
-                : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
+                : value.AsScriptEnum() is { } scriptEnum
+                    ? scriptEnum.Members.Select(m => m.AsScriptEnumMember()!.Name).Concat(NamesOf(Library.ScriptEnumType))
+                    : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
-            SmoltType.Enum => NamesOf(Library.Enum),
+            SmoltType.Enum => NamesOf(value.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum),
             _ => TypeOf(value) is { } type ? NamesOf(type) : []
         };
 
@@ -166,10 +175,30 @@ public static class HelpText
 
         Section("Classes", members.Where(m => m.Value.AsClass() != null),
             m => ClassHeading(m.Value.GetClass()), m => m.Value.GetClass().Documentation, lines);
+        Section("Enums", members.Where(m => m.Value.AsScriptEnum() != null),
+            m => EnumHeading(m.Value.AsScriptEnum()!), m => m.Value.AsScriptEnum()!.Documentation, lines);
         Section("Functions", members.Where(m => m.Value.SmoltType == SmoltType.Callable),
             m => Signature(m.Value.GetCallable(), m.Name), m => DocumentationOf(m.Value.GetCallable()), lines);
         Section("Values", members.Where(m => !m.Value.IsCallable),
             m => $"{m.Name} = {Shorten(m.Value.Repr())}", _ => null, lines);
+    }
+
+    // ---- Enums ----
+
+    /// <summary>"enum Status { Pending, Shipped }"</summary>
+    private static string EnumHeading(ScriptEnum scriptEnum) =>
+        $"enum {scriptEnum.Name} {{ {string.Join(", ", scriptEnum.Members.Select(m => m.AsScriptEnumMember()!.Name))} }}";
+
+    private static void DescribeEnum(ScriptEnum scriptEnum, List<string> lines)
+    {
+        lines.Add($"enum {scriptEnum.Name}");
+        Documentation(scriptEnum.Documentation, Indent, lines);
+        Section("Members", scriptEnum.Members.Select(m => m.AsScriptEnumMember()!),
+            m => $"{scriptEnum.Name}.{m.Name} = {m.Value}", _ => null, lines);
+        lines.Add("");
+        lines.Add("Functions");
+        foreach (NativeMethod method in Library.ScriptEnumType.Methods)
+            Method(method, scriptEnum.Name + ".", Indent, lines);
     }
 
     /// <summary>A native type's values, then its functions, each written as prefix.name.</summary>
