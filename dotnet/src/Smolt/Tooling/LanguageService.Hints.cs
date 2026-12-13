@@ -214,7 +214,7 @@ public sealed partial class LanguageService
 
         return module.ClrType != null && expected.Host!.ClrType != null
             ? expected.Host.ClrType.IsAssignableFrom(module.ClrType)
-            : module.Name == expected.Host!.Name;
+            : module.Name == expected.Host!.Name || module.Bases.Contains(expected.Host.Name);
     }
 
     private static string Describe(InferredType type) => type.Kind switch
@@ -254,7 +254,7 @@ public sealed partial class LanguageService
     /// </summary>
     /// <remarks>
     /// A type the host added with AddType is here under the name scripts use, as its instances'
-    /// <see cref="NativeType"/>; an enum as its values' (<see cref="Library.EnumValues"/>).
+    /// <see cref="NativeType"/>; an enum as its values' (<see cref="Library.EnumValues(System.Type, string)"/>).
     /// </remarks>
     private Dictionary<string, NativeType> HostTypes()
     {
@@ -264,8 +264,8 @@ public sealed partial class LanguageService
         Dictionary<string, NativeType> found = [];
         foreach (Builtin builtin in natives)
         {
-            if (builtin.Value.AsNative() is { } native)
-                found.TryAdd(native.Type.Name, native.Type);
+            if (builtin.ObjectType is { } type)
+                found.TryAdd(type.Name, type);
             if (builtin.Function?.ReturnsObject is { } result)
                 found.TryAdd(result.Value.Name, result.Value);
             foreach (NativeMethod method in builtin.Module?.Methods ?? [])
@@ -281,16 +281,15 @@ public sealed partial class LanguageService
 
         foreach (Builtin builtin in natives)
         {
-            if (builtin.Type is { } added)
-                found[builtin.Name] = ValuesOf(added);
+            if (builtin.Instances is { } added)
+                found[builtin.Name] = added;
         }
 
         return hostTypes = found;
     }
 
     /// <summary>What a value of a host type has: an object's members, or for an enum its values' name, value and has.</summary>
-    private static NativeType ValuesOf(HostType type) =>
-        type.ClrType.IsEnum ? Library.EnumValues(type.ClrType, type.Name) : type.Instances;
+    private static NativeType ValuesOf(HostType type) => Builtin.ValuesOf(type);
 
     // ---- Known types ----
 

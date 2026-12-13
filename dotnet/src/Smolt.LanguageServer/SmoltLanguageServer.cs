@@ -13,7 +13,10 @@ public sealed partial class SmoltLanguageServer
 {
     private readonly Func<JsonObject, Task> send;
     private readonly Dictionary<string, OpenDocument> documents = [];
-    private readonly ImportedFiles imports;
+    private readonly HostDescriptions hosts;
+
+    // The host descriptions that couldn't be read, with why, so each is reported once.
+    private readonly HashSet<string> reportedProblems = [];
 
     private bool initialized;
     private bool shuttingDown;
@@ -22,7 +25,7 @@ public sealed partial class SmoltLanguageServer
     public SmoltLanguageServer(Func<JsonObject, Task> send)
     {
         this.send = send;
-        imports = new ImportedFiles(ReadFile);
+        hosts = new HostDescriptions(ReadFile);
     }
 
     /// <summary>True once the client has sent exit.</summary>
@@ -115,6 +118,9 @@ public sealed partial class SmoltLanguageServer
             case "textDocument/didClose" when initialized:
                 await CloseAsync(parameters?["textDocument"]);
                 break;
+            case "workspace/didChangeWatchedFiles" when initialized && ChangesHostDescription(parameters):
+                await RefreshAllAsync();
+                break;
             case "workspace/didChangeWatchedFiles" when initialized:
                 await RefreshImportersAsync(except: null);
                 break;
@@ -145,6 +151,9 @@ public sealed partial class SmoltLanguageServer
 
         /// <summary>The problems last published, so an unchanged set isn't sent again.</summary>
         public JsonArray? Published { get; set; }
+
+        /// <summary>Why the smolt-host.json for the script couldn't be read, when it couldn't.</summary>
+        public string? HostProblem { get; set; }
     }
 
     private async Task OpenAsync(JsonNode? item)
@@ -188,8 +197,16 @@ public sealed partial class SmoltLanguageServer
             : throw new LspException(LspException.InvalidParams, $"'{uri}' isn't open.");
     }
 
-    private LanguageService ServiceFor(OpenDocument document) =>
-        document.Service ??= new LanguageService(document.Text, SmoltLang.Analyze(document.Text), document.Path, imports);
+    // The built-ins and import policy come from the smolt-host.json nearest the script, if any.
+    private LanguageService ServiceFor(OpenDocument document)
+    {
+        if (document.Service != null)
+            return document.Service;
+
+        ScriptHost host = hosts.For(document.Path);
+        document.HostProblem = host.Problem;
+        return document.Service = new LanguageService(document.Text, SmoltLang.Analyze(document.Text), document.Path, host.Files);
+    }
 
     // Imported files are read from the editor when they are open there, so unsaved changes count.
     private string? ReadFile(string path)
@@ -257,10 +274,39 @@ public sealed partial class SmoltLanguageServer
         }
     }
 
+    /// <summary>
+    /// Whether a change on disk is to a host description, which changes the built-ins of every
+    /// script below it.
+    /// </summary>
+    private static bool ChangesHostDescription(JsonNode? parameters) =>
+        parameters?["changes"] is JsonArray changes
+        && changes.Any(c => c?["uri"]?.GetValue<string>() is { } uri && uri.EndsWith("/" + HostDescription.FileName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Makes the tooling of every open script again, and publishes the problems that changed.</summary>
+    private async Task RefreshAllAsync()
+    {
+        foreach (OpenDocument document in documents.Values.ToList())
+        {
+            document.Service = null;
+            await PublishDiagnosticsAsync(document, onlyIfChanged: true);
+        }
+    }
+
     private async Task PublishDiagnosticsAsync(OpenDocument document, bool onlyIfChanged = false)
     {
+        LanguageService service = ServiceFor(document);
+        if (document.HostProblem is { } hostProblem && reportedProblems.Add(hostProblem))
+        {
+            // Shown once: the scripts are checked with the standard built-ins meanwhile.
+            await SendAsync("window/showMessage", new JsonObject
+            {
+                ["type"] = 2,
+                ["message"] = $"Smolt is using the standard built-ins, as the host description can't be read. {hostProblem}"
+            });
+        }
+
         JsonArray diagnostics = [];
-        foreach (Diagnostic problem in Problems(ServiceFor(document)))
+        foreach (Diagnostic problem in Problems(service))
         {
             diagnostics.Add(new JsonObject
             {

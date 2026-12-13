@@ -188,23 +188,12 @@ public sealed partial class LanguageService
         List<Diagnostic> found = [];
         foreach (ImportStmt import in Analysis.Statements.OfType<ImportStmt>())
         {
-            if (import.Path.Literal?.AsString() is not { } written || filePath == null && import.DotNet == null)
+            if (import.Path.Literal?.AsString() is not { } written)
                 continue;
 
-            string? problem;
-            if (import.DotNet != null)
-                problem = imports.Namespace(written).Problem;
-            else if (imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside && !imports.Locator.Allows(outside))
-                problem = ModuleLocator.Outside(written);
-            else if (ImportedPath(written) is not { } path)
-                problem = $"Can't find '{written}'.";
-            else if (ModuleLocator.IsAssembly(path))
-                problem = imports.AssemblyModule(path).Problem;
-            else if (imports.ServiceFor(path) is not { } service)
-                problem = $"Can't find '{written}'.";
-            else
-                problem = service.Analysis.HasErrors ? $"'{written}' has errors, so it can't be imported." : null;
-
+            // What the host refuses comes first, as when the script runs.
+            string? problem = ImportRefusal.Of(imports.Policy, written, import.DotNet != null, filePath == null ? null : ImportedPath(written))
+                              ?? ImportProblem(import, written);
             if (problem != null)
             {
                 found.Add(new Diagnostic(DiagnosticKind.Semantic, import.Path.Line, import.Path.Column,
@@ -213,6 +202,25 @@ public sealed partial class LanguageService
         }
 
         return found;
+    }
+
+    /// <summary>Why an import the host allows can't be used, or null; null too for a script that isn't saved, which can't find files.</summary>
+    private string? ImportProblem(ImportStmt import, string written)
+    {
+        if (import.DotNet != null)
+            return imports.Namespace(written).Problem;
+        if (filePath == null)
+            return null;
+        if (imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside && !imports.Locator.Allows(outside))
+            return ModuleLocator.Outside(written);
+        if (ImportedPath(written) is not { } path)
+            return $"Can't find '{written}'.";
+        if (ModuleLocator.IsAssembly(path))
+            return imports.AssemblyModule(path).Problem;
+
+        return imports.ServiceFor(path) is not { } service ? $"Can't find '{written}'."
+            : service.Analysis.HasErrors ? $"'{written}' has errors, so it can't be imported."
+            : null;
     }
 
     // ---- Completion ----
