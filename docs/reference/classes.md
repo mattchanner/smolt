@@ -22,7 +22,7 @@ print(c.describe())
 let describe = c.describe                        // a method taken from an instance keeps its 'self'
 ```
 
-Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name.
+Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name, but not a getter or setter (see below).
 
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
@@ -38,6 +38,42 @@ class Temperature {
 
 print(Temperature.freezing().fahrenheit)          // 32
 ```
+
+A setter, `set name(value) { ... }`, runs when its property is assigned, so a class can check or
+convert a value, or keep a related field up to date, behind ordinary property syntax. It pairs
+with a getter of the same name, which gives the value back:
+
+```js
+class Account {
+  init(owner) {
+    self.owner = owner
+    self._balance = 0
+  }
+
+  balance { return self._balance }
+  set balance(amount) {
+    if (amount < 0) throw "a balance can't go below 0"
+    self._balance = amount
+  }
+}
+
+let a = Account("Ada")
+a.balance = 50                                    // runs the setter
+a.balance += 25                                   // the getter, then the setter
+print(a.balance)                                  // 75
+```
+
+- A setter takes exactly one parameter, with no default and not `...rest`. Whatever it returns
+  is ignored: `a.balance = 50` gives 50, as any assignment does.
+- Assignment, compound assignment (`+=` and the rest) and `++`/`--` all run the setter, and
+  `base.balance = v` runs the superclass's. Setters are inherited and overridden like methods.
+- Inside the setter, `self.balance = v` would run the setter again, so it keeps its value in a
+  field of another name, by convention one starting with `_`.
+- A getter without a setter is read-only: assigning it is an error, "'fahrenheit' has a getter
+  but no setter." A setter without a getter is write-only, and reading it is an error.
+- `static set name(value)` is a static setter, assigned on the class: `Config.level = "debug"`.
+- `set` means a setter only before a name and `(` in a class body. Elsewhere it is an ordinary
+  name, so a method called `set(key, value)` still works.
 
 A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map or string that `basket.iterate()` returns.
 

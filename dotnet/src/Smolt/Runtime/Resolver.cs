@@ -82,7 +82,17 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     {
         Resolve(compound.Value);
         Resolve(compound.Target);
+        MarkUpdate(compound.Target);
         return null;
+    }
+
+    /// <summary>For tooling: 'a.b += 1' and 'a.b++' write the member as well as reading it.</summary>
+    private void MarkUpdate(Expr target)
+    {
+        if (target is GetExpr get)
+            symbols?.MarkUpdate(get.Name);
+        else if (target is SuperExpr super)
+            symbols?.MarkUpdate(super.Method);
     }
 
     public object? VisitConditional(ConditionalExpr conditional)
@@ -100,6 +110,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
     public object? VisitUnary(UnaryExpr unary)
     {
         Resolve(unary.Right);
+        if (unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+            MarkUpdate(unary.Right);
         return null;
     }
 
@@ -176,7 +188,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
 
         if (symbols != null)
         {
-            if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod)
+            // 'self.area = v' runs the class's own setter (or fails on a getter), so it isn't a field.
+            if (setExpr.Object is ThisExpr && currentClassSymbol != null && !inStaticMethod
+                && currentClassStmt?.Methods.Exists(m => m.Name.Lexeme == setExpr.Name.Lexeme && !m.IsStatic && (m.IsGetter || m.IsSetter)) != true)
                 RecordField(currentClassSymbol, setExpr);
 
             symbols.AddMemberAccess(new MemberAccess(setExpr.Name, setExpr.Object, false, IsWrite: true));
@@ -197,7 +211,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         return null;
     }
 
-    public object? VisitSuper(SuperExpr superExpr)
+    public object? VisitSuper(SuperExpr superExpr) => ResolveSuper(superExpr, isWrite: false);
+
+    public object? VisitSuperSet(SuperSetExpr superSet)
+    {
+        Resolve(superSet.Value);
+        return ResolveSuper(superSet.Target, isWrite: true);
+    }
+
+    private object? ResolveSuper(SuperExpr superExpr, bool isWrite)
     {
         if (currentClass == ClassType.None)
         {
@@ -214,7 +236,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         ResolveLocal(superExpr, superExpr.Keyword);
 
         if (currentClassStmt?.Superclass != null)
-            symbols?.AddMemberAccess(new MemberAccess(superExpr.Method, currentClassStmt.Superclass, true));
+            symbols?.AddMemberAccess(new MemberAccess(superExpr.Method, currentClassStmt.Superclass, true, isWrite));
 
         return null;
     }
@@ -559,13 +581,17 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
         foreach (FunctionStmt method in @class.Methods)
         {
             Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
+            if (method.SetKeyword != null)
+                symbols?.AddSetKeyword(method.SetKeyword);
 
             if (method.Name.Lexeme == "init" && method.IsStatic)
                 Error(method.Name, "An initializer can't be static.");
             else if (method.Name.Lexeme == "init" && method.IsGetter)
                 Error(method.Name, "An initializer can't be a getter.");
+            else if (method.Name.Lexeme == "init" && method.IsSetter)
+                Error(method.Name, "An initializer can't be a setter.");
 
-            FunctionType type = method.Name.Lexeme == "init" && !method.IsStatic && !method.IsGetter
+            FunctionType type = method.Name.Lexeme == "init" && !method.IsStatic && !method.IsGetter && !method.IsSetter
                 ? FunctionType.Initializer
                 : FunctionType.Method;
             bool enclosingStatic = inStaticMethod;
@@ -721,13 +747,16 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null) : IExprVi
             Declaration = method.Name,
             Signature = (method.IsStatic ? "static " : "") + (method.IsGetter
                 ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
-                : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"),
+                : method.IsSetter
+                    ? $"setter {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"
+                    : $"method {classSymbol.Name}.{method.Name.Lexeme}{ParameterList(method)}"),
             Parameters = ParameterNames(method),
             Hint = method.ReturnHint,
             Function = method,
             Owner = classSymbol,
             IsStatic = method.IsStatic,
-            IsGetter = method.IsGetter
+            IsGetter = method.IsGetter,
+            IsSetter = method.IsSetter
         };
 
         classSymbol.Members.Add(symbol);

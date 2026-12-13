@@ -9,6 +9,20 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Setters: `set area(value) { ... }` in a class body runs when `c.area` is assigned, alongside
+  the getter `area { return ... }` that runs when it is read. Assignment, `+=` and the other
+  compound assignments, `++`/`--` and `base.area = v` all run it; `static set name(value)` is a
+  static setter. A setter takes exactly one parameter. `set` is not a keyword: it means a setter
+  only before a name and `(` in a class body, so a method called `set(key, value)` still works.
+  The editors colour it, complete the property once, show in hover whether it can be set, list
+  the setter beside its getter in the outline, go to the setter from an assignment, and rename
+  both together.
+- **Breaking: a getter without a setter is read-only.** Assigning it (`c.area = 5`, `c.area += 1`,
+  or `self.area = ...` in the class) is now an error, "'area' has a getter but no setter.", where
+  before it made a field that hid the getter from then on. Give the class a setter, or keep the
+  value in a field of another name. The editors report the assignment when they know the class.
+- A getter that reads its own property, or a setter that assigns its own, now stops with
+  "Stack overflow." instead of crashing the process.
 - **Breaking: `print` is now a function.** Write `print(x)`, or `print(a, b, c)` to print several
   values separated by spaces (`print()` prints an empty line). As a function it works in an arrow
   lambda (`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into

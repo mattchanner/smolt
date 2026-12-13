@@ -22,7 +22,7 @@ application.
 - [Control flow](reference/control-flow.md): `if`, loops and `match`.
 - [Functions and lambdas](reference/functions.md): defaults, rest parameters, spreading,
   closures and type hints.
-- [Classes](reference/classes.md): fields, inheritance, static methods, getters and iteration.
+- [Classes](reference/classes.md): fields, inheritance, static methods, getters, setters and iteration.
 - [Lists, sets and maps](reference/collections.md).
 - [Errors](reference/errors.md): `throw`, `try`, `catch` and `finally`.
 - [Imports and modules](reference/modules.md): splitting scripts into files, and modules

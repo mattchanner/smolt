@@ -17,6 +17,7 @@ public interface IExprVisitor<R>
     R VisitIndexSet(IndexSetExpr indexSet);
     R VisitThis(ThisExpr thisExpr);
     R VisitSuper(SuperExpr superExpr);
+    R VisitSuperSet(SuperSetExpr superSet);
     R VisitList(ListExpr listExpr);
     R VisitMap(MapExpr mapExpr);
     R VisitError(ErrorExpr error);
