@@ -26,10 +26,10 @@ print("one"); print("two")
 // such as '+' at the start of one. A line starting with '(', '[' or
 // '-' starts a new statement.
 print(1 +
-  2)
+        2)
 print([
-  "a",
-  "b"
+    "a",
+    "b"
 ])
 
 // ---------------------------------------------------------------
@@ -60,9 +60,9 @@ greeting = greeting + " world"
 print(greeting)
 
 {
-  // A block makes a new scope; this 'greeting' hides the outer one.
-  let greeting = "inner"
-  print(greeting)
+    // A block makes a new scope; this 'greeting' hides the outer one.
+    let greeting = "inner"
+    print(greeting)
 }
 print(greeting)        // the outer one is untouched
 
@@ -124,28 +124,28 @@ print("Smo" in "Smolt")
 print("--- Control flow ---")
 let temperature = 18
 if (temperature > 25) {
-  print("hot")
+    print("hot")
 } else if (temperature > 15) {
-  print("mild")
+    print("mild")
 } else {
-  print("cold")
+    print("cold")
 }
 
 // while repeats while its condition is true.
 let n = 1
 while (n < 100) {
-  n = n * 3
+    n *= 3
 }
-print("first power of 3 over 100: " + n)
+print("first power of 3 over 100: ${n}")
 
 // for has a start, a condition and a step.
 let odds = ""
 for (let i = 0; i < 10; i++) {
-  if (i % 2 == 0) continue   // skip to the next step
-  if (i > 7) break           // leave the loop
-  odds = odds + i + " "
+    if (i % 2 == 0) continue   // skip to the next step
+    if (i > 7) break           // leave the loop
+    odds += "${i} "
 }
-print("odd numbers below 8: " + odds)
+print("odd numbers below 8: ${odds}")
 
 // for ... in walks a list, set, string, or a map's keys.
 // range(end), range(start, end) and range(start, end, step) count for you.
@@ -169,13 +169,13 @@ print("${name} <${address}> ${phone}")
 // is expected, as after 'return' here, it gives that arm's value; as a
 // statement on its own, it runs the arm (see Classes below).
 fun describeValue(value) {
-  return match (value) {
-    0 => "zero"
-    "hi" => "a greeting"
-    [first, _] => "a pair starting with ${first}"
-    _ if type(value) == "number" => "the number ${value}"
-    _ => "something else"
-  }
+    return match (value) {
+        0 => "zero"
+        "hi" => "a greeting"
+        [first, _] => "a pair starting with ${first}"
+        _ if type(value) == "number" => "the number ${value}"
+        _ => "something else"
+    }
 }
 print(match (3 % 2) { 0 => "3 is even", _ => "3 is odd" })
 print(describeValue(0))
@@ -192,28 +192,28 @@ print("--- Functions ---")
 // Comments right above a declaration become its documentation:
 // hover 'hypotenuse' below to see this text.
 fun hypotenuse(a, b) {
-  return Math.sqrt(a ^ 2 + b ^ 2)
+    return Math.sqrt(a ^ 2 + b ^ 2)
 }
 print(hypotenuse(3, 4))
 
 // Functions can call themselves.
 fun factorial(k) {
-  if (k <= 1) return 1
-  return k * factorial(k - 1)
+    if (k <= 1) return 1
+    return k * factorial(k - 1)
 }
-print("10! = " + factorial(10))
+print("10! = ${factorial(10)}")
 
 // Parameters can have defaults, used when an argument is left out.
 // A default can use the parameters before it.
 fun greet(name, greeting = "Hello", punctuation = greeting == "Hello" ? "." : "!") {
-  return "${greeting}, ${name}${punctuation}"
+    return "${greeting}, ${name}${punctuation}"
 }
 print(greet("Ada"))
 print(greet("Alan", "Welcome"))
 
 // A last parameter written ...name collects the remaining arguments as a list.
 fun logLine(level, ...parts) {
-  return "[${level}] ${parts.join(" ")}"
+    return "[${level}] ${parts.join(" ")}"
 }
 print(logLine("info", "saved", 3, "files"))
 print(logLine("warn"))
@@ -224,34 +224,35 @@ print(logLine("info", ...parts))
 
 // Type hints after a ':' say what a parameter, variable or result should be:
 // number, string, boolean, list, set, map, function, any, or a class.
-// The editor uses them (hover 'r', or type 'r.' inside), but the script runs
-// the same without them, and a value of another type isn't an error.
+// The editor uses them (hover 'r', or type 'r.' inside), and when the script
+// runs, a function checks its hinted parameters: a value of another type is
+// an error naming the parameter. nil fits every hint.
 
 // The area of a circle, rounded to a number of decimal places.
 fun circleArea(r: number, places: number = 2): number {
-  return (Math.PI * r ^ 2).round(places)
+    return (Math.PI * r ^ 2).round(places)
 }
 print(circleArea(1.5))
 
 // A function with no 'return' gives nil.
 fun shout(text) {
-  print(text + "!")
+    print("${text}!")
 }
 print(shout("hey"))
 
 // Functions remember the variables around them (closures).
 fun makeCounter() {
-  let total = 0
-  fun increment() {
-    total = total + 1
-    return total
-  }
-  return increment
+    let total = 0
+    fun increment() {
+        total++
+        return total
+    }
+    return increment
 }
 let counter = makeCounter()
 counter()
 counter()
-print("counter reached " + counter())
+print("counter reached ${counter()}")
 
 // ---------------------------------------------------------------
 // Lambdas (arrow functions) and functions as values
@@ -272,15 +273,15 @@ print(square)
 
 // For more than one statement, use braces and 'return'.
 let classify = (n) => {
-  if (n < 0) return "negative"
-  if (n == 0) return "zero"
-  return "positive"
+    if (n < 0) return "negative"
+    if (n == 0) return "zero"
+    return "positive"
 }
 print(classify(-3))
 
 // Functions are values: pass them to other functions.
 fun applyTwice(f, value) {
-  return f(f(value))
+    return f(f(value))
 }
 print(applyTwice(square, 3))                 // 81
 print(applyTwice((s) => s + "!", "wow"))
@@ -306,10 +307,10 @@ fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
 print(3 |> square)                           // 9
 print(250 |> clamp(0, 100))                  // 100
 print("12.5"
-  |> num
-  |> square
-  |> clamp(0, 150)
-  |> addTen)                                  // 160
+        |> num
+        |> square
+        |> clamp(0, 150)
+        |> addTen)                                  // 160
 print(-4 |> ((x) => x * x))                  // a lambda needs parentheses
 
 // ---------------------------------------------------------------
@@ -318,8 +319,8 @@ print(-4 |> ((x) => x * x))                  // a lambda needs parentheses
 print("--- Lists ---")
 let items = [3, "two", nil, true]
 print(items)
-print("count: " + items.count())
-print("first: " + items[0])      // positions start at 0
+print("count: ${items.count()}")
+print("first: ${items[0]}")      // positions start at 0
 items[2] = "three"               // change an item in place
 print(items)
 
@@ -333,7 +334,7 @@ votes[1]++
 print(votes)
 
 items.add(99)                    // add to the end
-print("removed: " + items.remove(1))
+print("removed: ${items.remove(1)}")
 print(items)
 
 print(items[-1])                 // a negative position counts from the end
@@ -349,12 +350,12 @@ let numbers = [1, 2, 3, 4, 5, 6]
 print(numbers.map(square))
 print(numbers.filter((x) => x % 2 == 0))
 print(numbers.reduce((total, x) => total + x, 0))
-print(numbers.any((x) => x > 5) + " " + numbers.all((x) => x > 0))
+print(numbers.any((x) => x > 5), numbers.all((x) => x > 0))
 print(numbers.find((x) => x * x > 10))
 print(numbers.slice(1, 3))        // items 1 and 2
 print(numbers.slice(-2))          // the last two
 print(numbers.slice(0, 100))      // positions past the end stop there
-print(numbers.contains(4) + " " + numbers.indexOf(4))
+print(numbers.contains(4), numbers.indexOf(4))
 print(numbers.map((x) => x * 10).join(", "))
 print([3, 1, 2].sort())
 print(["pear", "fig", "apple"].sort((a, b) => a.length() - b.length()))
@@ -370,7 +371,7 @@ print(title.length())
 print(title.upper() + " / " + title.lower())
 print(title[4])                  // one character, as a string
 print(title.substring(4, 7))     // from 4 up to (not including) 7
-print(title.contains("Smolt") + " " + title.startsWith("The") + " " + title.indexOf("Tour"))
+print(title.contains("Smolt"), title.startsWith("The"), title.indexOf("Tour"))
 print("a,b,c".split(","))
 print("hello".chars())
 print(title.replace("Tour", "Guide"))
@@ -391,7 +392,7 @@ print((7 / 2).isWhole())
 print(str(12) + str(true))
 print(num("41.5") + 0.5)
 print(num("abc"))
-print(type(1) + " " + type("a") + " " + type([]) + " " + type(square))
+print(type(1), type("a"), type([]), type(square))
 
 // ---------------------------------------------------------------
 // Sets
@@ -399,15 +400,15 @@ print(type(1) + " " + type("a") + " " + type([]) + " " + type(square))
 print("--- Sets ---")
 let odd = Set([1, 3, 5, 7, 9])
 let primes = Set([2, 3, 5, 7])
-print(odd.contains(3) + " " + primes.count())
+print(odd.contains(3), primes.count())
 print(odd.union(primes))                 // or odd + primes
 print(odd.intersect(primes))
 print(odd.difference(primes))            // or odd - primes
 print(odd.symmetricDifference(primes))
-print(Set([3, 5]).isSubsetOf(odd) + " " + odd.isDisjointFrom(Set([2, 4])))
+print(Set([3, 5]).isSubsetOf(odd), odd.isDisjointFrom(Set([2, 4])))
 print(Set("mississippi".chars()))        // duplicates disappear
 let seen = Set()
-print(seen.add("x") + " " + seen.add("x")) // add says whether it was new
+print(seen.add("x"), seen.add("x"))      // add says whether it was new
 
 // ---------------------------------------------------------------
 // Maps
@@ -420,17 +421,17 @@ ages["ada"]++
 print(ages["ada"])
 print(ages["nobody"])            // a missing key gives nil...
 print(ages.get("nobody", 0))     // ...or a default you choose
-print(ages.has("alan") + " " + ages.count())
+print(ages.has("alan"), ages.count())
 print(ages.keys())
 print(ages)
 
 // Counting words: a classic job for a map.
 let counts = Map()
 "the cat and the hat".split(" ").forEach((word) => {
-  counts[word] = counts.get(word, 0) + 1
+    counts[word] = counts.get(word, 0) + 1
 })
 print(counts)
-counts.forEach((word, n) => { if (n > 1) print(word + " appears " + n + " times") })
+counts.forEach((word, n) => { if (n > 1) print("${word} appears ${n} times") })
 
 // entries() gives [key, value] pairs, which a for loop can unpack.
 for (let [person, age] in ages.entries()) print("${person} is ${age}")
@@ -440,6 +441,12 @@ let defaults = { theme: "light", size: 12 }
 let chosen = { ...defaults, size: 14 }
 print(chosen)
 
+// map.key reads and writes a key that is a plain name, as in JavaScript.
+// A map's methods come first: a key called 'count' needs map["count"].
+chosen.size += 2
+chosen.font = "mono"
+print(chosen.size, chosen.font, chosen.colour)  // a missing key is nil
+
 // ---------------------------------------------------------------
 // Classes
 // ---------------------------------------------------------------
@@ -447,58 +454,58 @@ print("--- Classes ---")
 
 // A shape with a name; subclasses supply area().
 class Shape {
-  // 'init' runs when a Shape is made; 'self' is the new instance.
-  init(name) {
-    self.name = name
-  }
+    // 'init' runs when a Shape is made; 'self' is the new instance.
+    init(name) {
+        self.name = name
+    }
 
-  describe() {
-    return self.name + " with area " + self.area()
-  }
+    describe() {
+        return "${self.name} with area ${self.area()}"
+    }
 }
 
 // '<' inherits from another class.
 class Circle < Shape {
-  init(radius) {
-    base.init("Circle")    // 'base' calls the superclass's version
-    self.radius = radius
-  }
+    init(radius) {
+        base.init("Circle")    // 'base' calls the superclass's version
+        self.radius = radius
+    }
 
-  area() {
-    return Math.round(Math.PI * self.radius ^ 2, 2)
-  }
+    area() {
+        return Math.round(Math.PI * self.radius ^ 2, 2)
+    }
 }
 
 class Square < Shape {
-  init(side) {
-    base.init("Square")
-    self.side = side
-  }
+    init(side) {
+        base.init("Square")
+        self.side = side
+    }
 
-  area() {
-    return self.side ^ 2
-  }
+    area() {
+        return self.side ^ 2
+    }
 
-  // Methods can return self, so calls chain.
-  grow(by) {
-    self.side = self.side + by
-    return self
-  }
+    // Methods can return self, so calls chain.
+    grow(by) {
+        self.side += by
+        return self
+    }
 }
 
 let shapes = [Circle(1.5), Square(3)]
 for (let shape in shapes) {
-  print(shape.describe())
+    print(shape.describe())
 }
 
 // A class pattern matches an instance of that class or a subclass,
 // and names it. 'if' adds a further condition to an arm.
 for (let shape in shapes) {
-  match (shape) {
-    Circle c if c.radius > 1 => print("a circle wider than 2")
-    Circle c => print("a small circle")
-    Square s => print("a square with side ${s.side}")
-  }
+    match (shape) {
+        Circle c if c.radius > 1 => print("a circle wider than 2")
+        Circle c => print("a small circle")
+        Square s => print("a square with side ${s.side}")
+    }
 }
 
 let box = Square(2)
@@ -508,11 +515,11 @@ print(box.grow(1).grow(2).describe())
 // without parentheses is a getter: it runs when the property is read.
 // 'set name(value)' is its setter, which runs when the property is assigned.
 class Temperature {
-  init(celsius) { self.celsius = celsius }
+    init(celsius) { self.celsius = celsius }
 
-  static freezing() { return self(0) }    // 'self' here is the class
-  fahrenheit { return self.celsius * 9 / 5 + 32 }
-  set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
+    static freezing() { return self(0) }    // 'self' here is the class
+    fahrenheit { return self.celsius * 9 / 5 + 32 }
+    set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
 }
 print(Temperature.freezing().fahrenheit)   // 32
 let kettle = Temperature(20)
@@ -522,11 +529,25 @@ print(kettle.celsius)                      // 100
 // A class with an iterate() method can be looped over: the loop runs
 // over the list, set, map or string that iterate() returns.
 class Playlist {
-  init() { self.songs = [] }
-  add(song) { self.songs.add(song); return self }
-  iterate() { return self.songs }
+    init() { self.songs = [] }
+    add(song) { self.songs.add(song); return self }
+    iterate() { return self.songs }
 }
 for (let song in Playlist().add("Blue").add("Yellow")) print("playing ${song}")
+
+// 'is' asks whether a value is an instance of a class or its subclasses.
+print(box is Square, box is Shape, box is Circle)
+
+// An enum is a set of named values. A member prints as its name and is
+// equal only to itself; in a match arm, a dotted name is a value to equal.
+enum Size { Small, Medium, Large }
+let cup = Size.Medium
+print(cup, cup.value, Size.values())
+print(match (cup) {
+    Size.Small => "a sip"
+    Size.Large => "a bucket"
+    _ => "just right"
+})
 
 // Fields can be added to any instance at any time.
 box.label = "big box"
@@ -545,47 +566,47 @@ print("--- Errors ---")
 
 // throw raises an error with any value; try ... catch handles it.
 fun parseAge(text) {
-  let age = num(text)
-  if (age == nil) throw "not a number: " + text
-  if (age < 0) throw ["negative", age]
-  return age
+    let age = num(text)
+    if (age == nil) throw "not a number: ${text}"
+    if (age < 0) throw ["negative", age]
+    return age
 }
 
 for (let text in ["42", "forty", "-1"]) {
-  try {
-    print("age ${parseAge(text)}")
-  } catch (problem) {
-    print("rejected, ${problem}")
-  }
+    try {
+        print("age ${parseAge(text)}")
+    } catch (problem) {
+        print("rejected, ${problem}")
+    }
 }
 
 // Runtime errors are caught too, with their message as the value.
 try {
-  print([1, 2][5])
+    print([1, 2][5])
 } catch (problem) {
-  print("caught: " + problem)
+    print("caught: ${problem}")
 }
 
 // finally runs however the try block ends: normally, by an error, or by
 // a return. It can follow a catch or stand in for one.
 fun withFinally(fail) {
-  try {
-    if (fail) throw "it broke"
-    return "it worked"
-  } finally {
-    print("tidying up")
-  }
+    try {
+        if (fail) throw "it broke"
+        return "it worked"
+    } finally {
+        print("tidying up")
+    }
 }
 print(withFinally(false))
-try { withFinally(true) } catch (problem) { print("and then: " + problem) }
+try { withFinally(true) } catch (problem) { print("and then: ${problem}") }
 
 // assert stops with an error when its condition is false or nil.
 // 'smolt test file.smolt' runs each function named test... in a file
 // and reports which ones failed an assert.
 try {
-  assert(1 + 1 == 3, "arithmetic is broken")
+    assert(1 + 1 == 3, "arithmetic is broken")
 } catch (problem) {
-  print(problem)
+    print(problem)
 }
 
 // ---------------------------------------------------------------
@@ -604,7 +625,7 @@ print(Math.floor(9.99))
 
 // Random numbers. seed() makes them the same on every run.
 Random.seed(7)
-print(Random.between(1, 6) + " " + Random.choice(["heads", "tails"]))
+print(Random.between(1, 6), Random.choice(["heads", "tails"]))
 print(Random.shuffle([1, 2, 3, 4, 5]))
 print(Random.next() < 1)
 
@@ -639,14 +660,14 @@ print(dir(Date))
 
 // input() reads a line typed by the user; in the editor a box opens under
 // the output. Try it: remove the // from the next line and run again.
-// print("Hello, " + input("What's your name? "));
+// print("Hello, ${input("What's your name? ")}")
 
 // clock() is the time in seconds, handy for timing code.
 fun fib(k) {
-  if (k < 2) return k
-  return fib(k - 1) + fib(k - 2)
+    if (k < 2) return k
+    return fib(k - 1) + fib(k - 2)
 }
 
 let start = clock()
-print("fib(25) = " + fib(25))
-print("took " + Math.round((clock() - start) * 1000) + " ms")
+print("fib(25) = ${fib(25)}")
+print("took ${Math.round((clock() - start) * 1000)} ms")
