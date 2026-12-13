@@ -293,11 +293,12 @@ ${html}
 
 const examples = [
   { file: "1-classes.smolt", tab: "Classes", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
-  { file: "2-matching.smolt", tab: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
-  { file: "3-pipelines.smolt", tab: "Pipelines", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
-  { file: "4-files.smolt", tab: "Files and JSON", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
-  { file: "5-web.smolt", tab: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
-  { file: "6-tests.smolt", tab: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+  { file: "2-dotnet.smolt", tab: ".NET libraries", caption: "Import any .NET namespace and use its types as Smolt's own, with completion and checks in the editor. The smolt command allows it; an application opts in." },
+  { file: "3-matching.smolt", tab: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
+  { file: "4-pipelines.smolt", tab: "Pipelines", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
+  { file: "5-files.smolt", tab: "Files and JSON", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
+  { file: "6-web.smolt", tab: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
+  { file: "7-tests.smolt", tab: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
 ];
 
 function carousel() {
