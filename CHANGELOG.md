@@ -9,21 +9,19 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-- Setters: `set area(value) { ... }` in a class body runs when `c.area` is assigned, alongside
-  the getter `area { return ... }` that runs when it is read. Assignment, `+=` and the other
-  compound assignments, `++`/`--` and `base.area = v` all run it; `static set name(value)` is a
-  static setter. A setter takes exactly one parameter. `set` is not a keyword: it means a setter
-  only before a name and `(` in a class body, so a method called `set(key, value)` still works.
-  The editors colour it, complete the property once, show in hover whether it can be set, list
-  the setter beside its getter in the outline, go to the setter from an assignment, and rename
-  both together.
-- **Breaking: a getter without a setter is read-only.** Assigning it (`c.area = 5`, `c.area += 1`,
-  or `self.area = ...` in the class) is now an error, "'area' has a getter but no setter.", where
-  before it made a field that hid the getter from then on. Give the class a setter, or keep the
-  value in a field of another name. The editors report the assignment when they know the class.
-- A getter that reads its own property, or a setter that assigns its own, now stops with
-  "Stack overflow." instead of crashing the process.
-- **Breaking: `print` is now a function.** Write `print(x)`, or `print(a, b, c)` to print several
+## 0.2.0
+
+Smolt becomes the scripting language for your .NET application. Scripts use the host's own
+types, enums, collections and events, a host can compile a script once and run it many times,
+and where the host allows it a script can import any .NET namespace. The language gains setters,
+`is`, `.` on map keys, regular expressions, exact decimal numbers and `print` as a function, and
+type hints are now checked.
+
+This release changes some things scripts and hosts rely on: read **Breaking changes** first.
+
+### Breaking changes
+
+- **`print` is now a function.** Write `print(x)`, or `print(a, b, c)` to print several
   values separated by spaces (`print()` prints an empty line). As a function it works in an arrow
   lambda (`xs.forEach((x) => print(x))`), can be passed along (`xs.forEach(print)`) or piped into
   (`total |> print`), has `help(print)`, and a host can withhold or replace it like any other
@@ -33,6 +31,59 @@ together under one version. The heading of each release is what its GitHub Relea
   `print(x)`; the next minor release makes it an error. `print (a) + 1` is read the old way, printing
   `a + 1`, and warned about, since as a call it would mean `print(a) + 1`. Hosts that list built-ins for `UseBuiltins` must now include `"print"` to keep
   it; `Builtins.Safe` has it.
+- **A getter without a setter is read-only.** Assigning it (`c.area = 5`, `c.area += 1`,
+  or `self.area = ...` in the class) is now an error, "'area' has a getter but no setter.", where
+  before it made a field that hid the getter from then on. Give the class a setter, or keep the
+  value in a field of another name. The editors report the assignment when they know the class.
+- **Numbers are exact.** A number written in a script, or a `decimal` from the host, is a decimal,
+  so `0.1 + 0.2 == 0.3` is true and `19.99 * 3` is `59.97`. A number becomes a double only when
+  something inexact touches it: `Math.sqrt` and the other `Math` functions, `Math.PI`, a .NET
+  `double` or `float`, or a result too large or too small for a decimal. `type()` still says
+  `number`, and whole numbers print as before. For hosts: `decimal` goes in and out without loss,
+  `int` and `long` become exact numbers, and the untyped `GetGlobal`, `Call` and `Evaluate` (and a
+  module parameter of type `object`) now give an exact number as a `decimal` rather than a
+  `double`. `Json.parse` reads numbers as exact where they fit.
+- **Type hints are checked.** A function checks its hinted parameters as it starts, and one given a
+  value of another type stops with an error naming it: "discount(order: Order) was given a
+  string." `nil` fits every hint, a subclass fits its superclass's, and parameters without hints
+  are never checked; a host can turn the check off with `SmoltLang.CheckHints = false`. The editor
+  warns as you type where a call's argument, a `return` or a hinted `let` certainly doesn't fit,
+  and a hint can name the type of an object the host gives scripts, such as `Order`, or a type
+  the host added with `AddType`, which is checked at run time too.
+- **Enums are values.** A .NET enum value is now a value of its own instead of a string. It prints as its name
+  and `str` gives the name, but `==` is true only for the same value of the same enum, so
+  **`order.status == "Shipped"` is now false**: compare with `Status.Shipped` (after
+  `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
+  lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
+  converts to an enum parameter, in any case.
+- **Host collections are used in place.** A `List<T>` (or other writable `IList<T>`) or `Dictionary<string, T>` (or other writable
+  `IDictionary<string, T>`) that the host gives a script, or a .NET method returns, is now used in
+  place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
+  converted to the item type, with an error that says what fits. Arrays and read-only
+  collections are still copied. Two reads of the same .NET object are now `==`.
+
+### Language
+
+- Setters: `set area(value) { ... }` in a class body runs when `c.area` is assigned, alongside
+  the getter `area { return ... }` that runs when it is read. Assignment, `+=` and the other
+  compound assignments, `++`/`--` and `base.area = v` all run it; `static set name(value)` is a
+  static setter. A setter takes exactly one parameter. `set` is not a keyword: it means a setter
+  only before a name and `(` in a class body, so a method called `set(key, value)` still works.
+  The editors colour it, complete the property once, show in hover whether it can be set, list
+  the setter beside its getter in the outline, go to the setter from an assignment, and rename
+  both together.
+- `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
+  inherits from it. `is` is now a keyword, so it can't be a variable's name.
+- `.` reads and sets a map's keys: `user.name` is `user["name"]` (nil when missing), and
+  `user.name = "Ada"`, `+=`, `++` and `?.` work on keys, so JSON reads as in JavaScript. A Map
+  method wins over a key of the same name (`m.keys` is the method); setting such a key with `.`
+  is an error, and the editor warns about map keys named like a method. Completion after `m.`
+  offers a map literal's keys, and hover shows their types. `++` and `--` now work on fields
+  too (`counter.n++`).
+- A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
+  replacement string or a function of the match), `split` and `escape`, with flags such as `"i"`,
+  and `s.matches(pattern)` on strings. A match that takes longer than a second is stopped with an
+  error. `Regex` is one of the safe built-ins.
 - `import dotnet "System.Text" as text` lets a script use a .NET namespace's public types, when its
   host allows it: `text.StringBuilder("Hi")` constructs one (the constructor picked by the
   arguments), `sys.Math.max(3, 7)` reads a static, enums are values, events are handled with `on`,
@@ -42,69 +93,42 @@ together under one version. The heading of each release is what its GitHub Relea
   `smolt test`, the REPL, the debug adapter and the Smolt editor's runs and REPL allow it. The
   editor completes and hovers a namespace's types, lists them in the Modules panel, and marks an
   import of a namespace that doesn't exist. `dotnet` is a keyword only right after `import`.
-- Hosting: .NET members that take or return a ref struct such as `Span<char>`, which reflection
-  can't pass, are no longer offered to scripts.
-- Hosting: a .NET type's `toString`, `equals` or `getHashCode` overloads of its own now come with
-  `object`'s method of the same name, so `sb.toString()` works on a `StringBuilder` as well as
-  `sb.toString(0, 2)`.
-- `is` tests a value's class: `c is Shape` is true for an instance of `Shape` or of a class that
-  inherits from it. `is` is now a keyword, so it can't be a variable's name.
-- Hosting: `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
+
+### Hosting
+
+- `smolt.AddType<Discount>()` (or `AddType(type, name)`) lets scripts create the host's
   type, `Discount(10, "SUMMER")`, picking the constructor by the arguments; read its public static
   members, `Discount.none`; and test for it with `d is Discount` or the `match` pattern
   `Discount d`. The editor completes its constructors and members.
-- Hosting: a .NET enum value is now a value of its own instead of a string. It prints as its name
-  and `str` gives the name, but `==` is true only for the same value of the same enum, so
-  **`order.status == "Shipped"` is now false**: compare with `Status.Shipped` (after
-  `smolt.AddType<Status>()`) or `str(order.status)`. `type()` gives `"enum"`. `Status.values()`
-  lists the values and `Status.parse(name)` finds one; flags enums have `has`. A name still
-  converts to an enum parameter, in any case.
-- Hosting: a `List<T>` (or other writable `IList<T>`) or `Dictionary<string, T>` (or other writable
-  `IDictionary<string, T>`) that the host gives a script, or a .NET method returns, is now used in
-  place instead of copied, so `order.lines.add(line)` changes the host's list. Values going in are
-  converted to the item type, with an error that says what fits. Arrays and read-only
-  collections are still copied. Two reads of the same .NET object are now `==`.
-- Hosting: a script function can be passed wherever .NET expects a delegate (`Func<Order, bool>`,
+- A script function can be passed wherever .NET expects a delegate (`Func<Order, bool>`,
   `Action<string>`, the host's own delegate types), and `GetGlobal<Func<...>>` gives one. Objects
   with .NET events have `on(event, handler)` and `off(event, handler)`. A handler runs on the
   script's interpreter and never alongside the script: at once when raised on the script's own
   thread, otherwise once the `SmoltLang` is free.
-- Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
-  thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
-  Idle threads end after ten seconds and never keep a process alive.
-- Type hints are checked. A function checks its hinted parameters as it starts, and one given a
-  value of another type stops with an error naming it: "discount(order: Order) was given a
-  string." `nil` fits every hint, a subclass fits its superclass's, and parameters without hints
-  are never checked; a host can turn the check off with `SmoltLang.CheckHints = false`. The editor
-  warns as you type where a call's argument, a `return` or a hinted `let` certainly doesn't fit,
-  and a hint can name the type of an object the host gives scripts, such as `Order`, or a type
-  the host added with `AddType`, which is checked at run time too.
-- The Smolt editor shows warnings in the warning colour: their underlines, their dots in
-  Problems, and the problem count when every problem is a warning.
-- A `Regex` module for regular expressions: `test`, `find`, `findAll`, `replace` (with a
-  replacement string or a function of the match), `split` and `escape`, with flags such as `"i"`,
-  and `s.matches(pattern)` on strings. A match that takes longer than a second is stopped with an
-  error. `Regex` is one of the safe built-ins.
-- `.` reads and sets a map's keys: `user.name` is `user["name"]` (nil when missing), and
-  `user.name = "Ada"`, `+=`, `++` and `?.` work on keys, so JSON reads as in JavaScript. A Map
-  method wins over a key of the same name (`m.keys` is the method); setting such a key with `.`
-  is an error, and the editor warns about map keys named like a method. Completion after `m.`
-  offers a map literal's keys, and hover shows their types. `++` and `--` now work on fields
-  too (`counter.n++`).
-- Hosting: `SmoltLang.Compile(source)` parses and resolves a script once, and `Run(script)` or
+- `SmoltLang.Compile(source)` parses and resolves a script once, and `Run(script)` or
   `RunAsync(script)` runs the `SmoltScript` in any `SmoltLang`, on any thread, as often as
   needed; one compiled script can be run by many `SmoltLang`s at the same time. Imported files
   are compiled once per text. `docs/embedding.md` has a section on threads and pooling.
+- Runs, calls and evaluations reuse a shared set of large-stack threads instead of starting a
+  thread each time, so a short compiled run takes about a microsecond instead of about a hundred.
+  Idle threads end after ten seconds and never keep a process alive.
+- .NET members that take or return a ref struct such as `Span<char>`, which reflection
+  can't pass, are no longer offered to scripts.
+- A .NET type's `toString`, `equals` or `getHashCode` overloads of its own now come with
+  `object`'s method of the same name, so `sb.toString()` works on a `StringBuilder` as well as
+  `sb.toString(0, 2)`.
+
+### Editors
+
+- The Smolt editor shows warnings in the warning colour: their underlines, their dots in
+  Problems, and the problem count when every problem is a warning.
+
+### Fixes
+
+- A getter that reads its own property, or a setter that assigns its own, now stops with
+  "Stack overflow." instead of crashing the process.
 - A default parameter value now reads the globals of the file its function is in, even when the
   function is called from another file.
-- Numbers are exact. A number written in a script, or a `decimal` from the host, is a decimal,
-  so `0.1 + 0.2 == 0.3` is true and `19.99 * 3` is `59.97`. A number becomes a double only when
-  something inexact touches it: `Math.sqrt` and the other `Math` functions, `Math.PI`, a .NET
-  `double` or `float`, or a result too large or too small for a decimal. `type()` still says
-  `number`, and whole numbers print as before. For hosts: `decimal` goes in and out without loss,
-  `int` and `long` become exact numbers, and the untyped `GetGlobal`, `Call` and `Evaluate` (and a
-  module parameter of type `object`) now give an exact number as a `decimal` rather than a
-  `double`. `Json.parse` reads numbers as exact where they fit.
 
 ## 0.1.2
 
