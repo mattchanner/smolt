@@ -1,30 +1,47 @@
-// .NET enums, as a host application gives them. This one needs a host that
-// adds the enums Status and Access (smolt.AddType<Status>() and so on) and
-// sets the global order: the tests do (FeatureSampleTests), and
-// docs/embedding.md#enums shows how. The smolt command can't run it alone.
-//
-// An enum value prints as its name and is equal only to the same value of
-// the same enum, never to a string. Flags enums have has.
+// Enums: a set of named values, declared in the script. A member prints as
+// its name and is equal only to itself, never to a string or to a member of
+// another enum, so a misspelt name is an error rather than a quiet nil.
+// host-enums.smolt shows the same with .NET enums a host gives a script.
 
-print(order.status)                         // Shipped
-print(order.status == Status.Shipped)       // true
-print(order.status == "Shipped")            // false: compare values, or str()
-print(str(order.status) == "Shipped")       // true
-print(type(order.status))                   // enum
+enum Status { Pending, Shipped, Delivered }
 
-for (let status in Status.values()) {
-    let mark = status == order.status ? "*" : " "
-    print("${mark} ${status}")
+// Members are separated by commas or line breaks. A member may give a whole
+// number; the rest count on from the one before, starting at 0.
+enum Priority {
+    Low = 1
+    Normal
+    Urgent = 10
 }
 
+let status = Status.Shipped
+print(status)                               // Shipped
+print(status == Status.Shipped)             // true
+print(status == "Shipped")                  // false: compare members, or str()
+print(type(status))                         // enum
+print(status.name, status.value)            // Shipped 1
+print(Priority.Normal.value)                // 2
+
+print(Status.values())                      // [Pending, Shipped, Delivered]
 print(Status.parse("delivered"))            // Delivered
-print(order.access)                         // Read, Write
-print(order.access.has(Access.Write))       // true
-print(order.status is Status)               // true
+print(Status.parse("lost"))                 // nil
+print(status is Status)                     // true
 
-let next = match (order.status) {
-    s if s == Status.Pending => Status.Shipped,
-    s if s == Status.Shipped => Status.Delivered,
-    _ => order.status
+// A dotted name in a match arm is a value the subject must equal.
+fun label(s: Status) {
+    return match (s) {
+        Status.Pending => "waiting",
+        Status.Shipped => "on its way",
+        Status.Delivered => "here"
+    }
 }
-print(next)                                 // Delivered
+
+for (let s in Status.values()) {
+    print("${s}: ${label(s)}")
+}
+
+// Members work as map keys and in sets.
+let counts = Map()
+for (let s in [Status.Shipped, Status.Pending, Status.Shipped])
+    counts[s] = (counts[s] ?? 0) + 1
+print(counts)                               // Map {Shipped: 2, Pending: 1}
+print(Json.stringify({ status: status }))   // {"status":"Shipped"}
