@@ -183,8 +183,13 @@ An enum value the host gives works whether or not its type was added. Going back
 parameter of the enum's type takes the value, or its name as a string (any case), so scripts that
 passed names keep working; a name the enum doesn't have is an error that lists the ones it does.
 An enum value is not equal to its name: compare with `Status.Shipped`, or `str(status) == "Shipped"`.
-`Json.stringify` writes the name. A `match` arm tests one with a guard:
-`s if s == Status.Shipped => ...`.
+`Json.stringify` writes the name. A `match` arm names one as a value: `Status.Shipped => ...`.
+Every enum value has `name` and `value` (its number).
+
+Scripts can declare enums of their own, `enum Status { Pending, Shipped }` (see
+[Enums](reference/enums.md)), which behave the same. Read from the host, such a member converts to
+a `string` as its name and to an `int` or `long` as its value, and is a `ScriptValue` otherwise:
+`smolt.GetGlobal<string>("status")` gives `"Shipped"`.
 
 ## Calling into scripts
 

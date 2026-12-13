@@ -168,6 +168,27 @@ A getter with no setter is read-only: assigning it is an error.
 
 [Classes](reference/classes.md)
 
+## Enums
+
+```js
+enum Status { Pending, Shipped, Delivered }
+
+let s = Status.Shipped
+print(s)                                               // Shipped
+print(s == "Shipped")                                  // false: members aren't strings
+print(s.value, Status.values())                        // 1 [Pending, Shipped, Delivered]
+
+let label = match (s) {
+  Status.Pending => "waiting",
+  Status.Shipped => "on its way",
+  Status.Delivered => "here"
+}
+```
+
+A misspelt member, `Status.Shiped`, is an error, and the editor offers the right name.
+
+[Enums](reference/enums.md)
+
 ## Errors
 
 ```js
