@@ -28,14 +28,21 @@ class Order {
     total { return self.qty * self.price }
 }
 
-let orders = [Order("tea", 2, 3.5), Order("cake", 1, 4), Order("tea", 1, 3.5)]
+let orders = [
+    Order("tea", 2, 3.5),
+    Order("cake", 1, 4),
+    Order("tea", 1, 3.5)
+]
 
 let spend = Map()
-for (let o in orders) spend[o.item] = spend.get(o.item, 0) + o.total
-
-for (let [item, amount] in spend.entries()) {
-    print("${item}: ${amount.fixed(2)}")        // tea: 10.50, then cake: 4.00
+for (let o in orders) {
+    let before = spend.get(o.item, 0)
+    spend[o.item] = before + o.total
 }
+
+// tea: 10.50, then cake: 4.00
+for (let [item, sum] in spend.entries())
+    print("${item}: ${sum.fixed(2)}")
 ```
 
 <details>
@@ -43,19 +50,26 @@ for (let [item, amount] in spend.entries()) {
 
 ```js
 class Circle { init(r) { self.r = r } }
-class Rect { init(w, h) { self.w = w; self.h = h } }
+class Rect {
+    init(w, h) {
+        self.w = w
+        self.h = h
+    }
+}
 
 fun area(shape) {
     return match (shape) {
         Circle c => Math.PI * c.r ^ 2
-        Rect r if r.w == r.h => r.w ^ 2          // a square
+        // a square
+        Rect r if r.w == r.h => r.w ^ 2
         Rect r => r.w * r.h
         [a, b] => area(a) + area(b)
     }
 }
 
-print(area(Rect(2, 3)))                          // 6
-print(area([Circle(1), Rect(2, 2)]).fixed(2))    // 7.14
+print(area(Rect(2, 3)))     // 6
+let both = [Circle(1), Rect(2, 2)]
+print(area(both).fixed(2))  // 7.14
 ```
 
 </details>
@@ -64,15 +78,25 @@ print(area([Circle(1), Rect(2, 2)]).fixed(2))    // 7.14
 <summary><b>Pipelines and lambdas</b>: pass a value through a chain of functions</summary>
 
 ```js
-fun words(text) { return text.lower().split(" ") }
-fun longerThan(list, n) { return list.filter((w) => w.length() > n) }
+let words = text => text.lower().split(" ")
+fun longerThan(list, n) {
+    return list.filter(w => w.length() > n)
+}
 
-"The Quick Brown Fox" |> words |> longerThan(3) |> print   // ["quick", "brown"]
+"The Quick Brown Fox"
+    |> words
+    |> longerThan(3)
+    |> print  // ["quick", "brown"]
 
+let text = "the cat and the hat and the bat"
 let counts = Map()
-for (let w in "the cat and the hat and the bat".split(" ")) counts[w] = counts.get(w, 0) + 1
-print(counts.keys().filter((w) => counts[w] > 1).map((w) => "${w} x${counts[w]}").join(", "))
-// the x3, and x2
+for (let w in words(text))
+    counts[w] = counts.get(w, 0) + 1
+counts.keys()
+    .filter(w => counts[w] > 1)
+    .map(w => "${w} x${counts[w]}")
+    .join(", ")
+    |> print  // the x3, and x2
 ```
 
 </details>
@@ -81,11 +105,18 @@ print(counts.keys().filter((w) => counts[w] > 1).map((w) => "${w} x${counts[w]}"
 <summary><b>Files and JSON</b>: built in, with nothing to install</summary>
 
 ```js
-let config = Json.parse(File.read("config.json"))   // paths start from the script's folder
+// paths start from the script's folder
+let config = File.read("config.json")
+    |> Json.parse
 let port = config.port ?? 8080
 print("Listening on ${port}")
 
-File.write("checked.json", Json.stringify({ port: port, checked: Date.now().iso() }, 2))
+let status = {
+    port: port,
+    checked: Date.now().iso()
+}
+let json = Json.stringify(status, 2)
+File.write("checked.json", json)
 ```
 
 </details>
@@ -94,11 +125,17 @@ File.write("checked.json", Json.stringify({ port: port, checked: Date.now().iso(
 <summary><b>Web APIs</b>: HTTP requests, with OAuth sign-in when an API needs it</summary>
 
 ```js
-let response = Http.get("https://api.github.com/repos/mattchanner/smolt", {
+let api = "https://api.github.com"
+let url = "${api}/repos/mattchanner/smolt"
+let response = Http.get(url, {
     headers: { "User-Agent": "smolt" }
 })
-if (response.ok) print("${response.json().stargazers_count} stars")
-else print("Failed with ${response.status}")
+if (response.ok) {
+    let repo = response.json()
+    print("${repo.stargazers_count} stars")
+} else {
+    print("Failed with ${response.status}")
+}
 ```
 
 </details>
@@ -114,7 +151,8 @@ fun testAdd() {
 }
 
 fun testAddStrings() {
-    assert(add("sm", "olt") == "smolt", "strings join")
+    let s = add("sm", "olt")
+    assert(s == "smolt", "strings join")
 }
 ```
 
@@ -168,14 +206,20 @@ Smolt is a .NET library. Give a script your own objects and functions, run it, a
 defines:
 
 ```csharp
-SmoltLang smolt = new(output, Console.Error);
-smolt.SetGlobal("order", order);                       // order.total, order.discounted(10)
-smolt.SetGlobal("log", (string text) => logger.Info(text));
-smolt.AddModule(typeof(TaxModule));                    // a [SmoltModule] class, as Tax.add(100)
-smolt.AddType<Discount>();                             // Discount(10, "SUMMER"), d is Discount
+SmoltLang smolt = new(output, errors);
+// order.total, order.discounted(10)
+smolt.SetGlobal("order", order);
+smolt.SetGlobal("log",
+    (string text) => logger.Info(text));
+// a [SmoltModule] class, as Tax.add(100)
+smolt.AddModule(typeof(TaxModule));
+// Discount(10, "SUMMER"), d is Discount
+smolt.AddType<Discount>();
 
-smolt.Run(File.ReadAllText("discounts.smolt"));
-double off = smolt.Call<double>("discount", order);
+string rules = File.ReadAllText(path);
+smolt.Run(rules);
+double off =
+    smolt.Call<double>("discount", order);
 ```
 
 Your objects are used through their properties and methods, in camelCase; your lists and
@@ -190,11 +234,16 @@ discount rules are a script. [Embedding Smolt in an application](docs/embedding.
 When the scripts are written by your users, decide what they may use:
 
 ```csharp
-smolt.UseBuiltins(Builtins.Safe);            // no File, Dir, Env, Http, OAuth or input
-smolt.Imports = ImportPolicy.Scripts;        // other scripts, but no .NET assemblies
-smolt.Timeout = TimeSpan.FromSeconds(2);     // stop a script that runs too long
-smolt.MaxSteps = 1_000_000;                  // or takes too many steps, on any machine
-smolt.MaxOutput = 100_000;                   // or writes too much
+// no File, Dir, Env, Http, OAuth or input
+smolt.UseBuiltins(Builtins.Safe);
+// other scripts, but no .NET assemblies
+smolt.Imports = ImportPolicy.Scripts;
+// stop a script that runs too long
+smolt.Timeout = TimeSpan.FromSeconds(2);
+// or takes too many steps, on any machine
+smolt.MaxSteps = 1_000_000;
+// or writes too much
+smolt.MaxOutput = 100_000;
 ```
 
 A script that reaches for something it wasn't given is stopped with a clear message, and the
