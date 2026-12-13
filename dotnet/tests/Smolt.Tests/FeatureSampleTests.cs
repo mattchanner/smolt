@@ -38,9 +38,12 @@ public class FeatureSampleTests
         public Access Access => Access.Read | Access.Write;
     }
 
-    /// <summary>The host a sample needs: for enums.smolt, its enums and order.</summary>
+    /// <summary>The host a sample needs: for enums.smolt, its enums and order; for dotnet-import.smolt, .NET namespaces.</summary>
     private static void Host(SmoltLang smolt, string name)
     {
+        if (name == "dotnet-import.smolt")
+            smolt.Imports = Runtime.ImportPolicy.DotNet;
+
         if (name != "enums.smolt")
             return;
 
@@ -88,6 +91,17 @@ public class FeatureSampleTests
 
         Assert.Equal(["Shipped", "true", "false", "true", "enum", "  Pending", "* Shipped", "  Delivered",
             "Delivered", "Read, Write", "true", "true", "Delivered"], result.Output);
+    }
+
+    [Fact]
+    public void The_dotnet_import_sample_prints_what_its_comments_say()
+    {
+        SmoltRunner runner = new();
+        Host(runner.Smolt, "dotnet-import.smolt");
+
+        RunResult result = runner.Run(File.ReadAllText(Path.Combine(Folder, "dotnet-import.smolt")));
+
+        Assert.Equal(["Hello, world", "12", "true", "7", "01:30:00", "Friday", "0", "HELLO, WORLD"], result.Output);
     }
 
     [Fact]

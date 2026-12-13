@@ -158,6 +158,17 @@ public sealed class DebugAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_launched_script_may_import_dotnet_namespaces_as_on_the_command_line()
+    {
+        string program = Script("builder.smolt", "import dotnet \"System.Text\" as text\nprint(str(text.StringBuilder(\"ok\")))\n");
+
+        Client client = await new Client().Launched(program);
+
+        Assert.Equal("ok\n", client.Output());
+        Assert.Equal(0, client.ExitCode());
+    }
+
+    [Fact]
     public async Task A_runtime_error_goes_to_stderr_and_exits_with_70()
     {
         string program = Script("fails.smolt", "print(\"before\")\nprint(nil.size)\n");

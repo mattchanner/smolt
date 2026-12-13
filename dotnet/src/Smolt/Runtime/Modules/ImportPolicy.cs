@@ -10,5 +10,12 @@ public enum ImportPolicy
     Scripts,
 
     /// <summary>Nothing: import is an error.</summary>
-    None
+    None,
+
+    /// <summary>
+    /// What <see cref="All"/> allows, and .NET namespaces too ('import dotnet "System.Text" as text;'),
+    /// whose public types the script can then create and call. This undoes any sandboxing: a script
+    /// can reach files, processes and the network whatever built-ins it was given.
+    /// </summary>
+    DotNet
 }
