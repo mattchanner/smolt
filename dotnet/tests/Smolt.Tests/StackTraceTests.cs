@@ -190,7 +190,7 @@ public sealed class StackTraceTests : IDisposable
         Assert.Equal("Stack overflow.", error.Message);
         Assert.Equal(ScriptStackFrame.Most, error.StackTrace.Count);
         Assert.Equal(
-            Runtime.Interpreter.MaxCallDepth + 1 - ScriptStackFrame.Most,
+            Runtime.Interpreter.DefaultMaxCallDepth + 1 - ScriptStackFrame.Most,
             error.OmittedFrames
         );
         Assert.All(error.StackTrace.SkipLast(1), frame =>
