@@ -215,6 +215,111 @@ public sealed class ModuleTests : IDisposable
         }
     }
 
+    // ---- Confined to a folder ----
+
+    /// <summary>Runs a script saved in the shop folder, its imports confined to that folder.</summary>
+    private RunResult RunInShop(string source)
+    {
+        string shop = Folder("shop");
+        SmoltRunner runner = new();
+        runner.Smolt.BaseDirectory = shop;
+        runner.Smolt.Locator = ModuleLocator.Within(shop);
+        return runner.Run(source);
+    }
+
+    [Fact]
+    public void A_confined_locator_finds_imports_inside_its_folder()
+    {
+        Write(Path.Combine(folder, "shop", "lib", "loyalty.smolt"), "import \"../lib/rates.smolt\" as rates;\nlet percent = rates.gold;");
+        Write(Path.Combine(folder, "shop", "lib", "rates.smolt"), "let gold = 10;");
+        Write(Path.Combine(folder, "shop", "modules", "tools.smolt"), "let where = \"modules\";");
+
+        RunResult result = RunInShop("""
+            import "lib/loyalty.smolt" as loyalty;
+            import "tools" as tools;
+            print(loyalty.percent);
+            print(tools.where);
+            """);
+
+        Assert.False(result.HasRuntimeError, result.Errors);
+        Assert.Equal(["10", "modules"], result.Output);
+    }
+
+    [Fact]
+    public void A_confined_locator_refuses_an_import_leaving_its_folder()
+    {
+        Write(Path.Combine(folder, "other-shop", "pricing.smolt"), "let secret = 1;");
+        Folder("shop");
+
+        RunResult result = RunInShop("print(1);\nimport \"../other-shop/pricing.smolt\" as other;");
+
+        Assert.Contains("'../other-shop/pricing.smolt' is outside the folder scripts may import from.", result.Errors);
+        Assert.Contains("[line 2]", result.Errors);
+        Assert.Equal(["1"], result.Output);
+        Assert.Contains("'/etc/passwd' is outside", RunInShop("import \"/etc/passwd\" as p;").Errors);
+    }
+
+    [Fact]
+    public void A_confined_locator_refuses_an_imported_file_leaving_its_folder()
+    {
+        Write(Path.Combine(folder, "other-shop", "pricing.smolt"), "let secret = 1;");
+        Write(Path.Combine(folder, "shop", "lib", "sneaky.smolt"), "import \"../../other-shop/pricing.smolt\" as other;");
+
+        Assert.Contains("'../../other-shop/pricing.smolt' is outside the folder scripts may import from.",
+            RunInShop("import \"lib/sneaky.smolt\" as s;").Errors);
+    }
+
+    [Fact]
+    public void A_confined_locator_refuses_a_link_leading_out_of_its_folder()
+    {
+        string other = Folder("other-shop");
+        Write(Path.Combine(other, "pricing.smolt"), "let secret = 1;");
+        string shop = Folder("shop");
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(shop, "linked"), other);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return; // Making links needs a privilege this machine hasn't given.
+        }
+
+        Assert.Contains("'linked/pricing.smolt' is outside", RunInShop("import \"linked/pricing.smolt\" as p;").Errors);
+        Assert.False(ModuleLocator.Within(shop).Allows(Path.Combine(shop, "linked", "pricing.smolt")));
+    }
+
+    [Fact]
+    public void A_confined_locator_does_not_take_a_folder_sharing_the_roots_name_as_inside()
+    {
+        ModuleLocator locator = ModuleLocator.Within(Path.Combine(folder, "shop"));
+
+        Assert.True(locator.Allows(Path.Combine(folder, "shop", "a.smolt")));
+        Assert.False(locator.Allows(Path.Combine(folder, "shop-two", "a.smolt")));
+        Assert.False(locator.Allows(Path.Combine(folder, "a.smolt")));
+        Assert.True(new ModuleLocator(null, []).Allows(Path.Combine(folder, "a.smolt")));
+        Assert.Null(ModuleLocator.Within(folder).UserFolder);
+        Assert.Empty(ModuleLocator.Within(folder).PathFolders);
+    }
+
+    [Fact]
+    public void The_editor_reports_an_import_leaving_the_hosts_folder()
+    {
+        Write(Path.Combine(folder, "other-shop", "pricing.smolt"), "let secret = 1;");
+        Write(Path.Combine(folder, "shop", "lib", "rates.smolt"), "let gold = 10;");
+        string shop = Folder("shop");
+        SmoltLang smolt = new(new StringWriter(), new StringWriter()) { Locator = ModuleLocator.Within(shop) };
+
+        LanguageService service = smolt.LanguageServiceFor("""
+            import "../other-shop/pricing.smolt" as other
+            import "lib/rates.smolt" as rates
+            print(other.secret, rates.gold)
+            """, Path.Combine(shop, "pricing.smolt"));
+
+        Diagnostic problem = Assert.Single(service.GetImportDiagnostics());
+        Assert.Equal("'../other-shop/pricing.smolt' is outside the folder scripts may import from.", problem.Message);
+        Assert.Equal(1, problem.Line);
+    }
+
     [Fact]
     public void An_assembly_without_modules_is_an_error()
     {

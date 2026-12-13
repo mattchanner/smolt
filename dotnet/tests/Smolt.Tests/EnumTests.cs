@@ -182,4 +182,35 @@ public class EnumTests
         Assert.Contains("Shipped", labels);
         Assert.Contains("values", labels);
     }
+
+    [Fact]
+    public void The_editor_accepts_a_hint_naming_an_enum_and_checks_it()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.AddType<Status>();
+        smolt.AddType<Colour>();
+        LanguageService service = smolt.LanguageServiceFor("""
+            fun label(s: Status) { return s.name }
+            fun same(s: Status) { return label(s) }
+            fun paint(c: Colour) { return label(c) }
+            label(Status.Shipped)
+            label("Shipped")
+            """);
+
+        Assert.Equal(["label(s: Status) is given a Colour.", "label(s: Status) is given a string."],
+            service.GetNameDiagnostics().Select(d => d.Message));
+    }
+
+    [Fact]
+    public void A_parameter_hinted_with_an_enum_completes_its_members()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.AddType<Access>();
+        LanguageService service = smolt.LanguageServiceFor("fun f(a: Access) {\n    a.\n}");
+
+        string[] labels = service.GetCompletions(2, 7).Items.Select(i => i.Label).ToArray();
+        Assert.Contains("name", labels);
+        Assert.Contains("value", labels);
+        Assert.Contains("has", labels);
+    }
 }

@@ -235,12 +235,12 @@ public sealed partial class LanguageService
     /// </summary>
     /// <remarks>
     /// A hint such as text.StringBuilder, naming a type in a .NET namespace the script imported,
-    /// names that type's instances.
+    /// names that type's instances; one naming an enum, that enum's values.
     /// </remarks>
     private NativeType? HostTypeOfHint(TypeHint hint) => hint.Type switch
     {
         VariableExpr { Name: var name } when SymbolFor(name) == null => HostTypes().GetValueOrDefault(name.Lexeme),
-        GetExpr when NamespaceTypeOfHint(hint) is { ClrType.IsEnum: false } type => type.Instances,
+        GetExpr when NamespaceTypeOfHint(hint) is { } type => ValuesOf(type),
         _ => null
     };
 
@@ -254,7 +254,7 @@ public sealed partial class LanguageService
     /// </summary>
     /// <remarks>
     /// A type the host added with AddType is here under the name scripts use, as its instances'
-    /// <see cref="NativeType"/>.
+    /// <see cref="NativeType"/>; an enum as its values' (<see cref="Library.EnumValues"/>).
     /// </remarks>
     private Dictionary<string, NativeType> HostTypes()
     {
@@ -281,12 +281,16 @@ public sealed partial class LanguageService
 
         foreach (Builtin builtin in natives)
         {
-            if (builtin.Type is { ClrType.IsEnum: false } added)
-                found[builtin.Name] = added.Instances;
+            if (builtin.Type is { } added)
+                found[builtin.Name] = ValuesOf(added);
         }
 
         return hostTypes = found;
     }
+
+    /// <summary>What a value of a host type has: an object's members, or for an enum its values' name, value and has.</summary>
+    private static NativeType ValuesOf(HostType type) =>
+        type.ClrType.IsEnum ? Library.EnumValues(type.ClrType, type.Name) : type.Instances;
 
     // ---- Known types ----
 

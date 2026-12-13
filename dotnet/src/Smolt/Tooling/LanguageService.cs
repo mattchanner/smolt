@@ -153,9 +153,11 @@ public sealed partial class LanguageService
 
     /// <summary>
     /// The full path of the file an import names, found as it is when the script runs; null if
-    /// it can't be found, or names a path relative to this file and this file isn't saved.
+    /// it can't be found, names a path relative to this file and this file isn't saved, or is
+    /// outside the folder the locator confines imports to.
     /// </summary>
-    private string? ImportedPath(string written) => imports.Find(written, Path.GetDirectoryName(filePath));
+    private string? ImportedPath(string written) =>
+        imports.Find(written, Path.GetDirectoryName(filePath)) is { } path && imports.Locator.Allows(path) ? path : null;
 
     /// <summary>The full path a module name was imported from, or null.</summary>
     private string? ImportedPathOf(Symbol module) =>
@@ -192,6 +194,8 @@ public sealed partial class LanguageService
             string? problem;
             if (import.DotNet != null)
                 problem = imports.Namespace(written).Problem;
+            else if (imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside && !imports.Locator.Allows(outside))
+                problem = ModuleLocator.Outside(written);
             else if (ImportedPath(written) is not { } path)
                 problem = $"Can't find '{written}'.";
             else if (ModuleLocator.IsAssembly(path))

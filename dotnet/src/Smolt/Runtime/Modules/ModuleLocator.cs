@@ -6,11 +6,13 @@ namespace Smolt.Runtime;
 /// folder, then a "modules" folder beside the script, then the user's modules folder
 /// (%AppData%\Smolt\modules on Windows), then each folder on SMOLT_PATH. A name without
 /// ".smolt" or ".dll" is tried with each, so import "json-tools" finds json-tools.smolt or
-/// json-tools.dll.
+/// json-tools.dll. With a <see cref="Root"/>, an import that resolves outside that folder is
+/// refused (<see cref="Allows"/>).
 /// </summary>
 /// <param name="userFolder">The user's modules folder; null for none.</param>
 /// <param name="pathFolders">The folders from SMOLT_PATH.</param>
-public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> pathFolders)
+/// <param name="root">The folder every import must stay inside; null for anywhere.</param>
+public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> pathFolders, string? root = null)
 {
     public const string ScriptExtension = ".smolt";
     public const string AssemblyExtension = ".dll";
@@ -28,7 +30,17 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
             path?.Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
     }
 
+    /// <summary>
+    /// Finds imports only inside <paramref name="root"/> and its subfolders: no user modules
+    /// folder, no SMOLT_PATH, and "../" or a link that leads out of it is refused. For a host
+    /// that keeps each tenant's scripts in a folder of their own.
+    /// </summary>
+    public static ModuleLocator Within(string root) => new(null, [], root);
+
     public string? UserFolder { get; } = userFolder;
+
+    /// <summary>The folder every import must stay inside, as a full path; null for anywhere.</summary>
+    public string? Root { get; } = root == null ? null : System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(root));
 
     public IReadOnlyList<string> PathFolders { get; } = pathFolders;
 
@@ -80,6 +92,66 @@ public sealed class ModuleLocator(string? userFolder, IReadOnlyList<string> path
 
         return null;
     }
+
+    /// <summary>
+    /// Whether a found file may be imported: always without a <see cref="Root"/>, otherwise only
+    /// when its full path is inside the root and no link on the way there leads out of it.
+    /// </summary>
+    public bool Allows(string path)
+    {
+        if (Root == null)
+            return true;
+
+        string full = System.IO.Path.GetFullPath(path);
+        if (!IsUnder(full, Root))
+            return false;
+
+        // A link inside the root (to a file or a folder) mustn't lead out of it.
+        for (string? entry = full; entry != null && !IsSame(entry, Root); entry = System.IO.Path.GetDirectoryName(entry))
+        {
+            FileSystemInfo info = Directory.Exists(entry) ? new DirectoryInfo(entry) : new FileInfo(entry);
+            if (!info.Exists || info.LinkTarget == null)
+                continue;
+
+            FileSystemInfo? target = ResolveLink(info);
+            if (target == null || !IsUnder(System.IO.Path.GetFullPath(target.FullName), Root))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The error for an import that resolves outside <see cref="Root"/>.</summary>
+    public static string Outside(string written) =>
+        $"'{written}' is outside the folder scripts may import from.";
+
+    private static FileSystemInfo? ResolveLink(FileSystemInfo link)
+    {
+        try
+        {
+            return link.ResolveLinkTarget(returnFinalTarget: true);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static bool IsSame(string a, string b) =>
+        string.Equals(System.IO.Path.TrimEndingDirectorySeparator(a), System.IO.Path.TrimEndingDirectorySeparator(b), PathComparison);
+
+    private static bool IsUnder(string path, string folder) =>
+        path.Length > folder.Length
+        && path.StartsWith(folder, PathComparison)
+        && (path[folder.Length] == System.IO.Path.DirectorySeparatorChar || path[folder.Length] == System.IO.Path.AltDirectorySeparatorChar
+            || folder.EndsWith(System.IO.Path.DirectorySeparatorChar));
 
     /// <summary>Why a bare name wasn't found, naming where it was looked for.</summary>
     public string NotFound(string written, string? scriptFolder) =>
