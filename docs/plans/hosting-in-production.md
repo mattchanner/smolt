@@ -304,6 +304,49 @@ After the steps above, `samples/shop` loses its workarounds: its pool, `shop.ord
 `docs/showcase.md` is updated to match, and the walkthrough's "what's missing" section shrinks
 to what is left.
 
+Done. Removed from the sample: `Scripting/SmoltPool.cs` (60 lines; `ShopScripts` makes a library
+`SmoltPool` per shop and file and calls `pool.CallAsync`, so a failed call now restores instead of
+dropping the `SmoltLang`), `Scripting/LogWriter.cs` (38; two `LineWriter`s), `ShopModule.Order`
+(`shop.order(customer, { sku: quantity })`; the rules' tests write
+`Order("test", shop.customer("ada"), [Line(shop.product("BK-DUNE"), 2)])`, and `Order`'s `code`
+became optional), `OrderBook.OrderPlacedHandlers` and the before/after diff (`Unsubscribe()` on
+the events `SmoltLang` when its rules are replaced), the `catch` around `OrderBook.Place`
+(`HandlerFailed`), `RulesStore.Stage` and the `checks/<shop>` folder (`ScriptSources.Overlay`,
+as `SmoltLang.Sources` and `TestOptions.Sources`; checks no longer wait for each other, and only
+`AcceptAsync` keeps a gate per shop), the tree walk in `RulesCheck.Missing`
+(`AnalysisResult.Functions` and `Accepts(1)`), the test-name fallback for a limit's line 0, and
+`lib/loyalty.smolt`'s date-by-parts comparison (`customer.joined.addMonths(12 * years)
+.isAfter(now)`). Rules are compiled with `Compile(source, path)`, so `Report` no longer guesses the
+file, and the log line carries `Diagnostic.StackTrace`. The sample's C# went from 1,180 lines to
+1,007 (`Scripting/` from 692 to 544). Decisions:
+
+- `smolt-host.json` is both written and committed. `LoadAsync` writes `ShopScripts.Describe(shop)`
+  into each shop's folder when it differs, which is what a real host does (the data folder can be
+  anywhere); the copies in `samples/shop/data/rules/<shop>` are committed so VS Code knows the
+  names before the service has run, and `Each_shops_folder_has_an_up_to_date_host_description`
+  fails when one is stale. `The_shops_rules_have_no_problems_in_the_editor` now also checks every
+  rules file through the description, as the language server sees it. The two shops' files are
+  identical (a description has no values), but each shop has its own, as a real service's shops
+  might differ.
+- A failing handler's problem still comes back with the order that raised it: `HandlerFailed`
+  doesn't say which raise it belongs to, so `PlaceAsync` sets an `AsyncLocal` list that the
+  handler adds to (it is raised on the placing thread).
+- `yearsWithUs` compares with `Date.now()`, not `Date.today()`: a host `DateOnly` is midnight UTC,
+  and `today()` is local midnight, so on the anniversary itself east of UTC it would be a year short.
+
+What the library still doesn't cover (findings):
+
+- Which files import a changed one: `RulesStore.ImportsOf` analyses each file and resolves its
+  imports with a `ModuleLocator` (now through the same reader, `Find`'s `exists`). An
+  "importers of" or import graph from the tooling would replace it.
+- `HandlerFailedEventArgs` has the error and the event's name but not its arguments, so tying a
+  failure to the order needs the `AsyncLocal` above.
+- `TestRunner.RunAsync` takes source without a path, so a test's error in the file itself has no
+  `File` (the sample fills it in) and the file isn't in import cycles; a path overload, as
+  `Compile` has, would match the host's runs.
+- Constructor signatures of records show .NET's parameter names, `Line(Product, Quantity)`, in
+  help and `smolt-host.json`, while scripts read the members in camelCase.
+
 ## Not in this plan
 
 - Live memory limits, or limits on host code a script calls.

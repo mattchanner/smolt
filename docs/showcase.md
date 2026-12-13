@@ -27,7 +27,8 @@ The steps below build the service in the order it was built. Each shows the code
 
 The service's types are ordinary C#, written with no thought for scripts: records for customers,
 products and order lines, enums for a customer's tier and an approval's decision, and an `Order`
-class with a list the rules add their reasons to.
+class with a list the rules add their reasons to. Scripts can make an `Order` too, as the rules'
+tests do: a Smolt list converts to its `IReadOnlyList<Line>`.
 
 ```csharp
 public enum Tier { Standard, Silver, Gold }
@@ -53,10 +54,19 @@ public sealed class Order(...)
 ```
 
 One method sets up a `SmoltLang` as every one of a shop's scripts runs: the types scripts may
-use, the shop's own data as a module, and its orders. Scripts read them in camelCase.
+use, the shop's own data as a module, and its orders. Scripts read them in camelCase. What a
+script prints goes to the log a line at a time, through `LineWriter`:
 
 ```csharp
+SmoltLang smolt = new(
+    new LineWriter(line =>
+        logger.LogInformation(
+            "{Shop}: {Text}", id, line)),
+    new LineWriter(line =>
+        logger.LogWarning(
+            "{Shop}: {Text}", id, line)));
 smolt.AddType<Order>();
+smolt.AddType<Line>();
 smolt.AddType<Customer>();
 smolt.AddType<Approval>();
 smolt.AddType<Tier>();
@@ -95,36 +105,32 @@ fun discount(order: Order): number {
 
 A rules file is compiled once, when the shop's rules load, and again only when a new version is
 saved. `SmoltLang.Compile` checks the syntax and gives back a `SmoltScript` any number of
-`SmoltLang`s can run:
+`SmoltLang`s can run. Given the file's path, its errors name the file, as errors in the files it
+imports do:
 
 ```csharp
 SmoltScript script = SmoltLang.Compile(
-    rules.Read(shop, file) ?? "");
+    rules.Read(shop, file) ?? "",
+    rules.PathOf(shop, file));
 ```
 
 A `SmoltLang` runs one thing at a time and keeps the globals its script made, so the service
-keeps a small pool of them for each shop and file, each set up and with the file run once. A
-request borrows one, calls the rule with the request's cancellation token, and gives it back:
+keeps a [`SmoltPool`](embedding.md#pooling) for each shop and file, whose `SmoltLang`s are each
+set up and have run the file once. A request rents one, calls the rule with the request's
+cancellation token, and gives it back:
 
 ```csharp
-SmoltLang smolt =
-    await pool.RentAsync(cancel);
-bool healthy = false;
-try
-{
-    object? result = await smolt.CallAsync(
-        "discount", cancel, order);
-    healthy = true;
-    return result;
-}
-finally
-{
-    pool.Return(smolt, healthy);
-}
+SmoltPool pool = new(script,
+    () => Create(shop, file),
+    limits.PoolSize);
+...
+object? result = await pool.CallAsync(
+    "discount", cancel, order);
 ```
 
-A `SmoltLang` whose call failed isn't given back: a script stopped part way may have left its
-globals half changed. The pool is `Scripting/SmoltPool.cs`, about forty lines.
+Giving one back puts its globals back as they were after the file ran, so a call that failed
+part way, or changed what the script keeps in globals, leaves nothing for the next request. A
+file that fails as it loads is remembered, and each request reports it without running it again.
 
 ## 3. Untrusted scripts, safely
 
@@ -142,14 +148,15 @@ smolt.MaxOutput = 20_000;
 ```
 
 A rule that fails or reaches a limit never fails the request. Pricing falls back to no discount
-and approval to Hold, and the problem is logged with the file, line and message and kept for the
-page to show:
+and approval to Hold. The problem is kept for the page to show and logged with its file, line
+and message and the script's stack (`Diagnostic.StackTrace`). Even a limit's error says where the
+script was when it stopped:
 
 ```csharp
 try
 {
-    result = await CallAsync(
-        rules.Pricing, "discount", order);
+    result = await pricing.CallAsync(
+        "discount", cancel, order);
 }
 catch (ScriptException e)
 {
@@ -160,8 +167,8 @@ catch (ScriptException e)
 }
 ```
 
-The service also checks every import of a shop's files before running any, so
-`import "../other-shop/pricing.smolt"` can't read another shop's rules.
+Imports are confined to the shop's folder with `smolt.Locator = ModuleLocator.Within(shopFolder)`,
+so `import "../other-shop/pricing.smolt"` can't read another shop's rules.
 
 ## 4. Scripts that react to the host
 
@@ -184,15 +191,37 @@ orders.on("orderPlaced", placed)
 ```
 
 This file runs once, in a `SmoltLang` of its own: in a pool, each copy would subscribe and every
-handler would run once per copy. When a new version is saved, the old handlers are removed
-before the new file runs.
+handler would run once per copy. A handler that fails, or reaches a limit, is reported through
+`HandlerFailed` instead of failing the code that placed the order, so the order is recorded and
+the event's other handlers run. When a new version is saved, `Unsubscribe()` removes the old
+version's handlers:
+
+```csharp
+SmoltLang events = Create(shop, file);
+events.HandlerFailed += (_, e) =>
+    Report(shop, file, e.Error);
+events.Run(script);
+...
+// a new version is live
+oldEvents.Unsubscribe();
+```
+
+`HandlerFailed` is raised on the thread that placed the order, so the service also returns the
+problem with that order: `PlaceAsync` sets an `AsyncLocal` list that the handler adds to.
 
 ## 5. Checking a change before it goes live
 
 A shop changes a rules file with `PUT /shops/{shop}/rules/{file}`. The service makes the new
-version live only if it passes four checks, run on a copy of the shop's files with the new
-version in place; otherwise it answers 422 with the problems, and the old version keeps
-running.
+version live only if it passes four checks; otherwise it answers 422 with the problems, and the
+old version keeps running. The checks read the new version in place of the file, without saving
+it, through a reader that `ScriptSources.Overlay` makes: the tooling's `Sources`, and the tests',
+read the draft for its path and every other file from disk, so files that import it see it too.
+
+```csharp
+Func<string, string?> sources =
+    ScriptSources.Overlay(
+        [new(path, draft)]);
+```
 
 The problems the editor would show, for the shop's real setup. `LanguageServiceFor` knows the
 host's types and modules, so `order.totl` or a `File.read` (withheld by `Builtins.Safe`) is
@@ -201,6 +230,7 @@ reported here:
 ```csharp
 SmoltLang setUp = new();
 scripts.Prepare(setUp, shop, folder);
+setUp.Sources = sources;
 LanguageService tooling =
     setUp.LanguageServiceFor(source, path);
 var problems = tooling.Analysis.Diagnostics
@@ -209,7 +239,14 @@ var problems = tooling.Analysis.Diagnostics
 ```
 
 That it defines what the service calls: a top-level `discount` (or `approve`) that can be
-called with one argument, found in `tooling.Analysis.Statements`.
+called with one argument:
+
+```csharp
+ScriptFunction? f = tooling.Analysis
+    .Functions.FirstOrDefault(
+        f => f.Name == "discount");
+bool fits = f?.Accepts(1) == true;
+```
 
 That its imports stay in the shop's folder.
 
@@ -218,8 +255,11 @@ And that its own tests pass. A rules file can carry tests, functions whose names
 
 ```js
 fun testFourBagsEarnTheBagRate() {
-    let order = shop.order(
-        "mo", { "BEANS-HOUSE": 4 })
+    let beans = shop.product(
+        "BEANS-HOUSE")
+    let order = Order("test",
+        shop.customer("mo"),
+        [Line(beans, 4)])
     assert(discount(order) == 10,
         "four bags of beans earn 10%")
 }
@@ -233,6 +273,7 @@ so a test that places an order or sends a message doesn't touch the real one:
 TestOptions options = new()
 {
     Imports = ImportPolicy.Scripts,
+    Sources = sources,
     Prepare = smolt => scripts.Prepare(
         smolt, shop.Copy(), folder),
 };
@@ -245,7 +286,8 @@ A failing test is a problem at the line where it failed; a test that never ends 
 limit's message. When the file is a helper other files import, their checks and tests run too,
 since a change to the helper can break them. Warnings, such as a value that doesn't fit a hint,
 are reported but don't stop the change. `POST /shops/{shop}/rules/check` runs the same checks
-without saving, for the editor.
+for the editor. As a check writes nothing, checks run at once; only a `PUT`'s check and the
+change going live wait for another `PUT` of the same shop.
 
 ```bash
 shop=localhost:5250/shops/kiln-coffee
@@ -297,10 +339,39 @@ is, and typing a call's arguments shows its parameters. A moment after typing st
 asks the check endpoint for problems, tests included, and marks them in the text. Save sends
 the file with `PUT` and shows the problems when it is refused.
 
+## 7. Editing outside the service
+
+A shop's developer may rather edit the rules in VS Code. To the Smolt language server, `Order`,
+`shop` and `orders` are names nobody declared, so the service tells it about them: at start-up it
+writes `smolt-host.json` into each shop's folder, a description of what it gives scripts, made by
+a `SmoltLang` set up as for a real run:
+
+```csharp
+SmoltLang smolt = new();
+scripts.Prepare(smolt, shop, folder);
+File.WriteAllText(
+    Path.Combine(folder,
+        HostDescription.FileName),
+    smolt.DescribeHost());
+```
+
+The language server finds the nearest one above a script, so completion, hover, signature help
+and hint checks know the service's types, module and orders, without loading any of its code.
+The sample keeps the files it writes in `data/rules` too, so they are there for anyone opening
+the repository, and a test fails when one no longer matches.
+
 ## What building it found
 
-Building the service was also a way to find what Smolt still lacks for a host like this one: a
-pool in the library, a way to drop a script's event subscriptions, a memory limit, script stack
-traces in errors, editor help for the host's types outside the host, and a few conversions host
-types need. They are listed with what each would take in
-[the plan's findings](plans/host-showcase.md#findings).
+Building the service was also a way to find what Smolt lacked for a host like this one, and
+[the plan that followed](plans/hosting-in-production.md) added it to the library: a pool, a way
+to drop a script's event handlers and hear of their failures, a memory limit, script stack traces
+and placed limit errors, host collections, properties and dates, a line writer for logs,
+checking drafts without copying files, and editor help outside the host. What is still the
+host's own work:
+
+- Working out which files import the one that changed, so their tests run too: the sample reads
+  each file's imports with `SmoltLang.Analyze` and finds them with the `ModuleLocator`.
+- Tying a handler's failure to the event that raised it: `HandlerFailed` gives the error and the
+  event's name, not its arguments, so the service collects them per order with an `AsyncLocal`.
+- `TestRunner.RunAsync` takes source text without a path, so a failing test's error in the file
+  itself has no `File`, and the service fills in the name.
