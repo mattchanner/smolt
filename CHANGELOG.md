@@ -9,20 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-- **Smolt runs in a browser**, on .NET's WebAssembly runtime: `smolt-lang.org/play/` runs
-  scripts with the editors' checks, completion and help, from `Smolt.Playground`.
-- `SmoltLang.RunInPlace` runs scripts on the calling thread rather than a script thread of their
-  own, and is on by default in a browser. `SmoltLang.MaxCallDepth` sets how deep a script's calls
-  may go: 10,000 as before, or 250 in place, where the stack is far smaller.
-- A `SmoltLang` given no input reads nothing where there is no console, as in a browser, rather
-  than failing.
-- **Loops and calls allocate far less, and run faster.** Numbers, booleans and nil are no longer
-  objects of their own, and a loop body with no variables of its own makes nothing each pass, so
-  a counting loop allocates nothing: `while (true) {}` now meets `MaxSteps` rather than
-  `MaxMemory`, and a loop of millions of passes fits in a small memory limit. Calls to Smolt
-  functions and methods no longer make an array of their arguments or a bound copy of the
-  method, and a `for (let x in ...)` loop whose body makes no functions reuses one scope. `fib`
-  runs about a quarter faster and the loop benchmark a fifth.
+## 0.6.0
+
+Smolt in the browser, and a faster interpreter. The new
+[playground](https://smolt-lang.org/play/) runs scripts on .NET's WebAssembly runtime, with the
+editors' checks, completion and help, and no server. Values no longer allocate, so loops and
+calls run faster and a counting loop allocates nothing.
 
 ### Breaking changes
 
@@ -31,6 +23,26 @@ together under one version. The heading of each release is what its GitHub Relea
   `ReferenceEquals`, or used null for a missing `SmoltObject`, needs changing: `default` is nil,
   and `SmoltObject?` is a `Nullable`. `Environment.Values` is a `SmoltObject[]`. The hosting API
   (`SmoltLang`, `ScriptValue`, the module contract) doesn't change.
+
+### Performance
+
+- **Loops and calls allocate far less, and run faster.** Numbers, booleans and nil are no longer
+  objects of their own, and a loop body with no variables of its own makes nothing each pass, so
+  a counting loop allocates nothing: `while (true) {}` now meets `MaxSteps` rather than
+  `MaxMemory`, and a loop of millions of passes fits in a small memory limit. Calls to Smolt
+  functions and methods no longer make an array of their arguments or a bound copy of the
+  method, and a `for (let x in ...)` loop whose body makes no functions reuses one scope. `fib`
+  runs about a quarter faster and the loop benchmark a fifth.
+
+### Running in a browser
+
+- **Smolt runs in a browser**, on .NET's WebAssembly runtime: `smolt-lang.org/play/` runs
+  scripts with the editors' checks, completion and help, from `Smolt.Playground`.
+- `SmoltLang.RunInPlace` runs scripts on the calling thread rather than a script thread of their
+  own, and is on by default in a browser. `SmoltLang.MaxCallDepth` sets how deep a script's calls
+  may go: 10,000 as before, or 250 in place, where the stack is far smaller.
+- A `SmoltLang` given no input reads nothing where there is no console, as in a browser, rather
+  than failing.
 
 ## 0.5.0
 
