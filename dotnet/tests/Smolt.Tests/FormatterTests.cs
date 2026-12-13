@@ -109,6 +109,43 @@ public class FormatterTests
     }
 
     [Fact]
+    public void Indents_a_ternarys_branches_on_lines_of_their_own()
+    {
+        Formats("""
+            let settings = File.exists(path)
+            ? Json.parse(File.read(path))
+            : {}
+            fun sign(n) {
+            return n > 0
+            ? "+"
+            : "-"
+            }
+            let m = {
+            a: 1,
+            b: done
+            ? 1
+            : 2
+            }
+            """, """
+            let settings = File.exists(path)
+                ? Json.parse(File.read(path))
+                : {}
+            fun sign(n) {
+                return n > 0
+                    ? "+"
+                    : "-"
+            }
+            let m = {
+                a: 1,
+                b: done
+                    ? 1
+                    : 2
+            }
+
+            """);
+    }
+
+    [Fact]
     public void Indents_brackets_opened_on_one_line_once()
     {
         Formats("""
