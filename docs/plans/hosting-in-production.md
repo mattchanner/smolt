@@ -1,6 +1,6 @@
 # Hosting in production
 
-Status: proposed, not started.
+Status: done. Each step ends with a "Done:" note of what it decided.
 
 The host showcase (`docs/plans/host-showcase.md`, `samples/shop`) built a realistic service on
 Smolt, and its **Findings** list what the hosting API still lacks. This plan fixes them. Each
