@@ -584,13 +584,20 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
 
         Dictionary<string, SmoltFunction> methods = new();
         Dictionary<string, SmoltFunction> statics = new();
+        Dictionary<string, SmoltFunction> setters = new();
+        Dictionary<string, SmoltFunction> staticSetters = new();
         foreach (FunctionStmt method in @class.Methods)
         {
-            (method.IsStatic ? statics : methods)[method.Name.Lexeme] =
-                new SmoltFunction(method, methodClosure, !method.IsStatic && method.Name.Lexeme == "init", binding);
+            // A getter and its setter share a name, so setters have tables of their own.
+            Dictionary<string, SmoltFunction> table = method.IsSetter
+                ? method.IsStatic ? staticSetters : setters
+                : method.IsStatic ? statics : methods;
+            table[method.Name.Lexeme] = new SmoltFunction(method, methodClosure,
+                !method.IsStatic && !method.IsSetter && !method.IsGetter && method.Name.Lexeme == "init", binding);
         }
 
-        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics) { Documentation = @class.Documentation };
+        SmoltClass smoltClass = new(@class.Name.Lexeme, superclass, methods, statics, setters, staticSetters)
+            { Documentation = @class.Documentation };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
     }
@@ -1239,6 +1246,12 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
                 WriteItem(target, index, updated, item.Bracket);
                 return updated;
             }
+            case SuperExpr super:
+            {
+                SmoltObject updated = Apply(op, VisitSuper(super), Evaluate(compound.Value));
+                SetSuper(super, updated);
+                return updated;
+            }
             default:
                 throw new RuntimeError(op, "Invalid assignment target.");
         }
@@ -1337,6 +1350,9 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         if (unary.Right is GetExpr get && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
             return IncrementMember(unary, get);
 
+        if (unary.Right is SuperExpr super && unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+            return IncrementSuper(unary, super);
+
         SmoltObject right = Evaluate(unary.Right);
 
         try
@@ -1398,6 +1414,23 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
             SmoltObject updated = old;
             updated = unary.Operator.Type == TokenType.PLUS_PLUS ? ++updated : --updated;
             SetMember(target, get.Name, updated);
+            return unary.IsPostfix ? old : updated;
+        }
+        catch (RuntimeError error) when (error.Token == null)
+        {
+            throw error.WithToken(unary.Operator);
+        }
+    }
+
+    /// <summary>base.name++: the superclass's getter, then its setter.</summary>
+    private SmoltObject IncrementSuper(UnaryExpr unary, SuperExpr super)
+    {
+        SmoltObject old = VisitSuper(super);
+        try
+        {
+            SmoltObject updated = old;
+            updated = unary.Operator.Type == TokenType.PLUS_PLUS ? ++updated : --updated;
+            SetSuper(super, updated);
             return unary.IsPostfix ? old : updated;
         }
         catch (RuntimeError error) when (error.Token == null)
@@ -1608,14 +1641,23 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
     }
 
     /// <summary>
-    /// The object of 'obj.name = ...', checked before the value is evaluated: an instance, or a
+    /// The object of 'obj.name = ...', checked before the value is evaluated: an instance, a
     /// map whose key 'name' doesn't share its name with a Map method (that key could be set but
-    /// never read back with '.').
+    /// never read back with '.'), or a class with a static setter 'name'.
     /// </summary>
     private static SmoltObject Fields(SmoltObject target, Token name)
     {
         if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
             throw new RuntimeError(name, $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"].");
+
+        if (target.SmoltType == SmoltType.Class && target.AsClass() is { } smoltClass)
+        {
+            if (smoltClass.FindStaticSetter(name.Lexeme) != null)
+                return target;
+
+            if (smoltClass.FindStatic(name.Lexeme) is { IsGetter: true })
+                throw new RuntimeError(name, NoSetter(name));
+        }
 
         if (target.SmoltType is not (SmoltType.Instance or SmoltType.Map))
             throw new RuntimeError(name, "Only instances and maps have fields.");
@@ -1623,12 +1665,65 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         return target;
     }
 
-    private static void SetMember(SmoltObject target, Token name, SmoltObject value)
+    /// <summary>
+    /// 'obj.name = value': a map's key, an instance's setter or field, or a class's static setter.
+    /// A getter with no setter makes the property read-only.
+    /// </summary>
+    private void SetMember(SmoltObject target, Token name, SmoltObject value)
     {
-        if (target.SmoltType == SmoltType.Map)
-            target.GetMap().Set(new SmoltObject(name.Lexeme), value);
-        else
-            target.GetSmoltInstance().Set(name, value);
+        switch (target.SmoltType)
+        {
+            case SmoltType.Map:
+                target.GetMap().Set(new SmoltObject(name.Lexeme), value);
+                return;
+            case SmoltType.Class:
+                RunSetter(target.GetClass().FindStaticSetter(name.Lexeme)!.Bind(target), name, value);
+                return;
+        }
+
+        SmoltInstance instance = target.GetSmoltInstance();
+        if (instance.Class.HasAccessors)
+        {
+            if (instance.Class.FindSetter(name.Lexeme) is { } setter)
+            {
+                RunSetter(setter.Bind(instance), name, value);
+                return;
+            }
+
+            if (instance.Class.FindMethod(name.Lexeme) is { IsGetter: true })
+                throw new RuntimeError(name, NoSetter(name));
+        }
+
+        instance.Set(name, value);
+    }
+
+    private static string NoSetter(Token name) => $"'{name.Lexeme}' has a getter but no setter.";
+
+    /// <summary>'base.name = value' and friends: the superclass's setter, run on 'self'.</summary>
+    public SmoltObject VisitSuperSet(SuperSetExpr superSet)
+    {
+        SmoltObject value = Evaluate(superSet.Value);
+        SetSuper(superSet.Target, value);
+        return value;
+    }
+
+    private void SetSuper(SuperExpr superExpr, SmoltObject value)
+    {
+        SmoltClass superclass = environment!.Ancestor(superExpr.Depth).Values[superExpr.Slot]!.GetClass();
+        SmoltObject self = environment.Ancestor(superExpr.Depth - 1).Values[0]!;
+        string name = superExpr.Method.Lexeme;
+
+        SmoltFunction? setter = self.IsClass ? superclass.FindStaticSetter(name) : superclass.FindSetter(name);
+        if (setter != null)
+        {
+            RunSetter(setter.Bind(self), superExpr.Method, value);
+            return;
+        }
+
+        SmoltFunction? getter = self.IsClass ? superclass.FindStatic(name) : superclass.FindMethod(name);
+        throw new RuntimeError(superExpr.Method, getter is { IsGetter: true }
+            ? NoSetter(superExpr.Method)
+            : $"The superclass has no setter '{name}'.");
     }
 
     public SmoltObject VisitSuper(SuperExpr superExpr)
@@ -1641,20 +1736,32 @@ public sealed class Interpreter : IExprVisitor<SmoltObject>, IStmtVisitor<Interp
         SmoltFunction method = (self.IsClass
                                    ? superclass.FindStatic(superExpr.Method.Lexeme)
                                    : superclass.FindMethod(superExpr.Method.Lexeme))
-                               ?? throw new RuntimeError(superExpr.Method, $"Undefined property '{superExpr.Method.Lexeme}'.");
+                               ?? throw new RuntimeError(superExpr.Method, (self.IsClass
+                                   ? superclass.FindStaticSetter(superExpr.Method.Lexeme)
+                                   : superclass.FindSetter(superExpr.Method.Lexeme)) != null
+                                   ? NoGetter(superExpr.Method)
+                                   : $"Undefined property '{superExpr.Method.Lexeme}'.");
 
-        return Member(method.Bind(self));
+        return Member(method.Bind(self), superExpr.Method);
     }
 
+    internal static string NoGetter(Token name) => $"'{name.Lexeme}' has a setter but no getter.";
+
     /// <summary>A bound method as a value, or for a getter, the value it returns.</summary>
-    internal SmoltObject Member(SmoltFunction bound) =>
-        bound.IsGetter ? bound.Call(this, []) : new SmoltObject(bound);
+    internal SmoltObject Member(SmoltFunction bound, Token name) =>
+        bound.IsGetter ? Invoke(bound, name, Array.Empty<SmoltObject>()) : new SmoltObject(bound);
+
+    /// <summary>Runs a bound setter, counted as a call so that one assigning its own property ends in "Stack overflow.".</summary>
+    private void RunSetter(SmoltFunction bound, Token name, SmoltObject value) => Invoke(bound, name, new[] { value });
 
     /// <summary>'Class.name': a static method bound to the class, or a static getter's value.</summary>
     private SmoltObject StaticMember(SmoltClass smoltClass, Token name)
     {
         if (smoltClass.FindStatic(name.Lexeme) is { } method)
-            return Member(method.Bind(new SmoltObject(smoltClass)));
+            return Member(method.Bind(new SmoltObject(smoltClass)), name);
+
+        if (smoltClass.FindStaticSetter(name.Lexeme) != null)
+            throw new RuntimeError(name, NoGetter(name));
 
         if (smoltClass.FindMethod(name.Lexeme) != null)
             throw new RuntimeError(name, $"'{name.Lexeme}' is an instance method; call it on an instance of {smoltClass.Name}.");

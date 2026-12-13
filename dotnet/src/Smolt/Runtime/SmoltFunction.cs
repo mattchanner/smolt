@@ -26,6 +26,9 @@ public class SmoltFunction : ISmoltCallable
     /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
     public bool IsGetter => function.IsGetter;
 
+    /// <summary>A setter, 'set name(value) { ... }', which runs when its property is assigned.</summary>
+    public bool IsSetter => function.IsSetter;
+
     /// <summary>Its declaration, for help(): the name, parameters and documentation.</summary>
     public FunctionStmt Declaration => function;
 
@@ -57,7 +60,9 @@ public class SmoltFunction : ISmoltCallable
     }
 
     /// <summary>The name the debugger's call stack shows.</summary>
-    private string Name => function.IsGetter ? $"{function.Name.Lexeme} (getter)" : function.Name.Lexeme;
+    private string Name => function.IsGetter ? $"{function.Name.Lexeme} (getter)"
+        : function.IsSetter ? $"{function.Name.Lexeme} (setter)"
+        : function.Name.Lexeme;
 
     public override string ToString() => $"<fn {function.Name.Lexeme}>";
 }
