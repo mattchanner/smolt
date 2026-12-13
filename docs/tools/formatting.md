@@ -4,7 +4,7 @@
 
 Smolt has one layout, which the formatter applies:
 
-- Four spaces for each level: inside `{ }`, `( )` and `[ ]` left open at the end of a line (brackets opened together, as in `run({`, count once), for a statement on the line after `if (...)`, `while (...)`, `for (...)` or `else` without braces, and for a line that carries on an expression, after an operator or starting with `.`, `?.` or `|>`.
+- Four spaces for each level: inside `{ }`, `( )` and `[ ]` left open at the end of a line (brackets opened together, as in `run({`, count once), for a statement on the line after `if (...)`, `while (...)`, `for (...)` or `else` without braces, and for a line that carries on an expression, after an operator or starting with `.`, `?.`, `|>`, `and`, `or`, `??`, or a ternary's `?` or `:`.
 - One space around binary operators, `=`, `=>` and the ternary's `?` and `:`, after commas, after a map key's or type hint's `:`, and after keywords (`if (x)`); none inside `( )` and `[ ]`, before `(` in a call, or after `-`, `!` or `...` in front of a value. `{ a: 1 }` has spaces inside, `{}` none.
 - No spaces at the ends of lines, at most one blank line in a row and none just inside a bracket, and one line break at the end of the file.
 
