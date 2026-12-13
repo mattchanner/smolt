@@ -30,7 +30,7 @@ documentation: `help(name)` prints them, and VS Code and the Smolt editor show t
 in completion. See [help and dir](standard-library.md#built-ins).
 
 ```js
-// Adds two numbers, the second 1 if not given.
+// Adds a and b; b is 1 if not given.
 fun add(a, b = 1) { return a + b }
 ```
 
