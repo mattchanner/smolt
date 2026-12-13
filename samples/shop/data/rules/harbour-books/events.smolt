@@ -1,0 +1,19 @@
+// Harbour Books' handlers for the service's events. This file runs once, when
+// the shop's rules load: orders.on subscribes to the OrderBook's OrderPlaced
+// event, and the handler then runs for each order placed.
+
+orders.on("orderPlaced", e => {
+    let order = e.order
+    match (order.decision) {
+        Decision.Hold => {
+            shop.tag(order, "check")
+            shop.notify("orders", "${order.id} is held: ${order.decisionReason}")
+        }
+        Decision.Reject => shop.notify(order.customer.email, "Sorry, we can't take order ${order.id}.")
+        Decision.Approve => shop.notify(order.customer.email, "Thank you for order ${order.id}.")
+    }
+
+    if ("computing" in order.lines.map(line => line.product.category)) {
+        shop.tag(order, "computing")
+    }
+})

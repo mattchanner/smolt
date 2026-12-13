@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop rules</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header>
+    <h1>Shop rules</h1>
+    <label>Shop <select id="shop"></select></label>
+  </header>
+
+  <main>
+    <section id="order-form">
+      <h2>Quote or place an order</h2>
+      <form id="order">
+        <label>Customer <select name="customer"></select></label>
+        <table id="products"><thead><tr><th>Product</th><th>Price</th><th>Quantity</th></tr></thead><tbody></tbody></table>
+        <label>Promotion code <input name="code" autocomplete="off"></label>
+        <div class="buttons">
+          <button type="submit" value="quote">Quote</button>
+          <button type="submit" value="place">Place order</button>
+        </div>
+      </form>
+      <div id="result"></div>
+    </section>
+
+    <section id="orders-panel">
+      <h2>Orders</h2>
+      <table id="orders"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Off</th><th>Pays</th><th>Decision</th><th>Tags</th></tr></thead><tbody></tbody></table>
+      <h2>Notifications</h2>
+      <ul id="notifications"></ul>
+      <h2>Rule problems</h2>
+      <ul id="problems"></ul>
+    </section>
+
+    <!-- The shop's rules files. Shown read-only for now; the rules editor goes here. -->
+    <section id="rules-panel">
+      <h2>Rules</h2>
+      <nav id="rules-files"></nav>
+      <div id="rules-view"><pre id="rules-text"></pre></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
