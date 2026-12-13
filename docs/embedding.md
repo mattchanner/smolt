@@ -125,6 +125,14 @@ What the host adds is a built-in of that `SmoltLang`: files the script imports s
 `Reset` keeps it, and `help()` lists it. A name that isn't an identifier, or is a keyword, is an
 `ArgumentException`.
 
+A script reads, sets and calls the host's objects (and modules and types) quickly: each property
+and method goes through reflection the first time it is used and through a delegate compiled for
+it from then on, kept for the life of the process, so the compile is paid once, at the second use,
+and a member used only once costs none. In a Release build, reading `order.customer.tier` costs
+about 25 ns a member and calling `order.share(0.5)` about 80 ns. What a property or method throws
+reaches the script as an error it can catch: a `ScriptError` (from `Smolt.Modules`) as its
+message, anything else as "Order.total failed: " and the message.
+
 ## Types scripts can create
 
 `AddType` lets scripts use one of the host's types by name, as they would a class of their own:

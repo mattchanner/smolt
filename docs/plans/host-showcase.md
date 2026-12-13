@@ -276,20 +276,25 @@ code; the rule imports `lib/loyalty.smolt`, reads the customer's tier and joinin
 and sums the lines, and adds four reasons), Release build, mean of 2,000 after a warm-up, from
 `QuoteTimingTests`:
 
-| What | Time |
-|---|---|
-| The whole `POST /quote` through the in-memory test server (routing, JSON both ways) | 160 to 215 µs |
-| `ShopScripts.PriceAsync`: borrow from the pool, `CallAsync`, give back, clamp | 40 to 57 µs |
-| `SmoltLang.CallAsync` on a `SmoltLang` already set up | 29 to 40 µs |
-| `SmoltLang.Call` on the same | 27 to 37 µs |
-| `Call` of a function that does nothing with the order | about 4.5 µs |
+| What | Time | After compiled host members (`hosting-in-production.md`, step 8), median |
+|---|---|---|
+| The whole `POST /quote` through the in-memory test server (routing, JSON both ways) | 160 to 215 µs | unchanged within its noise |
+| `ShopScripts.PriceAsync`: borrow from the pool, `CallAsync`, give back, clamp | 40 to 57 µs | 42 µs, against 48 before on the same machine |
+| `SmoltLang.CallAsync` on a `SmoltLang` already set up | 29 to 40 µs | 36 µs, against 41 |
+| `SmoltLang.Call` on the same | 27 to 37 µs | 31 µs, against 39 (best runs 21 against 27) |
+| `Call` of a function that does nothing with the order | about 4.5 µs | about 4.5 µs |
 
 So the rule itself is most of Smolt's share (about 25 to 30 µs), and ASP.NET's own work is most
 of the request. Within the rule, each member read of a host object (`order.customer.tier`) costs
 about a microsecond, through reflection, as do `Date.today()` and a host module call; a
 `filter`/`reduce` over two lines about 4 µs. Going to the script thread (`CallAsync` over `Call`)
 adds 2 to 3 µs, and the pool and the host's bookkeeping about 10 to 15 µs. Compiled delegates
-for host members would be the first place to look for speed.
+for host members would be the first place to look for speed. **Done in the library**
+(`hosting-in-production.md`, step 8): the "after" column was measured on a busier machine than
+the first, so compare it with the "against" figures, taken alternately with it. Measured again in
+isolation, a member read is about 60 ns before and 25 ns after, rather than the microsecond
+guessed above, and a method call about 260 ns before and 80 ns after; the rule is about a quarter
+quicker, and the rest of its time is the interpreter's own work.
 
 **Memory: found.** One call under a 200,000-step limit ran `range(10000000)` and
 `"x".repeat(100000000)`, each a single step, and allocated about 1.5 GB. Nothing stops it. What it

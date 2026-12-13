@@ -108,6 +108,12 @@ together under one version. The heading of each release is what its GitHub Relea
   the shop's files to a staging folder. Its rules make orders with `Order(...)` and read a
   customer's joining date as a `Date`, and each shop's folder has a `smolt-host.json`, so VS Code
   knows the service's names. [The walkthrough](docs/showcase.md) follows.
+- **Faster host objects.** Reading a host object's property, setting one and calling its
+  methods (and a module's or type's) go through a delegate compiled for each member at its second
+  use instead of reflection every time: a member read costs about 25 ns rather than 60, a method
+  call about 80 ns rather than 260, and Harbour Books' quote in the shop sample about a quarter
+  less. What a property's getter or setter throws now reaches the script with its own message,
+  as a method's does, rather than "Exception has been thrown by the target of an invocation."
 
 ## 0.4.0
 
