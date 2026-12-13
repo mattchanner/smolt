@@ -1,3 +1,4 @@
+using Smolt.Runtime;
 using Smolt.Tooling;
 
 namespace Smolt.Tests;
@@ -42,6 +43,7 @@ public class SiteExampleTests
         {
             SmoltRunner runner = new();
             runner.Smolt.BaseDirectory = folder;
+            runner.Smolt.Imports = ImportPolicy.DotNet; // as the smolt command allows
             RunResult result = runner.Run(File.ReadAllText(Path.Combine(FindFolder(), name)));
 
             Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
@@ -56,6 +58,6 @@ public class SiteExampleTests
     public void The_tests_example_passes()
     {
         StringWriter output = new(), errors = new();
-        Assert.Equal(0, TestRunner.Run(Path.Combine(FindFolder(), "6-tests.smolt"), output, errors));
+        Assert.Equal(0, TestRunner.Run(Path.Combine(FindFolder(), "7-tests.smolt"), output, errors));
     }
 }
