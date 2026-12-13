@@ -73,6 +73,47 @@ public class ForInTests
     }
 
     [Fact]
+    public void A_closure_made_deeper_in_the_body_still_keeps_its_pass()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            """
+            let fs = [];
+            for (let [k, v] in [["a", 1], ["b", 2]]) {
+              if (v > 0) {
+                fun show() { return k + v; }
+                fs.add(show);
+              }
+            }
+            for (let x in [10, 20]) {
+              for (let y in [1, 2]) fs.add(() => x + y);
+            }
+            print(fs.map((f) => f()));
+            """
+        );
+
+        Assert.Equal(["[\"a1\", \"b2\", 11, 12, 21, 22]"], result.Output);
+    }
+
+    [Fact]
+    public void A_loop_with_no_closures_sees_each_item_in_turn()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            """
+            let seen = [];
+            for (let [a, b] in [[1, 2], [3, 4]]) {
+              let sum = a + b;
+              seen.add(sum);
+            }
+            for (let { name, ...rest } in [{ name: "x", n: 1 }, { name: "y" }])
+              seen.add(name + rest.count());
+            print(seen);
+            """
+        );
+
+        Assert.Equal(["[3, 7, \"x1\", \"y0\"]"], result.Output);
+    }
+
+    [Fact]
     public void The_loop_variable_is_scoped_to_the_loop()
     {
         RunResult result = SmoltRunner.RunOnce(

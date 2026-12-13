@@ -14,7 +14,7 @@ public class SmoltInstance(SmoltClass @class)
     /// <summary>A field, a method bound to this instance, or a getter's value.</summary>
     public SmoltObject Get(Token name, Interpreter interpreter)
     {
-        if (fields.TryGetValue(name.Lexeme, out SmoltObject? value))
+        if (fields.TryGetValue(name.Lexeme, out SmoltObject value))
             return value;
 
         SmoltFunction? method = @class.FindMethod(name.Lexeme);
@@ -33,6 +33,15 @@ public class SmoltInstance(SmoltClass @class)
         throw new RuntimeError(name, $"Undefined property '{name.Lexeme}'.");
     }
 
+    /// <summary>
+    /// The method <see cref="Get"/> would bind for the name, when it is an ordinary method (not a
+    /// getter) that no field hides; otherwise null.
+    /// </summary>
+    internal SmoltFunction? PlainMethod(string name) =>
+        !fields.ContainsKey(name) && @class.FindMethod(name) is { IsGetter: false } method
+            ? method
+            : null;
+
     public void Set(Token name, SmoltObject value) => fields[name.Lexeme] = value;
 
     /// <summary>A copy of the fields, for a snapshot.</summary>
@@ -48,7 +57,7 @@ public class SmoltInstance(SmoltClass @class)
             foreach (KeyValuePair<string, SmoltObject> field in fields)
             {
                 KeyValuePair<string, SmoltObject> was = copied[i++];
-                if (field.Key != was.Key || !ReferenceEquals(field.Value, was.Value))
+                if (field.Key != was.Key || !field.Value.IsSameAs(was.Value))
                 {
                     same = false;
                     break;

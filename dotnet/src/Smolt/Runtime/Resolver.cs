@@ -387,7 +387,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         BeginScope(ScopeKind.Block, forIn.Span);
         DeclarePattern(forIn.Target);
         DefinePattern(forIn.Target);
+        openForIns.Add(forIn);
         ResolveLoopBody(forIn.Body);
+        openForIns.RemoveAt(openForIns.Count - 1);
         forIn.SlotCount = EndScope();
         forIn.SlotNames = endedScopeNames;
         return null;
@@ -722,6 +724,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         loopDepth--;
     }
 
+    // The for-in loops being resolved, innermost last.
+    private readonly List<ForInStmt> openForIns = [];
+
     /// <returns>The number of slots the function's environment needs.</returns>
     private int ResolveFunctionBody(
         IFunctionNode function,
@@ -731,6 +736,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Symbol? symbol
     )
     {
+        // A function or lambda made inside a for-in loop may keep its pass's variables.
+        foreach (ForInStmt forIn in openForIns)
+            forIn.HasClosures = true;
+
         List<Token> parameters = function.Parameters;
         List<ParameterDefault?> defaults = function.Defaults;
 
@@ -739,6 +748,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             ResolveHint(hint);
         ResolveHint(function.ReturnHint);
         function.HintedParameters = HintedParameters(function);
+        function.RequiredCount = Parameters.FixedCount(
+            parameters.Count,
+            defaults,
+            function.HasRest
+        );
 
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;

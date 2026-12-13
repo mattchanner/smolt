@@ -21,7 +21,7 @@ internal sealed class ScriptState
         SmoltInstance Instance,
         KeyValuePair<string, SmoltObject>[] Fields
     )> instances = [];
-    private readonly List<(Environment Environment, SmoltObject?[] Values)> environments = [];
+    private readonly List<(Environment Environment, SmoltObject[] Values)> environments = [];
     private readonly List<GlobalBinding> bindings = [];
     private readonly KeyValuePair<string, SmoltModule>[] modules;
     private readonly long subscriptionMark;
@@ -150,11 +150,8 @@ internal sealed class ScriptState
                 environments.Add((environment, [.. environment.Values]));
                 if (environment.Enclosing != null)
                     pending.Push(environment.Enclosing);
-                foreach (SmoltObject? value in environment.Values)
-                {
-                    if (value != null)
-                        Queue(value, pending);
-                }
+                foreach (SmoltObject value in environment.Values)
+                    Queue(value, pending);
 
                 break;
 
@@ -238,10 +235,7 @@ internal sealed class ScriptState
 
         foreach ((SmoltSet set, SmoltObject[] items) in sets)
         {
-            if (
-                set.Count != items.Length
-                || !set.Items.SequenceEqual(items, ReferenceEqualityComparer.Instance)
-            )
+            if (set.Count != items.Length || !set.Items.SequenceEqual(items, SmoltObject.Identity))
             {
                 set.Clear();
                 foreach (SmoltObject item in items)
@@ -252,7 +246,7 @@ internal sealed class ScriptState
         foreach ((SmoltInstance instance, KeyValuePair<string, SmoltObject>[] fields) in instances)
             instance.PutBack(fields);
 
-        foreach ((Environment environment, SmoltObject?[] values) in environments)
+        foreach ((Environment environment, SmoltObject[] values) in environments)
             values.CopyTo(environment.Values, 0);
     }
 
@@ -263,7 +257,7 @@ internal sealed class ScriptState
 
         for (int i = 0; i < items.Length; i++)
         {
-            if (!ReferenceEquals(list[i], items[i]))
+            if (!list[i].IsSameAs(items[i]))
                 return false;
         }
 

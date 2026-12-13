@@ -7,14 +7,35 @@ namespace Smolt.Runtime;
 /// <param name="names">The name in each slot, from the Resolver, so the debugger can show them.</param>
 public sealed class Environment(Environment? enclosing, int slotCount, string[]? names = null)
 {
-    private static readonly SmoltObject?[] NoSlots = [];
+    private static readonly SmoltObject[] NoSlots = [];
 
-    // Unassigned slots are null and read as nil.
-    public readonly SmoltObject?[] Values = slotCount == 0 ? NoSlots : new SmoltObject?[slotCount];
+    // Unassigned slots hold default, which is nil.
+    public readonly SmoltObject[] Values = slotCount == 0 ? NoSlots : new SmoltObject[slotCount];
 
     public Environment? Enclosing { get; } = enclosing;
 
     public string[] Names { get; } = names ?? [];
+
+    /// <summary>The one scope with no slots and nothing enclosing it, shared by every run.</summary>
+    private static readonly Environment EmptyRoot = new(null, 0);
+
+    // The shared scope with no slots directly inside this one, made when first needed.
+    private Environment? emptyChild;
+
+    /// <summary>
+    /// A scope for a node the Resolver gave <paramref name="slotCount"/> slots. A scope with no
+    /// slots can't hold anything, so each enclosing scope shares one rather than a loop body
+    /// making a new one every pass; it still counts as a scope, so depths stay as resolved.
+    /// </summary>
+    public static Environment Scope(Environment? enclosing, int slotCount, string[]? names = null)
+    {
+        if (slotCount > 0)
+            return new Environment(enclosing, slotCount, names);
+
+        return enclosing == null
+            ? EmptyRoot
+            : enclosing.emptyChild ??= new Environment(enclosing, 0);
+    }
 
     internal static readonly string[] SelfNames = ["self"];
     internal static readonly string[] BaseNames = ["base"];

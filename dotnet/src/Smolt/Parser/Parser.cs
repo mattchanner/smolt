@@ -864,7 +864,7 @@ public class Parser
     private Pattern Pattern()
     {
         if (Match(TokenType.NUMBER, TokenType.STRING))
-            return new LiteralPattern(Previous(), Previous().Literal!);
+            return new LiteralPattern(Previous(), Previous().Literal!.Value);
         if (Match(TokenType.TRUE))
             return new LiteralPattern(Previous(), SmoltObject.True);
         if (Match(TokenType.FALSE))
@@ -876,7 +876,7 @@ public class Parser
         {
             Token minus = Previous();
             Token number = Consume(TokenType.NUMBER, "Expect a number after '-' in a pattern.");
-            return new LiteralPattern(minus, -number.Literal!);
+            return new LiteralPattern(minus, -number.Literal!.Value);
         }
 
         if (Match(TokenType.LEFT_SQUARE))
@@ -965,7 +965,9 @@ public class Parser
                         TokenType.COLON,
                         "Expect ':' and a name after a quoted key, as in { \"a b\": name }."
                     );
-                    entries.Add(new MapPatternEntry(key, key.Literal!.GetString(), Pattern()));
+                    entries.Add(
+                        new MapPatternEntry(key, key.Literal!.Value.GetString(), Pattern())
+                    );
                     continue;
                 }
 
@@ -1619,7 +1621,7 @@ public class Parser
             return new LiteralExpr(SmoltObject.Nil);
 
         if (Match(TokenType.NUMBER, TokenType.STRING))
-            return new LiteralExpr(Previous().Literal!);
+            return new LiteralExpr(Previous().Literal!.Value);
 
         if (Match(TokenType.INTERPOLATION))
             return Interpolation();
@@ -1677,7 +1679,7 @@ public class Parser
     private Expr Interpolation()
     {
         Token piece = Previous();
-        Expr result = new LiteralExpr(piece.Literal!);
+        Expr result = new LiteralExpr(piece.Literal!.Value);
         while (true)
         {
             // The next piece of this string starts with the '}' that closes the "${".
@@ -1694,8 +1696,12 @@ public class Parser
             else if (Match(TokenType.STRING))
             {
                 piece = Previous();
-                if (piece.Literal!.GetString().Length > 0)
-                    result = new BinaryExpr(result, Plus(piece), new LiteralExpr(piece.Literal!));
+                if (piece.Literal!.Value.GetString().Length > 0)
+                    result = new BinaryExpr(
+                        result,
+                        Plus(piece),
+                        new LiteralExpr(piece.Literal!.Value)
+                    );
                 return result;
             }
             else
@@ -1706,8 +1712,8 @@ public class Parser
                 return result;
             }
 
-            if (piece.Literal!.GetString().Length > 0)
-                result = new BinaryExpr(result, Plus(piece), new LiteralExpr(piece.Literal!));
+            if (piece.Literal!.Value.GetString().Length > 0)
+                result = new BinaryExpr(result, Plus(piece), new LiteralExpr(piece.Literal!.Value));
         }
     }
 
@@ -1797,7 +1803,7 @@ public class Parser
                 else if (Match(TokenType.STRING, TokenType.NUMBER))
                 {
                     keyToken = Previous();
-                    key = new LiteralExpr(keyToken.Literal!);
+                    key = new LiteralExpr(keyToken.Literal!.Value);
                 }
                 else if (Match(TokenType.LEFT_SQUARE))
                 {
