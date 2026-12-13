@@ -258,6 +258,38 @@ reads it again when its write time or length changes. Decisions:
   `LineWriter`, so logging to `ILogger` needs no adapter class. The library takes no logging
   dependency.
 
+Done: `SmoltScript.Functions`/`AnalysisResult.Functions` (`ScriptFunctionTests`),
+`SmoltLang.Sources` with `ScriptSources` and `TestOptions.Sources` (`ScriptSourcesTests`),
+`CompletionItem.SortText`/`InsertText` (`CompletionTextTests`) and `LineWriter`
+(`LineWriterTests`). Decisions:
+
+- `ScriptFunction` lists `fun` declarations and `let`s whose initializer is a lambda, at the top
+  level only, one per name (the last declaration, as a run leaves it), with hints and defaults as
+  source text, `MinArity`, `MaxArity` (null with a rest parameter), `Accepts(count)`, `Signature`
+  and the name's place, so a host can report "takes 2 parameters" on the right line. Comparing
+  hints with the host's types is left to the host (or the editor's hint warnings).
+- `Sources` is a `Func<string, string?>` (full path to text, null for no file), the shape
+  `ImportedFiles` already took, rather than a new interface; `ScriptSources.FromDisk` is the one
+  disk reader both use, and `ScriptSources.Overlay(drafts, under)` the common case. Imports are
+  *found* through it too, so a draft not yet saved can be imported. `LanguageServiceFor` reads
+  through the same `Sources`. Assemblies always come from disk.
+- The process-wide import cache compared text already, so a draft and the saved file never ran
+  each other's code; but with one entry per path they replaced each other, compiling again on
+  every alternation. It now keeps the last four texts per path, newest first
+  (`SmoltScript.TextsKept`), tested by alternating and by 200 concurrent runs across 4 texts.
+- `SortText` is the item's position in the list ("0000"...), so any editor that sorts shows the
+  order the Smolt editor shows; enum values (script and host, by value for a host's) come first.
+  `InsertText` is an LSP snippet, `name($0)` or `name()`, for functions and methods only
+  (not getters, classes, which are also hints and patterns, or a `let` holding a lambda), and
+  is null before a `(` already there or after `|>`, where a bare name is right. The language
+  server sends it only to clients with `snippetSupport`; the Smolt editor commits on `(`, so it
+  keeps inserting the label. Triggering signature help after the insert would need a
+  VS Code-specific command, so it isn't sent.
+- `LineWriter` only, no `SmoltLang(Action<string>, Action<string>)` constructor: with the existing
+  `(TextWriter?, TextWriter?, TextReader?)` one, `new SmoltLang(null, null)` would stop compiling.
+  It locks so lines from several threads stay whole (`WriteLine` takes text and break together),
+  and calls the sink outside the lock.
+
 ## 8. Speed
 
 Each read of a host member costs about a microsecond through reflection, most of a rule's time.
