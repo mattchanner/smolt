@@ -70,12 +70,17 @@ public sealed partial class RulesStore(string folder)
 
     /// <summary>
     /// Saves the shop's smolt-host.json (<see cref="ShopRules.Scripting.ShopScripts.Describe"/>),
-    /// which editors read for the names the service gives its scripts; only when it has changed.
+    /// which editors read for the names the service gives its scripts; only when it has changed
+    /// (line endings aside, as a checkout on Windows may have turned them into CRLF).
     /// </summary>
     public void WriteHostDescription(Shop shop, string description)
     {
         string path = Path.Combine(FolderOf(shop), HostDescription.FileName);
-        if (!File.Exists(path) || File.ReadAllText(path) != description)
+        if (
+            !File.Exists(path)
+            || File.ReadAllText(path).ReplaceLineEndings("\n")
+                != description.ReplaceLineEndings("\n")
+        )
         {
             Directory.CreateDirectory(FolderOf(shop));
             File.WriteAllText(path, description);
