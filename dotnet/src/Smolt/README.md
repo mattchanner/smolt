@@ -8,13 +8,17 @@ what they may touch, and stop one that runs too long.
 using Smolt;
 using Smolt.Runtime;
 
-SmoltLang smolt = new(Console.Out, Console.Error);
-smolt.SetGlobal("taxRate", 0.2);
+SmoltLang smolt = new(
+    Console.Out, Console.Error);
+smolt.SetGlobal("taxRate", 0.2m);
 smolt.Run("""
-    fun withTax(amount) { return amount * (1 + taxRate) }
+    fun withTax(amount) {
+        return amount * (1 + taxRate)
+    }
     """);
 
-double total = smolt.Call<double>("withTax", 100);   // 120
+decimal total = smolt.Call<decimal>(
+    "withTax", 100);   // 120
 ```
 
 Scripts can use files, the network and environment variables unless you say otherwise. For
@@ -29,7 +33,8 @@ smolt.Timeout = TimeSpan.FromSeconds(1);
 A script run often can be compiled once and shared by any number of `SmoltLang`s, on any threads:
 
 ```csharp
-SmoltScript rules = SmoltLang.Compile(source);
+SmoltScript rules =
+    SmoltLang.Compile(source);
 smolt.Run(rules);
 ```
 

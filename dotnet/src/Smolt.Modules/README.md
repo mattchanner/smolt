@@ -10,15 +10,16 @@ using Smolt.Modules;
 public static class TaxModule
 {
     [Doc("Adds tax to an amount.")]
-    public static double Add(double amount) => amount * 1.2;
+    public static double Add(double amount)
+        => amount * 1.2;
 }
 ```
 
 Build it, put the assembly beside the script (or in a `modules` folder), and import it:
 
 ```js
-import "Tax.dll" as tax;
-print(tax.add(100));
+import "Tax.dll" as tax
+print(tax.add(100))
 ```
 
 Methods are named in camelCase in scripts, and `[Doc]` is what `help()`, hover and completion
