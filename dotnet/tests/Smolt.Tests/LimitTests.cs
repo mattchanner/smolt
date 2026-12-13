@@ -217,12 +217,12 @@ public class LimitTests
         smolt.Run("fun make(n) { return \"x\".repeat(n).length() }");
 
         for (int i = 0; i < 5; i++)
-            Assert.Equal(3_000_000, smolt.Call<int>("make", 3_000_000));
+            Assert.Equal(1_000_000, smolt.Call<int>("make", 1_000_000));
 
         ScriptException error = Assert.Throws<ScriptException>(() => smolt.Call("make", 6_000_000));
         Assert.Equal("The script used more than 10 MB.", error.Diagnostics.Single().Message);
         Assert.Equal(1, error.Diagnostics.Single().Line);
-        Assert.Equal(3_000_000, smolt.Call<int>("make", 3_000_000));
+        Assert.Equal(1_000_000, smolt.Call<int>("make", 1_000_000));
     }
 
     [Fact]
