@@ -122,7 +122,8 @@ The constructor is picked by the arguments, as a module function's overloads are
 take that many arguments, and the first whose parameters the arguments convert to. A type with
 no public constructor (an abstract or static class) can still be used for its static members and
 with `is`, and a struct can always be made with no arguments. Types are added one at a time;
-nothing else in their namespace is reachable. A generic type needs a name
+nothing else in their namespace is reachable, unless the host allows whole namespaces (see
+[.NET namespaces](#net-namespaces)). A generic type needs a name
 (`AddType<List<int>>("Numbers")`). The type is a built-in like a module: imported files see it,
 `help(Discount)` describes it, and the editor completes its constructors, static members and,
 after `Discount(...)`, an instance's members.
@@ -309,10 +310,37 @@ script."
 | `ImportPolicy.All` (the default) | other scripts, and .NET assemblies, which run code with the host's rights |
 | `ImportPolicy.Scripts` | other scripts only |
 | `ImportPolicy.None` | nothing |
+| `ImportPolicy.DotNet` | what `All` allows, and .NET namespaces (`import dotnet "System.Text" as text`) |
 
 `Locator` decides where imports are looked for. By default that is the script's folder, a
 `modules` folder beside it, the user's modules folder and the folders on `SMOLT_PATH`;
 `new ModuleLocator(null, [])` keeps to the first two.
+
+### .NET namespaces
+
+`ImportPolicy.DotNet` lets scripts import a .NET namespace and use its public types as if each
+had been added with `AddType`:
+
+```csharp
+smolt.Imports = ImportPolicy.DotNet;
+```
+
+```js
+import dotnet "System.Text" as text
+let sb = text.StringBuilder("Hello")
+```
+
+Types are found in the assemblies loaded into the process and the shared framework it runs on;
+generic types are left out, so add a closed one with `AddType` if scripts need it. Each namespace
+is reflected once per process and each type when first used. [Imports and
+modules](reference/modules.md#net-namespaces) has the details.
+
+**This undoes sandboxing.** A script that can import `System.IO`, `System.Diagnostics` or
+`System.Net` can read and write any file, start processes and reach the network with the host's
+rights, whatever built-ins it was given: `UseBuiltins(Builtins.Safe)` is no protection once
+`DotNet` is on, and neither is withholding `File` or `Http`. It is off by default (`All` doesn't
+include it), and the `smolt` command, the debugger and the Smolt editor turn it on because the
+scripts they run are the user's own. Turn it on only for scripts you would run as a program.
 
 ## Limits
 
