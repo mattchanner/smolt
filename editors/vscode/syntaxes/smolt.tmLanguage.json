@@ -87,6 +87,14 @@
     "keyword": {
       "patterns": [
         {
+          "comment": "'dotnet' is a keyword only right after 'import'.",
+          "match": "\\b(import)\\s+(dotnet)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.smolt" },
+            "2": { "name": "keyword.control.smolt" }
+          }
+        },
+        {
           "match": "\\b(if|else|for|while|match|break|continue|return|throw|try|catch|finally|import)\\b",
           "name": "keyword.control.smolt"
         },

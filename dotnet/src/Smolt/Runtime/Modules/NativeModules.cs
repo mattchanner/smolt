@@ -49,7 +49,7 @@ public static class NativeModules
         Constructors.GetOrAdd((type, name), key =>
         {
             List<MethodBase> constructors = [.. key.Item1.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-                .Where(c => c.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer))];
+                .Where(c => c.GetParameters().All(Passable))];
             Type type = key.Item1;
             // A struct can always be made with no arguments, though it declares no such constructor.
             bool byDefault = type.IsValueType && !type.IsEnum && constructors.All(c => c.GetParameters().Length > 0);
@@ -102,7 +102,7 @@ public static class NativeModules
 
         foreach (PropertyInfo property in type.GetProperties(flags))
         {
-            if (property.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length > 0
+            if (property.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length > 0 || property.PropertyType.IsByRefLike
                 || !taken.Add(CamelCase(property.Name)))
                 continue;
 
@@ -142,8 +142,15 @@ public static class NativeModules
     }
 
     private static bool IsCallable(MethodInfo method) =>
-        !method.IsSpecialName && !method.IsGenericMethodDefinition
-        && method.GetParameters().All(p => !p.ParameterType.IsByRef && !p.ParameterType.IsPointer);
+        !method.IsSpecialName && !method.IsGenericMethodDefinition && !method.ReturnType.IsByRefLike
+        && method.GetParameters().All(Passable);
+
+    /// <summary>
+    /// Whether reflection can pass a script's value for a parameter: not by reference, a pointer
+    /// or a ref struct such as Span&lt;char&gt;, which can't be boxed.
+    /// </summary>
+    private static bool Passable(ParameterInfo parameter) =>
+        !parameter.ParameterType.IsByRef && !parameter.ParameterType.IsPointer && !parameter.ParameterType.IsByRefLike;
 
     /// <summary>A [Value] method, read as a value: it must take only the script context.</summary>
     private static bool IsValue(MethodInfo method)

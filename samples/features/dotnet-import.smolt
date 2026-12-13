@@ -1,0 +1,31 @@
+// .NET namespaces, for a script whose host allows them. The smolt command,
+// the debugger and the editor do; a host application must opt in with
+// ImportPolicy.DotNet (docs/embedding.md#net-namespaces).
+//
+// import dotnet names a namespace, and its public types become members of
+// the alias: call one to construct it, read its statics through it, and name
+// it in is, match patterns and type hints. Members are camelCase, as for any
+// .NET object. Generic types such as List<T> aren't included.
+
+import dotnet "System.Text" as text
+import dotnet "System" as sys
+
+let sb = text.StringBuilder("Hello")
+sb.append(", ")
+sb.append("world")
+print(str(sb))                              // Hello, world
+print(sb.length)                            // 12
+print(sb is text.StringBuilder)             // true
+
+print(sys.Math.max(3, 7))                   // 7
+print(sys.TimeSpan.fromMinutes(90))         // 01:30:00
+
+let day = sys.DayOfWeek.Friday
+print(day)                                  // Friday
+print(sys.String.compare("a", "A", sys.StringComparison.OrdinalIgnoreCase)) // 0
+
+// A hint can name a namespace's type; calls are checked against it.
+fun shout(b: text.StringBuilder) {
+    return str(b).upper()
+}
+print(shout(sb))                            // HELLO, WORLD

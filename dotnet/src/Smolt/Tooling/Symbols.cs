@@ -48,6 +48,9 @@ public sealed class Symbol
     /// <summary>For imports: the file name as written in the import.</summary>
     public string? ImportPath { get; init; }
 
+    /// <summary>For 'import dotnet' names: the .NET namespace as written.</summary>
+    public string? DotNetNamespace { get; init; }
+
     /// <summary>For methods: declared 'static', so reached through the class.</summary>
     public bool IsStatic { get; init; }
 
