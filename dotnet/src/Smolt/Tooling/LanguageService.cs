@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
@@ -18,7 +20,23 @@ public enum CompletionKind
 }
 
 /// <param name="Detail">A one-line description, e.g. "fun fib(n)".</param>
-public record CompletionItem(string Label, CompletionKind Kind, string Detail, string? Documentation = null);
+public record CompletionItem(string Label, CompletionKind Kind, string Detail, string? Documentation = null)
+{
+    /// <summary>
+    /// Sorts the items as <see cref="LanguageService.GetCompletions"/> lists them (an enum's values
+    /// in order, then its methods), for an editor that sorts by text: compare ordinally.
+    /// </summary>
+    public string? SortText { get; init; }
+
+    /// <summary>
+    /// What to insert in place of the label, as an LSP snippet: "total($0)" for a function that
+    /// takes arguments, where "$0" is where the caret goes, and "now()" for one that takes none.
+    /// Null to insert the label, as for everything but functions and methods, and where a call's
+    /// parentheses would be wrong: before a '(' and after '|>'. It never has other placeholders,
+    /// so an editor without snippets can remove the "$0" and put the caret there.
+    /// </summary>
+    public string? InsertText { get; init; }
+}
 
 /// <param name="ReplaceStartColumn">Where the word being completed starts; a chosen item replaces the text from here to the caret.</param>
 /// <param name="IsMemberCompletion">True after a '.', when the items are members of the value on the left.</param>
@@ -243,10 +261,45 @@ public sealed partial class LanguageService
         int replaceStartColumn = wordStart + 1;
 
         // The '.' is at 0-based index wordStart - 1, which is 1-based column wordStart.
-        if (wordStart > 0 && text[wordStart - 1] == '.')
-            return new CompletionResult(MemberCompletions(line, wordStart), replaceStartColumn, true);
+        bool member = wordStart > 0 && text[wordStart - 1] == '.';
+        IReadOnlyList<CompletionItem> items = member ? MemberCompletions(line, wordStart) : ScopeCompletions(line, column, replaceStartColumn);
+        bool calls = !IsCalledAlready(text, caret) && !IsPiped(text, wordStart);
+        return new CompletionResult(
+            items.Select((item, i) => item with { SortText = i.ToString("D4", CultureInfo.InvariantCulture), InsertText = calls ? item.InsertText : null }).ToList(),
+            replaceStartColumn, member);
+    }
 
-        return new CompletionResult(ScopeCompletions(line, column, replaceStartColumn), replaceStartColumn, false);
+    /// <summary>"name(" or "name()": what a function's completion inserts, as an LSP snippet with the caret inside when it takes arguments.</summary>
+    private static string CallText(string name, bool takesArguments) => takesArguments ? name + "($0)" : name + "()";
+
+    private static string? CallText(Symbol symbol) =>
+        symbol.Kind is SymbolKind.Function or SymbolKind.Method && !symbol.IsGetter && !symbol.IsSetter
+            ? CallText(symbol.Name, symbol.Parameters.Count > 0)
+            : null;
+
+    private static string CallText(NativeMethod method) =>
+        CallText(method.Name, method.IsVariadic || method.ArgumentCounts.Any(c => c > 0));
+
+    /// <summary>Whether the word at the caret is already followed by a '(': completing it changes the name of a call.</summary>
+    private static bool IsCalledAlready(string text, int caret)
+    {
+        int i = caret;
+        while (i < text.Length && IsIdentifierChar(text[i]))
+            i++;
+        while (i < text.Length && text[i] == ' ')
+            i++;
+        return i < text.Length && text[i] == '(';
+    }
+
+    /// <summary>Whether the word (or the chain it ends, "Math.abs") comes after a '|>', which calls it without parentheses.</summary>
+    private static bool IsPiped(string text, int wordStart)
+    {
+        int i = wordStart;
+        while (i > 0 && (IsIdentifierChar(text[i - 1]) || text[i - 1] == '.' || text[i - 1] == '?'))
+            i--;
+        while (i > 0 && text[i - 1] == ' ')
+            i--;
+        return i >= 2 && text[i - 2] == '|' && text[i - 1] == '>';
     }
 
     private static bool IsIdentifierChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
@@ -324,7 +377,7 @@ public sealed partial class LanguageService
 
             case TypeKind.Import:
                 return ModuleMembers(receiver.Symbol!)
-                    .Select(m => new CompletionItem(m.Name, KindOf(m), m.Signature, ServiceOf(m.Declaration).DocFor(m.Declaration)))
+                    .Select(m => new CompletionItem(m.Name, KindOf(m), m.Signature, ServiceOf(m.Declaration).DocFor(m.Declaration)) { InsertText = CallText(m) })
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
@@ -334,7 +387,7 @@ public sealed partial class LanguageService
                         m.Name,
                         m.Kind == SymbolKind.Field || m.IsGetter || m.IsSetter ? CompletionKind.Field : CompletionKind.Method,
                         m.Signature,
-                        DocFor(m.Declaration)))
+                        DocFor(m.Declaration)) { InsertText = CallText(m) })
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
@@ -349,14 +402,19 @@ public sealed partial class LanguageService
             ? string.Join("\n", constructor.Signatures)
             : $"{(type.ClrType.IsEnum ? "enum" : "class")} {type.Name}";
 
-    private static List<CompletionItem> NativeCompletions(NativeType type) =>
-        type.Methods
-            .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation))
+    /// <summary>A native type's members by name; an enum's values come first, in order.</summary>
+    private static List<CompletionItem> NativeCompletions(NativeType type)
+    {
+        List<string> values = [.. type.EnumOrder ?? []];
+        return type.Methods
+            .Select(m => new CompletionItem(m.Name, CompletionKind.Method, string.Join("\n", m.Signatures), m.Documentation) { InsertText = CallText(m) })
             .Concat(type.Properties.Select(p => p.HostType == null
                 ? new CompletionItem(p.Name, CompletionKind.Constant, p.Signature, p.Documentation)
                 : new CompletionItem(p.Name, CompletionKind.Class, p.Signature, p.Documentation)))
-            .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(i => values.Contains(i.Label) && i.Kind == CompletionKind.Constant ? values.IndexOf(i.Label) : values.Count)
+            .ThenBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
 
     /// <summary>
     /// The keys of a map literal that '.' can read: those written as a name or a string that
@@ -410,13 +468,20 @@ public sealed partial class LanguageService
         foreach (Symbol symbol in VisibleSymbols(line, column))
         {
             if (seen.Add(symbol.Name))
-                items.Add(new CompletionItem(symbol.Name, KindOf(symbol), symbol.Signature, DocFor(symbol.Declaration)));
+                items.Add(new CompletionItem(symbol.Name, KindOf(symbol), symbol.Signature, DocFor(symbol.Declaration)) { InsertText = CallText(symbol) });
         }
 
         foreach (Builtin builtin in natives)
         {
             if (seen.Add(builtin.Name))
-                items.Add(new CompletionItem(builtin.Name, CompletionKind.Builtin, builtin.Signature, builtin.Documentation));
+                items.Add(new CompletionItem(builtin.Name, CompletionKind.Builtin, builtin.Signature, builtin.Documentation)
+                {
+                    InsertText = builtin is not { Module: null, Type: null } ? null
+                        : builtin.Function is { } function ? CallText(function)
+                        : builtin.Signature.StartsWith(builtin.Name + "(", StringComparison.Ordinal)
+                            ? CallText(builtin.Name, builtin.Signature != builtin.Name + "()")
+                            : null
+                });
         }
 
         bool inClass = false, inSubclass = false;
