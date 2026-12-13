@@ -99,6 +99,11 @@ to add its types and modules. The sample shows what it needs, and the fix is a l
 in this plan (a `TestOptions` hook that configures each test's `SmoltLang`, or `RunTestAsync`
 taking one), made with tests and docs.
 
+Done: `TestOptions.Prepare` (an `Action<SmoltLang>`) sets up each test's fresh `SmoltLang`, and
+`TestRunner.RunAsync(source, baseDirectory, options)` runs a script's tests from its text and
+returns a `TestResults` (the compile `Diagnostics`, and a `TestOutcome` per test: `Name`,
+`Passed`, `Error`, `Duration`, `Output`), for the sample's step 4 to use.
+
 ## 5. Editing in the browser
 
 The page has an editor (CodeMirror 6, loaded from a CDN so the sample needs no front-end
