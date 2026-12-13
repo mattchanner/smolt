@@ -6,7 +6,7 @@ internal class LambdaFunction(
     LambdaExpression expression,
     Environment? closure,
     GlobalBinding globals
-) : ISmoltCallable
+) : IScriptCallable
 {
     /// <summary>The scope it was made in; null at the top level of a file.</summary>
     internal Environment? Closure => closure;
@@ -16,15 +16,14 @@ internal class LambdaFunction(
 
     public int Arity => expression.HasRest ? ISmoltCallable.Variadic : expression.Parameters.Count;
 
-    public int MinArity =>
-        Parameters.FixedCount(expression.Parameters.Count, expression.Defaults, expression.HasRest);
+    public int MinArity => expression.RequiredCount;
 
     /// <summary>Its source, for help(): the parameters and documentation.</summary>
     public LambdaExpression Expression => expression;
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        Environment env = new(closure, expression.SlotCount, expression.SlotNames);
+        Environment env = Scope();
         Parameters.Bind(
             interpreter,
             arguments,
@@ -34,6 +33,24 @@ internal class LambdaFunction(
             env,
             globals
         );
+        return Run(interpreter, env);
+    }
+
+    private Environment Scope() =>
+        Environment.Scope(closure, expression.SlotCount, expression.SlotNames);
+
+    Environment? IScriptCallable.NewScope() => expression.HasRest ? null : Scope();
+
+    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    {
+        if (given < expression.Parameters.Count)
+            interpreter.ApplyDefaults(expression.Defaults, given, env, globals);
+        return Run(interpreter, env);
+    }
+
+    /// <summary>Runs the body in a scope whose parameters are bound.</summary>
+    private SmoltObject Run(Interpreter interpreter, Environment env)
+    {
         if (expression.HintedParameters.Length > 0 && interpreter.CheckHints)
             HintChecks.Check(interpreter, expression, "lambda", env, closure, globals);
 

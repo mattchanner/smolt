@@ -14,7 +14,7 @@ namespace Smolt.Runtime;
 /// <c>number</c>. An exact whole number below 2^53 is always in the first form, never a decimal,
 /// and never -0.
 /// </remarks>
-public sealed partial class SmoltObject
+public readonly partial struct SmoltObject
 {
     /// <summary>Marks a number that is a double rather than exact.</summary>
     private static readonly object DoubleForm = new();

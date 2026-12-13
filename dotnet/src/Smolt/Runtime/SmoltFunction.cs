@@ -2,7 +2,7 @@ using Smolt.Ast;
 
 namespace Smolt.Runtime;
 
-public class SmoltFunction : ISmoltCallable
+public class SmoltFunction : IScriptCallable
 {
     private readonly FunctionStmt function;
     private readonly Environment? closure;
@@ -32,8 +32,7 @@ public class SmoltFunction : ISmoltCallable
     // With a "..." parameter any number above the minimum fits, and Call checks the minimum.
     public int Arity => function.HasRest ? ISmoltCallable.Variadic : function.Parameters.Count;
 
-    public int MinArity =>
-        Parameters.FixedCount(function.Parameters.Count, function.Defaults, function.HasRest);
+    public int MinArity => function.RequiredCount;
 
     /// <summary>A getter, 'name { ... }', which runs when its property is read.</summary>
     public bool IsGetter => function.IsGetter;
@@ -60,7 +59,7 @@ public class SmoltFunction : ISmoltCallable
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        Environment env = new(closure, function.SlotCount, function.SlotNames);
+        Environment env = Scope();
         Parameters.Bind(
             interpreter,
             arguments,
@@ -70,6 +69,42 @@ public class SmoltFunction : ISmoltCallable
             env,
             globals
         );
+        return Run(interpreter, env);
+    }
+
+    private Environment Scope() =>
+        Environment.Scope(closure, function.SlotCount, function.SlotNames);
+
+    Environment? IScriptCallable.NewScope() => function.HasRest ? null : Scope();
+
+    /// <summary>
+    /// For a method: a scope for calling it on <paramref name="self"/>, inside a one-slot 'self'
+    /// scope as <see cref="Bind(SmoltObject)"/> makes, but without a bound copy. Null with a "..." parameter.
+    /// </summary>
+    internal Environment? ScopeFor(SmoltObject self)
+    {
+        if (function.HasRest)
+            return null;
+
+        Environment selfScope = new(closure, 1, Environment.SelfNames);
+        selfScope.Values[0] = self;
+        return Environment.Scope(selfScope, function.SlotCount, function.SlotNames);
+    }
+
+    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    {
+        if (given < function.Parameters.Count)
+            interpreter.ApplyDefaults(function.Defaults, given, env, globals);
+        return Run(interpreter, env);
+    }
+
+    /// <summary>
+    /// Runs the body in a scope whose parameters are bound. The scope's enclosing one stands for
+    /// the closure, which is the same unless the scope came from <see cref="ScopeFor"/>.
+    /// </summary>
+    private SmoltObject Run(Interpreter interpreter, Environment env)
+    {
+        Environment? closure = env.Enclosing;
         if (function.HintedParameters.Length > 0 && interpreter.CheckHints)
             HintChecks.Check(interpreter, function, function.Name.Lexeme, env, closure, globals);
 

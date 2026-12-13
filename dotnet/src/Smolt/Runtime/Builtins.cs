@@ -159,5 +159,5 @@ public static class Builtins
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>
-        Find(name) is { } builtin && ReferenceEquals(builtin.Value, value);
+        Find(name) is { } builtin && builtin.Value.IsSameAs(value);
 }
