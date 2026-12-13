@@ -9,6 +9,9 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `smolt fmt` and Format Document indent a ternary's `: else` part on a line of its own like its
+  `? then` part, where before it was pushed to the start of the line.
+
 ## 0.2.0
 
 Smolt becomes the scripting language for your .NET application. Scripts use the host's own
