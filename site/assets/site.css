@@ -429,12 +429,12 @@ pre.plain { background: var(--foam); color: var(--ink); border: 1px solid var(--
   .bar nav a { padding: 0.35rem 0.5rem; }
 }
 
-/* On a phone the examples (at most 44 columns, which SiteExampleTests checks) fit without
-   scrolling sideways. */
+/* On a phone every code block (at most 44 columns, which SiteExampleTests and
+   DocsCodeWidthTests check) fits without scrolling sideways. */
 @media (max-width: 520px) {
-  .home-body { padding-left: 1rem; padding-right: 1rem; }
-  .example pre.code { padding: 0.9rem 0.85rem; }
-  .example pre.code code { font-size: 0.75rem; }
+  .home-body, .docs { padding-left: 1rem; padding-right: 1rem; }
+  pre.code { padding: 0.9rem 0.85rem; }
+  pre.code code, .home-aside pre.code code { font-size: 0.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

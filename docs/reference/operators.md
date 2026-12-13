@@ -29,13 +29,16 @@ From loosest to tightest:
 `x |> f` is `f(x)`, and `x |> f(a, b)` is `f(x, a, b)`: the value on the left becomes the **first argument** of the call on the right. A chain reads in the order things happen:
 
 ```js
-fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
+let square = x => x * x
+fun clamp(n, low, high) {
+    return Math.min(Math.max(n, low), high)
+}
 
-let result = "12.5"
-  |> num               // num("12.5")
-  |> square            // square(12.5)
-  |> clamp(0, 150)     // clamp(156.25, 0, 150)
-print(result)          // 150
+let result = "12"
+    |> num            // num("12")
+    |> square         // square(12)
+    |> clamp(0, 100)  // clamp(144, 0, 100)
+print(result)         // 100
 ```
 
 This is the Elixir style of pipe rather than the F# one. F#'s `x |> f a` relies on every function being curried, which would clash with Smolt's argument-count checks and make errors much harder to understand. Putting the value first needs nothing new at runtime: the parser rewrites each pipe into an ordinary call. Methods already chain with `.`, so pipes are mostly for standalone functions. An arrow lambda on the right needs parentheses, `x |> ((n) => n + 1)`, or its body would take in the rest of the chain.
