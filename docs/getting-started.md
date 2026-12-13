@@ -5,6 +5,11 @@
 This page assumes the `smolt` command is installed; see [Installation](installation.md). Without
 it, put `dotnet run --project dotnet/src/Smolt.Cli --` in place of `smolt`.
 
+Or try the scripts here first in [the playground](https://smolt-lang.org/play/), which runs
+Smolt in your browser with nothing to install: the same checks, completion and help as you type
+as VS Code, a Run button, and a Share button that puts the script in a link. Scripts there
+can't use files, the web, .NET namespaces or `input()`, and stop after 10 seconds.
+
 ## Your first script
 
 Make a file called `hello.smolt`:

@@ -1,5 +1,6 @@
 // Builds Smolt's website into site/_site: the home page (home.html, with the examples in
-// examples/) and every page of docs/ as HTML, with the docs index's sections as the sidebar.
+// examples/), the playground (play/, with the .NET runtime published into .playground/ when it
+// has been), and every page of docs/ as HTML, with the docs index's sections as the sidebar.
 // Links between docs pages become links between the HTML pages; links to anything else in the
 // repository go to it on GitHub. `node build.mjs --serve` also serves the result on a local port.
 
@@ -134,6 +135,7 @@ function pageOf(file) {
   return "docs/" + (relative.endsWith("README.md") ? relative.replace(/README\.md$/, "index.html") : relative.replace(/\.md$/, ".html"));
 }
 
+// A link from one page to another; a target ending in / is a folder's index.
 function relativeUrl(from, to) {
   const fromParts = from.split("/").slice(0, -1);
   const toParts = to.split("/");
@@ -141,7 +143,7 @@ function relativeUrl(from, to) {
     fromParts.shift();
     toParts.shift();
   }
-  return "../".repeat(fromParts.length) + toParts.join("/");
+  return "../".repeat(fromParts.length) + toParts.join("/") || "./";
 }
 
 // --- The sidebar, from the docs index -------------------------------------------------------
@@ -176,6 +178,7 @@ function header(page, current) {
   <div class="bar-inner">
     <a class="brand" href="${to("index.html")}"><img src="${to("assets/smolt-mark.svg")}" alt="" width="36" height="36"><span>smolt</span></a>
     <nav aria-label="Site">
+      ${link("play/", "Try", "try")}
       ${link("docs/installation.html", "Install", "install")}
       ${link("docs/getting-started.html", "Learn", "learn")}
       ${link("docs/index.html", "Docs", "docs")}
@@ -201,7 +204,7 @@ function footer(page) {
 </footer>`;
 }
 
-function document({ page, title, description, body, current, bodyClass }) {
+function document({ page, title, description, body, current, bodyClass, head = "" }) {
   const to = (target) => relativeUrl(page, target);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -212,7 +215,7 @@ function document({ page, title, description, body, current, bodyClass }) {
   <meta name="description" content="${escapeHtml(description)}">
   <link rel="icon" href="${to("assets/smolt-mark.svg")}" type="image/svg+xml">
   ${fonts}
-  <link rel="stylesheet" href="${to("assets/site.css")}">
+  <link rel="stylesheet" href="${to("assets/site.css")}">${head ? `\n  ${head.trim()}` : ""}
 </head>
 <body class="${bodyClass}">
 <a class="skip" href="#content">Skip to the content</a>
@@ -295,14 +298,16 @@ ${html}
 
 // --- Home page ------------------------------------------------------------------------------
 
+// Each example's `play` says whether the playground offers it: it can't use .NET namespaces,
+// files or the web, and a file of tests has nothing to show when it runs.
 const examples = [
-  { file: "1-classes.smolt", title: "Classes with getters", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
-  { file: "2-dotnet.smolt", title: ".NET libraries, one import away", caption: "Import any .NET namespace and use its types as Smolt's own, with completion in the editor." },
-  { file: "3-matching.smolt", title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
-  { file: "4-pipelines.smolt", title: "Pipelines and lambdas", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
-  { file: "5-files.smolt", title: "Files, JSON and dates", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
-  { file: "6-web.smolt", title: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
-  { file: "7-tests.smolt", title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+  { file: "1-classes.smolt", play: true, title: "Classes with getters", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
+  { file: "2-dotnet.smolt", play: false, title: ".NET libraries, one import away", caption: "Import any .NET namespace and use its types as Smolt's own, with completion in the editor." },
+  { file: "3-matching.smolt", play: true, title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
+  { file: "4-pipelines.smolt", play: true, title: "Pipelines and lambdas", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
+  { file: "5-files.smolt", play: false, title: "Files, JSON and dates", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
+  { file: "6-web.smolt", play: false, title: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
+  { file: "7-tests.smolt", play: false, title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
 ];
 
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -378,6 +383,68 @@ function buildHome() {
   }));
 }
 
+// --- The playground -------------------------------------------------------------------------
+
+// The page's body is play/index.html; everything else in play/ (the scripts, the worker) is
+// copied beside it, but play/examples/, which is embedded with the home page's examples. The
+// .NET runtime and Smolt, published into .playground/ (npm run playground), go in _framework/.
+const play = path.join(here, "play");
+const playExamples = [
+  { file: "enums.smolt", title: "Enums and match" },
+  { file: "numbers.smolt", title: "Exact numbers" },
+];
+
+function buildPlay() {
+  const scripts = [
+    ...examples.filter((e) => e.play).map((e) => ({ title: e.title, source: fs.readFileSync(path.join(here, "examples", e.file), "utf8") })),
+    ...playExamples.map((e) => ({ title: e.title, source: fs.readFileSync(path.join(play, "examples", e.file), "utf8") })),
+  ];
+  // Inside a script element only "</" could end it early.
+  const json = JSON.stringify(scripts).replaceAll("</", "<\\/");
+  const body = fs.readFileSync(path.join(play, "index.html"), "utf8")
+    .replace("{{examples}}", `<script type="application/json" id="examples">${json}</script>`);
+  write("play/index.html", document({
+    page: "play/index.html",
+    title: "Try Smolt",
+    description: "Write Smolt and run it in your browser, with the checks, completion and help the editors have, and nothing to install.",
+    body,
+    current: "try",
+    bodyClass: "play-page",
+    head: importMap,
+  }));
+
+  for (const entry of fs.readdirSync(play, { withFileTypes: true })) {
+    if (entry.name === "index.html" || entry.name === "examples") continue;
+    fs.cpSync(path.join(play, entry.name), path.join(out, "play", entry.name), { recursive: true });
+  }
+  const framework = path.join(here, ".playground", "wwwroot", "_framework");
+  if (fs.existsSync(framework)) fs.cpSync(framework, path.join(out, "play", "_framework"), { recursive: true });
+  else console.log("No playground in site/.playground: the page is built without Smolt (npm run playground).");
+}
+
+// CodeMirror 6 as ES modules from esm.sh, as samples/shop's page has it. The '*' leaves each
+// package's own imports bare, for this map to resolve, so there is one copy of each package
+// (two copies of @codemirror/state break CodeMirror).
+const importMap = `<script type="importmap">
+  {
+    "imports": {
+      "@codemirror/state": "https://esm.sh/*@codemirror/state@6.7.6",
+      "@codemirror/view": "https://esm.sh/*@codemirror/view@6.44.3",
+      "@codemirror/language": "https://esm.sh/*@codemirror/language@6.13.1",
+      "@codemirror/commands": "https://esm.sh/*@codemirror/commands@6.11.2",
+      "@codemirror/autocomplete": "https://esm.sh/*@codemirror/autocomplete@6.20.4",
+      "@codemirror/lint": "https://esm.sh/*@codemirror/lint@6.9.8",
+      "@codemirror/streamparser": "https://esm.sh/*@codemirror/streamparser@6.0.0",
+      "@lezer/common": "https://esm.sh/*@lezer/common@1.5.7",
+      "@lezer/highlight": "https://esm.sh/*@lezer/highlight@1.2.5",
+      "@marijn/find-cluster-break": "https://esm.sh/@marijn/find-cluster-break@1.0.4",
+      "style-mod": "https://esm.sh/style-mod@4.1.5",
+      "w3c-keyname": "https://esm.sh/w3c-keyname@2.2.8",
+      "crelt": "https://esm.sh/crelt@1.0.7"
+    }
+  }
+  </script>`;
+
 // --- Output ---------------------------------------------------------------------------------
 
 function write(page, html) {
@@ -409,16 +476,28 @@ function build404() {
 fs.rmSync(out, { recursive: true, force: true });
 copyAssets();
 buildHome();
+buildPlay();
 buildDocs();
 build404();
 console.log(`Built the site into ${path.relative(process.cwd(), out) || "."}`);
 
 if (process.argv.includes("--serve")) {
-  const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
+  const types = {
+    ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml",
+    ".png": "image/png", ".json": "application/json", ".wasm": "application/wasm",
+  };
   const port = 8321;
   http.createServer((request, response) => {
-    let file = path.join(out, decodeURIComponent(new URL(request.url, "http://x").pathname));
-    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+    const address = new URL(request.url, "http://x").pathname;
+    let file = path.join(out, decodeURIComponent(address));
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+      // As GitHub Pages does, so the page's relative links work.
+      if (!address.endsWith("/")) {
+        response.writeHead(301, { Location: address + "/" }).end();
+        return;
+      }
+      file = path.join(file, "index.html");
+    }
     if (!file.startsWith(out) || !fs.existsSync(file)) {
       response.writeHead(404).end("Not found");
       return;

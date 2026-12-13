@@ -5,6 +5,7 @@
     <Project Path="src/Smolt.DebugAdapter/Smolt.DebugAdapter.csproj" />
     <Project Path="src/Smolt.LanguageServer/Smolt.LanguageServer.csproj" />
     <Project Path="src/Smolt.Modules/Smolt.Modules.csproj" />
+    <Project Path="src/Smolt.Playground/Smolt.Playground.csproj" />
     <Project Path="src/SmoltEditor/SmoltEditor.csproj" />
   </Folder>
   <Folder Name="/tests/">

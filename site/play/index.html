@@ -1,0 +1,45 @@
+<!-- The playground's body: build.mjs puts it in the site's page (bar, footer, fonts) with the
+     import map for CodeMirror, and the examples, as JSON, in place of the marker at the end.
+     play.js does the rest; scripts run in a worker (worker.js) on .NET's WebAssembly runtime. -->
+<main id="content" class="play">
+  <div class="play-head">
+    <h1>Try Smolt</h1>
+    <p>Write a script and run it, here in your browser. The checks, completion and help as you type are the ones VS Code has. Files, the web and .NET namespaces aren't available here; <a href="../docs/installation.html">install Smolt</a> for those.</p>
+  </div>
+
+  <div class="play-tools" role="toolbar" aria-label="Playground">
+    <select id="example" class="play-examples" aria-label="Example"></select>
+    <button type="button" id="run" class="play-button primary" disabled title="Run (Ctrl+Enter)">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg>
+      Run
+    </button>
+    <button type="button" id="stop" class="play-button" disabled>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></svg>
+      Stop
+    </button>
+    <button type="button" id="format" class="play-button" disabled>Format</button>
+    <button type="button" id="share" class="play-button">Share</button>
+    <p id="status" class="play-status" role="status" data-state="loading"><span class="dot" aria-hidden="true"></span><span id="status-text">Starting Smolt...</span></p>
+  </div>
+
+  <div class="play-area">
+    <section class="play-editor" aria-label="Script">
+      <div id="editor"></div>
+    </section>
+
+    <section class="play-results">
+      <div class="play-tabs" role="tablist" aria-label="Results">
+        <button type="button" role="tab" id="tab-output" aria-controls="output-panel" aria-selected="true">Output</button>
+        <button type="button" role="tab" id="tab-problems" aria-controls="problems-panel" aria-selected="false" tabindex="-1">Problems <span id="problem-count" class="count" hidden></span></button>
+      </div>
+      <div id="output-panel" class="play-panel" role="tabpanel" aria-labelledby="tab-output">
+        <pre id="output" class="play-output" aria-live="polite"></pre>
+      </div>
+      <div id="problems-panel" class="play-panel" role="tabpanel" aria-labelledby="tab-problems" hidden>
+        <ul id="problems" class="play-problems"><li class="none">Checking...</li></ul>
+      </div>
+    </section>
+  </div>
+  {{examples}}
+</main>
+<script type="module" src="play.js"></script>
