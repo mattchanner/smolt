@@ -1,0 +1,306 @@
+# A showcase: rules your users write
+
+The [embedding guide](embedding.md) shows each part of hosting Smolt on its own. This page puts
+them together in a real kind of application: a web service for several shops, where each shop
+writes its own business rules as Smolt scripts and changes them in a browser, with no release of
+the service. It is `samples/shop` in the repository, an ASP.NET Core minimal API with its tests
+in `samples/shop.Tests`. Run it from the repository root and open the address it prints:
+
+```bash
+dotnet run --project samples/shop
+```
+
+Each shop (a tenant of the service) has three rules files and any helpers they import:
+
+- `pricing.smolt` defines `discount(order)`, which returns a percentage and adds its reasons to
+  the order.
+- `approval.smolt` defines `approve(order)`, which returns an `Approval`: approve, hold or reject,
+  and why.
+- `events.smolt` subscribes to the service's `OrderPlaced` event, and tags orders or sends
+  messages when one is placed.
+- `lib/*.smolt` are the shop's own helpers.
+
+The steps below build the service in the order it was built. Each shows the code that matters;
+[the sample's README](../samples/shop/README.md) is a tour of the rest.
+
+## 1. The host's types
+
+The service's types are ordinary C#, written with no thought for scripts: records for customers,
+products and order lines, enums for a customer's tier and an approval's decision, and an `Order`
+class with a list the rules add their reasons to.
+
+```csharp
+public enum Tier { Standard, Silver, Gold }
+
+public enum Decision
+{
+    Approve, Hold, Reject
+}
+
+public sealed record Approval(
+    Decision Decision, string Reason);
+
+public sealed class Order(...)
+{
+    public Customer Customer { get; }
+    public IReadOnlyList<Line> Lines
+        { get; }
+    public string Code { get; }
+    public decimal Total => ...;
+    public List<string> Reasons
+        { get; } = [];
+}
+```
+
+One method sets up a `SmoltLang` as every one of a shop's scripts runs: the types scripts may
+use, the shop's own data as a module, and its orders. Scripts read them in camelCase.
+
+```csharp
+smolt.AddType<Order>();
+smolt.AddType<Customer>();
+smolt.AddType<Approval>();
+smolt.AddType<Tier>();
+smolt.AddType<Decision>();
+// shop.name, shop.codeIsLive(code),
+// shop.notify(to, message)
+smolt.AddModule(
+    new ShopModule(shop, logger), "shop");
+smolt.SetGlobal("orders", shop.Orders);
+```
+
+So a shop's pricing reads like this, and the hint `order: Order` is checked when the service
+calls it:
+
+```js
+fun discount(order: Order): number {
+    let tier = order.customer.tier
+    let percent = match (tier) {
+        Tier.Gold => 5
+        Tier.Silver => 2
+        _ => 0
+    }
+    let beans = order.lines.filter(
+        l => l.product.category == "beans")
+    let bags = beans.reduce(
+        (n, l) => n + l.quantity, 0)
+    if (bags >= 4) {
+        percent += 10
+        order.reasons.add("${bags} bags")
+    }
+    return percent
+}
+```
+
+## 2. Compiled once, run for each request
+
+A rules file is compiled once, when the shop's rules load, and again only when a new version is
+saved. `SmoltLang.Compile` checks the syntax and gives back a `SmoltScript` any number of
+`SmoltLang`s can run:
+
+```csharp
+SmoltScript script = SmoltLang.Compile(
+    rules.Read(shop, file) ?? "");
+```
+
+A `SmoltLang` runs one thing at a time and keeps the globals its script made, so the service
+keeps a small pool of them for each shop and file, each set up and with the file run once. A
+request borrows one, calls the rule with the request's cancellation token, and gives it back:
+
+```csharp
+SmoltLang smolt =
+    await pool.RentAsync(cancel);
+bool healthy = false;
+try
+{
+    object? result = await smolt.CallAsync(
+        "discount", cancel, order);
+    healthy = true;
+    return result;
+}
+finally
+{
+    pool.Return(smolt, healthy);
+}
+```
+
+A `SmoltLang` whose call failed isn't given back: a script stopped part way may have left its
+globals half changed. The pool is `Scripting/SmoltPool.cs`, about forty lines.
+
+## 3. Untrusted scripts, safely
+
+The shops' scripts are written by the shops, not by the service's developers, so each runs with
+the safe built-ins (no files, environment or network), can import only scripts, and is stopped
+by a time limit, a step limit and an output limit:
+
+```csharp
+smolt.UseBuiltins(Builtins.Safe);
+smolt.Imports = ImportPolicy.Scripts;
+smolt.BaseDirectory = shopFolder;
+smolt.Timeout = TimeSpan.FromSeconds(1);
+smolt.MaxSteps = 200_000;
+smolt.MaxOutput = 20_000;
+```
+
+A rule that fails or reaches a limit never fails the request. Pricing falls back to no discount
+and approval to Hold, and the problem is logged with the file, line and message and kept for the
+page to show:
+
+```csharp
+try
+{
+    result = await CallAsync(
+        rules.Pricing, "discount", order);
+}
+catch (ScriptException e)
+{
+    // e.Diagnostics: file, line, message
+    problem = Report(
+        shop, "pricing.smolt", e);
+    order.Reasons.Add("no discount");
+}
+```
+
+The service also checks every import of a shop's files before running any, so
+`import "../other-shop/pricing.smolt"` can't read another shop's rules.
+
+## 4. Scripts that react to the host
+
+`OrderBook` raises a normal .NET event when an order is placed. A shop's `events.smolt`
+subscribes with `on` and calls back into the shop:
+
+```js
+fun placed(e) {
+    let order = e.order
+    if (order.decision != Decision.Approve)
+        return
+    let id = order.customer.id
+    let all = orders.forCustomer(id)
+    if (all.count() == 1) {
+        shop.tag(order, "first-order")
+    }
+}
+
+orders.on("orderPlaced", placed)
+```
+
+This file runs once, in a `SmoltLang` of its own: in a pool, each copy would subscribe and every
+handler would run once per copy. When a new version is saved, the old handlers are removed
+before the new file runs.
+
+## 5. Checking a change before it goes live
+
+A shop changes a rules file with `PUT /shops/{shop}/rules/{file}`. The service makes the new
+version live only if it passes four checks, run on a copy of the shop's files with the new
+version in place; otherwise it answers 422 with the problems, and the old version keeps
+running.
+
+The problems the editor would show, for the shop's real setup. `LanguageServiceFor` knows the
+host's types and modules, so `order.totl` or a `File.read` (withheld by `Builtins.Safe`) is
+reported here:
+
+```csharp
+SmoltLang setUp = new();
+scripts.Prepare(setUp, shop, folder);
+LanguageService tooling =
+    setUp.LanguageServiceFor(source, path);
+var problems = tooling.Analysis.Diagnostics
+    .Concat(tooling.GetImportDiagnostics())
+    .Concat(tooling.GetNameDiagnostics());
+```
+
+That it defines what the service calls: a top-level `discount` (or `approve`) that can be
+called with one argument, found in `tooling.Analysis.Statements`.
+
+That its imports stay in the shop's folder.
+
+And that its own tests pass. A rules file can carry tests, functions whose names start with
+`test`:
+
+```js
+fun testFourBagsEarnTheBagRate() {
+    let order = shop.order(
+        "mo", { "BEANS-HOUSE": 4 })
+    assert(discount(order) == 10,
+        "four bags of beans earn 10%")
+}
+```
+
+The service runs them with `TestRunner.RunAsync`, and `TestOptions.Prepare` sets each test's
+`SmoltLang` up as the service sets up a real run, limits included, but over a copy of the shop,
+so a test that places an order or sends a message doesn't touch the real one:
+
+```csharp
+TestOptions options = new()
+{
+    Imports = ImportPolicy.Scripts,
+    Prepare = smolt => scripts.Prepare(
+        smolt, shop.Copy(), folder),
+};
+TestResults results =
+    await TestRunner.RunAsync(
+        source, folder, options, cancel);
+```
+
+A failing test is a problem at the line where it failed; a test that never ends fails with the
+limit's message. When the file is a helper other files import, their checks and tests run too,
+since a change to the helper can break them. Warnings, such as a value that doesn't fit a hint,
+are reported but don't stop the change. `POST /shops/{shop}/rules/check` runs the same checks
+without saving, for the editor.
+
+```bash
+shop=localhost:5250/shops/kiln-coffee
+curl -X PUT $shop/rules/pricing.smolt \
+  --data-binary @pricing.smolt
+```
+
+## 6. Editing in the browser
+
+The page has an editor for a shop's rules: CodeMirror 6, loaded from a CDN so the sample needs
+no front-end build. Everything it knows about Smolt comes from the library's own tooling, over
+three small JSON endpoints beside the check:
+
+```csharp
+app.MapPost("/shops/{shop}/rules/complete",
+    (string shop, EditorRequest request,
+     ...) =>
+    {
+        var tooling = scripts.ToolingFor(
+            s, request.File,
+            request.Source);
+        var found = tooling.GetCompletions(
+            request.Line, request.Column);
+        return new
+        {
+            From = found.ReplaceStartColumn,
+            found.Items,
+        };
+    });
+```
+
+`hover` and `signature` are the same over `GetHover` and `GetSignatureHelp`. The tooling counts
+lines and columns from 1 in UTF-16 units, as JavaScript strings do, so the page only has to
+turn CodeMirror's 0-based offsets into a line and column and back:
+
+```javascript
+function where(state, pos) {
+  const line = state.doc.lineAt(pos)
+  return {
+    line: line.number,
+    column: pos - line.from + 1,
+  }
+}
+```
+
+So completion after `order.` lists the `Order`'s properties, after `Tier.` the enum's values,
+and after `shop.` the module's functions with their documentation; hovering shows what a name
+is, and typing a call's arguments shows its parameters. A moment after typing stops, the page
+asks the check endpoint for problems, tests included, and marks them in the text. Save sends
+the file with `PUT` and shows the problems when it is refused.
+
+## What building it found
+
+Building the service was also a way to find what Smolt still lacks for a host like this one: a
+pool in the library, a way to drop a script's event subscriptions, a memory limit, script stack
+traces in errors, editor help for the host's types outside the host, and a few conversions host
+types need. They are listed with what each would take in
+[the plan's findings](plans/host-showcase.md#findings).

@@ -673,3 +673,8 @@ imported file), its `Duration` and the `Output` the script and the test printed.
 Pass another rules file to try it: `dotnet run --project samples/host -- my-rules.smolt`. A file
 that uses `File`, or a name it never declares, is refused before it runs; one with
 `while (true) {}` in `discount` fails each order with "The script took more than 100,000 steps."
+
+The larger sample, `samples/shop`, is a web service whose shops each write their own rules: it
+pools set-up `SmoltLang`s, handles the host's events, checks a change (tests included) before it
+goes live, and has an editor in the page with completion from `LanguageServiceFor`.
+[A showcase: rules your users write](showcase.md) builds it step by step.
