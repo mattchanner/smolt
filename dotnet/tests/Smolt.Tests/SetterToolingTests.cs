@@ -36,6 +36,41 @@ public class SetterToolingTests
     private static int LineOf(string source, string text) =>
         source.Replace("\r\n", "\n").Split('\n').ToList().FindIndex(l => l.Contains(text)) + 1;
 
+    private static string[] Words(string marked)
+    {
+        var (service, line, column) = At(marked);
+        CompletionResult result = service.GetCompletions(line, column);
+        Assert.False(result.IsMemberCompletion);
+        return result.Items.Select(i => i.Label).ToArray();
+    }
+
+    [Theory]
+    [InlineData("class Circle {\n  |\n}")]
+    [InlineData("class Circle {\n  s|\n}")]
+    [InlineData("class Circle {\n  area { return 1; }\n  se|\n}")]
+    [InlineData("class Circle { |}")]
+    [InlineData("class Circle { area { return 1; } |}")]
+    public void Set_is_offered_where_a_class_member_can_start(string marked)
+    {
+        var (service, line, column) = At(marked);
+        CompletionItem set = service.GetCompletions(line, column).Items.Single(i => i.Label == "set");
+
+        Assert.Equal(CompletionKind.Keyword, set.Kind);
+        Assert.Equal(KeywordDocs.For("set"), set.Documentation);
+    }
+
+    [Theory]
+    [InlineData("|")]
+    [InlineData("s|")]
+    [InlineData("fun f() {\n  s|\n}")]
+    [InlineData("class Circle {\n  area { s| }\n}")]
+    [InlineData("class Circle {\n  area() {\n    s|\n  }\n}")]
+    [InlineData("class Circle {\n  init(radius, s|) { }\n}")]
+    public void Set_is_not_offered_outside_a_class_body(string marked)
+    {
+        Assert.DoesNotContain("set", Words(marked));
+    }
+
     [Fact]
     public void Completion_lists_a_property_with_a_getter_and_a_setter_once()
     {

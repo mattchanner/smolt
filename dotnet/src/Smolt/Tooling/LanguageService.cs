@@ -234,7 +234,7 @@ public sealed partial class LanguageService
         if (wordStart > 0 && text[wordStart - 1] == '.')
             return new CompletionResult(MemberCompletions(line, wordStart), replaceStartColumn, true);
 
-        return new CompletionResult(ScopeCompletions(line, column), replaceStartColumn, false);
+        return new CompletionResult(ScopeCompletions(line, column, replaceStartColumn), replaceStartColumn, false);
     }
 
     private static bool IsIdentifierChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_';
@@ -383,7 +383,14 @@ public sealed partial class LanguageService
         return new HoverInfo(title, $"The map's key \"{key}\", from the map literal{where}.");
     }
 
-    private IReadOnlyList<CompletionItem> ScopeCompletions(int line, int column)
+    /// <summary>
+    /// Words that are keywords only where they are matched by their lexeme, so they aren't in
+    /// <see cref="Scanner.Keywords"/>: 'enum' is offered with the other keywords, and 'set' only
+    /// where a member of a class can start.
+    /// </summary>
+    private static readonly string[] ContextualKeywords = ["enum"];
+
+    private IReadOnlyList<CompletionItem> ScopeCompletions(int line, int column, int wordStartColumn)
     {
         List<CompletionItem> items = [];
         HashSet<string> seen = [];
@@ -407,7 +414,11 @@ public sealed partial class LanguageService
             inSubclass |= scope.Kind == ScopeKind.Base;
         }
 
-        foreach (string keyword in Scanner.Keywords)
+        IEnumerable<string> keywords = Scanner.Keywords.Concat(ContextualKeywords);
+        if (StartsClassMember(line, column, wordStartColumn))
+            keywords = keywords.Append("set");
+
+        foreach (string keyword in keywords)
         {
             if (keyword == "self" && !inClass || keyword == "base" && !inSubclass)
                 continue;
@@ -417,6 +428,21 @@ public sealed partial class LanguageService
         }
 
         return items.OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// True when a word starting at a column is directly in a class body (not in a method) and
+    /// at the start of a member: after '{', '}' or ';', or first on its line.
+    /// </summary>
+    private bool StartsClassMember(int line, int column, int wordStartColumn)
+    {
+        if (symbols.ScopeAt(line, column)?.Kind != ScopeKind.Class)
+            return false;
+
+        Token? before = tokens.LastOrDefault(t => t.Type != TokenType.EOF
+            && (t.Line < line || t.Line == line && t.Column + t.Lexeme.Length <= wordStartColumn));
+        return before == null || before.Line < line
+            || before.Type is TokenType.LEFT_BRACE or TokenType.RIGHT_BRACE or TokenType.SEMICOLON;
     }
 
     /// <summary>
