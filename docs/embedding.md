@@ -149,9 +149,10 @@ after `Discount(...)`, an instance's members.
 ### Type hints
 
 A script's hints can name a type the host added with `AddType`, by the name scripts use, or the
-type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. The
-editor tooling then completes `order.` inside the function and warns where a call passes
-something else (an object of a derived type fits). A function checks its hinted parameters as it
+type of an object the host gives it, by its .NET class name: `fun discount(order: Order)`. An
+enum added with `AddType` works too: `fun percent(tier: Tier)`. The editor tooling then completes
+`order.` (or `tier.`) inside the function and warns where a call passes something else (an
+object of a derived type fits). A function checks its hinted parameters as it
 starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
 "discount(order: Order) was given a string." Hosts that run scripts written before hints were
 checked can turn that off:
@@ -355,6 +356,19 @@ script."
 `Locator` decides where imports are looked for. By default that is the script's folder, a
 `modules` folder beside it, the user's modules folder and the folders on `SMOLT_PATH`;
 `new ModuleLocator(null, [])` keeps to the first two.
+
+Neither keeps a script in its folder: `import "../other/rules.smolt"` reaches anything the host
+can read. When each tenant's scripts live in a folder of their own, confine imports to it:
+
+```csharp
+smolt.Locator = ModuleLocator.Within(dir);
+```
+
+`ModuleLocator.Within(root)` looks only in the script's folder and its `modules` folder, as above,
+and refuses an import that resolves outside `root` (after `..`, a full path, or a link that
+leads out) with "'../other/rules.smolt' is outside the folder scripts may import from." at the
+import, whichever file it is in. The tooling `LanguageServiceFor` gives finds imports with the
+same `Locator`, so the editor reports it too.
 
 ### .NET namespaces
 
