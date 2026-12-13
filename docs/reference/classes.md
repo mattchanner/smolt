@@ -4,22 +4,33 @@
 
 ```js
 class Shape {
-  init(name) { self.name = name }                // 'init' runs when an instance is made
-  describe() { return self.name + " with area " + self.area() }
+    // 'init' runs when an instance is made
+    init(name) { self.name = name }
+
+    describe() {
+        let area = self.area()
+        return "${self.name}: area ${area}"
+    }
 }
 
-class Circle < Shape {                           // '<' inherits
-  init(radius) {
-    base.init("Circle")                          // 'base' calls the superclass's version
-    self.radius = radius
-  }
+// '<' inherits
+class Circle < Shape {
+    init(radius) {
+        // 'base.init' calls Shape's init
+        base.init("Circle")
+        self.radius = radius
+    }
 
-  area() { return Math.PI * self.radius ^ 2 }
+    area() {
+        return Math.PI * self.radius ^ 2
+    }
 }
 
 let c = Circle(2)
 print(c.describe())
-let describe = c.describe                        // a method taken from an instance keeps its 'self'
+// a method taken from an instance keeps its
+// 'self'
+let describe = c.describe
 ```
 
 Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name, but not a getter or setter (see below).
@@ -30,13 +41,19 @@ A method marked `static` belongs to the class rather than its instances, and a m
 
 ```js
 class Temperature {
-  init(celsius) { self.celsius = celsius }
+    init(celsius) { self.celsius = celsius }
 
-  static freezing() { return self(0) }           // 'self' in a static method is the class
-  fahrenheit { return self.celsius * 9 / 5 + 32 } // a getter: read as t.fahrenheit
+    // in a static method, self is the class
+    static freezing() { return self(0) }
+
+    // a getter: read as t.fahrenheit
+    fahrenheit {
+        return self.celsius * 9 / 5 + 32
+    }
 }
 
-print(Temperature.freezing().fahrenheit)          // 32
+let t = Temperature.freezing()
+print(t.fahrenheit)  // 32
 ```
 
 A setter, `set name(value) { ... }`, runs when its property is assigned, so a class can check or
@@ -45,22 +62,23 @@ with a getter of the same name, which gives the value back:
 
 ```js
 class Account {
-  init(owner) {
-    self.owner = owner
-    self._balance = 0
-  }
+    init(owner) {
+        self.owner = owner
+        self._balance = 0
+    }
 
-  balance { return self._balance }
-  set balance(amount) {
-    if (amount < 0) throw "a balance can't go below 0"
-    self._balance = amount
-  }
+    balance { return self._balance }
+    set balance(amount) {
+        if (amount < 0)
+            throw "can't go below 0"
+        self._balance = amount
+    }
 }
 
 let a = Account("Ada")
-a.balance = 50                                    // runs the setter
-a.balance += 25                                   // the getter, then the setter
-print(a.balance)                                  // 75
+a.balance = 50   // runs the setter
+a.balance += 25  // getter, then setter
+print(a.balance) // 75
 ```
 
 - A setter takes exactly one parameter, with no default and not `...rest`. Whatever it returns
@@ -79,12 +97,19 @@ A class with an `iterate()` method can be looped over: `for (let item in basket)
 
 ```js
 class Basket {
-  init() { self.items = [] }
-  add(item) { self.items.add(item); return self }
-  iterate() { return self.items }
+    init() { self.items = [] }
+
+    add(item) {
+        self.items.add(item)
+        return self
+    }
+
+    iterate() { return self.items }
 }
 
-for (let item in Basket().add("apple").add("pear")) print(item)
+let basket = Basket()
+basket.add("apple").add("pear")
+for (let item in basket) print(item)
 ```
 
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.

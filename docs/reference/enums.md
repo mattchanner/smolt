@@ -10,11 +10,14 @@ confuses one set of names with another.
 enum Status { Pending, Shipped, Delivered }
 
 let s = Status.Shipped
-print(s)                         // Shipped
-print(s == Status.Shipped)       // true
-print(s == "Shipped")            // false: a member is never equal to a string
-print(Status.values())           // [Pending, Shipped, Delivered]
-print(Status.parse("pending"))   // Pending, or nil for a name it doesn't have
+print(s)                    // Shipped
+print(s == Status.Shipped)  // true
+// false: a member never equals a string
+print(s == "Shipped")
+// [Pending, Shipped, Delivered]
+print(Status.values())
+// Pending; nil for a name it doesn't have
+print(Status.parse("pending"))
 ```
 
 ## Declaring an enum
@@ -25,13 +28,13 @@ than the one before, unless it gives its own.
 
 ```js
 enum Priority {
-  Low = 1
-  Normal                         // 2
-  Urgent = 10,
+    Low = 1
+    Normal  // 2
+    Urgent = 10,
 }
 
-print(Priority.Normal.value)     // 2
-print(Priority.Urgent.name)      // Urgent
+print(Priority.Normal.value)  // 2
+print(Priority.Urgent.name)   // Urgent
 ```
 
 - An enum can be declared wherever a class can: at the top of a script, or inside a function or
@@ -73,11 +76,11 @@ can name a member:
 
 ```js
 fun label(s: Status) {
-  return match (s) {
-    Status.Pending => "waiting",
-    Status.Shipped => "on its way",
-    Status.Delivered => "here"
-  }
+    return match (s) {
+        Status.Pending => "waiting",
+        Status.Shipped => "on its way",
+        Status.Delivered => "here"
+    }
 }
 ```
 

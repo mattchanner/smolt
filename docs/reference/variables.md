@@ -3,18 +3,27 @@
 [Documentation](../README.md) > Language reference
 
 ```js
-let count = 0            // 'let' declares; a variable without a value starts as nil
+// 'let' declares a variable; one without
+// a value starts as nil
+let count = 0
 count = count + 1
-count++                  // ++ and -- work on variables, list and map items, and fields
-count += 10              // also -=, *=, /= and %=
+// ++ and -- work on variables, list and map
+// items, and fields
+count++
+count += 10  // also -=, *=, /= and %=
 
-let [x, y] = [3, 4]      // unpacks a list into variables
-let { name, email: address } = user   // takes values from a map, or an instance's fields, by key
-let [first, ...rest] = [1, 2, 3]      // rest is [2, 3]
-let { id, ...others } = user          // others is a map of every key but id
+let [x, y] = [3, 4]  // unpacks a list
+// takes values from a map, or an instance's
+// fields, by key
+let { name, email: address } = user
+// rest is [2, 3]
+let [first, ...rest] = [1, 2, 3]
+// others is a map of every key but id
+let { id, ...others } = user
 
+// a block makes a new scope
 {
-  let count = "inner"    // a block makes a new scope
+    let count = "inner"
 }
 ```
 
