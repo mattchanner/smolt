@@ -5,12 +5,20 @@ using Smolt.Runtime;
 namespace Smolt.Tooling;
 
 /// <param name="Label">The call as it would be written, e.g. "area(width, height)".</param>
-public record SignatureInfo(string Label, IReadOnlyList<string> Parameters, string? Documentation = null);
+public record SignatureInfo(
+    string Label,
+    IReadOnlyList<string> Parameters,
+    string? Documentation = null
+);
 
 /// <param name="Signatures">More than one for overloaded built-ins such as Math.round.</param>
 /// <param name="ActiveSignature">The overload that fits the arguments typed so far.</param>
 /// <param name="ActiveParameter">The 0-based argument the caret is in.</param>
-public record SignatureHelp(IReadOnlyList<SignatureInfo> Signatures, int ActiveSignature, int ActiveParameter);
+public record SignatureHelp(
+    IReadOnlyList<SignatureInfo> Signatures,
+    int ActiveSignature,
+    int ActiveParameter
+);
 
 /// <summary>A region the editor can fold: from a '{' to its '}', 1-based.</summary>
 public record FoldingRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
@@ -37,7 +45,11 @@ public sealed partial class LanguageService
             {
                 open.Push(token);
             }
-            else if (token.Type == TokenType.RIGHT_BRACE && open.TryPop(out Token? start) && token.Line > start.Line)
+            else if (
+                token.Type == TokenType.RIGHT_BRACE
+                && open.TryPop(out Token? start)
+                && token.Line > start.Line
+            )
             {
                 ranges.Add(new FoldingRange(start.Line, start.Column, token.Line, token.Column));
             }
@@ -52,7 +64,13 @@ public sealed partial class LanguageService
     public SignatureHelp? GetSignatureHelp(int line, int column)
     {
         int last = -1;
-        for (int i = 0; i < tokens.Count && tokens[i].Type != TokenType.EOF && IsBefore(tokens[i], line, column); i++)
+        for (
+            int i = 0;
+            i < tokens.Count
+                && tokens[i].Type != TokenType.EOF
+                && IsBefore(tokens[i], line, column);
+            i++
+        )
             last = i;
 
         int paren = UnclosedParen(last, out int argument);
@@ -62,9 +80,12 @@ public sealed partial class LanguageService
         Token callee = tokens[paren - 1];
 
         // "fun f(" and "if (" aren't calls; nor is a method's own declaration.
-        if (callee.Type is not (TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.THIS)
+        if (
+            callee.Type is not (TokenType.IDENTIFIER or TokenType.RIGHT_PAREN or TokenType.THIS)
             || paren >= 2 && tokens[paren - 2].Type == TokenType.FUN
-            || callee.Type == TokenType.IDENTIFIER && ReferenceEquals(symbols.SymbolAt(callee)?.Declaration, callee))
+            || callee.Type == TokenType.IDENTIFIER
+                && ReferenceEquals(symbols.SymbolAt(callee)?.Declaration, callee)
+        )
             return null;
 
         IReadOnlyList<SignatureInfo> signatures = SignaturesOf(ParseChain(paren - 1), callee);
@@ -107,7 +128,9 @@ public sealed partial class LanguageService
                     break;
                 case TokenType.LEFT_PAREN when depth == 0:
                     return i;
-                case TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE or TokenType.SEMICOLON when depth == 0:
+                case TokenType.LEFT_SQUARE
+                or TokenType.LEFT_BRACE
+                or TokenType.SEMICOLON when depth == 0:
                     return -1;
                 case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
                     depth--;
@@ -131,20 +154,41 @@ public sealed partial class LanguageService
 
             case TypeKind.Class:
             {
-                Symbol? init = ClassChain(type.Symbol!).SelectMany(c => c.Members).FirstOrDefault(m => m.Name == "init");
+                Symbol? init = ClassChain(type.Symbol!)
+                    .SelectMany(c => c.Members)
+                    .FirstOrDefault(m => m.Name == "init");
                 IReadOnlyList<string> parameters = init?.Parameters ?? [];
-                return [new SignatureInfo(Call(type.Symbol!.Name, parameters), parameters,
-                    DocFor(init?.Declaration) ?? DocFor(type.Symbol.Declaration))];
+                return
+                [
+                    new SignatureInfo(
+                        Call(type.Symbol!.Name, parameters),
+                        parameters,
+                        DocFor(init?.Declaration) ?? DocFor(type.Symbol.Declaration)
+                    ),
+                ];
             }
 
             case TypeKind.Function:
-                return [new SignatureInfo(Call(type.Symbol!.Name, type.Symbol.Parameters) + Resolver.HintText(type.Symbol.Hint),
-                    type.Symbol.Parameters, DocFor(type.Symbol.Declaration))];
+                return
+                [
+                    new SignatureInfo(
+                        Call(type.Symbol!.Name, type.Symbol.Parameters)
+                            + Resolver.HintText(type.Symbol.Hint),
+                        type.Symbol.Parameters,
+                        DocFor(type.Symbol.Declaration)
+                    ),
+                ];
 
             case TypeKind.Lambda:
             {
                 List<string> parameters = Resolver.ParameterNames(type.Lambda!);
-                return [new SignatureInfo(Call(name.Lexeme, parameters) + Resolver.HintText(type.Lambda!.ReturnHint), parameters)];
+                return
+                [
+                    new SignatureInfo(
+                        Call(name.Lexeme, parameters) + Resolver.HintText(type.Lambda!.ReturnHint),
+                        parameters
+                    ),
+                ];
             }
         }
 
@@ -152,21 +196,29 @@ public sealed partial class LanguageService
         if (callee != null && NativeCallee(callee, out _) is { } method)
             return method.Signatures.Select(s => ParseSignature(s, method.Documentation)).ToList();
 
-        if (callee is VariableExpr variable && SymbolFor(variable.Name) == null
-            && FindBuiltin(variable.Name.Lexeme) is { } builtin && builtin.Signature.Contains('('))
+        if (
+            callee is VariableExpr variable
+            && SymbolFor(variable.Name) == null
+            && FindBuiltin(variable.Name.Lexeme) is { } builtin
+            && builtin.Signature.Contains('(')
+        )
             return [ParseSignature(builtin.Signature, builtin.Documentation)];
 
         return [];
     }
 
-    private static string Call(string name, IEnumerable<string> parameters) => $"{name}({string.Join(", ", parameters)})";
+    private static string Call(string name, IEnumerable<string> parameters) =>
+        $"{name}({string.Join(", ", parameters)})";
 
     /// <summary>Reads the parameter names from a signature such as "Math.round(a, digits)".</summary>
     private static SignatureInfo ParseSignature(string signature, string? documentation)
     {
-        int open = signature.IndexOf('('), close = signature.LastIndexOf(')');
+        int open = signature.IndexOf('('),
+            close = signature.LastIndexOf(')');
         string inside = open >= 0 && close > open ? signature[(open + 1)..close] : "";
-        List<string> parameters = inside.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        List<string> parameters = inside
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
         return new SignatureInfo(signature, parameters, documentation);
     }
 
@@ -198,15 +250,22 @@ public sealed partial class LanguageService
     {
         IEnumerable<Token> found;
         bool imported = ServiceOf(symbol.Declaration) != this;
-        if (symbol.Kind is SymbolKind.Method or SymbolKind.Field or SymbolKind.EnumMember || imported)
+        if (
+            symbol.Kind is SymbolKind.Method or SymbolKind.Field or SymbolKind.EnumMember
+            || imported
+        )
         {
             // A getter and its setter are one property: both declarations and every access.
-            IEnumerable<Token> declarations = symbol.Owner is { } owner && (symbol.IsGetter || symbol.IsSetter)
-                ? owner.Members.Where(m => SameProperty(m, symbol)).Select(m => m.Declaration!)
-                : [symbol.Declaration!];
-            found = symbols.MemberAccesses
-                .Where(a => a.Name.Lexeme == symbol.Name && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) is { } member
-                            && SameProperty(member, symbol))
+            IEnumerable<Token> declarations =
+                symbol.Owner is { } owner && (symbol.IsGetter || symbol.IsSetter)
+                    ? owner.Members.Where(m => SameProperty(m, symbol)).Select(m => m.Declaration!)
+                    : [symbol.Declaration!];
+            found = symbols
+                .MemberAccesses.Where(a =>
+                    a.Name.Lexeme == symbol.Name
+                    && MemberOf(MemberReceiverType(a.Name, 0), symbol.Name) is { } member
+                    && SameProperty(member, symbol)
+                )
                 .Select(a => a.Name)
                 .Concat(declarations);
         }
@@ -218,7 +277,8 @@ public sealed partial class LanguageService
         return found
             .Distinct(ReferenceEqualityComparer.Instance)
             .Cast<Token>()
-            .OrderBy(t => t.Line).ThenBy(t => t.Column)
+            .OrderBy(t => t.Line)
+            .ThenBy(t => t.Column)
             .Select(LocationOf)
             .ToList();
     }
@@ -228,8 +288,14 @@ public sealed partial class LanguageService
     /// <summary>Works out every place to change to rename the name at a position, or why it can't be renamed.</summary>
     public RenameResult Rename(int line, int column, string newName)
     {
-        if (newName.Length == 0 || !(char.IsAsciiLetter(newName[0]) || newName[0] == '_') || !newName.All(IsIdentifierChar))
-            return RenameResult.Failed($"'{newName}' isn't a valid name: use letters, digits and '_', not starting with a digit.");
+        if (
+            newName.Length == 0
+            || !(char.IsAsciiLetter(newName[0]) || newName[0] == '_')
+            || !newName.All(IsIdentifierChar)
+        )
+            return RenameResult.Failed(
+                $"'{newName}' isn't a valid name: use letters, digits and '_', not starting with a digit."
+            );
 
         if (Scanner.Keywords.Contains(newName))
             return RenameResult.Failed($"'{newName}' is a keyword.");
@@ -241,13 +307,17 @@ public sealed partial class LanguageService
         Symbol? symbol = SymbolAtPosition(line, column);
         if (symbol == null)
         {
-            return RenameResult.Failed(FindBuiltin(token.Lexeme) != null
-                ? $"'{token.Lexeme}' is built-in, so it can't be renamed."
-                : $"'{token.Lexeme}' isn't declared anywhere this editor can see.");
+            return RenameResult.Failed(
+                FindBuiltin(token.Lexeme) != null
+                    ? $"'{token.Lexeme}' is built-in, so it can't be renamed."
+                    : $"'{token.Lexeme}' isn't declared anywhere this editor can see."
+            );
         }
 
         if (ServiceOf(symbol.Declaration) != this)
-            return RenameResult.Failed($"'{symbol.Name}' is declared in {Path.GetFileName(symbol.Declaration!.File)}; rename it there.");
+            return RenameResult.Failed(
+                $"'{symbol.Name}' is declared in {Path.GetFileName(symbol.Declaration!.File)}; rename it there."
+            );
 
         if (newName != symbol.Name && IsTaken(symbol, newName) is { } where)
             return RenameResult.Failed($"'{newName}' is already declared {where}.");
@@ -260,11 +330,14 @@ public sealed partial class LanguageService
     {
         if (symbol.Owner is { Kind: SymbolKind.Enum } enumSymbol)
             return enumSymbol.Members.Any(m => m.Name == newName) ? $"in enum {enumSymbol.Name}"
-                : Library.ScriptEnumType.Find(newName) != null ? $"for every enum ({enumSymbol.Name}.{newName}())"
+                : Library.ScriptEnumType.Find(newName) != null
+                    ? $"for every enum ({enumSymbol.Name}.{newName}())"
                 : null;
 
         if (symbol.Owner is { } owner)
-            return (FindMember(owner, newName) ?? FindMember(owner, newName, onClass: true)) != null ? $"in class {owner.Name}" : null;
+            return (FindMember(owner, newName) ?? FindMember(owner, newName, onClass: true)) != null
+                ? $"in class {owner.Name}"
+                : null;
 
         SymbolScope? scope = symbols.ScopeOf(symbol);
         if (scope != null && scope.Symbols.Any(s => s.Name == newName))

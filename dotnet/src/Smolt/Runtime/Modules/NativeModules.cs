@@ -14,22 +14,30 @@ public static class NativeModules
 {
     private static readonly ConcurrentDictionary<Type, NativeType> Modules = new();
     private static readonly ConcurrentDictionary<Type, NativeType> Objects = new();
-    private static readonly ConcurrentDictionary<(Type, string), NativeType> InstanceModules = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeType> InstanceModules =
+        new();
     private static readonly ConcurrentDictionary<(Type, string), NativeType> StaticMembers = new();
-    private static readonly ConcurrentDictionary<(Type, string), NativeMethod?> Constructors = new();
+    private static readonly ConcurrentDictionary<(Type, string), NativeMethod?> Constructors =
+        new();
 
-    public static bool IsModule(Type type) => type.GetCustomAttribute<SmoltModuleAttribute>() != null;
+    public static bool IsModule(Type type) =>
+        type.GetCustomAttribute<SmoltModuleAttribute>() != null;
 
     /// <summary>The name a module class is used by in scripts.</summary>
     public static string ModuleName(Type type) =>
         type.GetCustomAttribute<SmoltModuleAttribute>()?.Name
-        ?? throw new ArgumentException($"{type.FullName} has no [SmoltModule] attribute.", nameof(type));
+        ?? throw new ArgumentException(
+            $"{type.FullName} has no [SmoltModule] attribute.",
+            nameof(type)
+        );
 
     /// <summary>The functions and values of a module class.</summary>
-    public static NativeType TypeOfModule(Type type) => Modules.GetOrAdd(type, t => Build(t, ModuleName(t), instance: false));
+    public static NativeType TypeOfModule(Type type) =>
+        Modules.GetOrAdd(type, t => Build(t, ModuleName(t), instance: false));
 
     /// <summary>The properties and methods of an object a module returned.</summary>
-    public static NativeType TypeOfObject(Type type) => Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true, settable: true));
+    public static NativeType TypeOfObject(Type type) =>
+        Objects.GetOrAdd(type, t => Build(t, t.Name, instance: true, settable: true));
 
     /// <summary>A module made from an object a host gave: its public instance members, under the module's name.</summary>
     public static NativeType TypeOfModuleInstance(Type type, string name) =>
@@ -37,9 +45,11 @@ public static class NativeModules
 
     /// <summary>The public static members of a type the host added, reached through its name: Discount.none.</summary>
     public static NativeType TypeOfStatics(Type type, string name) =>
-        StaticMembers.GetOrAdd((type, name), key => key.Item1.IsEnum
-            ? Library.EnumType(key.Item1, key.Item2)
-            : Build(key.Item1, key.Item2, instance: false));
+        StaticMembers.GetOrAdd((type, name), key =>
+            key.Item1.IsEnum
+                ? Library.EnumType(key.Item1, key.Item2)
+                : Build(key.Item1, key.Item2, instance: false)
+        );
 
     /// <summary>
     /// A type's public constructors as one function named after it, picking the overload by the
@@ -48,34 +58,66 @@ public static class NativeModules
     public static NativeMethod? ConstructorOf(Type type, string name) =>
         Constructors.GetOrAdd((type, name), key =>
         {
-            List<MethodBase> constructors = [.. key.Item1.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-                .Where(c => c.GetParameters().All(Passable))];
+            List<MethodBase> constructors =
+            [
+                .. key
+                    .Item1.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(c => c.GetParameters().All(Passable)),
+            ];
             Type type = key.Item1;
             // A struct can always be made with no arguments, though it declares no such constructor.
-            bool byDefault = type.IsValueType && !type.IsEnum && constructors.All(c => c.GetParameters().Length > 0);
+            bool byDefault =
+                type.IsValueType
+                && !type.IsEnum
+                && constructors.All(c => c.GetParameters().Length > 0);
             if (type.IsAbstract || type.IsEnum || constructors.Count == 0 && !byDefault)
                 return null;
 
-            NativeMethod? method = constructors.Count == 0 ? null : Method("", key.Item2, constructors);
-            string documentation = method?.Documentation is { Length: > 0 } text ? text : DocOf(type);
-            string[] signatures = [.. byDefault ? [$"{key.Item2}()"] : Array.Empty<string>(), .. method?.Signatures ?? []];
-            return new NativeMethod(key.Item2, documentation, ResultKind.Unknown,
-                (interpreter, self, arguments) => byDefault && arguments.Length == 0
-                    ? Interop.FromClr(Activator.CreateInstance(type))
-                    : method!.Invoke(interpreter, self, arguments),
-                signatures)
+            NativeMethod? method =
+                constructors.Count == 0 ? null : Method("", key.Item2, constructors);
+            string documentation = method?.Documentation is { Length: > 0 } text
+                ? text
+                : DocOf(type);
+            string[] signatures =
+            [
+                .. byDefault ? [$"{key.Item2}()"] : Array.Empty<string>(),
+                .. method?.Signatures ?? [],
+            ];
+            return new NativeMethod(
+                key.Item2,
+                documentation,
+                ResultKind.Unknown,
+                (interpreter, self, arguments) =>
+                    byDefault && arguments.Length == 0
+                        ? Interop.FromClr(Activator.CreateInstance(type))
+                        : method!.Invoke(interpreter, self, arguments),
+                signatures
+            )
             {
-                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(ObjectType(type) ?? type))
+                ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(ObjectType(type) ?? type)),
             };
         });
 
     /// <summary>A function made from a delegate: its parameters are converted as a module function's are.</summary>
-    public static NativeMethod FunctionOf(string name, Delegate function, string? documentation = null)
+    public static NativeMethod FunctionOf(
+        string name,
+        Delegate function,
+        string? documentation = null
+    )
     {
         NativeMethod method = Method("", name, [function.Method], function.Target);
         return documentation == null
             ? method
-            : new NativeMethod(name, documentation, method.Returns, method.Invoke, method.Signatures.ToArray()) { ReturnsObject = method.ReturnsObject };
+            : new NativeMethod(
+                name,
+                documentation,
+                method.Returns,
+                method.Invoke,
+                method.Signatures.ToArray()
+            )
+            {
+                ReturnsObject = method.ReturnsObject,
+            };
     }
 
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
@@ -83,7 +125,8 @@ public static class NativeModules
     /// <param name="settable">Whether scripts may set its settable properties: an object's, not a module's.</param>
     private static NativeType Build(Type type, string name, bool instance, bool settable = false)
     {
-        BindingFlags flags = BindingFlags.Public | (instance ? BindingFlags.Instance : BindingFlags.Static);
+        BindingFlags flags =
+            BindingFlags.Public | (instance ? BindingFlags.Instance : BindingFlags.Static);
 
         List<MethodInfo> values = instance ? [] : type.GetMethods(flags).Where(IsValue).ToList();
         List<NativeMethod> methods = type.GetMethods(flags)
@@ -92,7 +135,9 @@ public static class NativeModules
             // object's own methods (toString, equals, getHashCode) are left out, unless the type has
             // overloads of its own by that name: then StringBuilder's toString() stays beside
             // toString(startIndex, length).
-            .Where(group => !instance || group.Any(m => m.GetBaseDefinition().DeclaringType != typeof(object)))
+            .Where(group =>
+                !instance || group.Any(m => m.GetBaseDefinition().DeclaringType != typeof(object))
+            )
             .Select(group => Method(name, group.Key, group.ToList()))
             .ToList();
 
@@ -107,17 +152,31 @@ public static class NativeModules
 
         foreach (PropertyInfo property in type.GetProperties(flags))
         {
-            if (property.GetMethod is not { IsPublic: true } || property.GetIndexParameters().Length > 0 || property.PropertyType.IsByRefLike
-                || !taken.Add(CamelCase(property.Name)))
+            if (
+                property.GetMethod is not { IsPublic: true }
+                || property.GetIndexParameters().Length > 0
+                || property.PropertyType.IsByRefLike
+                || !taken.Add(CamelCase(property.Name))
+            )
                 continue;
 
             string propertyName = CamelCase(property.Name);
-            properties.Add(new NativeProperty(propertyName, propertyName, DocOf(property),
-                Interop.KindOf(Awaited(property.PropertyType)), Getter(property, $"{name}.{propertyName}", instance))
-            {
-                Set = settable && IsSettable(property) ? Setter(property, name, propertyName) : null,
-                ReturnsObject = ObjectTypeOf(Awaited(property.PropertyType))
-            });
+            properties.Add(
+                new NativeProperty(
+                    propertyName,
+                    propertyName,
+                    DocOf(property),
+                    Interop.KindOf(Awaited(property.PropertyType)),
+                    Getter(property, $"{name}.{propertyName}", instance)
+                )
+                {
+                    Set =
+                        settable && IsSettable(property)
+                            ? Setter(property, name, propertyName)
+                            : null,
+                    ReturnsObject = ObjectTypeOf(Awaited(property.PropertyType)),
+                }
+            );
         }
 
         foreach (MethodInfo value in values)
@@ -125,9 +184,28 @@ public static class NativeModules
             string valueName = CamelCase(value.Name);
             if (taken.Add(valueName))
             {
-                properties.Add(new NativeProperty(valueName, valueName, DocOf(value), Interop.KindOf(Awaited(value.ReturnType)),
-                    (interpreter, _) => Guarded($"{name}.{valueName}", interpreter,
-                        context => value.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [context], CultureInfo.InvariantCulture), interpreter)));
+                properties.Add(
+                    new NativeProperty(
+                        valueName,
+                        valueName,
+                        DocOf(value),
+                        Interop.KindOf(Awaited(value.ReturnType)),
+                        (interpreter, _) =>
+                            Guarded(
+                                $"{name}.{valueName}",
+                                interpreter,
+                                context =>
+                                    value.Invoke(
+                                        null,
+                                        BindingFlags.DoNotWrapExceptions,
+                                        null,
+                                        [context],
+                                        CultureInfo.InvariantCulture
+                                    ),
+                                interpreter
+                            )
+                    )
+                );
             }
         }
 
@@ -136,19 +214,32 @@ public static class NativeModules
             foreach (FieldInfo field in type.GetFields(flags))
             {
                 // A name in capitals keeps them, as in Math.PI; the editor shows a constant's value.
-                string fieldName = field.Name.All(c => !char.IsLower(c)) ? field.Name : CamelCase(field.Name);
+                string fieldName = field.Name.All(c => !char.IsLower(c))
+                    ? field.Name
+                    : CamelCase(field.Name);
                 if (!taken.Add(fieldName))
                     continue;
 
-                string signature = field.IsLiteral || field.IsInitOnly
-                    ? $"{fieldName} = {Interop.FromClr(field.GetValue(null))}"
-                    : fieldName;
-                properties.Add(new NativeProperty(fieldName, signature, DocOf(field), Interop.KindOf(field.FieldType),
-                    (_, _) => Interop.FromClr(field.GetValue(null))));
+                string signature =
+                    field.IsLiteral || field.IsInitOnly
+                        ? $"{fieldName} = {Interop.FromClr(field.GetValue(null))}"
+                        : fieldName;
+                properties.Add(
+                    new NativeProperty(
+                        fieldName,
+                        signature,
+                        DocOf(field),
+                        Interop.KindOf(field.FieldType),
+                        (_, _) => Interop.FromClr(field.GetValue(null))
+                    )
+                );
             }
         }
 
-        return new NativeType(name, DocOf(type), methods, properties) { ClrType = instance ? type : null };
+        return new NativeType(name, DocOf(type), methods, properties)
+        {
+            ClrType = instance ? type : null,
+        };
     }
 
     /// <summary>
@@ -157,7 +248,9 @@ public static class NativeModules
     /// </summary>
     private static bool IsSettable(PropertyInfo property) =>
         property.SetMethod is { IsPublic: true } setter
-        && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(System.Runtime.CompilerServices.IsExternalInit))
+        && !setter
+            .ReturnParameter.GetRequiredCustomModifiers()
+            .Contains(typeof(System.Runtime.CompilerServices.IsExternalInit))
         && !property.PropertyType.IsByRefLike;
 
     /// <summary>
@@ -165,27 +258,53 @@ public static class NativeModules
     /// used (<see cref="Invokers.Getter"/>), made when first read so a type's other properties cost nothing.
     /// </summary>
     /// <param name="qualified">How an error names it: "Order.total".</param>
-    private static Func<Interpreter, SmoltObject, SmoltObject> Getter(PropertyInfo property, string qualified, bool instance)
+    private static Func<Interpreter, SmoltObject, SmoltObject> Getter(
+        PropertyInfo property,
+        string qualified,
+        bool instance
+    )
     {
         Tiered<Func<object?, object?>>? getter = null;
-        return (interpreter, self) => Guarded(qualified, interpreter, (getter ??= Invokers.Getter(property)).Current, Target(self, instance));
+        return (interpreter, self) =>
+            Guarded(
+                qualified,
+                interpreter,
+                (getter ??= Invokers.Getter(property)).Current,
+                Target(self, instance)
+            );
     }
 
     /// <summary>Sets a .NET object's property, converting the value as an argument is: "Order expects a Decision for decision".</summary>
-    private static Action<Interpreter, SmoltObject, SmoltObject> Setter(PropertyInfo property, string owner, string propertyName)
+    private static Action<Interpreter, SmoltObject, SmoltObject> Setter(
+        PropertyInfo property,
+        string owner,
+        string propertyName
+    )
     {
         bool acceptsNull = Interop.AcceptsNull(property);
         string qualified = $"{owner}.{propertyName}";
         Tiered<Action<object, object?>>? setter = null;
         return (interpreter, self, value) =>
         {
-            object? converted = Interop.ToClr(value, property.PropertyType, acceptsNull, owner, propertyName, interpreter);
+            object? converted = Interop.ToClr(
+                value,
+                property.PropertyType,
+                acceptsNull,
+                owner,
+                propertyName,
+                interpreter
+            );
             Action<object, object?> set = (setter ??= Invokers.Setter(property)).Current;
-            Guarded(qualified, interpreter, target =>
-            {
-                set(target!, converted);
-                return null;
-            }, self.AsNative()!.Value);
+            Guarded(
+                qualified,
+                interpreter,
+                target =>
+                {
+                    set(target!, converted);
+                    return null;
+                },
+                self.AsNative()!.Value
+            );
         };
     }
 
@@ -195,11 +314,14 @@ public static class NativeModules
     /// </summary>
     private static Type? ObjectType(Type type) =>
         Dates.Is(Nullable.GetUnderlyingType(type) ?? type) ? typeof(StandardLibrary.Date)
-        : type.IsClass && type != typeof(object) && Interop.KindOf(type) == ResultKind.Unknown ? type
+        : type.IsClass && type != typeof(object) && Interop.KindOf(type) == ResultKind.Unknown
+            ? type
         : null;
 
     private static bool IsCallable(MethodInfo method) =>
-        !method.IsSpecialName && !method.IsGenericMethodDefinition && !method.ReturnType.IsByRefLike
+        !method.IsSpecialName
+        && !method.IsGenericMethodDefinition
+        && !method.ReturnType.IsByRefLike
         && method.GetParameters().All(Passable);
 
     /// <summary>
@@ -207,7 +329,9 @@ public static class NativeModules
     /// or a ref struct such as Span&lt;char&gt;, which can't be boxed.
     /// </summary>
     private static bool Passable(ParameterInfo parameter) =>
-        !parameter.ParameterType.IsByRef && !parameter.ParameterType.IsPointer && !parameter.ParameterType.IsByRefLike;
+        !parameter.ParameterType.IsByRef
+        && !parameter.ParameterType.IsPointer
+        && !parameter.ParameterType.IsByRefLike;
 
     /// <summary>A [Value] method, read as a value: it must take only the script context.</summary>
     private static bool IsValue(MethodInfo method)
@@ -215,44 +339,76 @@ public static class NativeModules
         if (method.GetCustomAttribute<ValueAttribute>() == null)
             return false;
 
-        return method.GetParameters() is [{ ParameterType: var only }] && only == typeof(IScriptContext)
+        return
+            method.GetParameters() is [{ ParameterType: var only }]
+            && only == typeof(IScriptContext)
             ? true
             : throw new InvalidOperationException(
-                $"{method.DeclaringType?.Name}.{method.Name} is marked [Value], so its only parameter must be an IScriptContext.");
+                $"{method.DeclaringType?.Name}.{method.Name} is marked [Value], so its only parameter must be an IScriptContext."
+            );
     }
 
     /// <summary>A member's [Doc] text, with lines run together, since a long one is often written over several.</summary>
     private static string DocOf(MemberInfo member) =>
         member.GetCustomAttribute<DocAttribute>()?.Text is { } text
-            ? string.Join(" ", text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            ? string.Join(
+                " ",
+                text.Split(
+                    '\n',
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+                )
+            )
             : "";
 
-    private static object? Target(SmoltObject self, bool instance) => instance ? self.AsNative()!.Value : null;
+    private static object? Target(SmoltObject self, bool instance) =>
+        instance ? self.AsNative()!.Value : null;
 
     /// <summary>One function, from the overloads that share its name.</summary>
     /// <param name="target">For a delegate: the object its method is called on.</param>
-    private static NativeMethod Method(string owner, string name, IReadOnlyList<MethodBase> overloads, object? target = null)
+    private static NativeMethod Method(
+        string owner,
+        string name,
+        IReadOnlyList<MethodBase> overloads,
+        object? target = null
+    )
     {
         List<Overload> candidates = overloads.Select(m => new Overload(m, target)).ToList();
 
         string[] signatures = candidates
-            .SelectMany(o => Enumerable.Range(o.Required, o.Parameters.Length - o.Required + 1)
-                .Select(count => (count, text: $"{name}({string.Join(", ", o.Parameters.Take(count).Select(p => p.Name))})")))
+            .SelectMany(o =>
+                Enumerable
+                    .Range(o.Required, o.Parameters.Length - o.Required + 1)
+                    .Select(count =>
+                        (
+                            count,
+                            text: $"{name}({string.Join(", ", o.Parameters.Take(count).Select(p => p.Name))})"
+                        )
+                    )
+            )
             .DistinctBy(s => s.count)
             .OrderBy(s => s.count)
             .Select(s => s.text)
             .ToArray();
 
-        ResultKind[] kinds = candidates.Select(o => Interop.KindOf(Awaited(o.ReturnType))).Distinct().ToArray();
+        ResultKind[] kinds = candidates
+            .Select(o => Interop.KindOf(Awaited(o.ReturnType)))
+            .Distinct()
+            .ToArray();
         string documentation = overloads.Select(DocOf).FirstOrDefault(d => d.Length > 0) ?? "";
         string qualified = owner == "" ? name : $"{owner}.{name}";
 
         Type[] results = candidates.Select(o => Awaited(o.ReturnType)).Distinct().ToArray();
 
-        return new NativeMethod(name, documentation, kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
-            (interpreter, self, arguments) => Call(qualified, candidates, interpreter, self, arguments), signatures)
+        return new NativeMethod(
+            name,
+            documentation,
+            kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
+            (interpreter, self, arguments) =>
+                Call(qualified, candidates, interpreter, self, arguments),
+            signatures
+        )
         {
-            ReturnsObject = results is [var result] ? ObjectTypeOf(result) : null
+            ReturnsObject = results is [var result] ? ObjectTypeOf(result) : null,
         };
     }
 
@@ -271,8 +427,12 @@ public static class NativeModules
         if (type.IsEnum)
             return new Lazy<NativeType>(() => Library.EnumValues(type, type.Name));
 
-        bool isObject = type.IsClass && type != typeof(object) && type != typeof(ScriptValue) && !typeof(Delegate).IsAssignableFrom(type)
-                        && Interop.KindOf(type) == ResultKind.Unknown;
+        bool isObject =
+            type.IsClass
+            && type != typeof(object)
+            && type != typeof(ScriptValue)
+            && !typeof(Delegate).IsAssignableFrom(type)
+            && Interop.KindOf(type) == ResultKind.Unknown;
         return isObject ? new Lazy<NativeType>(() => TypeOfObject(type)) : null;
     }
 
@@ -281,7 +441,13 @@ public static class NativeModules
     /// exactly that many parameters come first, then those without int or long parameters, then
     /// those whose number types fit the arguments: decimal for an exact number, double for a double.
     /// </summary>
-    private static SmoltObject Call(string function, List<Overload> candidates, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
+    private static SmoltObject Call(
+        string function,
+        List<Overload> candidates,
+        Interpreter interpreter,
+        SmoltObject self,
+        SmoltObject[] arguments
+    )
     {
         // One overload needs no choosing, which is most methods.
         if (candidates is [{ } only])
@@ -295,7 +461,13 @@ public static class NativeModules
         IEnumerable<Overload> fitting = candidates
             .Where(o => arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length)
             .OrderBy(o => o.Parameters.Length == arguments.Length ? 0 : 1)
-            .ThenBy(o => o.Parameters.All(p => p.ParameterType != typeof(int) && p.ParameterType != typeof(long)) ? 0 : 1)
+            .ThenBy(o =>
+                o.Parameters.All(p =>
+                    p.ParameterType != typeof(int) && p.ParameterType != typeof(long)
+                )
+                    ? 0
+                    : 1
+            )
             .ThenBy(o => NumberMismatches(o.Parameters, arguments));
 
         foreach (Overload overload in fitting)
@@ -314,7 +486,8 @@ public static class NativeModules
             return overload.Invoke(function, interpreter, self, values);
         }
 
-        throw firstError ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
+        throw firstError
+            ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
     }
 
     /// <summary>How many number arguments go to a parameter of the other form: an exact number to a double, a double to a decimal.</summary>
@@ -326,8 +499,13 @@ public static class NativeModules
             if (!arguments[i].IsNumber)
                 continue;
 
-            Type type = Nullable.GetUnderlyingType(parameters[i].ParameterType) ?? parameters[i].ParameterType;
-            if (arguments[i].IsExact ? type == typeof(double) || type == typeof(float) : type == typeof(decimal))
+            Type type = Nullable.GetUnderlyingType(parameters[i].ParameterType)
+                ?? parameters[i].ParameterType;
+            if (
+                arguments[i].IsExact
+                    ? type == typeof(double) || type == typeof(float)
+                    : type == typeof(decimal)
+            )
                 mismatches++;
         }
 
@@ -335,7 +513,12 @@ public static class NativeModules
     }
 
     /// <summary>Runs module code on a target, turning what it throws into errors the script can catch.</summary>
-    private static SmoltObject Guarded(string function, Interpreter interpreter, Func<object?, object?> run, object? target)
+    private static SmoltObject Guarded(
+        string function,
+        Interpreter interpreter,
+        Func<object?, object?> run,
+        object? target
+    )
     {
         object? result;
         try
@@ -351,7 +534,7 @@ public static class NativeModules
                 ScriptError => new RuntimeError(e.Message),
                 // Module code that gives up because the script was stopped.
                 OperationCanceledException => new RuntimeError("Execution cancelled."),
-                _ => new RuntimeError($"{function} failed: {e.Message}")
+                _ => new RuntimeError($"{function} failed: {e.Message}"),
             };
         }
 
@@ -364,7 +547,8 @@ public static class NativeModules
     /// </summary>
     private static Type Awaited(Type type) =>
         type == typeof(Task) ? typeof(void)
-        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0]
+        : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>)
+            ? type.GetGenericArguments()[0]
         : type;
 
     /// <summary>
@@ -383,8 +567,12 @@ public static class NativeModules
         }
 
         // A Task<T> has a result; a plain Task's runtime type may still be generic, over VoidTaskResult.
-        PropertyInfo? result = task.GetType().IsGenericType ? task.GetType().GetProperty(nameof(Task<object>.Result)) : null;
-        return result != null && result.PropertyType.Name != "VoidTaskResult" ? result.GetValue(task) : null;
+        PropertyInfo? result = task.GetType().IsGenericType
+            ? task.GetType().GetProperty(nameof(Task<object>.Result))
+            : null;
+        return result != null && result.PropertyType.Name != "VoidTaskResult"
+            ? result.GetValue(task)
+            : null;
     }
 
     private sealed class Overload
@@ -407,7 +595,8 @@ public static class NativeModules
         public MethodBase Method { get; }
 
         /// <summary>What it gives: the method's return type, or for a constructor the type it makes.</summary>
-        public Type ReturnType => Method is MethodInfo info ? info.ReturnType : Method.DeclaringType!;
+        public Type ReturnType =>
+            Method is MethodInfo info ? info.ReturnType : Method.DeclaringType!;
 
         /// <summary>For a delegate: the object its method belongs to.</summary>
         public object? Target { get; }
@@ -420,21 +609,36 @@ public static class NativeModules
         private Prepared Ready => prepared ??= new Prepared(Method, Parameters);
 
         /// <summary>Converts the arguments and calls it.</summary>
-        public SmoltObject Call(string function, Interpreter interpreter, SmoltObject self, SmoltObject[] arguments) =>
-            Invoke(function, interpreter, self, Convert(arguments, interpreter, function));
+        public SmoltObject Call(
+            string function,
+            Interpreter interpreter,
+            SmoltObject self,
+            SmoltObject[] arguments
+        ) => Invoke(function, interpreter, self, Convert(arguments, interpreter, function));
 
         /// <summary>Calls it with arguments already converted, on the object the script called it on unless it has its own.</summary>
-        public SmoltObject Invoke(string function, Interpreter interpreter, SmoltObject self, object?[] values)
+        public SmoltObject Invoke(
+            string function,
+            Interpreter interpreter,
+            SmoltObject self,
+            object?[] values
+        )
         {
-            object? target = Method.IsStatic || Method is ConstructorInfo ? null : Target ?? self.AsNative()!.Value;
+            object? target =
+                Method.IsStatic || Method is ConstructorInfo
+                    ? null
+                    : Target ?? self.AsNative()!.Value;
             Prepared ready = Ready;
-            Func<object?, object?[], object?> invoke = ready.Fits(values) ? ready.Invoker.Current : ready.Invoker.Reflected;
+            Func<object?, object?[], object?> invoke = ready.Fits(values)
+                ? ready.Invoker.Current
+                : ready.Invoker.Reflected;
             return Guarded(function, interpreter, CallWith, (invoke, target, values));
         }
 
         private static readonly Func<object?, object?> CallWith = state =>
         {
-            var (invoke, target, values) = ((Func<object?, object?[], object?>, object?, object?[]))state!;
+            var (invoke, target, values) = ((Func<object?, object?[], object?>, object?, object?[]))
+                state!;
             return invoke(target, values);
         };
 
@@ -448,9 +652,17 @@ public static class NativeModules
 
             for (int i = 0; i < Parameters.Length; i++)
             {
-                values[i + offset] = i < arguments.Length
-                    ? Interop.ToClr(arguments[i], Parameters[i].ParameterType, ready.AcceptsNull[i], function, ready.Names[i], interpreter)
-                    : Type.Missing;
+                values[i + offset] =
+                    i < arguments.Length
+                        ? Interop.ToClr(
+                            arguments[i],
+                            Parameters[i].ParameterType,
+                            ready.AcceptsNull[i],
+                            function,
+                            ready.Names[i],
+                            interpreter
+                        )
+                        : Type.Missing;
             }
 
             return values;
@@ -470,8 +682,17 @@ public static class NativeModules
                 AcceptsNull = parameters.Select(Interop.AcceptsNull).ToArray();
                 Names = parameters.Select(p => p.Name ?? "argument").ToArray();
                 ParameterInfo[] all = method.GetParameters();
-                types = all.Select(p => p.ParameterType == typeof(object) ? null : Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType).ToArray();
-                valueTypes = all.Select(p => p.ParameterType.IsValueType && Nullable.GetUnderlyingType(p.ParameterType) == null).ToArray();
+                types = all.Select(p =>
+                        p.ParameterType == typeof(object)
+                            ? null
+                            : Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType
+                    )
+                    .ToArray();
+                valueTypes = all.Select(p =>
+                        p.ParameterType.IsValueType
+                        && Nullable.GetUnderlyingType(p.ParameterType) == null
+                    )
+                    .ToArray();
             }
 
             public Tiered<Func<object?, object?[], object?>> Invoker { get; }
@@ -489,7 +710,12 @@ public static class NativeModules
                 for (int i = 0; i < values.Length; i++)
                 {
                     object? value = values[i];
-                    if (value == null ? valueTypes[i] : ReferenceEquals(value, Type.Missing) || types[i] is { } type && !type.IsInstanceOfType(value))
+                    if (
+                        value == null
+                            ? valueTypes[i]
+                            : ReferenceEquals(value, Type.Missing)
+                                || types[i] is { } type && !type.IsInstanceOfType(value)
+                    )
                         return false;
                 }
 

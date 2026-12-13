@@ -11,17 +11,27 @@ namespace Smolt.Runtime;
 internal static class Dates
 {
     /// <summary>Whether a type is one of the .NET date types that convert to Date.</summary>
-    public static bool Is(Type type) => type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset);
+    public static bool Is(Type type) =>
+        type == typeof(DateOnly) || type == typeof(DateTime) || type == typeof(DateTimeOffset);
 
     /// <summary>A DateOnly, DateTime or DateTimeOffset as a Date.</summary>
-    public static Date From(object value) => new(value switch
-    {
-        DateTimeOffset moment => moment,
-        DateTime { Kind: DateTimeKind.Local } local => new DateTimeOffset(local),
-        DateTime time => new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc)),
-        DateOnly day => new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-        _ => throw new ArgumentException($"{value.GetType().Name} isn't a date.", nameof(value))
-    });
+    public static Date From(object value) =>
+        new(
+            value switch
+            {
+                DateTimeOffset moment => moment,
+                DateTime { Kind: DateTimeKind.Local } local => new DateTimeOffset(local),
+                DateTime time => new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc)),
+                DateOnly day => new DateTimeOffset(
+                    day.ToDateTime(TimeOnly.MinValue),
+                    TimeSpan.Zero
+                ),
+                _ => throw new ArgumentException(
+                    $"{value.GetType().Name} isn't a date.",
+                    nameof(value)
+                ),
+            }
+        );
 
     /// <summary>A Date as the date type asked for, or null when the type isn't one.</summary>
     public static object? To(Date date, Type type) =>

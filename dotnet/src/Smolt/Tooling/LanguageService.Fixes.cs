@@ -15,11 +15,19 @@ public sealed partial class LanguageService
 {
     private const int MaxSuggestions = 3;
 
-    private static readonly Regex Undeclared = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' isn't declared anywhere\\.$");
-    private static readonly Regex MissingMember = new("^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
+    private static readonly Regex Undeclared = new(
+        "^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' isn't declared anywhere\\.$"
+    );
+    private static readonly Regex MissingMember = new(
+        "^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$"
+    );
     private static readonly Regex MissingCloser = new("^Expect '(?<closer>[;)\\]])'");
-    private static readonly Regex MissingEnumMember = new("^(?<enum>[A-Za-z_][A-Za-z0-9_]*) has no member '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$");
-    private static readonly Regex MethodNamedKey = new("^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map method; set the key with ");
+    private static readonly Regex MissingEnumMember = new(
+        "^(?<enum>[A-Za-z_][A-Za-z0-9_]*) has no member '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$"
+    );
+    private static readonly Regex MethodNamedKey = new(
+        "^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map method; set the key with "
+    );
 
     // ---- Names that aren't declared ----
 
@@ -30,40 +38,77 @@ public sealed partial class LanguageService
     /// </summary>
     public IReadOnlyList<Diagnostic> GetNameDiagnostics()
     {
-        if (Analysis.Diagnostics.Any(d => d.Kind == DiagnosticKind.Syntax && !d.IsWarning && d.Message != OldFormPrint.Message))
+        if (
+            Analysis.Diagnostics.Any(d =>
+                d.Kind == DiagnosticKind.Syntax && !d.IsWarning && d.Message != OldFormPrint.Message
+            )
+        )
             return [];
 
         List<Diagnostic> found = [];
-        HashSet<Token> hostTypeHints = new(symbols.ClassHints.Where(h => h.Type is VariableExpr && HostTypeOfHint(h) != null)
-            .Select(h => ((VariableExpr)h.Type).Name), ReferenceEqualityComparer.Instance);
+        HashSet<Token> hostTypeHints = new(
+            symbols
+                .ClassHints.Where(h => h.Type is VariableExpr && HostTypeOfHint(h) != null)
+                .Select(h => ((VariableExpr)h.Type).Name),
+            ReferenceEqualityComparer.Instance
+        );
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
-            if (token.Type != TokenType.IDENTIFIER || IsMemberName(i) || IsImportAs(i) || symbols.IsSetKeyword(token)
-                || symbols.IsEnumKeyword(token) || token.Lexeme == "_"
-                || symbols.IsBuiltinHint(token) || symbols.SymbolAt(token) != null || symbols.IsMapKey(token) || FindBuiltin(token.Lexeme) != null
-                || hostTypeHints.Contains(token))
+            if (
+                token.Type != TokenType.IDENTIFIER
+                || IsMemberName(i)
+                || IsImportAs(i)
+                || symbols.IsSetKeyword(token)
+                || symbols.IsEnumKeyword(token)
+                || token.Lexeme == "_"
+                || symbols.IsBuiltinHint(token)
+                || symbols.SymbolAt(token) != null
+                || symbols.IsMapKey(token)
+                || FindBuiltin(token.Lexeme) != null
+                || hostTypeHints.Contains(token)
+            )
                 continue;
 
             // A standard built-in the host left out is reported as the script would be told when it runs.
-            found.Add(new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length,
-                Builtins.Find(token.Lexeme) != null
-                    ? $"'{token.Lexeme}' isn't available to this script."
-                    : $"'{token.Lexeme}' isn't declared anywhere."));
+            found.Add(
+                new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    token.Line,
+                    token.Column,
+                    token.Lexeme.Length,
+                    Builtins.Find(token.Lexeme) != null
+                        ? $"'{token.Lexeme}' isn't available to this script."
+                        : $"'{token.Lexeme}' isn't declared anywhere."
+                )
+            );
         }
 
         foreach (MemberAccess access in symbols.MemberAccesses)
         {
-            if (access.ViaBase || TypeOf(access.Object) is not { Kind: TypeKind.Import } module
-                || ImportedService(module.Symbol!) == null || MemberOf(module, access.Name.Lexeme) != null)
+            if (
+                access.ViaBase
+                || TypeOf(access.Object) is not { Kind: TypeKind.Import } module
+                || ImportedService(module.Symbol!) == null
+                || MemberOf(module, access.Name.Lexeme) != null
+            )
                 continue;
 
-            bool hidden = SmoltModule.IsPrivate(access.Name.Lexeme)
-                && ImportedService(module.Symbol!)!.symbols.Global.Symbols.Any(s => s.Name == access.Name.Lexeme);
-            found.Add(new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, access.Name.Lexeme.Length,
-                hidden
-                    ? SmoltModule.PrivateMessage(access.Name.Lexeme, module.Symbol!.Name)
-                    : $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."));
+            bool hidden =
+                SmoltModule.IsPrivate(access.Name.Lexeme)
+                && ImportedService(module.Symbol!)!
+                    .symbols.Global.Symbols.Any(s => s.Name == access.Name.Lexeme);
+            found.Add(
+                new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    access.Name.Line,
+                    access.Name.Column,
+                    access.Name.Lexeme.Length,
+                    hidden
+                        ? SmoltModule.PrivateMessage(access.Name.Lexeme, module.Symbol!.Name)
+                        : $"The module '{module.Symbol!.Name}' has no '{access.Name.Lexeme}'."
+                )
+            );
         }
 
         found.AddRange(MissingEnumMembers());
@@ -72,12 +117,23 @@ public sealed partial class LanguageService
         foreach (TypeHint hint in symbols.ClassHints)
         {
             InferredType type = TypeOf(hint.Type);
-            if (type.Kind is TypeKind.Unknown or TypeKind.Class || HostTypeOfHint(hint) != null || NamespaceTypeOfHint(hint) != null)
+            if (
+                type.Kind is TypeKind.Unknown or TypeKind.Class
+                || HostTypeOfHint(hint) != null
+                || NamespaceTypeOfHint(hint) != null
+            )
                 continue;
 
             Token last = hint.Type is GetExpr get ? get.Name : ((VariableExpr)hint.Type).Name;
-            found.Add(new Diagnostic(DiagnosticKind.Semantic, last.Line, last.Column, last.Lexeme.Length,
-                $"'{hint.Text}' isn't a type: use {string.Join(", ", TypeHint.BuiltinNames)} or a class."));
+            found.Add(
+                new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    last.Line,
+                    last.Column,
+                    last.Lexeme.Length,
+                    $"'{hint.Text}' isn't a type: use {string.Join(", ", TypeHint.BuiltinNames)} or a class."
+                )
+            );
         }
 
         found.AddRange(ReadOnlyAssignments());
@@ -98,28 +154,62 @@ public sealed partial class LanguageService
         {
             foreach (MapEntry entry in map.Entries)
             {
-                if (entry is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } } && Library.Map.Find(key.GetString()) != null)
-                    yield return new Diagnostic(DiagnosticKind.Semantic, token.Line, token.Column, token.Lexeme.Length, MethodNamedKeyMessage(key.GetString())) { IsWarning = true };
+                if (
+                    entry
+                        is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } }
+                    && Library.Map.Find(key.GetString()) != null
+                )
+                    yield return new Diagnostic(
+                        DiagnosticKind.Semantic,
+                        token.Line,
+                        token.Column,
+                        token.Lexeme.Length,
+                        MethodNamedKeyMessage(key.GetString())
+                    )
+                    {
+                        IsWarning = true,
+                    };
             }
         }
 
         foreach (IndexSetExpr write in symbols.IndexWrites)
         {
-            if (write.Index is not LiteralExpr { Value: { IsStr: true } key } || Library.Map.Find(key.GetString()) == null
-                || TypeOf(write.Object).Kind != TypeKind.Map)
+            if (
+                write.Index is not LiteralExpr { Value: { IsStr: true } key }
+                || Library.Map.Find(key.GetString()) == null
+                || TypeOf(write.Object).Kind != TypeKind.Map
+            )
                 continue;
 
             int at = IndexOf(write.Bracket) + 1;
             if (at > 0 && at < tokens.Count && tokens[at].Type == TokenType.STRING)
-                yield return new Diagnostic(DiagnosticKind.Semantic, tokens[at].Line, tokens[at].Column, tokens[at].Lexeme.Length, MethodNamedKeyMessage(key.GetString())) { IsWarning = true };
+                yield return new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    tokens[at].Line,
+                    tokens[at].Column,
+                    tokens[at].Lexeme.Length,
+                    MethodNamedKeyMessage(key.GetString())
+                )
+                {
+                    IsWarning = true,
+                };
         }
 
         foreach (MemberAccess access in symbols.MemberAccesses)
         {
             string name = access.Name.Lexeme;
-            if (access.IsWrite && Library.Map.Find(name) != null && TypeOf(access.Object).Kind == TypeKind.Map)
-                yield return new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, name.Length,
-                    $"'{name}' is a Map method; set the key with [\"{name}\"].");
+            if (
+                access.IsWrite
+                && Library.Map.Find(name) != null
+                && TypeOf(access.Object).Kind == TypeKind.Map
+            )
+                yield return new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    access.Name.Line,
+                    access.Name.Column,
+                    name.Length,
+                    $"'{name}' is a Map method; set the key with [\"{name}\"]."
+                );
         }
     }
 
@@ -138,13 +228,25 @@ public sealed partial class LanguageService
             Token name = access.Name;
             InferredType receiver = MemberReceiverType(name, IndexOf(name));
             if (MemberOf(receiver, name.Lexeme, write: true) is { IsGetter: true })
-                yield return new Diagnostic(DiagnosticKind.Semantic, name.Line, name.Column, name.Lexeme.Length,
-                    $"'{name.Lexeme}' has a getter but no setter.");
-
+                yield return new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    name.Line,
+                    name.Column,
+                    name.Lexeme.Length,
+                    $"'{name.Lexeme}' has a getter but no setter."
+                );
             // A .NET object's property with no public setter, when the object's type is known.
-            else if (NativeTypeOf(receiver) is { ClrType: not null } native && native.FindProperty(name.Lexeme) is { Set: null })
-                yield return new Diagnostic(DiagnosticKind.Semantic, name.Line, name.Column, name.Lexeme.Length,
-                    Interpreter.NotSettable(native, name.Lexeme));
+            else if (
+                NativeTypeOf(receiver) is { ClrType: not null } native
+                && native.FindProperty(name.Lexeme) is { Set: null }
+            )
+                yield return new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    name.Line,
+                    name.Column,
+                    name.Lexeme.Length,
+                    Interpreter.NotSettable(native, name.Lexeme)
+                );
         }
     }
 
@@ -154,12 +256,22 @@ public sealed partial class LanguageService
         foreach (MemberAccess access in symbols.MemberAccesses)
         {
             string name = access.Name.Lexeme;
-            if (access.ViaBase || TypeOf(access.Object) is not { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol }
-                || enumSymbol.Members.Any(m => m.Name == name) || Library.ScriptEnumType.Find(name) != null)
+            if (
+                access.ViaBase
+                || TypeOf(access.Object)
+                    is not { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol }
+                || enumSymbol.Members.Any(m => m.Name == name)
+                || Library.ScriptEnumType.Find(name) != null
+            )
                 continue;
 
-            yield return new Diagnostic(DiagnosticKind.Semantic, access.Name.Line, access.Name.Column, name.Length,
-                $"{enumSymbol.Name} has no member '{name}'.");
+            yield return new Diagnostic(
+                DiagnosticKind.Semantic,
+                access.Name.Line,
+                access.Name.Column,
+                name.Length,
+                $"{enumSymbol.Name} has no member '{name}'."
+            );
         }
     }
 
@@ -172,7 +284,10 @@ public sealed partial class LanguageService
     {
         foreach (MatchExpr match in symbols.MatchExpressions)
         {
-            if (KnownTypeOf(match.Subject) is not { Kind: TypeKind.EnumValue, Symbol: { } enumSymbol })
+            if (
+                KnownTypeOf(match.Subject)
+                is not { Kind: TypeKind.EnumValue, Symbol: { } enumSymbol }
+            )
                 continue;
 
             HashSet<string> covered = [];
@@ -185,21 +300,33 @@ public sealed partial class LanguageService
                     case ClassPattern @class when TypeOf(@class.Type).Symbol == enumSymbol:
                         coversAll = true;
                         break;
-                    case ValuePattern value when TypeOf(value.Value.Object) is { Kind: TypeKind.Class } type && type.Symbol == enumSymbol:
+                    case ValuePattern value
+                        when TypeOf(value.Value.Object) is { Kind: TypeKind.Class } type
+                            && type.Symbol == enumSymbol:
                         covered.Add(value.Value.Name.Lexeme);
                         break;
                 }
             }
 
-            List<string> missing = enumSymbol.Members.Select(m => m.Name).Where(n => !covered.Contains(n)).ToList();
+            List<string> missing = enumSymbol
+                .Members.Select(m => m.Name)
+                .Where(n => !covered.Contains(n))
+                .ToList();
             if (coversAll || missing.Count == 0)
                 continue;
 
             string names = string.Join(", ", missing.Select(n => $"{enumSymbol.Name}.{n}"));
             Token keyword = match.Keyword;
-            yield return new Diagnostic(DiagnosticKind.Semantic, keyword.Line, keyword.Column, keyword.Lexeme.Length,
-                $"This match doesn't cover {names}: add {(missing.Count == 1 ? "an arm for it" : "arms for them")}, or '_'.")
-                { IsWarning = true };
+            yield return new Diagnostic(
+                DiagnosticKind.Semantic,
+                keyword.Line,
+                keyword.Column,
+                keyword.Lexeme.Length,
+                $"This match doesn't cover {names}: add {(missing.Count == 1 ? "an arm for it" : "arms for them")}, or '_'."
+            )
+            {
+                IsWarning = true,
+            };
         }
     }
 
@@ -212,8 +339,10 @@ public sealed partial class LanguageService
     /// </summary>
     private bool IsImportAs(int index) =>
         index >= 1 && tokens[index].Lexeme == "dotnet" && tokens[index - 1].Type == TokenType.IMPORT
-        || index >= 2 && tokens[index].Lexeme == "as" && tokens[index - 1].Type == TokenType.STRING
-        && (tokens[index - 2].Type == TokenType.IMPORT || IsImportAs(index - 2));
+        || index >= 2
+            && tokens[index].Lexeme == "as"
+            && tokens[index - 1].Type == TokenType.STRING
+            && (tokens[index - 2].Type == TokenType.IMPORT || IsImportAs(index - 2));
 
     // ---- Fixes ----
 
@@ -227,50 +356,101 @@ public sealed partial class LanguageService
 
         if (Undeclared.Match(message) is { Success: true } undeclared)
         {
-            IEnumerable<string> candidates = VisibleSymbols(diagnostic.Line, diagnostic.Column).Select(s => s.Name)
+            IEnumerable<string> candidates = VisibleSymbols(diagnostic.Line, diagnostic.Column)
+                .Select(s => s.Name)
                 .Concat(natives.Select(b => b.Name));
             return Renames(diagnostic, undeclared.Groups["name"].Value, candidates);
         }
 
-        if (MissingMember.Match(message) is { Success: true } member
-            && symbols.MemberAccesses.FirstOrDefault(a => a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column) is { } access
-            && TypeOf(access.Object) is { Kind: TypeKind.Import } module)
+        if (
+            MissingMember.Match(message) is { Success: true } member
+            && symbols.MemberAccesses.FirstOrDefault(a =>
+                a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column
+            )
+                is { } access
+            && TypeOf(access.Object) is { Kind: TypeKind.Import } module
+        )
         {
-            return Renames(diagnostic, member.Groups["name"].Value, ModuleMembers(module.Symbol!).Select(s => s.Name));
+            return Renames(
+                diagnostic,
+                member.Groups["name"].Value,
+                ModuleMembers(module.Symbol!).Select(s => s.Name)
+            );
         }
 
-        if (MissingEnumMember.Match(message) is { Success: true } enumMember
-            && symbols.MemberAccesses.FirstOrDefault(a => a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column) is { } enumAccess
-            && TypeOf(enumAccess.Object) is { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol })
+        if (
+            MissingEnumMember.Match(message) is { Success: true } enumMember
+            && symbols.MemberAccesses.FirstOrDefault(a =>
+                a.Name.Line == diagnostic.Line && a.Name.Column == diagnostic.Column
+            )
+                is { } enumAccess
+            && TypeOf(enumAccess.Object)
+                is { Kind: TypeKind.Class, Symbol: { Kind: SymbolKind.Enum } enumSymbol }
+        )
         {
-            return Renames(diagnostic, enumMember.Groups["name"].Value, enumSymbol.Members.Select(m => m.Name));
+            return Renames(
+                diagnostic,
+                enumMember.Groups["name"].Value,
+                enumSymbol.Members.Select(m => m.Name)
+            );
         }
 
-        if (MissingCloser.Match(message) is { Success: true } closer && InsertAfterPrevious(diagnostic) is { } edit)
+        if (
+            MissingCloser.Match(message) is { Success: true } closer
+            && InsertAfterPrevious(diagnostic) is { } edit
+        )
         {
             string text = closer.Groups["closer"].Value;
             return [new CodeFix($"Add '{text}'", [edit with { NewText = text }])];
         }
 
         // "m.keys = 1" sets the key "keys" with an index instead.
-        if (MethodNamedKey.Match(message) is { Success: true } method && TokenAt(diagnostic.Line, diagnostic.Column) is { } nameToken
-            && IndexOf(nameToken) is var nameIndex && nameIndex > 0 && tokens[nameIndex - 1].Type == TokenType.DOT)
+        if (
+            MethodNamedKey.Match(message) is { Success: true } method
+            && TokenAt(diagnostic.Line, diagnostic.Column) is { } nameToken
+            && IndexOf(nameToken) is var nameIndex
+            && nameIndex > 0
+            && tokens[nameIndex - 1].Type == TokenType.DOT
+        )
         {
             Token dot = tokens[nameIndex - 1];
             string name = method.Groups["name"].Value;
             int length = nameToken.Column + nameToken.Lexeme.Length - dot.Column;
-            return [new CodeFix($"Use [\"{name}\"]", [new TextEdit(dot.Line, dot.Column, length, $"[\"{name}\"]")])];
+            return
+            [
+                new CodeFix(
+                    $"Use [\"{name}\"]",
+                    [new TextEdit(dot.Line, dot.Column, length, $"[\"{name}\"]")]
+                ),
+            ];
         }
 
         // "print x", from before print was a function: "print(x)".
-        if (message == OldFormPrint.Message
-            && Analysis.OldFormPrints.FirstOrDefault(p => p.Print.Line == diagnostic.Line && p.Print.Column == diagnostic.Column) is { } print)
+        if (
+            message == OldFormPrint.Message
+            && Analysis.OldFormPrints.FirstOrDefault(p =>
+                p.Print.Line == diagnostic.Line && p.Print.Column == diagnostic.Column
+            )
+                is { } print
+        )
         {
             int afterName = print.Print.Column + print.Print.Lexeme.Length;
             (int endLine, int endColumn) = print.End;
-            return [new CodeFix("Write print(...)", [
-                new TextEdit(print.Print.Line, afterName, print.First.Column - afterName, "("),
-                new TextEdit(endLine, endColumn, 0, ")")])];
+            return
+            [
+                new CodeFix(
+                    "Write print(...)",
+                    [
+                        new TextEdit(
+                            print.Print.Line,
+                            afterName,
+                            print.First.Column - afterName,
+                            "("
+                        ),
+                        new TextEdit(endLine, endColumn, 0, ")"),
+                    ]
+                ),
+            ];
         }
 
         if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))
@@ -283,24 +463,45 @@ public sealed partial class LanguageService
             while (end < line.Length && line[end] == ' ')
                 end++;
 
-            return [new CodeFix("Remove 'fun'", [new TextEdit(diagnostic.Line, diagnostic.Column, end - (diagnostic.Column - 1), "")])];
+            return
+            [
+                new CodeFix(
+                    "Remove 'fun'",
+                    [
+                        new TextEdit(
+                            diagnostic.Line,
+                            diagnostic.Column,
+                            end - (diagnostic.Column - 1),
+                            ""
+                        ),
+                    ]
+                ),
+            ];
         }
 
         return [];
     }
 
     /// <summary>"Change to 'x'" for each name close to the misspelt one, closest first.</summary>
-    private static IReadOnlyList<CodeFix> Renames(Diagnostic diagnostic, string name, IEnumerable<string> candidates) =>
+    private static IReadOnlyList<CodeFix> Renames(
+        Diagnostic diagnostic,
+        string name,
+        IEnumerable<string> candidates
+    ) =>
         candidates
             .Distinct()
             .Where(c => c != name)
-            .Select(c => (Name: c, Distance: Distance(name.ToLowerInvariant(), c.ToLowerInvariant())))
+            .Select(c =>
+                (Name: c, Distance: Distance(name.ToLowerInvariant(), c.ToLowerInvariant()))
+            )
             .Where(c => c.Distance <= Math.Max(1, (name.Length + 1) / 3))
             .OrderBy(c => c.Distance)
             .ThenBy(c => c.Name, StringComparer.Ordinal)
             .Take(MaxSuggestions)
-            .Select(c => new CodeFix($"Change to '{c.Name}'",
-                [new TextEdit(diagnostic.Line, diagnostic.Column, diagnostic.Length, c.Name)]))
+            .Select(c => new CodeFix(
+                $"Change to '{c.Name}'",
+                [new TextEdit(diagnostic.Line, diagnostic.Column, diagnostic.Length, c.Name)]
+            ))
             .ToList();
 
     /// <summary>
@@ -312,9 +513,16 @@ public sealed partial class LanguageService
         if (diagnostic.Where.StartsWith(" after ", StringComparison.Ordinal))
             return new TextEdit(diagnostic.Line, diagnostic.Column + diagnostic.Length, 0, "");
 
-        Token? previous = tokens.LastOrDefault(t => t.Type != TokenType.EOF
-                                                    && (t.Line < diagnostic.Line || t.Line == diagnostic.Line && t.Column < diagnostic.Column));
-        return previous == null ? null : new TextEdit(previous.Line, previous.Column + previous.Lexeme.Length, 0, "");
+        Token? previous = tokens.LastOrDefault(t =>
+            t.Type != TokenType.EOF
+            && (
+                t.Line < diagnostic.Line
+                || t.Line == diagnostic.Line && t.Column < diagnostic.Column
+            )
+        );
+        return previous == null
+            ? null
+            : new TextEdit(previous.Line, previous.Column + previous.Lexeme.Length, 0, "");
     }
 
     /// <summary>
@@ -346,15 +554,20 @@ public sealed partial class LanguageService
     private static int Distance(string a, string b)
     {
         int[,] d = new int[a.Length + 1, b.Length + 1];
-        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
-        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 0; i <= a.Length; i++)
+            d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++)
+            d[0, j] = j;
 
         for (int i = 1; i <= a.Length; i++)
         {
             for (int j = 1; j <= b.Length; j++)
             {
                 int cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                d[i, j] = Math.Min(
+                    Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
+                    d[i - 1, j - 1] + cost
+                );
                 if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
                     d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
             }

@@ -12,11 +12,13 @@ public sealed class EnvTests : IDisposable
     {
         System.Environment.SetEnvironmentVariable(name, "secret");
 
-        RunResult result = SmoltRunner.RunOnce($"""
+        RunResult result = SmoltRunner.RunOnce(
+            $"""
             print(Env.get("{name}"));
             print(Env.get("{name}_MISSING"));
             print(Env.get("{name}_MISSING", "fallback"));
-            """);
+            """
+        );
 
         Assert.Equal(["secret", "nil", "fallback"], result.Output);
     }
@@ -27,11 +29,13 @@ public sealed class EnvTests : IDisposable
         SmoltRunner runner = new();
         runner.Smolt.Arguments = ["staging", "--verbose"];
 
-        RunResult result = runner.Run("""
+        RunResult result = runner.Run(
+            """
             print(Env.args);
             print(Env.args.count());
             print(type(Env.args));
-            """);
+            """
+        );
 
         Assert.Equal(["[\"staging\", \"--verbose\"]", "2", "list"], result.Output);
     }

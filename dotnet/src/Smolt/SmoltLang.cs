@@ -13,7 +13,8 @@ public record AnalysisResult(
     IReadOnlyList<Token> Tokens,
     List<Stmt> Statements,
     IReadOnlyList<Diagnostic> Diagnostics,
-    SymbolTable? Symbols)
+    SymbolTable? Symbols
+)
 {
     /// <summary>The source's '//' comments, used as documentation for the declarations below them.</summary>
     public IReadOnlyList<Comment> Comments { get; init; } = [];
@@ -72,9 +73,8 @@ public sealed partial class SmoltLang
     private readonly List<Diagnostic> diagnostics = [];
 
     /// <summary>Writes to whatever Console.Out / Console.Error are at the time of each run.</summary>
-    public SmoltLang() : this(null, null)
-    {
-    }
+    public SmoltLang()
+        : this(null, null) { }
 
     /// <param name="input">Where input() reads from; Console.In when null.</param>
     public SmoltLang(TextWriter? output, TextWriter? errors, TextReader? input = null)
@@ -178,7 +178,9 @@ public sealed partial class SmoltLang
     public Task RunAsync(string source, CancellationToken cancellationToken = default)
     {
         diagnostics.Clear();
-        return ExclusivelyAsync(() => RunOnScriptThread(CompileOnCurrentThread(source), cancellationToken));
+        return ExclusivelyAsync(() =>
+            RunOnScriptThread(CompileOnCurrentThread(source), cancellationToken)
+        );
     }
 
     /// <summary>As <see cref="Run(SmoltScript, CancellationToken)"/>, without blocking the caller.</summary>
@@ -240,13 +242,32 @@ public sealed partial class SmoltLang
             int depth = 0;
             foreach (Token token in tokens)
             {
-                if (token.Type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE)
+                if (
+                    token.Type
+                    is TokenType.LEFT_PAREN
+                        or TokenType.LEFT_SQUARE
+                        or TokenType.LEFT_BRACE
+                )
                     depth++;
-                else if (token.Type is TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE)
+                else if (
+                    token.Type
+                    is TokenType.RIGHT_PAREN
+                        or TokenType.RIGHT_SQUARE
+                        or TokenType.RIGHT_BRACE
+                )
                     depth--;
             }
 
-            if (depth > 0 || collector.Diagnostics.Any(d => d.Message is "Unterminated string." || d.Message.StartsWith("Expect '}' to end the string", StringComparison.Ordinal)))
+            if (
+                depth > 0
+                || collector.Diagnostics.Any(d =>
+                    d.Message is "Unterminated string."
+                    || d.Message.StartsWith(
+                        "Expect '}' to end the string",
+                        StringComparison.Ordinal
+                    )
+                )
+            )
             {
                 complete = false;
                 return;
@@ -294,7 +315,9 @@ public sealed partial class SmoltLang
     public static AnalysisResult Analyze(string source, string? file = null)
     {
         AnalysisResult? result = null;
-        RunWithLargeStack(() => result = AnalyzeOnCurrentThread(source, collectSymbols: true, file));
+        RunWithLargeStack(() =>
+            result = AnalyzeOnCurrentThread(source, collectSymbols: true, file)
+        );
         return result!;
     }
 
@@ -302,7 +325,11 @@ public sealed partial class SmoltLang
     internal static AnalysisResult AnalyzeForRun(string source, string file) =>
         AnalyzeOnCurrentThread(source, collectSymbols: false, file);
 
-    private static AnalysisResult AnalyzeOnCurrentThread(string source, bool collectSymbols, string? file = null)
+    private static AnalysisResult AnalyzeOnCurrentThread(
+        string source,
+        bool collectSymbols,
+        string? file = null
+    )
     {
         DiagnosticCollector collector = new();
 
@@ -331,7 +358,7 @@ public sealed partial class SmoltLang
             Comments = scanner.Comments,
             StatementLines = parser.StatementLines,
             OldFormPrints = parser.OldFormPrints,
-            GlobalCount = globalCount
+            GlobalCount = globalCount,
         };
     }
 
@@ -351,13 +378,21 @@ public sealed partial class SmoltLang
         }
 
         Token? token = error.Token;
-        (IReadOnlyList<ScriptStackFrame> trace, int omitted) = ScriptStackFrame.Trimmed(error.ScriptFrames());
+        (IReadOnlyList<ScriptStackFrame> trace, int omitted) = ScriptStackFrame.Trimmed(
+            error.ScriptFrames()
+        );
         yield return new Diagnostic(
             DiagnosticKind.Runtime,
             token?.Line ?? 0,
             token?.Column ?? 0,
             token?.Lexeme.Length ?? 0,
-            error.Message) { File = token?.File, StackTrace = trace, OmittedFrames = omitted };
+            error.Message
+        )
+        {
+            File = token?.File,
+            StackTrace = trace,
+            OmittedFrames = omitted,
+        };
     }
 
     // 1 while a run, call or evaluation is in progress: a SmoltLang does one thing at a time.
@@ -367,7 +402,9 @@ public sealed partial class SmoltLang
     private void Exclusively(Action action)
     {
         if (Interlocked.Exchange(ref busy, 1) == 1)
-            throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
+            throw new InvalidOperationException(
+                "This SmoltLang is already running a script; use one per script that runs at the same time."
+            );
 
         try
         {
@@ -412,32 +449,37 @@ public sealed partial class SmoltLang
     private Task ExclusivelyAsync(Action action)
     {
         if (Interlocked.Exchange(ref busy, 1) == 1)
-            throw new InvalidOperationException("This SmoltLang is already running a script; use one per script that runs at the same time.");
+            throw new InvalidOperationException(
+                "This SmoltLang is already running a script; use one per script that runs at the same time."
+            );
 
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Exception? failure = null;
         try
         {
-            StartScriptThread(() =>
-            {
-                try
+            StartScriptThread(
+                () =>
                 {
-                    action();
-                }
-                catch (Exception e)
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception e)
+                    {
+                        failure = e;
+                    }
+                },
+                () =>
                 {
-                    failure = e;
+                    // Free before completing, so what awaits this can start the next thing straight
+                    // away, on the same thread: by now it is waiting for work again.
+                    Release();
+                    if (failure == null)
+                        done.SetResult();
+                    else
+                        done.SetException(failure);
                 }
-            }, () =>
-            {
-                // Free before completing, so what awaits this can start the next thing straight
-                // away, on the same thread: by now it is waiting for work again.
-                Release();
-                if (failure == null)
-                    done.SetResult();
-                else
-                    done.SetException(failure);
-            });
+            );
         }
         catch
         {
@@ -450,7 +492,8 @@ public sealed partial class SmoltLang
 
     // Deep Smolt recursion needs a deep native stack, so work runs on one of the shared
     // large-stack threads, which are kept for the next run rather than started each time.
-    private static void StartScriptThread(Action action, Action then) => ScriptThreads.Start(action, then);
+    private static void StartScriptThread(Action action, Action then) =>
+        ScriptThreads.Start(action, then);
 
     private static void RunWithLargeStack(Action action) => ScriptThreads.Run(action);
 

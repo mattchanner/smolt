@@ -91,7 +91,17 @@ public sealed record ParameterDefault(Expr Value, string Text);
 public sealed record TypeHint(Expr Type, string Text)
 {
     /// <summary>The hints that name a kind of value rather than a class.</summary>
-    public static readonly IReadOnlyList<string> BuiltinNames = ["number", "string", "boolean", "list", "set", "map", "function", "any"];
+    public static readonly IReadOnlyList<string> BuiltinNames =
+    [
+        "number",
+        "string",
+        "boolean",
+        "list",
+        "set",
+        "map",
+        "function",
+        "any",
+    ];
 
     public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
 }
@@ -116,15 +126,20 @@ public interface IFunctionNode
     int[] HintedParameters { get; set; }
 }
 
-public class FunctionStmt(Token name, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Declaration, IScopeNode, IFunctionNode
+public class FunctionStmt(
+    Token name,
+    List<Token> parameters,
+    List<Stmt> body,
+    List<ParameterDefault?>? defaults = null
+) : Declaration, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Name { get; } = name;
     public List<Token> Parameters { get; } = parameters;
 
     /// <summary>One entry per parameter: its default value, or null if it must be passed.</summary>
-    public List<ParameterDefault?> Defaults { get; } = defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
+    public List<ParameterDefault?> Defaults { get; } =
+        defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
@@ -169,8 +184,13 @@ public class IfStmt(Expr condition, Stmt thenBranch, Stmt? elseBranch) : Stmt
 }
 
 /// <summary>A for loop. The initializer's variable lives in the loop's own scope.</summary>
-public class ForStatement(Token keyword, Stmt? initializer, Expr? condition, Stmt? increment, Stmt body)
-    : Stmt, IScopeNode
+public class ForStatement(
+    Token keyword,
+    Stmt? initializer,
+    Expr? condition,
+    Stmt? increment,
+    Stmt body
+) : Stmt, IScopeNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
@@ -237,7 +257,8 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitVar(this);
 }
 
-public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> methods) : Declaration
+public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> methods)
+    : Declaration
 {
     public SourceSpan Span { get; internal set; }
     public Token Name { get; } = name;
@@ -346,15 +367,20 @@ public class VariableExpr(Token name) : VariableReference
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitVariable(this);
 }
 
-public class LambdaExpression(Token keyword, List<Token> parameters, List<Stmt> body, List<ParameterDefault?>? defaults = null)
-    : Expr, IScopeNode, IFunctionNode
+public class LambdaExpression(
+    Token keyword,
+    List<Token> parameters,
+    List<Stmt> body,
+    List<ParameterDefault?>? defaults = null
+) : Expr, IScopeNode, IFunctionNode
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
     public List<Token> Parameters { get; } = parameters;
 
     /// <summary>One entry per parameter: its default value, or null if it must be passed.</summary>
-    public List<ParameterDefault?> Defaults { get; } = defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
+    public List<ParameterDefault?> Defaults { get; } =
+        defaults ?? parameters.Select(_ => (ParameterDefault?)null).ToList();
 
     public List<Stmt> Body { get; } = body;
     public int SlotCount { get; set; }
@@ -593,7 +619,14 @@ public class ThrowStmt(Token keyword, Expr value) : Stmt
 /// one-slot scope around the catch block.
 /// </summary>
 /// <summary>"try { } catch (e) { } finally { }": at least one of catch and finally is there.</summary>
-public class TryStmt(Token keyword, BlockStmt body, Token? catchKeyword, Token? catchName, BlockStmt? catchBody, BlockStmt? finallyBody = null) : Stmt
+public class TryStmt(
+    Token keyword,
+    BlockStmt body,
+    Token? catchKeyword,
+    Token? catchName,
+    BlockStmt? catchBody,
+    BlockStmt? finallyBody = null
+) : Stmt
 {
     public Token Keyword { get; } = keyword;
     public BlockStmt Body { get; } = body;
@@ -701,7 +734,8 @@ public sealed class ListPattern(Token bracket, List<Pattern> items, Pattern? res
 /// to a name, nil when it is missing. A rest, "{ name, ...others }", binds a map of the keys (or
 /// fields) not named.
 /// </summary>
-public sealed class MapPattern(Token brace, List<MapPatternEntry> entries, Pattern? rest = null) : Pattern
+public sealed class MapPattern(Token brace, List<MapPatternEntry> entries, Pattern? rest = null)
+    : Pattern
 {
     public override Token Token { get; } = brace;
     public List<MapPatternEntry> Entries { get; } = entries;

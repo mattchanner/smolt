@@ -25,7 +25,8 @@ public sealed record ScriptFunction(
     int Line,
     int Column,
     string? File,
-    string? Documentation)
+    string? Documentation
+)
 {
     /// <summary>Whether its last parameter is a rest parameter, "...rest", which takes any number of arguments.</summary>
     public bool HasRest => Parameters.Count > 0 && Parameters[^1].IsRest;
@@ -37,11 +38,16 @@ public sealed record ScriptFunction(
     public int? MaxArity => HasRest ? null : Parameters.Count;
 
     /// <summary>Whether a call with this many arguments is accepted, as the call's arity check sees it.</summary>
-    public bool Accepts(int arguments) => arguments >= MinArity && (MaxArity == null || arguments <= MaxArity);
+    public bool Accepts(int arguments) =>
+        arguments >= MinArity && (MaxArity == null || arguments <= MaxArity);
 
     /// <summary>How hover and help() show it: "discount(order: Order, rate = 5): number".</summary>
     public string Signature =>
-        Name + "(" + string.Join(", ", Parameters) + ")" + (ReturnHint == null ? "" : ": " + ReturnHint);
+        Name
+        + "("
+        + string.Join(", ", Parameters)
+        + ")"
+        + (ReturnHint == null ? "" : ": " + ReturnHint);
 
     /// <summary>
     /// The top-level functions in a script's statements, in the order they are declared. A name
@@ -55,8 +61,13 @@ public sealed record ScriptFunction(
             ScriptFunction? function = statement switch
             {
                 FunctionStmt f => From(f.Name, f, isLambda: false, f.Documentation),
-                VarStmt { Initializer: LambdaExpression lambda } v => From(v.Name, lambda, isLambda: true, lambda.Documentation),
-                _ => null
+                VarStmt { Initializer: LambdaExpression lambda } v => From(
+                    v.Name,
+                    lambda,
+                    isLambda: true,
+                    lambda.Documentation
+                ),
+                _ => null,
             };
 
             if (function != null)
@@ -69,19 +80,36 @@ public sealed record ScriptFunction(
         return [.. byName.Values.OrderBy(f => f.Line).ThenBy(f => f.Column)];
     }
 
-    private static ScriptFunction From(Token name, IFunctionNode function, bool isLambda, string? documentation)
+    private static ScriptFunction From(
+        Token name,
+        IFunctionNode function,
+        bool isLambda,
+        string? documentation
+    )
     {
         List<Token> parameters = function.Parameters;
         List<ScriptParameter> list = parameters
-            .Select((p, i) => new ScriptParameter(
-                p.Lexeme,
-                function.ParameterHints.ElementAtOrDefault(i)?.Text,
-                function.Defaults.ElementAtOrDefault(i)?.Text,
-                function.HasRest && i == parameters.Count - 1))
+            .Select(
+                (p, i) =>
+                    new ScriptParameter(
+                        p.Lexeme,
+                        function.ParameterHints.ElementAtOrDefault(i)?.Text,
+                        function.Defaults.ElementAtOrDefault(i)?.Text,
+                        function.HasRest && i == parameters.Count - 1
+                    )
+            )
             .ToList();
 
-        return new ScriptFunction(name.Lexeme, list, function.ReturnHint?.Text, isLambda, name.Line, name.Column, name.File,
-            string.IsNullOrEmpty(documentation) ? null : documentation);
+        return new ScriptFunction(
+            name.Lexeme,
+            list,
+            function.ReturnHint?.Text,
+            isLambda,
+            name.Line,
+            name.Column,
+            name.File,
+            string.IsNullOrEmpty(documentation) ? null : documentation
+        );
     }
 }
 

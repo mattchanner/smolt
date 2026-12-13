@@ -15,13 +15,18 @@ public class RestPatternTests
     [Fact]
     public void A_list_rest_takes_the_items_left_over()
     {
-        Assert.Equal(["1", "[2, 3]", "[]"], Run("""
-            let [first, ...rest] = [1, 2, 3]
-            print(first)
-            print(rest)
-            let [only, ...none] = [1]
-            print(none)
-            """));
+        Assert.Equal(
+            ["1", "[2, 3]", "[]"],
+            Run(
+                """
+                let [first, ...rest] = [1, 2, 3]
+                print(first)
+                print(rest)
+                let [only, ...none] = [1]
+                print(none)
+                """
+            )
+        );
     }
 
     [Fact]
@@ -35,51 +40,71 @@ public class RestPatternTests
     [Fact]
     public void An_underscore_rest_ignores_the_items_left_over()
     {
-        Assert.Equal(["1"], Run("""
-            let [first, ..._] = [1, 2, 3]
-            print(first)
-            """));
+        Assert.Equal(
+            ["1"],
+            Run(
+                """
+                let [first, ..._] = [1, 2, 3]
+                print(first)
+                """
+            )
+        );
     }
 
     [Fact]
     public void A_map_rest_takes_the_keys_not_named()
     {
-        Assert.Equal(["Ada", "Map {\"email\": \"ada@example.com\", \"age\": 36}", "Map {}"], Run("""
-            let { name, ...others } = { name: "Ada", email: "ada@example.com", age: 36 }
-            print(name)
-            print(others)
-            let { id: key, ...nothing } = { id: 1 }
-            print(nothing)
-            """));
+        Assert.Equal(
+            ["Ada", "Map {\"email\": \"ada@example.com\", \"age\": 36}", "Map {}"],
+            Run(
+                """
+                let { name, ...others } = { name: "Ada", email: "ada@example.com", age: 36 }
+                print(name)
+                print(others)
+                let { id: key, ...nothing } = { id: 1 }
+                print(nothing)
+                """
+            )
+        );
     }
 
     [Fact]
     public void A_map_rest_of_an_instance_takes_the_other_fields_as_a_map()
     {
-        Assert.Equal(["1", "Map {\"y\": 2, \"z\": 3}"], Run("""
-            class Point { init(x, y, z) { self.x = x; self.y = y; self.z = z } }
-            let { x, ...others } = Point(1, 2, 3)
-            print(x)
-            print(others)
-            """));
+        Assert.Equal(
+            ["1", "Map {\"y\": 2, \"z\": 3}"],
+            Run(
+                """
+                class Point { init(x, y, z) { self.x = x; self.y = y; self.z = z } }
+                let { x, ...others } = Point(1, 2, 3)
+                print(x)
+                print(others)
+                """
+            )
+        );
     }
 
     [Fact]
     public void Rest_patterns_work_in_match_arms_and_for_loops()
     {
-        Assert.Equal(["empty", "one: 1", "1 then 2 more", "a [1, 2]", "b []"], Run("""
-            fun describe(list) {
-                return match (list) {
-                    [] => "empty"
-                    [x] => "one: ${x}"
-                    [x, ...more] => "${x} then ${more.count()} more"
+        Assert.Equal(
+            ["empty", "one: 1", "1 then 2 more", "a [1, 2]", "b []"],
+            Run(
+                """
+                fun describe(list) {
+                    return match (list) {
+                        [] => "empty"
+                        [x] => "one: ${x}"
+                        [x, ...more] => "${x} then ${more.count()} more"
+                    }
                 }
-            }
-            print(describe([]))
-            print(describe([1]))
-            print(describe([1, 2, 3]))
-            for (let [name, ...values] in [["a", 1, 2], ["b"]]) print("${name} ${values}")
-            """));
+                print(describe([]))
+                print(describe([1]))
+                print(describe([1, 2, 3]))
+                for (let [name, ...values] in [["a", 1, 2], ["b"]]) print("${name} ${values}")
+                """
+            )
+        );
     }
 
     [Fact]
@@ -105,8 +130,10 @@ public class RestPatternTests
     [Fact]
     public void The_formatter_keeps_the_dots_against_the_name()
     {
-        Assert.Equal("let [first, ...rest] = list\nlet { name, ...others } = user\n",
-            Formatter.Format("let [ first,...rest ] = list\nlet {name,  ...others} = user\n"));
+        Assert.Equal(
+            "let [first, ...rest] = list\nlet { name, ...others } = user\n",
+            Formatter.Format("let [ first,...rest ] = list\nlet {name,  ...others} = user\n")
+        );
     }
 
     [Fact]

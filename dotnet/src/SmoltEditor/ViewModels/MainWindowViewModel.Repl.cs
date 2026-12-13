@@ -1,10 +1,7 @@
 using Avalonia.Threading;
-
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-
 using Smolt;
-
 using SmoltEditor.Services;
 
 namespace SmoltEditor.ViewModels;
@@ -14,7 +11,8 @@ namespace SmoltEditor.ViewModels;
 // so the two can't disturb each other's variables or output.
 public partial class MainWindowViewModel
 {
-    public const string ReplPrompt = "> ", ReplMorePrompt = "... ";
+    public const string ReplPrompt = "> ",
+        ReplMorePrompt = "... ";
     private const int MaxReplHistory = 200;
 
     private SmoltLang? repl;
@@ -56,7 +54,8 @@ public partial class MainWindowViewModel
     /// </summary>
     public bool ReplEntryIsReady(string text) =>
         IsReplWaitingForInput
-        || text.Trim().Length > 0 && (SmoltLang.IsComplete(text) || text.Replace("\r\n", "\n").EndsWith('\n'));
+        || text.Trim().Length > 0
+            && (SmoltLang.IsComplete(text) || text.Replace("\r\n", "\n").EndsWith('\n'));
 
     /// <summary>Runs the typed entry, or hands the line to input() if the running entry is waiting for one.</summary>
     // Concurrent, so a line typed for input() can be sent while the entry that asked for it runs.
@@ -79,8 +78,17 @@ public partial class MainWindowViewModel
         Remember(text);
         string[] lines = text.Split('\n');
         ReplLines.AddRange(
-            lines.Select((line, i) => new OutputLine((i == 0 ? ReplPrompt : ReplMorePrompt) + line, OutputKind.Entry)).ToList(),
-            MaxOutputLines);
+            lines
+                .Select(
+                    (line, i) =>
+                        new OutputLine(
+                            (i == 0 ? ReplPrompt : ReplMorePrompt) + line,
+                            OutputKind.Entry
+                        )
+                )
+                .ToList(),
+            MaxOutputLines
+        );
 
         await RunReplEntryAsync(text);
     }
@@ -92,7 +100,9 @@ public partial class MainWindowViewModel
         SmoltLang smolt = repl ??= StartRepl();
 
         // Relative paths start from the script being edited, else the open folder.
-        smolt.BaseDirectory = SelectedDocument?.FilePath is { } path ? Path.GetDirectoryName(path) : FolderPath;
+        smolt.BaseDirectory = SelectedDocument?.FilePath is { } path
+            ? Path.GetDirectoryName(path)
+            : FolderPath;
 
         IsReplRunning = true;
         replTimer!.Start();
@@ -102,7 +112,10 @@ public partial class MainWindowViewModel
         }
         catch (Exception e)
         {
-            ReplLines.AddRange([new OutputLine($"The interpreter failed: {e.Message}", OutputKind.Error)], MaxOutputLines);
+            ReplLines.AddRange(
+                [new OutputLine($"The interpreter failed: {e.Message}", OutputKind.Error)],
+                MaxOutputLines
+            );
         }
 
         replTimer.Stop();
@@ -120,11 +133,22 @@ public partial class MainWindowViewModel
     {
         replOutput = new BufferedTextWriter();
         replErrors = new BufferedTextWriter();
-        replTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => DrainRepl(final: false));
+        replTimer ??= new DispatcherTimer(
+            TimeSpan.FromMilliseconds(50),
+            DispatcherPriority.Background,
+            (_, _) => DrainRepl(final: false)
+        );
         replTimer.Stop();
 
-        ScriptInput input = new(() => Dispatcher.UIThread.InvokeAsync(RequestReplInput), CancellationToken.None);
-        return new SmoltLang(replOutput, replErrors, input) { ShowExpressionValues = true, Imports = Smolt.Runtime.ImportPolicy.DotNet };
+        ScriptInput input = new(
+            () => Dispatcher.UIThread.InvokeAsync(RequestReplInput),
+            CancellationToken.None
+        );
+        return new SmoltLang(replOutput, replErrors, input)
+        {
+            ShowExpressionValues = true,
+            Imports = Smolt.Runtime.ImportPolicy.DotNet,
+        };
     }
 
     /// <summary>Called on the UI thread when an entry calls input(): the next line typed goes to it.</summary>
@@ -138,7 +162,9 @@ public partial class MainWindowViewModel
         foreach (string partial in replOutput!.DrainLines(includePartial: true))
             ReplLines.AddRange([new OutputLine(partial, OutputKind.Program)], MaxOutputLines);
 
-        pendingReplInput = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingReplInput = new TaskCompletionSource<string?>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         IsReplWaitingForInput = true;
         return pendingReplInput.Task;
     }
@@ -163,7 +189,12 @@ public partial class MainWindowViewModel
     private void ResetRepl()
     {
         repl?.Reset();
-        ReplLines.ReplaceAll([new OutputLine("The REPL was reset: everything defined in it is gone.", OutputKind.Info)]);
+        ReplLines.ReplaceAll([
+            new OutputLine(
+                "The REPL was reset: everything defined in it is gone.",
+                OutputKind.Info
+            ),
+        ]);
     }
 
     private bool CanResetRepl => !IsReplRunning;
@@ -172,9 +203,13 @@ public partial class MainWindowViewModel
     {
         List<OutputLine> lines = [];
         if (replOutput != null)
-            lines.AddRange(replOutput.DrainLines(final).Select(l => new OutputLine(l, OutputKind.Program)));
+            lines.AddRange(
+                replOutput.DrainLines(final).Select(l => new OutputLine(l, OutputKind.Program))
+            );
         if (replErrors != null)
-            lines.AddRange(replErrors.DrainLines(final).Select(l => new OutputLine(l, OutputKind.Error)));
+            lines.AddRange(
+                replErrors.DrainLines(final).Select(l => new OutputLine(l, OutputKind.Error))
+            );
 
         ReplLines.AddRange(lines, MaxOutputLines);
     }

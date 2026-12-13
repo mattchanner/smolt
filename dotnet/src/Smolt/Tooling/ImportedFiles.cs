@@ -11,7 +11,11 @@ namespace Smolt.Tooling;
 /// <param name="readFile">Reads a file by full path; null when it can't be read. Reads from disk by default (<see cref="ScriptSources"/>).</param>
 /// <param name="locator">Finds the files imports name; by default as scripts do when they run.</param>
 /// <param name="natives">The built-ins the files can use; the standard ones by default.</param>
-public sealed class ImportedFiles(Func<string, string?>? readFile = null, ModuleLocator? locator = null, IReadOnlyList<Builtin>? natives = null)
+public sealed class ImportedFiles(
+    Func<string, string?>? readFile = null,
+    ModuleLocator? locator = null,
+    IReadOnlyList<Builtin>? natives = null
+)
 {
     private readonly Func<string, string?> read = readFile ?? ScriptSources.FromDisk;
 
@@ -31,7 +35,9 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
     /// but seeing scripts as this reads them, so one open in the editor and not yet saved counts.
     /// </summary>
     public string? Find(string written, string? scriptFolder) =>
-        Locator.Find(written, scriptFolder, path => ModuleLocator.IsAssembly(path) ? File.Exists(path) : read(path) != null);
+        Locator.Find(written, scriptFolder, path =>
+            ModuleLocator.IsAssembly(path) ? File.Exists(path) : read(path) != null
+        );
 
     /// <summary>The module a .NET assembly offers, or the reason it can't be loaded.</summary>
     public (NativeType? Module, string? Problem) AssemblyModule(string path)
@@ -51,9 +57,13 @@ public sealed class ImportedFiles(Func<string, string?>? readFile = null, Module
     /// imported. Namespaces are reflected once per process (<see cref="DotNetNamespaces"/>), so this is cheap.
     /// </summary>
     public (NativeType? Module, string? Problem) Namespace(string name) =>
-        DotNetNamespaces.Find(name) is { } module ? (module, null) : (null, DotNetNamespaces.Problem(name));
+        DotNetNamespaces.Find(name) is { } module
+            ? (module, null)
+            : (null, DotNetNamespaces.Problem(name));
 
-    private readonly Dictionary<string, (string Text, LanguageService Service)> analysed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Text, LanguageService Service)> analysed = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly object gate = new();
 
     /// <summary>The language service for a file, or null if it can't be read.</summary>

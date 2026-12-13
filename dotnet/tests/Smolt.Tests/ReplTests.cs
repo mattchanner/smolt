@@ -8,7 +8,7 @@ public class ReplTests
     [InlineData("let x = 1")]
     [InlineData("fun double(n) {\n  return n * 2\n}")]
     [InlineData("print(\"a ${1 + 1} b\")")]
-    [InlineData("let x = 1 + )")]          // a mistake that more lines can't fix: run it and report it
+    [InlineData("let x = 1 + )")] // a mistake that more lines can't fix: run it and report it
     [InlineData("let s = \"a\nb\"")]
     [InlineData("")]
     public void Whole_entries_are_complete(string source)
@@ -77,7 +77,10 @@ public class ReplTests
     {
         Assert.Contains("smolt", Repl.Banner);
         Assert.Contains("(o)  (o)", Repl.Banner);
-        Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", Repl.Banner);
+        Assert.Contains(
+            OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit",
+            Repl.Banner
+        );
     }
 
     [Fact]
@@ -98,6 +101,9 @@ public class ReplTests
         Assert.Contains("\u2580", banner);
         Assert.Contains("smolt", banner);
         Assert.Contains("a small scripting language", banner);
-        Assert.Contains(OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit", banner);
+        Assert.Contains(
+            OperatingSystem.IsWindows() ? "Ctrl+Z then Enter to quit" : "Ctrl+D to quit",
+            banner
+        );
     }
 }

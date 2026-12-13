@@ -51,11 +51,11 @@ public class EditorCommandsTests
     // ---- Bracket matching ----
 
     [Theory]
-    [InlineData("f(a, [1, 2])|", 1, 11)]   // after a closer
-    [InlineData("f|(a, [1, 2])", 1, 11)]   // before an opener
-    [InlineData("f(a, [|1, 2])", 5, 10)]   // after an opener
+    [InlineData("f(a, [1, 2])|", 1, 11)] // after a closer
+    [InlineData("f|(a, [1, 2])", 1, 11)] // before an opener
+    [InlineData("f(a, [|1, 2])", 5, 10)] // after an opener
     [InlineData("{ \"}\" // }\n}|", 0, 11)] // skips strings and comments
-    [InlineData("{ \"\\\"}\" }|", 0, 8)]     // an escaped quote doesn't end the string
+    [InlineData("{ \"\\\"}\" }|", 0, 8)] // an escaped quote doesn't end the string
     public void Matching_bracket_is_found_next_to_the_caret(string marked, int open, int close)
     {
         int caret = marked.IndexOf('|');
@@ -82,7 +82,7 @@ public class EditorCommandsTests
     [InlineData("let a = [|", '[', "]")]
     [InlineData("fun f() {|", '{', "}")]
     [InlineData("print(\"|", '"', "\"")]
-    [InlineData("f(|)", '(', ")")]          // before a closer
+    [InlineData("f(|)", '(', ")")] // before a closer
     public void Openers_get_their_closer(string marked, char typed, string closer)
     {
         int caret = marked.IndexOf('|');
@@ -91,10 +91,10 @@ public class EditorCommandsTests
     }
 
     [Theory]
-    [InlineData("f(|x", '(')]               // before a word: don't
-    [InlineData("print(\"abc\"|)", '"')]    // closing a string: don't
-    [InlineData("print(x\"|", '"')]        // right after a name: don't
-    [InlineData("// note (|", '(')]         // in a comment: don't
+    [InlineData("f(|x", '(')] // before a word: don't
+    [InlineData("print(\"abc\"|)", '"')] // closing a string: don't
+    [InlineData("print(x\"|", '"')] // right after a name: don't
+    [InlineData("// note (|", '(')] // in a comment: don't
     public void Openers_are_not_closed_where_it_would_get_in_the_way(string marked, char typed)
     {
         int caret = marked.IndexOf('|');
@@ -106,14 +106,17 @@ public class EditorCommandsTests
     [InlineData("f(a|)", ')', true)]
     [InlineData("[1|]", ']', true)]
     [InlineData("\"hi|\"", '"', true)]
-    [InlineData("\"say \\|\"", '"', false)]    // after a backslash the quote is escaped, not a closer
-    [InlineData("\"a\\\\|\"", '"', true)]    // ...but not after an escaped backslash
+    [InlineData("\"say \\|\"", '"', false)] // after a backslash the quote is escaped, not a closer
+    [InlineData("\"a\\\\|\"", '"', true)] // ...but not after an escaped backslash
     [InlineData("f(a|", ')', false)]
     public void Typing_a_closer_steps_over_the_same_closer(string marked, char typed, bool expected)
     {
         int caret = marked.IndexOf('|');
 
-        Assert.Equal(expected, EditorCommands.ShouldStepOver(typed, marked.Remove(caret, 1), caret));
+        Assert.Equal(
+            expected,
+            EditorCommands.ShouldStepOver(typed, marked.Remove(caret, 1), caret)
+        );
     }
 
     [Theory]
@@ -134,7 +137,10 @@ public class EditorCommandsTests
     [InlineData("  print(1);\n", "  ")]
     [InlineData("  if (x) {\n", "    ")]
     [InlineData("  if (x) {\n    print(1);\n    }", "  }")]
-    public void Lines_are_indented_from_the_line_above_and_closing_braces_dedent(string text, string expectedLastLine)
+    public void Lines_are_indented_from_the_line_above_and_closing_braces_dedent(
+        string text,
+        string expectedLastLine
+    )
     {
         TextDocument document = new(text);
         DocumentLine last = document.GetLineByNumber(document.LineCount);

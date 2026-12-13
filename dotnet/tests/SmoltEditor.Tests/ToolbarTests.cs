@@ -25,7 +25,8 @@ public class ToolbarTests
         return window;
     }
 
-    private static T Named<T>(MainWindow window, string name) where T : Control => window.FindControl<T>(name)!;
+    private static T Named<T>(MainWindow window, string name)
+        where T : Control => window.FindControl<T>(name)!;
 
     private static IEnumerable<string> Headers(MenuItem menu) =>
         menu.Items.OfType<MenuItem>().Select(i => i.Header as string ?? "");
@@ -131,7 +132,9 @@ public class ToolbarTests
     {
         MainWindow window = Show();
         MenuItem view = Named<Menu>(window, "MainMenu").Items.OfType<MenuItem>().Last();
-        MenuItem variables = view.Items.OfType<MenuItem>().Single(i => (string?)i.Header == "_Variables");
+        MenuItem variables = view
+            .Items.OfType<MenuItem>()
+            .Single(i => (string?)i.Header == "_Variables");
 
         Assert.True(variables.IsChecked);
         variables.Command!.Execute(null);
@@ -253,8 +256,12 @@ public class ToolbarTests
         ListBox tabs = Named<ListBox>(window, "DocumentTabs");
         DocumentViewModel document = window.ViewModel.SelectedDocument!;
         Control tab = tabs.ContainerFromItem(document)!;
-        Ellipse dot = tab.GetVisualDescendants().OfType<Ellipse>().Single(e => e.Classes.Contains("dirtyDot"));
-        Button close = tab.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("tabClose"));
+        Ellipse dot = tab.GetVisualDescendants()
+            .OfType<Ellipse>()
+            .Single(e => e.Classes.Contains("dirtyDot"));
+        Button close = tab.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(b => b.Classes.Contains("tabClose"));
 
         Assert.False(dot.IsVisible);
         Assert.Equal(1, close.Opacity);
@@ -271,8 +278,10 @@ public class ToolbarTests
     public void The_tab_strip_scrolls_without_showing_a_scroll_bar()
     {
         MainWindow window = Show();
-        Assert.Equal(ScrollBarVisibility.Hidden,
-            ScrollViewer.GetHorizontalScrollBarVisibility(Named<ListBox>(window, "DocumentTabs")));
+        Assert.Equal(
+            ScrollBarVisibility.Hidden,
+            ScrollViewer.GetHorizontalScrollBarVisibility(Named<ListBox>(window, "DocumentTabs"))
+        );
         window.Close();
     }
 
@@ -285,8 +294,10 @@ public class ToolbarTests
 
         MenuItem[] items = window.TabContextMenu(untitled).Items.OfType<MenuItem>().ToArray();
 
-        Assert.Equal(["Close", "Close others", "Close all", "Copy path", FileManager.RevealLabel],
-            items.Select(i => (string?)i.Header));
+        Assert.Equal(
+            ["Close", "Close others", "Close all", "Copy path", FileManager.RevealLabel],
+            items.Select(i => (string?)i.Header)
+        );
         Assert.True(items[1].IsEnabled);
         Assert.False(items[3].IsEnabled);
         Assert.False(items[4].IsEnabled);
@@ -319,7 +330,9 @@ public class ToolbarTests
         MainWindowViewModel vm = new(dialogs, openWelcome: false);
         vm.NewDocumentCommand.Execute(null);
         vm.NewDocumentCommand.Execute(null);
-        DocumentViewModel first = vm.Documents[0], edited = vm.Documents[1], keep = vm.Documents[2];
+        DocumentViewModel first = vm.Documents[0],
+            edited = vm.Documents[1],
+            keep = vm.Documents[2];
         edited.Document.Text = "print(1);";
 
         await vm.CloseOtherDocumentsCommand.ExecuteAsync(keep);

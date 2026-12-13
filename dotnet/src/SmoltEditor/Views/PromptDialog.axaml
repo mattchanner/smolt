@@ -1,9 +1,13 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="SmoltEditor.Views.PromptDialog"
-        Width="380" SizeToContent="Height" CanResize="False"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource ChromeBrush}">
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="SmoltEditor.Views.PromptDialog"
+  Width="380"
+  SizeToContent="Height"
+  CanResize="False"
+  WindowStartupLocation="CenterOwner"
+  Background="{DynamicResource ChromeBrush}"
+>
   <StackPanel Margin="22" Spacing="12">
     <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="14" />
     <TextBox x:Name="Input" FontFamily="{DynamicResource CodeFont}" />

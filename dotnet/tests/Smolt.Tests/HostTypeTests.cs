@@ -9,7 +9,8 @@ public class HostTypeTests
     [Doc("Money off an order.")]
     public class Discount
     {
-        public Discount(decimal percent) : this(percent, "") { }
+        public Discount(decimal percent)
+            : this(percent, "") { }
 
         public Discount(decimal percent, string code)
         {
@@ -32,7 +33,8 @@ public class HostTypeTests
         public override string ToString() => $"{Percent}% {Code}".TrimEnd();
     }
 
-    public sealed class SeasonalDiscount(decimal percent, string season) : Discount(percent, season);
+    public sealed class SeasonalDiscount(decimal percent, string season)
+        : Discount(percent, season);
 
     public abstract class Shape;
 
@@ -59,61 +61,87 @@ public class HostTypeTests
     [Fact]
     public void A_script_creates_a_host_type_picking_the_constructor_by_its_arguments()
     {
-        Assert.Equal(["10% SUMMER", "90", "5%", "Discount"], Output(Host(), """
-            let d = Discount(10, "SUMMER")
-            print(d)
-            print(d.apply(100))
-            print(Discount(5))
-            print(type(d) == "object" ? "Discount" : type(d))
-            """));
+        Assert.Equal(
+            ["10% SUMMER", "90", "5%", "Discount"],
+            Output(
+                Host(),
+                """
+                let d = Discount(10, "SUMMER")
+                print(d)
+                print(d.apply(100))
+                print(Discount(5))
+                print(type(d) == "object" ? "Discount" : type(d))
+                """
+            )
+        );
     }
 
     [Fact]
     public void Static_members_are_read_through_the_type()
     {
-        Assert.Equal(["0%", "5% VIP", "1"], Output(Host(), """
-            print(Discount.none)
-            print(Discount.of("VIP"))
-            print(Discount.created)
-            """));
+        Assert.Equal(
+            ["0%", "5% VIP", "1"],
+            Output(
+                Host(),
+                """
+                print(Discount.none)
+                print(Discount.of("VIP"))
+                print(Discount.created)
+                """
+            )
+        );
     }
 
     [Fact]
     public void Is_tests_a_host_types_values_including_derived_ones()
     {
-        Assert.Equal(["true", "true", "true", "false", "false", "false"], Output(Host(), """
-            print(Discount(1) is Discount)
-            print(Seasonal(1, "winter") is Discount)
-            print(Seasonal(1, "winter") is Seasonal)
-            print(Discount(1) is Seasonal)
-            print("text" is Discount)
-            print(nil is Discount)
-            """));
+        Assert.Equal(
+            ["true", "true", "true", "false", "false", "false"],
+            Output(
+                Host(),
+                """
+                print(Discount(1) is Discount)
+                print(Seasonal(1, "winter") is Discount)
+                print(Seasonal(1, "winter") is Seasonal)
+                print(Discount(1) is Seasonal)
+                print("text" is Discount)
+                print(nil is Discount)
+                """
+            )
+        );
     }
 
     [Fact]
     public void Is_tests_smolt_classes_and_their_subclasses()
     {
-        Assert.Equal(["true", "true", "false", "false", "true"], Output(new SmoltRunner(), """
-            class Shape {}
-            class Circle < Shape {}
-            class Square < Shape {}
-            let c = Circle()
-            print(c is Circle)
-            print(c is Shape)
-            print(c is Square)
-            print(3 is Shape)
-            print(!(c is Square) and c is Shape)
-            """));
+        Assert.Equal(
+            ["true", "true", "false", "false", "true"],
+            Output(
+                new SmoltRunner(),
+                """
+                class Shape {}
+                class Circle < Shape {}
+                class Square < Shape {}
+                let c = Circle()
+                print(c is Circle)
+                print(c is Shape)
+                print(c is Square)
+                print(3 is Shape)
+                print(!(c is Square) and c is Shape)
+                """
+            )
+        );
     }
 
     [Fact]
     public void Is_needs_a_class_on_its_right()
     {
-        RunResult result = new SmoltRunner().Run("""
+        RunResult result = new SmoltRunner().Run(
+            """
             let n = 3
             print(n is "number")
-            """);
+            """
+        );
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("The right side of 'is' must be a class, not string.", result.Errors);
@@ -131,18 +159,24 @@ public class HostTypeTests
     [Fact]
     public void A_match_pattern_names_a_host_type()
     {
-        Assert.Equal(["seasonal winter", "plain 10", "text"], Output(Host(), """
-            fun describe(x) {
-                return match (x) {
-                    Seasonal s => "seasonal ${s.code}",
-                    Discount d => "plain ${d.percent}",
-                    _ => "text"
+        Assert.Equal(
+            ["seasonal winter", "plain 10", "text"],
+            Output(
+                Host(),
+                """
+                fun describe(x) {
+                    return match (x) {
+                        Seasonal s => "seasonal ${s.code}",
+                        Discount d => "plain ${d.percent}",
+                        _ => "text"
+                    }
                 }
-            }
-            print(describe(Seasonal(1, "winter")))
-            print(describe(Discount(10)))
-            print(describe("x"))
-            """));
+                print(describe(Seasonal(1, "winter")))
+                print(describe(Discount(10)))
+                print(describe("x"))
+                """
+            )
+        );
     }
 
     [Fact]
@@ -158,7 +192,10 @@ public class HostTypeTests
         Assert.Contains("Discount expects a number for percent but got string.", wrongType.Errors);
 
         RunResult abstractType = runner.Run("Shape()");
-        Assert.Contains("Shape can't be created by a script: it has no public constructor.", abstractType.Errors);
+        Assert.Contains(
+            "Shape can't be created by a script: it has no public constructor.",
+            abstractType.Errors
+        );
     }
 
     [Fact]
@@ -167,36 +204,54 @@ public class HostTypeTests
         SmoltRunner runner = new();
         runner.Smolt.AddType<Point>();
 
-        Assert.Equal(["0", "true"], Output(runner, """
-            let p = Point()
-            print(p.x)
-            print(p is Point)
-            """));
+        Assert.Equal(
+            ["0", "true"],
+            Output(
+                runner,
+                """
+                let p = Point()
+                print(p.x)
+                print(p is Point)
+                """
+            )
+        );
     }
 
     [Fact]
     public void Imported_files_see_host_types()
     {
         string folder = Directory.CreateTempSubdirectory("smolt-host-type").FullName;
-        File.WriteAllText(Path.Combine(folder, "rules.smolt"), "fun summer() { return Discount(20, \"SUMMER\") }");
+        File.WriteAllText(
+            Path.Combine(folder, "rules.smolt"),
+            "fun summer() { return Discount(20, \"SUMMER\") }"
+        );
         SmoltRunner runner = Host();
         runner.Smolt.BaseDirectory = folder;
 
-        Assert.Equal(["true"], Output(runner, """
-            import "rules" as rules
-            print(rules.summer() is Discount)
-            """));
+        Assert.Equal(
+            ["true"],
+            Output(
+                runner,
+                """
+                import "rules" as rules
+                print(rules.summer() is Discount)
+                """
+            )
+        );
     }
 
     [Fact]
     public void A_host_type_prints_and_helps()
     {
-        string[] lines = Output(Host(), """
+        string[] lines = Output(
+            Host(),
+            """
             print(Discount)
             print(type(Discount))
             help(Discount)
             print(dir(Discount))
-            """);
+            """
+        );
 
         Assert.Equal("<class Discount>", lines[0]);
         Assert.Equal("class", lines[1]);
@@ -220,12 +275,18 @@ public class HostTypeTests
     public void A_hint_naming_a_host_type_is_checked_on_entry()
     {
         SmoltRunner runner = Host();
-        Assert.Equal(["90", "95", "nil"], Output(runner, """
-            fun price(total, d: Discount) { return d == nil ? nil : d.apply(total) }
-            print(price(100, Discount(10)))
-            print(price(100, Seasonal(5, "winter")))
-            print(price(100, nil))
-            """));
+        Assert.Equal(
+            ["90", "95", "nil"],
+            Output(
+                runner,
+                """
+                fun price(total, d: Discount) { return d == nil ? nil : d.apply(total) }
+                print(price(100, Discount(10)))
+                print(price(100, Seasonal(5, "winter")))
+                print(price(100, nil))
+                """
+            )
+        );
 
         RunResult wrong = runner.Run("price(100, \"ten\")");
         Assert.Contains("price(d: Discount) was given a string.", wrong.Errors);
@@ -242,16 +303,20 @@ public class HostTypeTests
         smolt.AddType<Discount>();
         smolt.AddType<SeasonalDiscount>("Seasonal");
         smolt.AddType<Point>();
-        LanguageService service = smolt.LanguageServiceFor("""
+        LanguageService service = smolt.LanguageServiceFor(
+            """
             fun price(total, d: Discount) { return d.apply(total) }
             price(100, Discount(10))
             price(100, Seasonal(5, "winter"))
             price(100, "ten")
             price(100, Point())
-            """);
+            """
+        );
 
-        Assert.Equal(["price(d: Discount) is given a string.", "price(d: Discount) is given a Point."],
-            service.GetNameDiagnostics().Select(d => d.Message));
+        Assert.Equal(
+            ["price(d: Discount) is given a string.", "price(d: Discount) is given a Point."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
     }
 
     // ---- Tooling ----
@@ -271,10 +336,16 @@ public class HostTypeTests
     public void Completion_offers_the_type_and_its_static_members()
     {
         var (service, line, column) = At("|");
-        Assert.Contains("Discount", service.GetCompletions(line, column).Items.Select(i => i.Label));
+        Assert.Contains(
+            "Discount",
+            service.GetCompletions(line, column).Items.Select(i => i.Label)
+        );
 
         (service, line, column) = At("Discount.|");
-        string[] members = service.GetCompletions(line, column).Items.Select(i => i.Label).ToArray();
+        string[] members = service
+            .GetCompletions(line, column)
+            .Items.Select(i => i.Label)
+            .ToArray();
         Assert.Contains("none", members);
         Assert.Contains("of", members);
     }
@@ -284,7 +355,10 @@ public class HostTypeTests
     {
         var (service, line, column) = At("let d = Discount(10)\nd.|");
 
-        string[] members = service.GetCompletions(line, column).Items.Select(i => i.Label).ToArray();
+        string[] members = service
+            .GetCompletions(line, column)
+            .Items.Select(i => i.Label)
+            .ToArray();
         Assert.Contains("apply", members);
         Assert.Contains("percent", members);
     }
@@ -294,7 +368,10 @@ public class HostTypeTests
     {
         var (service, line, column) = At("Discount(|");
 
-        string[] signatures = service.GetSignatureHelp(line, column)!.Signatures.Select(s => s.Label).ToArray();
+        string[] signatures = service
+            .GetSignatureHelp(line, column)!
+            .Signatures.Select(s => s.Label)
+            .ToArray();
         Assert.Equal(["Discount(percent)", "Discount(percent, code)"], signatures);
     }
 
@@ -313,13 +390,15 @@ public class HostTypeTests
     {
         SmoltLang smolt = new(new StringWriter(), new StringWriter());
         smolt.AddType<Discount>();
-        LanguageService service = smolt.LanguageServiceFor("""
+        LanguageService service = smolt.LanguageServiceFor(
+            """
             let d = Discount(1)
             print(d is Discount)
             match (d) {
                 Discount x => print(x)
             }
-            """);
+            """
+        );
 
         Assert.Empty(service.GetNameDiagnostics());
         Assert.Empty(service.Analysis.Diagnostics);

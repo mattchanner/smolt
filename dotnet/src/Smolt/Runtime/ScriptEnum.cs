@@ -38,13 +38,19 @@ public sealed class ScriptEnum : ISmoltCallable
 
     /// <summary>The member with that name ignoring case, as parse(name) finds it, or null.</summary>
     public SmoltObject? Parse(string name) =>
-        Find(name) ?? Members.FirstOrDefault(m => string.Equals(m.AsScriptEnumMember()!.Name, name, StringComparison.OrdinalIgnoreCase));
+        Find(name)
+        ?? Members.FirstOrDefault(m =>
+            string.Equals(m.AsScriptEnumMember()!.Name, name, StringComparison.OrdinalIgnoreCase)
+        );
 
     /// <summary>'Status.name': a member, or values and parse.</summary>
     public SmoltObject Get(SmoltObject self, Token name) =>
-        Find(name.Lexeme) ?? (Library.ScriptEnumType.Find(name.Lexeme) != null
-            ? Library.ScriptEnumType.Get(self, name)
-            : throw new RuntimeError(name, $"{Name} has no member '{name.Lexeme}'."));
+        Find(name.Lexeme)
+        ?? (
+            Library.ScriptEnumType.Find(name.Lexeme) != null
+                ? Library.ScriptEnumType.Get(self, name)
+                : throw new RuntimeError(name, $"{Name} has no member '{name.Lexeme}'.")
+        );
 
     /// <summary>Whether a value is one of this enum's members.</summary>
     public bool Has(SmoltObject value) => value.AsScriptEnumMember()?.Enum == this;
@@ -52,9 +58,11 @@ public sealed class ScriptEnum : ISmoltCallable
     public int Arity => ISmoltCallable.Variadic;
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments) =>
-        throw new RuntimeError(Members.Count > 0
-            ? $"{Name} is an enum: use one of its members, as {Name}.{Members[0].AsScriptEnumMember()!.Name}."
-            : $"{Name} is an enum, and can't be called.");
+        throw new RuntimeError(
+            Members.Count > 0
+                ? $"{Name} is an enum: use one of its members, as {Name}.{Members[0].AsScriptEnumMember()!.Name}."
+                : $"{Name} is an enum, and can't be called."
+        );
 
     public override string ToString() => $"<enum {Name}>";
 }

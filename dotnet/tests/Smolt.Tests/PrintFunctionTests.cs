@@ -9,7 +9,8 @@ public class PrintFunctionTests
 {
     private static string Printed(string source)
     {
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         SmoltLang smolt = new(output, errors, TextReader.Null);
         smolt.Run(source);
         Assert.False(smolt.HasError || smolt.HasRuntimeError, errors.ToString());
@@ -21,7 +22,10 @@ public class PrintFunctionTests
     [Fact]
     public void Prints_its_values_separated_by_spaces_then_a_new_line()
     {
-        Assert.Equal("1 two [3, \"four\"] nil true\n", Printed("print(1, \"two\", [3, \"four\"], nil, true)"));
+        Assert.Equal(
+            "1 two [3, \"four\"] nil true\n",
+            Printed("print(1, \"two\", [3, \"four\"], nil, true)")
+        );
     }
 
     [Fact]
@@ -39,11 +43,16 @@ public class PrintFunctionTests
     [Fact]
     public void Works_in_an_arrow_lambda_passed_along_and_piped_into()
     {
-        Assert.Equal("1\n2\n3\n4\n6\n", Printed("""
-            [1, 2].forEach((x) => print(x))
-            [3, 4].forEach(print)
-            2 * 3 |> print
-            """));
+        Assert.Equal(
+            "1\n2\n3\n4\n6\n",
+            Printed(
+                """
+                [1, 2].forEach((x) => print(x))
+                [3, 4].forEach(print)
+                2 * 3 |> print
+                """
+            )
+        );
     }
 
     [Fact]
@@ -61,17 +70,23 @@ public class PrintFunctionTests
     [Fact]
     public void Is_an_ordinary_name_a_script_can_shadow()
     {
-        Assert.Equal("shout: hi\n", Printed("""
-            let say = print
-            fun print(text) { say("shout: " + text) }
-            print("hi")
-            """));
+        Assert.Equal(
+            "shout: hi\n",
+            Printed(
+                """
+                let say = print
+                fun print(text) { say("shout: " + text) }
+                print("hi")
+                """
+            )
+        );
     }
 
     [Fact]
     public void Writing_too_much_is_reported_at_the_call()
     {
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         SmoltLang smolt = new(output, errors, TextReader.Null) { MaxOutput = 5 };
 
         smolt.Run("let a = 1\nprint(\"0123456789\")");
@@ -86,7 +101,8 @@ public class PrintFunctionTests
     {
         Assert.Contains("print", Builtins.Safe);
 
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         SmoltLang smolt = new(output, errors, TextReader.Null);
         smolt.UseBuiltins(["str"]);
         smolt.Run("print(1)");
@@ -109,7 +125,10 @@ public class PrintFunctionTests
     public void Is_no_longer_a_keyword()
     {
         Assert.Null(KeywordDocs.For("print"));
-        Assert.Equal(TokenType.IDENTIFIER, new Scanner("print", new SmoltLang.DiagnosticCollector()).ScanTokens()[0].Type);
+        Assert.Equal(
+            TokenType.IDENTIFIER,
+            new Scanner("print", new SmoltLang.DiagnosticCollector()).ScanTokens()[0].Type
+        );
     }
 
     // ---- The old statement ----
@@ -127,7 +146,8 @@ public class PrintFunctionTests
     [InlineData("if (true) print \"yes\"; else print \"no\"")]
     public void The_old_statement_is_an_error_and_nothing_runs(string source)
     {
-        StringWriter output = new(), errors = new();
+        StringWriter output = new(),
+            errors = new();
         SmoltLang smolt = new(output, errors, TextReader.Null);
 
         smolt.Run(source);
@@ -184,8 +204,13 @@ public class PrintFunctionTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "lib.smolt"), "print \"loaded\"\nlet n = 1");
-            StringWriter output = new(), errors = new();
-            SmoltLang smolt = new(output, errors, TextReader.Null) { BaseDirectory = folder, Locator = new ModuleLocator(null, []) };
+            StringWriter output = new(),
+                errors = new();
+            SmoltLang smolt = new(output, errors, TextReader.Null)
+            {
+                BaseDirectory = folder,
+                Locator = new ModuleLocator(null, []),
+            };
 
             smolt.Run("import \"lib.smolt\" as lib\nprint(lib.n)");
 

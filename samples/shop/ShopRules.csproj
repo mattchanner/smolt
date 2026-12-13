@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <!-- A web service whose business rules are Smolt scripts that each shop writes for itself. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -17,5 +16,4 @@
   <ItemGroup>
     <None Include="data\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-
 </Project>

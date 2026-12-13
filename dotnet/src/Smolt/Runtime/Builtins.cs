@@ -13,15 +13,25 @@ public sealed record Builtin(string Name, string Signature, string Documentation
     public NativeType? Module { get; init; }
 
     public static Builtin For(NativeMethod function) =>
-        new(function.Name, function.Signatures[0], function.Documentation, new SmoltObject(function.Bind(SmoltObject.Nil)))
+        new(
+            function.Name,
+            function.Signatures[0],
+            function.Documentation,
+            new SmoltObject(function.Bind(SmoltObject.Nil))
+        )
         {
-            Function = function
+            Function = function,
         };
 
     public static Builtin For(NativeType module) =>
-        new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module)))
+        new(
+            module.Name,
+            module.Name,
+            module.Documentation,
+            new SmoltObject(new SmoltModule(module))
+        )
         {
-            Module = module
+            Module = module,
         };
 
     /// <summary>
@@ -29,12 +39,16 @@ public sealed record Builtin(string Name, string Signature, string Documentation
     /// constructors are its function, whose result completes as an instance.
     /// </summary>
     public static Builtin ForType(HostType type) =>
-        new(type.Name, type.Constructor?.Signatures[0] ?? type.Name, type.Constructor?.Documentation ?? type.Statics.Documentation,
-            new SmoltObject(type))
+        new(
+            type.Name,
+            type.Constructor?.Signatures[0] ?? type.Name,
+            type.Constructor?.Documentation ?? type.Statics.Documentation,
+            new SmoltObject(type)
+        )
         {
             Function = type.Constructor,
             Module = type.Statics,
-            Type = type
+            Type = type,
         };
 
     /// <summary>For a .NET type the host added with AddType.</summary>
@@ -68,9 +82,14 @@ public sealed record Builtin(string Name, string Signature, string Documentation
 
     /// <summary>A module made from an object: its instance members, called on it.</summary>
     public static Builtin ForInstance(NativeType module, object instance) =>
-        new(module.Name, module.Name, module.Documentation, new SmoltObject(new SmoltModule(module, instance)))
+        new(
+            module.Name,
+            module.Name,
+            module.Documentation,
+            new SmoltObject(new SmoltModule(module, instance))
+        )
         {
-            Module = module
+            Module = module,
         };
 }
 
@@ -79,8 +98,12 @@ public static class Builtins
 {
     public static IReadOnlyList<Builtin> All { get; } =
     [
-        new("clock", "clock()", "Returns the number of seconds since 1 January 1970 (UTC), with a fractional part.",
-            new SmoltObject(new Clock())),
+        new(
+            "clock",
+            "clock()",
+            "Returns the number of seconds since 1 January 1970 (UTC), with a fractional part.",
+            new SmoltObject(new Clock())
+        ),
         Builtin.For(Library.Print),
         Builtin.For(Library.Str),
         Builtin.For(Library.Num),
@@ -102,7 +125,7 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
-        Builtin.For(NativeModules.TypeOfModule(typeof(DateModule)))
+        Builtin.For(NativeModules.TypeOfModule(typeof(DateModule))),
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
@@ -114,7 +137,25 @@ public static class Builtins
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
-        ["print", "clock", "str", "num", "type", "Set", "Map", "range", "help", "dir", "assert", "Math", "Random", "Path", "Json", "Regex", "Date"];
+    [
+        "print",
+        "clock",
+        "str",
+        "num",
+        "type",
+        "Set",
+        "Map",
+        "range",
+        "help",
+        "dir",
+        "assert",
+        "Math",
+        "Random",
+        "Path",
+        "Json",
+        "Regex",
+        "Date",
+    ];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>
     public static bool IsBuiltin(string name, SmoltObject value) =>

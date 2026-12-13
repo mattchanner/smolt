@@ -22,15 +22,28 @@ public sealed class ThemeCatalog(string? userFolder)
     // The order the built-in themes are listed in.
     private static readonly string[] BuiltInIds =
     [
-        "smolt-dark", "smolt-light", "dark-plus", "light-plus", "monokai", "one-dark", "dracula",
-        "solarized-dark", "solarized-light"
+        "smolt-dark",
+        "smolt-light",
+        "dark-plus",
+        "light-plus",
+        "monokai",
+        "one-dark",
+        "dracula",
+        "solarized-dark",
+        "solarized-light",
     ];
 
     private static readonly Dictionary<string, ColorTheme> BuiltInThemes = [];
 
     /// <summary>Themes imported into SmoltEditor\Themes in the user's application data folder.</summary>
-    public static ThemeCatalog ForCurrentUser() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SmoltEditor", "Themes"));
+    public static ThemeCatalog ForCurrentUser() =>
+        new(
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "SmoltEditor",
+                "Themes"
+            )
+        );
 
     /// <summary>Where imported themes are kept; null when importing isn't possible (as in tests).</summary>
     public string? UserFolder { get; } = userFolder;
@@ -52,7 +65,14 @@ public sealed class ThemeCatalog(string? userFolder)
             try
             {
                 ColorTheme theme = ThemeReader.Read(file);
-                imported.Add(new ThemeEntry(UserPrefix + Path.GetFileName(file), theme.Name, theme.IsDark, IsBuiltIn: false));
+                imported.Add(
+                    new ThemeEntry(
+                        UserPrefix + Path.GetFileName(file),
+                        theme.Name,
+                        theme.IsDark,
+                        IsBuiltIn: false
+                    )
+                );
             }
             catch (ThemeFormatException)
             {
@@ -110,7 +130,11 @@ public sealed class ThemeCatalog(string? userFolder)
     /// <summary>Deletes an imported theme. Built-in themes can't be removed.</summary>
     public void Remove(ThemeEntry entry)
     {
-        if (entry.IsBuiltIn || UserFolder == null || !entry.Id.StartsWith(UserPrefix, StringComparison.Ordinal))
+        if (
+            entry.IsBuiltIn
+            || UserFolder == null
+            || !entry.Id.StartsWith(UserPrefix, StringComparison.Ordinal)
+        )
             return;
 
         string path = Path.Combine(UserFolder, entry.Id[UserPrefix.Length..]);
@@ -132,8 +156,10 @@ public sealed class ThemeCatalog(string? userFolder)
             if (BuiltInThemes.TryGetValue(id, out ColorTheme? theme))
                 return theme;
 
-            using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourcePrefix + id + ".json")
-                                  ?? throw new InvalidOperationException($"The built-in theme '{id}' is missing.");
+            using Stream stream = Assembly
+                .GetExecutingAssembly()
+                .GetManifestResourceStream(ResourcePrefix + id + ".json")
+                ?? throw new InvalidOperationException($"The built-in theme '{id}' is missing.");
             using StreamReader reader = new(stream);
             theme = ThemeReader.ReadVsCode(reader.ReadToEnd(), id);
             BuiltInThemes[id] = theme;
