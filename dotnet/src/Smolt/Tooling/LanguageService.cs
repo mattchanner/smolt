@@ -313,7 +313,7 @@ public sealed partial class LanguageService
                 return MembersOf(receiver.Symbol!, receiver.Kind == TypeKind.Class)
                     .Select(m => new CompletionItem(
                         m.Name,
-                        m.Kind == SymbolKind.Field || m.IsGetter ? CompletionKind.Field : CompletionKind.Method,
+                        m.Kind == SymbolKind.Field || m.IsGetter || m.IsSetter ? CompletionKind.Field : CompletionKind.Method,
                         m.Signature,
                         DocFor(m.Declaration)))
                     .OrderBy(i => i.Label, StringComparer.OrdinalIgnoreCase)
@@ -522,6 +522,9 @@ public sealed partial class LanguageService
 
     private HoverInfo IdentifierHover(Token token)
     {
+        if (symbols.IsSetKeyword(token))
+            return new HoverInfo("set", KeywordDocs.For("set"));
+
         int index = IndexOf(token);
         if (IsMemberName(index))
             return MemberHover(token, index);
@@ -565,13 +568,28 @@ public sealed partial class LanguageService
                 : new HoverInfo(property.Signature, property.Documentation);
 
         if (MemberOf(receiver, member.Lexeme) is { } symbol)
-            return new HoverInfo(symbol.Signature, Describe(symbol));
+            return new HoverInfo(PropertyTitle(symbol), Describe(symbol) + PropertyNote(symbol, MemberOf(receiver, member.Lexeme, write: true)));
 
         if (IsMapKeyAccess(receiver, member.Lexeme))
             return MapKeyHover(receiver.MapLiteral, member.Lexeme);
 
         return new HoverInfo($"property {member.Lexeme}", "A field or method; which one is only known when the script runs.");
     }
+
+    /// <summary>A getter's signature with the type it gives, when that is known.</summary>
+    private string PropertyTitle(Symbol symbol) =>
+        symbol.IsGetter && symbol.Hint == null && TypeOfSymbol(symbol).Description is { } type
+            ? $"{symbol.Signature}: {type}"
+            : symbol.Signature;
+
+    /// <summary>Says whether a property can be assigned: a getter with a setter, a getter alone, or a setter alone.</summary>
+    private static string PropertyNote(Symbol read, Symbol? write) => read switch
+    {
+        { IsGetter: true } when write is { IsSetter: true } => "\n\nHas a setter, so it can be assigned.",
+        { IsGetter: true } => "\n\nRead-only: it has no setter.",
+        { IsSetter: true } => "\n\nWrite-only: it has no getter.",
+        _ => ""
+    };
 
     private string Describe(Symbol symbol)
     {
@@ -641,9 +659,10 @@ public sealed partial class LanguageService
         if (token?.Type != TokenType.IDENTIFIER)
             return null;
 
+        // 'c.area = v' runs the setter, so that is where it leads.
         int index = IndexOf(token);
         return IsMemberName(index)
-            ? MemberOf(MemberReceiverType(token, index), token.Lexeme)
+            ? MemberOf(MemberReceiverType(token, index), token.Lexeme, write: symbols.MemberAccessAt(token)?.IsWrite == true)
             : SymbolFor(token);
     }
 

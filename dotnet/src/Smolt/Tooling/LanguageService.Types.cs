@@ -91,6 +91,7 @@ public sealed partial class LanguageService
             _ => InferredType.Unknown
         },
         IndexSetExpr indexSet => TypeOf(indexSet.Value),
+        SuperSetExpr superSet => TypeOf(superSet.Value),
         GroupingExpr grouping => TypeOf(grouping.Expression),
         OptionalChainExpr chain => TypeOf(chain.Expression),
         AssignmentExpr assignment => TypeOf(assignment.Value),
@@ -247,6 +248,8 @@ public sealed partial class LanguageService
                 return new InferredType(TypeKind.Class, symbol);
             case SymbolKind.Method when symbol.IsGetter:
                 return ResultOf(new InferredType(TypeKind.Function, symbol));
+            case SymbolKind.Method when symbol.IsSetter:
+                return InferredType.Unknown;
             case SymbolKind.Function or SymbolKind.Method:
                 return new InferredType(TypeKind.Function, symbol);
             case SymbolKind.Variable or SymbolKind.Field when inferring.Add(symbol):
@@ -374,17 +377,28 @@ public sealed partial class LanguageService
     /// A member of a class or its superclasses. Fields come first, as at runtime,
     /// where an instance's fields hide methods of the same name. On an instance only
     /// fields and instance methods count; on the class itself, only static methods.
+    /// A property's getter comes before its setter, unless write asks for the setter
+    /// ('c.area = v'), which is what runs there.
     /// </summary>
-    private Symbol? FindMember(Symbol classSymbol, string name, bool onClass = false) =>
-        MemberCandidates(classSymbol, onClass).FirstOrDefault(m => m.Name == name);
+    private Symbol? FindMember(Symbol classSymbol, string name, bool onClass = false, bool write = false)
+    {
+        IEnumerable<Symbol> named = MemberCandidates(classSymbol, onClass).Where(m => m.Name == name);
+        Symbol? found = named.FirstOrDefault();
+        return write && found is { IsGetter: true } ? named.FirstOrDefault(m => m.IsSetter) ?? found : found;
+    }
 
-    private Symbol? MemberOf(InferredType receiver, string name) => receiver.Kind switch
+    private Symbol? MemberOf(InferredType receiver, string name, bool write = false) => receiver.Kind switch
     {
         TypeKind.Import => ModuleMembers(receiver.Symbol!).FirstOrDefault(m => m.Name == name),
         TypeKind.Instance or TypeKind.Class when receiver.Symbol != null =>
-            FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class),
+            FindMember(receiver.Symbol, name, receiver.Kind == TypeKind.Class, write),
         _ => null
     };
+
+    /// <summary>The getter and setter of one property, as one member: references and rename cover both.</summary>
+    private static bool SameProperty(Symbol a, Symbol b) =>
+        a == b || (a.IsGetter || a.IsSetter) && (b.IsGetter || b.IsSetter)
+        && a.Owner == b.Owner && a.Name == b.Name && a.IsStatic == b.IsStatic;
 
     /// <summary>The members reachable on an instance, or on the class when onClass is set (other than 'init').</summary>
     private IEnumerable<Symbol> MembersOf(Symbol classSymbol, bool onClass = false)
@@ -400,8 +414,17 @@ public sealed partial class LanguageService
     private IEnumerable<Symbol> MemberCandidates(Symbol classSymbol, bool onClass)
     {
         List<Symbol> chain = ClassChain(classSymbol).ToList();
-        IEnumerable<Symbol> methods = chain.SelectMany(c => c.Members).Where(m => m.IsStatic == onClass);
-        return onClass ? methods : chain.SelectMany(c => c.Fields).Concat(methods);
+
+        // A getter is found before a setter of the same name, wherever each is declared.
+        List<Symbol> methods = chain.SelectMany(c => c.Members).Where(m => m.IsStatic == onClass)
+            .OrderBy(m => m.IsSetter).ToList();
+        if (onClass)
+            return methods;
+
+        // Assigning a property runs its setter rather than making a field, so a "field" of a
+        // property's name (assigned through 'self' in a subclass) isn't one.
+        HashSet<string> properties = methods.Where(m => m.IsGetter || m.IsSetter).Select(m => m.Name).ToHashSet();
+        return chain.SelectMany(c => c.Fields).Where(f => !properties.Contains(f.Name)).Concat(methods);
     }
 
     // ---- Receivers ----

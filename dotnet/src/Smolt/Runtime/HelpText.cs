@@ -95,11 +95,11 @@ public static class HelpText
                 ? NamesOf(type)
                 : value.AsModule()!.Members.Select(m => m.Name),
             SmoltType.Instance => value.GetSmoltInstance() is var instance
-                ? instance.Fields.Select(f => f.Key).Concat(Chain(instance.Class).SelectMany(c => c.Methods.Keys))
+                ? instance.Fields.Select(f => f.Key).Concat(Chain(instance.Class).SelectMany(c => c.Methods.Keys.Concat(c.Setters.Keys)))
                 : [],
             SmoltType.Class => value.AsHostType() is { } host
                 ? NamesOf(host.Statics)
-                : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys),
+                : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
             SmoltType.Enum => NamesOf(Library.Enum),
             _ => TypeOf(value) is { } type ? NamesOf(type) : []
@@ -235,14 +235,32 @@ public static class HelpText
     private static string ClassHeading(SmoltClass @class) =>
         @class.Superclass == null ? $"class {@class.Name}" : $"class {@class.Name} < {@class.Superclass.Name}";
 
-    /// <summary>Methods, getters and static methods, with those inherited marked by the class they come from.</summary>
+    /// <summary>
+    /// Methods, getters, setters and static methods, with those inherited marked by the class
+    /// they come from. A property is listed once, as "(getter and setter)" when it has both.
+    /// </summary>
     private static void ClassMembers(SmoltClass @class, List<string> lines)
     {
-        Section("Methods", Inherited(@class, c => c.Methods),
-            m => Signature(m.Function, m.Name) + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
-        Section("Static methods", Inherited(@class, c => c.Statics),
-            m => $"{@class.Name}.{Signature(m.Function, m.Name)}" + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
+        Section("Methods", WithSetters(Inherited(@class, c => c.Methods), Inherited(@class, c => c.Setters)),
+            m => Accessor(m.Function, m.Name, @class.FindSetter(m.Name)) + From(@class, m.Owner), m => m.Function.Declaration.Documentation, lines);
+        Section("Static methods", WithSetters(Inherited(@class, c => c.Statics), Inherited(@class, c => c.StaticSetters)),
+            m => $"{@class.Name}.{Accessor(m.Function, m.Name, @class.FindStaticSetter(m.Name))}" + From(@class, m.Owner),
+            m => m.Function.Declaration.Documentation, lines);
     }
+
+    /// <summary>The methods, and the setters whose name no method or getter has, in name order.</summary>
+    private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> WithSetters(
+        List<(string Name, SmoltFunction Function, SmoltClass Owner)> methods,
+        List<(string Name, SmoltFunction Function, SmoltClass Owner)> setters) =>
+        methods.Concat(setters.Where(s => !methods.Exists(m => m.Name == s.Name)))
+            .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static string Accessor(SmoltFunction function, string name, SmoltFunction? setter) => function switch
+    {
+        { IsGetter: true } when setter != null => $"{name} (getter and setter)",
+        { IsSetter: true } => $"{name} (setter)",
+        _ => Signature(function, name)
+    };
 
     /// <summary>Each name once, from the nearest class that declares it, in name order.</summary>
     private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> Inherited(
