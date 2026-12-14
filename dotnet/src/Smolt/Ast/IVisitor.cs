@@ -40,6 +40,7 @@ public interface IStmtVisitor<R>
     R VisitVar(VarStmt var);
     R VisitExpression(ExpressionStmt expression);
     R VisitClass(ClassStmt @class);
+    R VisitField(FieldStmt field);
     R VisitEnum(EnumStmt @enum);
     R VisitFor(ForStatement forStatement);
     R VisitForIn(ForInStmt forIn);

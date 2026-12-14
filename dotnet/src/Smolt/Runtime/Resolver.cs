@@ -701,6 +701,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         currentClassSymbol = classSymbol;
         currentClassStmt = @class;
 
+        if (@class.FieldInitializer is { } fields)
+        {
+            DeclareFields(@class, classSymbol);
+            fields.SlotCount = ResolveFunctionBody(
+                fields,
+                fields.Body,
+                FunctionType.Method,
+                fields.Span,
+                null
+            );
+            fields.SlotNames = endedScopeNames;
+        }
+
         foreach (FunctionStmt method in @class.Methods)
         {
             Symbol? methodSymbol = classSymbol == null ? null : RecordMethod(classSymbol, method);
@@ -742,6 +755,52 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         currentClass = enclosingClass;
         currentClassSymbol = enclosingClassSymbol;
         currentClassStmt = enclosingClassStmt;
+        return null;
+    }
+
+    /// <summary>
+    /// Checks the fields declared in a class body and records them for tooling, ahead of the
+    /// methods, so 'self.balance = ...' in a method assigns the declared field.
+    /// </summary>
+    private void DeclareFields(ClassStmt @class, Symbol? classSymbol)
+    {
+        HashSet<string> seen = [];
+        foreach (FieldStmt field in @class.Fields)
+        {
+            string name = field.Name.Lexeme;
+            if (!seen.Add(name))
+                Error(field.Name, $"The class already has a field '{name}'.");
+            else if (@class.Methods.Find(m => m.Name.Lexeme == name && !m.IsStatic) is { } method)
+                Error(
+                    field.Name,
+                    $"'{name}' is already a {(method.IsGetter ? "getter" : method.IsSetter ? "setter" : "method")} of {@class.Name.Lexeme}, so it can't be a field too."
+                );
+
+            if (classSymbol == null || classSymbol.Fields.Exists(f => f.Name == name))
+                continue;
+
+            Symbol symbol = new()
+            {
+                Name = name,
+                Kind = SymbolKind.Field,
+                Declaration = field.Name,
+                Signature = $"field {classSymbol.Name}.{name}{HintText(field.Hint)}",
+                Owner = classSymbol,
+                Hint = field.Hint,
+                Initializer = field.Value,
+            };
+            if (field.Value != null)
+                symbol.Assignments.Add(field.Value);
+            classSymbol.Fields.Add(symbol);
+            symbols!.AddReference(field.Name, symbol);
+        }
+    }
+
+    public object? VisitField(FieldStmt field)
+    {
+        ResolveHint(field.Hint);
+        if (field.Value != null)
+            Resolve(field.Value);
         return null;
     }
 

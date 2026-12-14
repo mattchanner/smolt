@@ -35,6 +35,35 @@ let describe = c.describe
 
 Calling a class makes an instance. Fields are created by assigning to them, on `self` or from outside, at any time. A field hides a method with the same name, but not a getter or setter (see below).
 
+A class can also declare its fields in its body, so its shape is written in one place:
+
+```js
+class Account {
+    owner: string
+    balance = 0
+    history = []
+
+    init(owner) { self.owner = owner }
+
+    deposit(n) {
+        self.balance += n
+        self.history.add(n)
+    }
+}
+```
+
+- Each field is `name = value`, `name: hint = value` or `name: hint` (which starts as `nil`), one
+  a line or separated by `;`.
+- The values are worked out for each new instance, in order, before `init` runs, so every
+  instance gets a list of its own. A value may use `self`, the fields before it and methods.
+- A subclass's instances get the superclass's fields first, then its own, so a subclass can give a
+  field another starting value; `init` can change any of them.
+- A field can't share its name with a method, getter or setter of its class, or be declared
+  twice, and there are no static fields: use a static getter for a value that belongs to the
+  class.
+- The editor uses the declarations for completion, hover, go to definition and the outline, and
+  warns when a value doesn't fit its hint. Fields can still be added by assigning them anywhere.
+
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
 Two instances are `==` only when they are the same instance, unless the class has an
