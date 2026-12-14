@@ -13,3 +13,28 @@ let price = Money(1250)
 print(price)                        // £12.50
 print("Total: ${price}")            // Total: £12.50
 print([Money(99), Money(100)])      // [£0.99, £1.00]
+
+// Members whose names start with _ are private: only the class, and
+// classes that inherit from it, can use them. So a setter can guard a
+// field that nothing else can write.
+class Account {
+    init(owner) {
+        self.owner = owner
+        self._balance = 0
+    }
+    balance { return self._balance }
+    set balance(amount) {
+        if (amount < 0) throw "No overdrafts"
+        self._balance = amount
+    }
+}
+
+let ada = Account("Ada")
+ada.balance = 50
+print(ada.balance)                  // 50
+try {
+    ada.balance = -5
+} catch (e) {
+    print(e)                        // No overdrafts
+}
+print(dir(ada))                     // ["balance", "init", "owner"]

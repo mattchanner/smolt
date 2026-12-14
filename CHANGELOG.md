@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Breaking changes
+
+- **Members whose names start with `_` are private to their class.** A script that reads or
+  writes another class's `_field`, or calls its `_method()`, from outside it now stops with
+  "'_balance' is private to Account.". Rename the member, or reach it through a method.
+
 ### Scripts in the shell
 
 - **A `#!` first line**, such as `#!/usr/bin/env smolt`, is skipped, so a script marked
@@ -29,6 +35,11 @@ together under one version. The heading of each release is what its GitHub Relea
   it comes. Stopping the script ends the program. It isn't in `Builtins.Safe`.
 
 ### Classes
+
+- **Private members.** A field, method or static method whose name starts with `_` can only be
+  used inside its class and the classes that inherit from it, on any of their instances, as `_`
+  globals already were for modules. The editor reports a use from outside when it knows the
+  class, and completion, `dir` and `help` leave them out. So a setter can now guard its field.
 
 - **`toString()`**: an instance whose class has a `toString()` method (its own or inherited)
   prints with it, in `print`, `str`, interpolation, `+` with a string and lists, sets and maps,
