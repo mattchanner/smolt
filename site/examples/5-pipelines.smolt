@@ -1,0 +1,18 @@
+// An arrow function can return another
+let withTax = rate => p => p * (1 + rate)
+let addVat = withTax(0.2)
+let isDear = p => p > 4
+
+fun sum(xs) {
+    return xs.reduce((a, b) => a + b, 0)
+}
+
+let prices = [3.5, 12, 4, 30]
+prices
+    .filter(isDear)
+    .map(addVat)
+    |> sum
+    |> print     // 50.4
+
+prices.sort((a, b) => b - a) |> print
+// [30, 12, 4, 3.5]

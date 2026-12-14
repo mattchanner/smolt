@@ -1,0 +1,25 @@
+import dotnet "System" as sys
+import dotnet "System.Globalization" as intl
+
+// Money and days in each market's language
+fun money(c, n) {
+    return sys.String.format(c, "{0:C}", n)
+}
+let markets = ["en-GB", "fr-FR", "ja-JP"]
+for (let code in markets) {
+    let c = intl.CultureInfo(code)
+    let names = c.dateTimeFormat
+    let day = names.getDayName("Monday")
+    print("${money(c, 1234.5)}  ${day}")
+}
+// £1,234.50  Monday
+// 1 234,50 €  lundi
+// ￥1,235  月曜日
+
+// Time zones, which Date doesn't have
+let tz = sys.TimeZoneInfo
+let tokyo = "Asia/Tokyo"
+    |> tz.findSystemTimeZoneById
+let call = Date.of(2026, 12, 14, 9)
+print(tz.convertTime(call, tokyo))
+// 2026-12-14T18:00:00+09:00
