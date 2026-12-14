@@ -1,6 +1,6 @@
 # Scripts in the shell, and better instances
 
-Status: steps 1 to 8 built on `feature/shell-and-instances`, one commit per step. Step 9 is for later.
+Status: built on `feature/shell-and-instances`, one commit per step.
 
 Smolt's core language is in place. What holds it back as a script language run from a terminal
 or CI is the shell around it: a script can't be run directly, can't choose its exit code, can't
@@ -110,7 +110,9 @@ costs nothing at run time. Allowed wherever `let` is, including destructuring an
 `for (const x in xs)`. `const` becomes a keyword (the VS Code grammar, the editor's highlighting
 and completion).
 
-### 9. Fields declared in the class body (later)
+### 9. Fields declared in the class body
 
 `class Account { balance = 0 ... }`, so a class's shape is written in one place and tooling
-needn't find fields in `init`. Not built in this round.
+needn't find fields in `init`. Also `name: hint` and `name: hint = value`. The values are worked
+out for each new instance, the superclass's fields first, before `init` runs. No static fields:
+a static getter covers a class's value.

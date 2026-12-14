@@ -1,4 +1,5 @@
-// Instances that print, compare and keep their state to themselves.
+// Instances that declare their fields, print, compare and keep their
+// state to themselves.
 
 // toString() gives an instance its printed form: print, str,
 // interpolation and lists of instances all use it.
@@ -14,14 +15,16 @@ print(price)                        // £12.50
 print("Total: ${price}")            // Total: £12.50
 print([Money(99), Money(100)])      // [£0.99, £1.00]
 
+// Fields can be declared in the class body: each instance gets them,
+// worked out afresh, before init runs.
 // Members whose names start with _ are private: only the class, and
 // classes that inherit from it, can use them. So a setter can guard a
 // field that nothing else can write.
 class Account {
-    init(owner) {
-        self.owner = owner
-        self._balance = 0
-    }
+    owner: string
+    _balance = 0
+
+    init(owner) { self.owner = owner }
     balance { return self._balance }
     set balance(amount) {
         if (amount < 0) throw "No overdrafts"
