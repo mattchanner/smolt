@@ -59,7 +59,7 @@
       ]
     },
     "number": {
-      "match": "\\b\\d+(\\.\\d+)?\\b",
+      "match": "\\b(0[xX][0-9a-fA-F]+|0[bB][01]+|\\d+(\\.\\d+)?)\\b",
       "name": "constant.numeric.smolt"
     },
     "declaration": {
@@ -113,6 +113,11 @@
           }
         },
         {
+          "comment": "'using' starts a using statement only before '(' and 'let' or 'const', so a variable called using stays plain.",
+          "match": "\\busing(?=\\s*\\(\\s*(let|const)\\b)",
+          "name": "keyword.control.smolt"
+        },
+        {
           "match": "\\b(if|else|for|while|match|break|continue|return|throw|try|catch|finally|import)\\b",
           "name": "keyword.control.smolt"
         },
@@ -143,6 +148,8 @@
     "operator": {
       "patterns": [
         { "match": "\\|>|=>|\\?\\.|\\?\\?|\\.\\.\\.", "name": "keyword.operator.smolt" },
+        { "match": "<<=|>>=|&=|\\|=", "name": "keyword.operator.assignment.smolt" },
+        { "match": "<<|>>|[&|~]", "name": "keyword.operator.bitwise.smolt" },
         { "match": "==|!=|<=|>=|<|>", "name": "keyword.operator.comparison.smolt" },
         { "match": "\\+\\+|--|\\+=|-=|\\*=|/=|%=|=", "name": "keyword.operator.assignment.smolt" },
         { "match": "[-+*/%^!?:]", "name": "keyword.operator.smolt" }

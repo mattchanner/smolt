@@ -9,6 +9,52 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+Bits and bytes. Scripts can work with binary data: bitwise operators and hexadecimal literals,
+numbers in any base, character codes, a `Bytes` module for the formats files and networks use,
+compression, and files and downloads read as bytes. Lists gain the helpers that kept being
+written by hand, and `using` disposes of what a block opens.
+
+### Breaking changes
+
+- **`char`, `Bytes` and `Compress` are new built-in names.** A script's own global of that name
+  still wins, but it hides the built-in.
+- **A line that starts with `~` or `-` starts a new statement**, as one starting with `(` or `[`
+  does, so `~` can't continue the expression on the line above. Put the operator at the end of
+  the line before instead.
+- **A bare `|` is the bitwise or operator**; it used to be a syntax error.
+- **For hosts: a .NET collection type with public methods of its own stays an object** instead
+  of being copied into a list, so its methods can be called. Scripts go through its items with
+  `for` or copy them with `toList()`. The types of `System.Collections` and `System.Linq` are
+  copied as before.
+
+### Bits and bytes
+
+- **Bitwise operators** `&`, `|`, `~` (exclusive or, and not as a prefix), `<<` and `>>`, with
+  `&=`, `|=`, `<<=` and `>>=`, on whole numbers that fit in 64 bits.
+- **Hexadecimal and binary literals**: `0xff`, `0b1010`.
+- **`str(number, base)` and `num(text, base)`** write and read whole numbers in a base from 2 to
+  36.
+- **`char(code)`** and the string methods **`code(index)`** and **`reverse()`**.
+- **A `Bytes` module** over lists of bytes: `fromText`/`toText` in an encoding (UTF-8, Latin-1,
+  ASCII, UTF-16, UTF-32), `uint`/`int`/`fromInt` for whole numbers stored in bytes either way
+  round, `hex`/`fromHex`, `base64`/`fromBase64`, `find` and `crc32`.
+- **A `Compress` module**: `compress` and `decompress` for gzip, zlib, deflate and Brotli.
+- **`File.readBytes`, `File.writeBytes` and `File.appendBytes`.**
+- **Http responses have `bytes`** (the body as bytes) **and `cookies`**, and `text` is decoded
+  with the character set the response names. The **`auth` option** sends a user name and
+  password as basic authentication.
+
+### Lists
+
+- **New list methods**: `findIndex`, `sum`, `min` and `max` (with an optional key function),
+  `unique`, `chunk(size)`, `zip(other)` and `repeat(count)`. `Math.min` and `Math.max` stay at
+  two arguments: `[a, b, c].max()` covers more.
+
+### using
+
+- **`using (let file = ...) { }`** disposes of a .NET object, or calls an instance's
+  `dispose()`, when the block ends, however it ends.
+
 ## 0.7.0
 
 Scripts in the shell, and classes that hold their own. A script can start with `#!`, run other

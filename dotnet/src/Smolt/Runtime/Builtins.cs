@@ -107,6 +107,7 @@ public static class Builtins
         Builtin.For(Library.Print),
         Builtin.For(Library.Str),
         Builtin.For(Library.Num),
+        Builtin.For(Library.Char),
         Builtin.For(Library.Type),
         Builtin.For(Library.Input),
         Builtin.For(Library.NewSet),
@@ -127,6 +128,8 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(DateModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(BytesModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(CompressModule))),
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
@@ -134,7 +137,7 @@ public static class Builtins
     /// <summary>
     /// The built-ins that reach nothing outside the script: the functions (print writes only to the
     /// output the host gave), Math, Random, Path, Json,
-    /// Regex and Date. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
+    /// Regex, Date, Bytes and Compress. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
@@ -143,6 +146,7 @@ public static class Builtins
         "clock",
         "str",
         "num",
+        "char",
         "type",
         "Set",
         "Map",
@@ -156,6 +160,8 @@ public static class Builtins
         "Json",
         "Regex",
         "Date",
+        "Bytes",
+        "Compress",
     ];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>

@@ -373,4 +373,77 @@ public readonly partial struct SmoltObject
             decimal exact => exact == decimal.Truncate(exact),
             _ => number == Math.Floor(number) && double.IsFinite(number),
         };
+
+    // The bitwise operators, on whole numbers as 64-bit two's complement integers. Results
+    // are exact.
+
+    /// <summary>
+    /// The number as a 64-bit integer for a bitwise operator, or an error naming the operator.
+    /// A number from 2^63 up to 2^64 - 1, such as 0xFFFFFFFFFFFFFFFF, gives its bits as an
+    /// unsigned number would.
+    /// </summary>
+    internal long Bits(string op)
+    {
+        if (!IsNumber)
+            throw new RuntimeError($"'{op}' needs whole numbers, not {TypeName}.");
+        if (IsSmallWhole)
+            return (long)number;
+        if (reference is decimal exact)
+        {
+            if (
+                exact == decimal.Truncate(exact)
+                && exact >= long.MinValue
+                && exact <= long.MaxValue
+            )
+                return (long)exact;
+            if (exact == decimal.Truncate(exact) && exact > 0 && exact <= ulong.MaxValue)
+                return unchecked((long)(ulong)exact);
+        }
+        // 2^63 is exactly a double, so this keeps every whole double that fits.
+        else if (IsWhole && number >= -9223372036854775808.0 && number < 9223372036854775808.0)
+            return (long)number;
+
+        throw new RuntimeError(
+            IsWhole
+                ? $"'{op}' needs whole numbers that fit in 64 bits, not {NumberText()}."
+                : $"'{op}' needs whole numbers, not {NumberText()}."
+        );
+    }
+
+    internal static SmoltObject BitAnd(SmoltObject left, SmoltObject right) =>
+        new(left.Bits("&") & right.Bits("&"));
+
+    internal static SmoltObject BitOr(SmoltObject left, SmoltObject right) =>
+        new(left.Bits("|") | right.Bits("|"));
+
+    internal static SmoltObject BitXor(SmoltObject left, SmoltObject right) =>
+        new(left.Bits("~") ^ right.Bits("~"));
+
+    internal static SmoltObject BitNot(SmoltObject value) => new(~value.Bits("~"));
+
+    /// <summary>x &lt;&lt; n: x times 2^n, an error when that doesn't fit in 64 bits.</summary>
+    internal static SmoltObject ShiftLeft(SmoltObject value, SmoltObject count)
+    {
+        long x = value.Bits("<<"),
+            n = ShiftCount(count, "<<");
+        if (x == 0)
+            return new SmoltObject(0);
+        if (n >= 64 || (x << (int)n) >> (int)n != x)
+            throw new RuntimeError("The result of '<<' doesn't fit in 64 bits.");
+        return new SmoltObject(x << (int)n);
+    }
+
+    /// <summary>x >> n: x divided by 2^n, rounding down (so the sign is kept).</summary>
+    internal static SmoltObject ShiftRight(SmoltObject value, SmoltObject count)
+    {
+        long x = value.Bits(">>"),
+            n = ShiftCount(count, ">>");
+        return new SmoltObject(n >= 64 ? (x < 0 ? -1 : 0) : x >> (int)n);
+    }
+
+    private static long ShiftCount(SmoltObject count, string op)
+    {
+        long n = count.Bits(op);
+        return n >= 0 ? n : throw new RuntimeError($"'{op}' can't shift by a negative count, {n}.");
+    }
 }

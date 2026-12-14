@@ -97,6 +97,11 @@ public sealed partial class LanguageService
                     or TokenType.SLASH
                     or TokenType.PERCENT
                     or TokenType.HAT
+                    or TokenType.AMPERSAND
+                    or TokenType.BAR
+                    or TokenType.TILDE
+                    or TokenType.LESS_LESS
+                    or TokenType.GREATER_GREATER
             } => new InferredType(TypeKind.Number),
             BinaryExpr
             {
@@ -109,7 +114,9 @@ public sealed partial class LanguageService
                     or TokenType.IN
                     or TokenType.IS
             } => new InferredType(TypeKind.Bool),
-            UnaryExpr { Operator.Type: TokenType.MINUS } => new InferredType(TypeKind.Number),
+            UnaryExpr { Operator.Type: TokenType.MINUS or TokenType.TILDE } => new InferredType(
+                TypeKind.Number
+            ),
             UnaryExpr { Operator.Type: TokenType.BANG } => new InferredType(TypeKind.Bool),
             IndexExpr index => TypeOf(index.Object) switch
             {

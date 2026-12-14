@@ -85,6 +85,7 @@ smolt.SetGlobal("log",
 | a `List<T>` or other `IList<T>` | a list, the host's own: changes reach it (see [Collections](#collections)) |
 | a `Dictionary<string, T>` or other `IDictionary<string, T>` | a map, the host's own |
 | an array, a read-only list or dictionary, any other collection | a list or map, copied |
+| a collection type with methods of its own, such as `HttpHeaders` or a host's `Basket` | the object (see [Collections](#collections)) |
 | an enum value | an [enum value](#enums) |
 | a `DateOnly`, `DateTime` or `DateTimeOffset` | a `Date` (see [Dates](#dates)) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
@@ -216,6 +217,14 @@ place when it can be changed: `order.lines.add(line)` adds to the order's own `L
 that isn't read-only, and `Dictionary<string, T>` and any `IDictionary<string, T>` that isn't.
 Arrays (which can't change size), read-only collections and other `IEnumerable`s are copied, as
 before, so changing one in a script changes only the script's copy.
+
+A type that holds items but also has public methods of its own, beyond those of the collection
+interfaces, stays an object, since copying it would lose them: `client.defaultRequestHeaders.add(...)`
+reaches the `HttpClient`'s headers, and a host's `Basket : IEnumerable<string>` keeps its
+`add` and `total`. A script goes through its items with `for (let item in basket)`, and
+`basket.toList()` copies them into a list (unless the type has a `toList` of its own). The types
+of `System.Collections` and `System.Linq`, such as `Queue<T>`, `HashSet<T>` and a LINQ query,
+are copied as before.
 
 Everything a list or map does works on the host's: indexing, `for`, `in`, `forEach` and the other
 methods, `==`, `+` (which makes a new list of the script's own), spreading and printing. A value
