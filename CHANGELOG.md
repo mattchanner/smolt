@@ -14,6 +14,7 @@ together under one version. The heading of each release is what its GitHub Relea
 - **Members whose names start with `_` are private to their class.** A script that reads or
   writes another class's `_field`, or calls its `_method()`, from outside it now stops with
   "'_balance' is private to Account.". Rename the member, or reach it through a method.
+- **`const` is a keyword**, so a variable, parameter or function named `const` must be renamed.
 
 ### Scripts in the shell
 
@@ -33,6 +34,13 @@ together under one version. The heading of each release is what its GitHub Relea
   waits and returns the exit `code`, `ok`, `output`, `errors` and `lines()`, and takes options for
   the folder (`cwd`), standard `input`, `env` variables, a `timeout` and `echo` to print output as
   it comes. Stopping the script ends the program. It isn't in `Builtins.Safe`.
+
+### Constants
+
+- **`const rate = 0.2`** declares a variable that can't be assigned again. Assigning it (`=`,
+  `+=`, `++`) or declaring a global of the same name again is an error before the script runs,
+  which the editors underline. It works in destructuring (`const [a, b] = pair`) and `for`-in
+  loops (`for (const item in items)`); a constant list or map can still be changed.
 
 ### Classes
 

@@ -27,6 +27,7 @@ and maps by what they hold. [Values and types](reference/values.md)
 let count = 0
 count += 1
 count++
+const rate = 0.2  // can't be assigned again
 
 // unpack a list by position
 let [x, y] = [3, 4]

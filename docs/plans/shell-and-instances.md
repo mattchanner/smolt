@@ -1,6 +1,6 @@
 # Scripts in the shell, and better instances
 
-Status: being built on `feature/shell-and-instances`, one commit per step.
+Status: steps 1 to 8 built on `feature/shell-and-instances`, one commit per step. Step 9 is for later.
 
 Smolt's core language is in place. What holds it back as a script language run from a terminal
 or CI is the shell around it: a script can't be run directly, can't choose its exit code, can't

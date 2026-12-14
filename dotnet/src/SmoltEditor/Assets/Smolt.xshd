@@ -38,6 +38,7 @@
 
     <Keywords color="Declaration">
       <Word>let</Word>
+      <Word>const</Word>
       <Word>fun</Word>
       <Word>class</Word>
       <Word>lambda</Word>

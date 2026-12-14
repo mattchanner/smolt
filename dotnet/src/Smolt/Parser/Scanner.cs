@@ -23,6 +23,8 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "self", TokenType.THIS },
         { "true", TokenType.TRUE },
         { "let", TokenType.VAR },
+        // A constant is declared as a variable is; the resolver refuses assigning it.
+        { "const", TokenType.VAR },
         { "while", TokenType.WHILE },
         { "lambda", TokenType.LAMBDA },
         { "break", TokenType.BREAK },

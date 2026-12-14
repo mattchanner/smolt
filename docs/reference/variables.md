@@ -12,6 +12,10 @@ count = count + 1
 count++
 count += 10  // also -=, *=, /= and %=
 
+// 'const' declares one that can't be
+// assigned again
+const rate = 0.2
+
 let [x, y] = [3, 4]  // unpacks a list
 // takes values from a map, or an instance's
 // fields, by key
@@ -28,5 +32,7 @@ let { id, ...others } = user
 ```
 
 Unpacking a list needs exactly that many items, or at least as many as come before a `...rest`, which takes the items left over as a list. In a map pattern, `...rest` takes the keys (or an instance's fields) not named, as a map. A rest comes last, and is a name or `_`. Unpacking a map gives `nil` for a key it doesn't have, and `{ name: who }` keeps the value under another name; a key that isn't a name is quoted, `{ "full name": who }`. Both kinds nest, and work in `for` loops (`for (let { id, name } in users)`) and as `match` patterns, where `{ role: "admin", name }` fits a map whose role is "admin".
+
+`const` declares a constant: it needs a value, and assigning it again (with `=`, `+=` or `++`), or declaring a global of the same name again, is an error found before the script starts. It works wherever `let` does: `const [a, b] = pair`, `const { name } = user` and `for (const item in items)`, though not as a counting loop's variable, which the loop assigns. Only the name is fixed: a constant list, map or instance can still be changed, as in `const names = []` then `names.add("Ada")`. A function, block or loop may declare a `let` of the same name, which hides it there.
 
 Scope is lexical, and the resolver checks it before anything runs. Using a local variable in its own initializer, or declaring the same name twice in one scope, is an error found before the script starts.
