@@ -39,3 +39,12 @@ fun add(a, b = 1) { return a + b }
 Scripts are UTF-8 text files ending in `.smolt`. `.lox` files, from before the language was
 renamed, open and run too.
 
+A script's first line may start with `#!`, so a script marked executable runs on its own on
+Linux and macOS. Smolt skips the line, and the formatter keeps it. Anywhere else, `#!` is an
+error.
+
+```js
+#!/usr/bin/env smolt
+print("Hello from the shell")
+```
+

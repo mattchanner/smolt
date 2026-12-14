@@ -58,6 +58,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
     public List<Token> ScanTokens()
     {
+        // A "#!" first line, as Unix runs a script with: kept as a comment, so the formatter
+        // keeps it, but not one on its own line, so it never documents what follows.
+        if (source.StartsWith("#!", StringComparison.Ordinal))
+        {
+            while (Peek() != '\n' && !IsAtEnd())
+                Advance();
+            comments.Add(new Comment(1, 1, source[..current].TrimEnd('\r'), false));
+        }
+
         while (!IsAtEnd())
         {
             start = current;

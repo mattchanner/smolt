@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Scripts in the shell
+
+- **A `#!` first line**, such as `#!/usr/bin/env smolt`, is skipped, so a script marked
+  executable runs on its own on Linux and macOS. The formatter keeps it, and the editors colour
+  it as a comment.
+
 ## 0.6.0
 
 Smolt in the browser, and a faster interpreter. The new
