@@ -7,19 +7,33 @@ public static partial class Library
     public static NativeMethod Str { get; } =
         Method(
             "str",
-            "Returns a value's printed form as a string.",
+            "Returns a value's printed form as a string. Given a base from 2 to 36, writes a whole number in it: str(255, 16) is \"ff\" and str(5, 2) is \"101\".",
             ResultKind.String,
-            (_, _, a) => a[0].IsStr ? a[0] : new SmoltObject(a[0].ToString()),
-            "str(value)"
+            (_, _, a) =>
+                a.Length > 1 ? new SmoltObject(InBase(a[0], a[1]))
+                : a[0].IsStr ? a[0]
+                : new SmoltObject(a[0].ToString()),
+            "str(value)",
+            "str(number, base)"
         );
 
     public static NativeMethod Num { get; } =
         Method(
             "num",
-            "Converts a string to a number, or returns nil if it isn't one. Numbers are returned as they are.",
+            "Converts a string to a number, or returns nil if it isn't one. Numbers are returned as they are. Given a base from 2 to 36, reads a whole number written in it: num(\"ff\", 16) is 255 and num(\"101\", 2) is 5 (a 0x or 0b prefix matching the base is allowed).",
             ResultKind.Number,
-            (_, _, a) => ToNumber(a[0]),
-            "num(value)"
+            (_, _, a) => a.Length > 1 ? FromBase(a[0], a[1]) : ToNumber(a[0]),
+            "num(value)",
+            "num(text, base)"
+        );
+
+    public static NativeMethod Char { get; } =
+        Method(
+            "char",
+            "Returns the one-character string for a Unicode code point: char(65) is \"A\". The opposite of a string's code().",
+            ResultKind.String,
+            (_, _, a) => new SmoltObject(CharOf(a[0])),
+            "char(code)"
         );
 
     public static NativeMethod Type { get; } =
@@ -197,6 +211,91 @@ public static partial class Library
         return value.AsString() is { } text && SmoltObject.ParseNumber(text.Trim()) is { } number
             ? number
             : SmoltObject.Nil;
+    }
+
+    private const string Digits36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+    private static int Base(SmoltObject value)
+    {
+        int radix = Native.Whole(value, "base");
+        return radix is >= 2 and <= 36
+            ? radix
+            : throw new RuntimeError($"The base must be from 2 to 36, not {radix}.");
+    }
+
+    /// <summary>str(number, base): a whole number's digits in that base, with a '-' when negative.</summary>
+    private static string InBase(SmoltObject value, SmoltObject @base)
+    {
+        int radix = Base(@base);
+        if (!value.IsNumber)
+            throw new RuntimeError(
+                $"str(number, base) needs a whole number, not {value.TypeName}."
+            );
+        if (!value.IsWhole)
+            throw new RuntimeError($"str(number, base) needs a whole number, not {value}.");
+
+        System.Numerics.BigInteger n = value.AsDecimal() is { } d
+            ? new System.Numerics.BigInteger(d)
+            : new System.Numerics.BigInteger(value.GetNumber());
+        if (n.IsZero)
+            return "0";
+
+        bool negative = n.Sign < 0;
+        n = System.Numerics.BigInteger.Abs(n);
+        System.Text.StringBuilder digits = new();
+        while (!n.IsZero)
+        {
+            digits.Insert(0, Digits36[(int)(n % radix)]);
+            n /= radix;
+        }
+
+        return negative ? "-" + digits : digits.ToString();
+    }
+
+    /// <summary>num(text, base): the whole number the text writes in that base, or nil.</summary>
+    private static SmoltObject FromBase(SmoltObject value, SmoltObject @base)
+    {
+        int radix = Base(@base);
+        if (value.AsString() is not { } written)
+            throw new RuntimeError($"num(text, base) needs a string, not {value.TypeName}.");
+
+        ReadOnlySpan<char> text = written.AsSpan().Trim();
+        bool negative = text.StartsWith("-");
+        if (negative || text.StartsWith("+"))
+            text = text[1..];
+        if (
+            text.Length > 2
+            && text[0] == '0'
+            && (radix == 16 && text[1] is 'x' or 'X' || radix == 2 && text[1] is 'b' or 'B')
+        )
+            text = text[2..];
+        if (text.IsEmpty)
+            return SmoltObject.Nil;
+
+        System.Numerics.BigInteger n = System.Numerics.BigInteger.Zero;
+        foreach (char c in text)
+        {
+            int digit = Digits36.IndexOf(char.ToLowerInvariant(c));
+            if (digit < 0 || digit >= radix)
+                return SmoltObject.Nil;
+            n = n * radix + digit;
+        }
+
+        if (negative)
+            n = -n;
+        return
+            n >= (System.Numerics.BigInteger)decimal.MinValue
+            && n <= (System.Numerics.BigInteger)decimal.MaxValue
+            ? new SmoltObject((decimal)n)
+            : new SmoltObject((double)n);
+    }
+
+    private static string CharOf(SmoltObject value)
+    {
+        int code = Native.Whole(value, "code");
+        return System.Text.Rune.IsValid(code)
+            ? char.ConvertFromUtf32(code)
+            : throw new RuntimeError($"{code} isn't a Unicode code point.");
     }
 
     private static SmoltMap MapFromPairs(SmoltList pairs)

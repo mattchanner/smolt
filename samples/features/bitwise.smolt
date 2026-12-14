@@ -1,0 +1,35 @@
+// Bits: & (and), | (or), ~ (exclusive or between two values, not before
+// one), << and >>, on whole numbers as 64-bit integers. ^ stays the power
+// operator. They bind tighter than comparisons, so x & 1 == 1 needs no
+// parentheses. Hexadecimal and binary literals, str(n, base), num(text, base),
+// char(code) and a string's code() go with them.
+
+let flags = 0b0101
+print(flags & 0b0100, flags | 0b0010, flags ~ 0b1111)   // 4 7 10
+print(~0, 1 << 10, -16 >> 2)                            // -1 1024 -4
+print(0xff, 0x10 == 16, 255 & 1 == 1)                   // 255 true true
+
+// Compound assignments: &= |= <<= >>=.
+let mask = 1
+mask <<= 4
+mask |= 1
+print(mask)                                             // 17
+
+// The byte at each position of a 32-bit number.
+let n = 0x12345678
+print([24, 16, 8, 0].map(shift => n >> shift & 0xff))   // [18, 52, 86, 120]
+
+// Numbers in other bases, and characters as codes.
+print(str(255, 16), str(5, 2), num("ff", 16), num("0b101", 2))  // ff 101 255 5
+print("A".code(), char(97), "Smolt".reverse())          // 65 a tlomS
+
+// A CRC-32, as zip and PNG files check their contents with.
+fun crc32(text) {
+    let crc = 0xFFFFFFFF
+    for (let c in text) {
+        crc = crc ~ c.code()
+        for (let k in range(8)) crc = crc & 1 == 1 ? 0xEDB88320 ~ (crc >> 1) : crc >> 1
+    }
+    return crc ~ 0xFFFFFFFF
+}
+print(str(crc32("123456789"), 16))                      // cbf43926

@@ -7,17 +7,20 @@
 | | |
 |---|---|
 | `print(value, ...)` | Print the values on one line, separated by spaces, then a new line; `print()` prints an empty line. Strings print without quotes, other values as `str` writes them. It is a function, so it can be passed along (`xs.forEach(print)`) or piped into (`total \|> print`). Before 0.2 it was a statement, `print value`; that form still runs, with a warning and a quick fix, until the next minor release. |
-| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). |
+| `str(x)`, `num(s)`, `type(x)` | Convert to a string; to a number (`nil` if it isn't one); name the type (see [Values](values.md); a host's enum value is `"enum"`). `str(n, base)` and `num(text, base)` write and read whole numbers in a base from 2 to 36: `str(255, 16)` is `"ff"`. |
+| `char(code)` | The one-character string for a Unicode code point: `char(65)` is `"A"`. A string's `code()` goes the other way. |
 | `input()`, `input(prompt)` | Read a line typed by the user (`nil` at the end of input). |
 | `Math` | `abs`, `floor`, `ceiling`, `round(x)` and `round(x, digits)`, `sqrt`, `pow`, `min`, `max`, `clamp`, logarithms, trigonometry, and `PI`, `E` and `tau`. `abs`, `floor`, `ceiling`, `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact; the rest give doubles (see [Numbers](values.md#numbers)). |
 | `Random` | `next()`, `between(min, max)`, `choice(list)`, `shuffle(list)`, and `seed(n)` for repeatable runs. |
-| `File` | `read`, `lines`, `write`, `append`, `exists`, `copy(from, to)` and `move(from, to)`, which replace a file already there only when given `true` as a third argument, `delete`, `size` in bytes, and `modified` in seconds since 1970, as `clock()` gives. Relative paths start from the script's folder. |
+| `File` | `read`, `lines`, `write`, `append`, `exists`, `copy(from, to)` and `move(from, to)`, which replace a file already there only when given `true` as a third argument, `delete`, `size` in bytes, and `modified` in seconds since 1970, as `clock()` gives. `readBytes`, `writeBytes` and `appendBytes` read and write a file as a list of bytes (see [Binary data](#binary-data)). Relative paths start from the script's folder. |
 | `Dir` | `list(path)` gives the names in a folder; `files(path)`, `files(path, "*.json")` and `files(path, "*.json", true)` give full paths of files, the last including the folders below. `create` makes a folder and those above it, `delete(path)` an empty one (`delete(path, true)` everything in it), and `exists` checks. |
 | `Path` | `join(a, b)` (up to four parts), `name`, `extension`, `folder` and `full`. These work on the text and don't look at the disk, except that `full` starts from the script's folder. |
 | `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. `Env.set(name, value)` sets one for the rest of the script and the programs it runs (`nil` removes it). `Env.stdin()` reads the rest of standard input as one string, so `cat data.csv \| smolt report.smolt` works, and `Env.stdinLines()` as a list of lines. `Env.exit(code)` ends the script at once with that exit code (0 when left out, at most 255), which `smolt` returns to the shell; nothing catches it and `finally` blocks don't run. |
 | `Shell` | `run(program, args)` runs a program and `sh(command)` a command line through the system's shell, and each waits for it to finish and returns its `code`, `output`, `errors` and `ok`. See [Running programs](#running-programs). |
 | `Json` | `parse(text)` makes maps, lists and `nil` from JSON, with numbers exact where a decimal holds them, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
 | `Regex` | Regular expressions: `test(pattern, text)`, `find` (the first match, or `nil`), `findAll`, `replace(pattern, text, replacement)`, `split` and `escape`, with flags such as `"i"` as an optional last argument. See [Regular expressions](#regular-expressions). |
+| `Bytes` | Binary data as lists of bytes: text in an encoding, whole numbers stored in bytes, hexadecimal, base64, `find` and `crc32`. See [Binary data](#binary-data). |
+| `Compress` | `compress(bytes, format)` and `decompress(bytes, format)` for `"gzip"` (the default), `"zlib"`, `"deflate"` and `"brotli"`. |
 | `Date` | `now()` (UTC), `local()`, `today()`, `of(year, month, day)` with an optional hour, minute and second, `parse(text)` and `fromTimestamp(seconds)`. A date has `year`, `month`, `day`, `hour`, `minute`, `second`, `dayOfWeek` and `timestamp`; `format("dd MMM yyyy")` and `iso()` write it; `addDays`, `addHours`, `addMinutes`, `addSeconds` and `addMonths` return a new date; `secondsUntil(other)`, `daysUntil(other)`, `isBefore`, `isAfter` and `isSame` compare two. |
 | `range(end)`, `range(start, end)`, `range(start, end, step)` | A list of numbers counting up to, but not including, `end`. |
 | `clock()` | Seconds since 1970, for timing code. |
@@ -49,6 +52,34 @@ An application that embeds Smolt can add its own globals, modules and types (see
 | An enum the host added, as `Status` | `Status.Shipped` and the other values, `Status.values()`, and `Status.parse(name)` (`nil` for a name it doesn't have). A flags enum's value has `has(flag)`: `access.has(Access.Write)`. |
 | An object with .NET events | `obj.on(event, handler)` calls the handler each time the event happens; `obj.off(event, handler)` stops it and returns whether it was there. |
 | A list or dictionary from the host | The host's own, so changes reach it; each item must fit its type. |
+| An object that holds items and has methods of its own, such as an `HttpClient`'s `defaultRequestHeaders` | Stays an object, so its methods can be called; `for (let x in obj)` goes through its items and `obj.toList()` copies them. Other sequences, such as LINQ results, a `Queue` or a `HashSet`, come in as lists and sets. |
+
+## Binary data
+
+Files, downloads and network formats are bytes: Smolt holds them as a list of numbers from 0 to 255, which `File.readBytes` and an Http response's `bytes` give and `File.writeBytes` takes. The list methods work on them as on any list, and `Bytes` does the rest:
+
+| | |
+|---|---|
+| `fromText(text, encoding)`, `toText(bytes, encoding)` | Text to bytes and back, in `"utf-8"` (the default), `"latin1"` (one byte a character, so any bytes can be read as text), `"ascii"`, `"utf-16"`, `"utf-16be"` or `"utf-32"`. |
+| `uint(bytes, offset, size, order)`, `int(...)` | The whole number stored in `size` bytes (1 to 8) at `offset`, least significant byte first unless `order` is `"big"`; `int` reads a negative number in two's complement. |
+| `fromInt(value, size, order)` | The bytes that store a whole number, for writing a file's header. |
+| `hex(bytes, separator)`, `fromHex(text)` | Hexadecimal, two digits a byte: `Bytes.hex([120, 156])` is `"789c"`. |
+| `base64(bytes)`, `fromBase64(text)` | Base64, as email attachments and data URLs carry bytes. |
+| `find(bytes, pattern, start)` | Where a list of bytes, or text read as latin1, first appears at or after `start`, or `-1`. |
+| `crc32(bytes)` | The CRC-32 checksum that zip, gzip and PNG files use. |
+
+```js
+let data = File.readBytes("picture.bmp")
+print(Bytes.toText(data.slice(0, 2)))  // BM
+let width = Bytes.uint(data, 18, 4)
+let height = Bytes.int(data, 22, 4)
+
+let packed = Http.get(url).bytes
+let text = Bytes.toText(
+    Compress.decompress(packed, "zlib"))
+```
+
+The [bitwise operators](operators.md#bits), `0x` literals and a string's `code()` with `char(code)` go with them for formats `Bytes` doesn't read.
 
 ## Regular expressions
 
@@ -158,7 +189,7 @@ if (response.ok) {
 }
 ```
 
-The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given) and `token`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `text` and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
+The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given), `token`, and `auth`, a user name and password sent as basic authentication: `{ auth: ["ada", Env.get("PASSWORD")] }`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `cookies` (the cookies it sets, by name), `text` (decoded with the character set the response names, or as UTF-8), `bytes` (the body as a list of bytes, for pictures, archives and other files that aren't text) and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
 
 `Http.all(requests)` sends several requests at once and returns their responses in the same order. Each request is a URL, sent as a GET, or a map with `url` and, optionally, `method` and the options above. At most 8 are in flight at a time; `Http.all(requests, { limit: 3 })` changes that. When any fail, the first failure's error is raised after the rest have finished.
 

@@ -483,7 +483,7 @@ public sealed class ModuleTests : IDisposable
         LanguageService service = LanguageService.Create("let r = Http.get(\"http://x\");\nr.");
 
         Assert.Equal(
-            ["headers", "json", "ok", "status", "text"],
+            ["bytes", "cookies", "headers", "json", "ok", "status", "text"],
             service.GetCompletions(2, 3).Items.Select(i => i.Label)
         );
     }

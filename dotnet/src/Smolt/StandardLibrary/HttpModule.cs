@@ -10,7 +10,8 @@ namespace Smolt.StandardLibrary;
     """
     HTTP requests. Each function takes the URL and, optionally, a map of options: "headers" (a map),
     "query" (a map added to the URL), a body as "json" (any value), "form" (a map) or "body" (a string),
-    "timeout" in seconds (100 if not given) and "token" (a string or an OAuth token, sent as a bearer token).
+    "timeout" in seconds (100 if not given), "token" (a string or an OAuth token, sent as a bearer token)
+    and "auth" (a list of a user name and password, sent as basic authentication).
     A response that isn't a success is returned like any other: check response.ok or response.status.
     Http.all sends several requests at once.
     """
@@ -30,6 +31,7 @@ public static class HttpModule
         "body",
         "timeout",
         "token",
+        "auth",
     ];
 
     internal static readonly HttpClient Client = new(
@@ -223,10 +225,18 @@ public static class HttpModule
             request.Content = Body(options);
             AddHeaders(request, Option(options, "headers"));
             if (Option(options, "token") is { } token)
+            {
+                if (Option(options, "auth") != null)
+                    throw new ScriptError(
+                        "Give only one of the options token and auth: they each sign the request in."
+                    );
                 request.Headers.Authorization = new AuthenticationHeaderValue(
                     "Bearer",
                     Bearer(token, script.Cancellation)
                 );
+            }
+            else if (Option(options, "auth") is { } auth)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Basic(auth));
         }
         catch
         {
@@ -248,8 +258,17 @@ public static class HttpModule
         try
         {
             using HttpResponseMessage response = Client.Send(request, timer.Token);
-            string text = response.Content.ReadAsStringAsync(timer.Token).GetAwaiter().GetResult();
-            return new HttpResponse((int)response.StatusCode, Headers(response), text);
+            byte[] body = response
+                .Content.ReadAsByteArrayAsync(timer.Token)
+                .GetAwaiter()
+                .GetResult();
+            return new HttpResponse(
+                (int)response.StatusCode,
+                Headers(response),
+                body,
+                response.Content.Headers.ContentType?.CharSet,
+                Cookies(response)
+            );
         }
         catch (OperationCanceledException) when (!script.Cancellation.IsCancellationRequested)
         {
@@ -351,6 +370,34 @@ public static class HttpModule
             _ => throw new ScriptError("The token option must be a string or an OAuth token."),
         };
 
+    /// <summary>"auth": [user, password], as the Basic scheme's base64 of "user:password".</summary>
+    private static string Basic(object auth) =>
+        auth is IList<object?> { Count: 2 } pair
+        && pair[0] is string user
+        && pair[1] is string password
+            ? Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}"))
+            : throw new ScriptError(
+                "The auth option must be a list of a user name and a password, such as [\"ada\", \"secret\"]."
+            );
+
+    /// <summary>The cookies the response sets, by name: the value before any attributes.</summary>
+    private static Dictionary<string, string> Cookies(HttpResponseMessage response)
+    {
+        Dictionary<string, string> cookies = [];
+        if (!response.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? values))
+            return cookies;
+
+        foreach (string cookie in values)
+        {
+            string pair = cookie.Split(';', 2)[0];
+            int equals = pair.IndexOf('=');
+            if (equals > 0)
+                cookies[pair[..equals].Trim()] = pair[(equals + 1)..].Trim();
+        }
+
+        return cookies;
+    }
+
     private static Dictionary<string, string> Headers(HttpResponseMessage response) =>
         response
             .Headers.Concat(response.Content.Headers)
@@ -365,22 +412,77 @@ internal interface IBearerToken
 }
 
 /// <summary>What an Http request gives back.</summary>
-public sealed class HttpResponse(int status, Dictionary<string, string> headers, string text)
+public sealed class HttpResponse
 {
+    private readonly byte[] body;
+    private readonly string? charset;
+    private string? text;
+
+    public HttpResponse(int status, Dictionary<string, string> headers, string text)
+        : this(status, headers, Encoding.UTF8.GetBytes(text), "utf-8", [])
+    {
+        this.text = text;
+    }
+
+    internal HttpResponse(
+        int status,
+        Dictionary<string, string> headers,
+        byte[] body,
+        string? charset,
+        Dictionary<string, string> cookies
+    )
+    {
+        Status = status;
+        Headers = headers;
+        Cookies = cookies;
+        this.body = body;
+        this.charset = charset;
+    }
+
     [Doc("The status code, such as 200 or 404.")]
-    public int Status { get; } = status;
+    public int Status { get; }
 
     [Doc("True for a success, a status from 200 to 299.")]
     public bool Ok => Status is >= 200 and <= 299;
 
     [Doc("The response headers, by name in lower case.")]
-    public Dictionary<string, string> Headers { get; } = headers;
+    public Dictionary<string, string> Headers { get; }
 
-    [Doc("The body as text.")]
-    public string Text { get; } = text;
+    [Doc("The cookies the response sets, by name: each one's value, without its attributes.")]
+    public Dictionary<string, string> Cookies { get; }
+
+    [Doc("The body as text, decoded with the character set the response names, or as UTF-8.")]
+    public string Text => text ??= Decode(body, charset);
+
+    [Doc(
+        "The body as a list of bytes (numbers from 0 to 255), for pictures, archives and other files that aren't text."
+    )]
+    public byte[] Bytes => body;
 
     [Doc("Reads the body as JSON: objects become maps, arrays lists.")]
     public object? Json() => JsonModule.Parse(Text);
 
     public override string ToString() => $"<Response {Status}>";
+
+    /// <summary>As HttpContent.ReadAsStringAsync does: the charset, else a byte order mark, else UTF-8.</summary>
+    private static string Decode(byte[] body, string? charset)
+    {
+        Encoding? encoding = null;
+        if (charset != null)
+        {
+            try
+            {
+                encoding = Encoding.GetEncoding(charset.Trim('"'));
+            }
+            catch (ArgumentException) { }
+        }
+
+        using MemoryStream stream = new(body);
+        using StreamReader reader = new(
+            stream,
+            encoding ?? Encoding.UTF8,
+            detectEncodingFromByteOrderMarks: encoding == null
+        );
+        return reader.ReadToEnd();
+    }
 }

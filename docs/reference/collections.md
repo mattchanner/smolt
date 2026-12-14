@@ -49,6 +49,12 @@ user.visits++
 print(user.phone ?? "none")
 ```
 
+### List methods
+
+Lists have `add`, `at`, `count`, `remove`, `insert`, `clear`, `isEmpty`, `contains`, `indexOf`, `slice`, `join`, `reverse` and `sort` (`reverse` and `sort` change the list in place and return it), and `map`, `filter`, `reduce`, `forEach`, `any`, `all`, `find` and `findIndex`, which take a function.
+
+`sum()` adds up numbers (`0` for an empty list). `min()` and `max()` give the smallest and largest item, or `nil` for an empty list, and take a key to compare by: `words.max(w => w.length())` is the longest word. `unique()` drops repeated items, keeping the first of each. `chunk(size)` splits a list into lists of that size, the last perhaps shorter. `xs.zip(ys)` pairs items up as `[x, y]` lists, as far as the shorter goes. `repeat(count)` repeats the items, so `[0].repeat(8)` is eight zeros; it doesn't copy them, so `[[]].repeat(3)` holds one list three times. Make a grid with `range(rows).map(_ => [0].repeat(columns))`.
+
 ### Keys with `.`
 
 `map.name` is `map["name"]` for any key that is a name, so maps from `Json.parse` read as they do in JavaScript: `data.user.address?.city`. Setting (`user.email = ...`), compound assignment (`user.visits += 1`), `++` and `--`, and `?.` work the same way.

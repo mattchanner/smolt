@@ -35,6 +35,8 @@ public static class KeywordDocs
         ["continue"] = "Skips to the next iteration of the innermost loop.",
         ["try"] =
             "Runs a block and catches any error it raises: try { ... } catch (e) { ... }, with an optional finally { ... } that always runs after.",
+        ["using"] =
+            "Runs a block, then disposes of a value however the block ends: using (let reader = io.StreamReader(path)) { ... } closes the reader. The value is a .NET object that can be disposed, an instance whose class has dispose(), or nil.",
         ["finally"] =
             "The block after try (and catch) that runs however the try ends: normally, by return, break or continue, or with an error.",
         ["catch"] =
