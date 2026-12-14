@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.8.0
+
 Bits and bytes. Scripts can work with binary data: bitwise operators and hexadecimal literals,
 numbers in any base, character codes, a `Bytes` module for the formats files and networks use,
 compression, and files and downloads read as bytes. Lists gain the helpers that kept being
