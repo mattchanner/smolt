@@ -43,6 +43,18 @@ public enum TokenType
     COLON,
     ELLIPSIS,
 
+    // Bitwise operators: & | ~ (exclusive or, or not before a value) << >>, and their
+    // compound assignments.
+    AMPERSAND,
+    BAR,
+    TILDE,
+    LESS_LESS,
+    GREATER_GREATER,
+    AMPERSAND_EQUAL,
+    BAR_EQUAL,
+    LESS_LESS_EQUAL,
+    GREATER_GREATER_EQUAL,
+
     // Literals.
     IDENTIFIER,
     STRING,

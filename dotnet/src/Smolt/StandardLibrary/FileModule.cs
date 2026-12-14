@@ -31,6 +31,35 @@ public static class FileModule
             return 0;
         });
 
+    [Doc(
+        "Returns the whole file as a list of bytes: numbers from 0 to 255. See the Bytes module for reading numbers and text from them."
+    )]
+    public static byte[] ReadBytes(IScriptContext script, string path) =>
+        Io(script, path, "read", full =>
+            Reserved(script, full, File.ReadAllBytes, Interpreter.BytesPerItem)
+        );
+
+    [Doc(
+        "Writes a list of bytes (numbers from 0 to 255) to a file, replacing anything already there."
+    )]
+    public static void WriteBytes(IScriptContext script, string path, byte[] bytes) =>
+        Io(script, path, "write", full =>
+        {
+            File.WriteAllBytes(full, bytes);
+            return 0;
+        });
+
+    [Doc(
+        "Adds a list of bytes (numbers from 0 to 255) to the end of a file, creating it if needed."
+    )]
+    public static void AppendBytes(IScriptContext script, string path, byte[] bytes) =>
+        Io(script, path, "write", full =>
+        {
+            using FileStream stream = new(full, FileMode.Append);
+            stream.Write(bytes);
+            return 0;
+        });
+
     [Doc("Returns true if the file exists.")]
     public static bool Exists(IScriptContext script, string path) =>
         File.Exists(script.ResolvePath(path));
@@ -87,14 +116,22 @@ public static class FileModule
                 : throw new FileNotFoundException("The file doesn't exist.")
         );
 
-    /// <summary>Under a memory limit, reserves room for a file's text (two bytes a character) before reading it.</summary>
-    private static T Reserved<T>(IScriptContext script, string full, Func<string, T> read)
+    /// <summary>
+    /// Under a memory limit, reserves room for what a file becomes before reading it: two bytes
+    /// a character for text, or a value per byte for a list of bytes.
+    /// </summary>
+    private static T Reserved<T>(
+        IScriptContext script,
+        string full,
+        Func<string, T> read,
+        long perByte = sizeof(char)
+    )
     {
         if (
             script is Interpreter { MaxMemory: not null } interpreter
             && new FileInfo(full) is { Exists: true } info
         )
-            interpreter.Reserve(sizeof(char) * info.Length);
+            interpreter.Reserve(perByte * info.Length);
         return read(full);
     }
 

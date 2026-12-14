@@ -378,7 +378,7 @@ internal static class Interop
                 ? value => new SmoltObject(
                     new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr))
                 )
-            : typeof(IEnumerable).IsAssignableFrom(type)
+            : typeof(IEnumerable).IsAssignableFrom(type) && !HasMembersOfItsOwn(type)
                 ? value => new SmoltObject(
                     new SmoltList(((IEnumerable)value).Cast<object?>().Select(FromClr).ToList())
                 )
@@ -389,6 +389,40 @@ internal static class Interop
             ? value => wrap(value) ?? otherwise(value)
             : otherwise;
     }
+
+    /// <summary>
+    /// Whether an enumerable type is more than a sequence of items, such as HttpClient's
+    /// headers: a public type with public methods of its own (not .NET's collections' or LINQ's,
+    /// nor GetEnumerator). Such a value stays an object, so its methods can be called; a for loop
+    /// goes through its items and toList() copies them.
+    /// </summary>
+    internal static bool HasMembersOfItsOwn(Type type) =>
+        !type.IsArray
+        && (type.IsPublic || type.IsNestedPublic)
+        && !IsCollectionsNamespace(type.Namespace)
+        && type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Any(m =>
+                !m.IsSpecialName
+                && m.Name != nameof(IEnumerable.GetEnumerator)
+                && m.GetBaseDefinition().DeclaringType is { } declaring
+                && declaring != typeof(object)
+                && !IsCollectionsNamespace(declaring.Namespace)
+            );
+
+    /// <summary>The items of a .NET object that holds them, as Smolt values; null for any other value.</summary>
+    internal static List<SmoltObject>? ItemsOf(SmoltObject value) =>
+        value.AsNative()?.Value is IEnumerable items
+            ? items.Cast<object?>().Select(FromClr).ToList()
+            : null;
+
+    private static bool IsCollectionsNamespace(string? name) =>
+        name != null
+        && (
+            name == "System.Collections"
+            || name.StartsWith("System.Collections.", StringComparison.Ordinal)
+            || name == "System.Linq"
+            || name.StartsWith("System.Linq.", StringComparison.Ordinal)
+        );
 
     private static Func<object, SmoltObject> NativeObjectOf(Type type)
     {

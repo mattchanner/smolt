@@ -197,10 +197,28 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 );
                 break;
             case '<':
-                AddToken(Match('=') ? TokenType.LESS_EQUAL : TokenType.LESS);
+                AddToken(
+                    Match('=') ? TokenType.LESS_EQUAL
+                    : Match('<')
+                        ? Match('=') ? TokenType.LESS_LESS_EQUAL
+                            : TokenType.LESS_LESS
+                    : TokenType.LESS
+                );
                 break;
             case '>':
-                AddToken(Match('=') ? TokenType.GREATER_EQUAL : TokenType.GREATER);
+                AddToken(
+                    Match('=') ? TokenType.GREATER_EQUAL
+                    : Match('>')
+                        ? Match('=') ? TokenType.GREATER_GREATER_EQUAL
+                            : TokenType.GREATER_GREATER
+                    : TokenType.GREATER
+                );
+                break;
+            case '&':
+                AddToken(Match('=') ? TokenType.AMPERSAND_EQUAL : TokenType.AMPERSAND);
+                break;
+            case '~':
+                AddToken(TokenType.TILDE);
                 break;
             case '/':
                 if (Match('/'))
@@ -229,8 +247,12 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             case '"':
                 String(start, line, start - lineStart + 1);
                 break;
-            case '|' when Match('>'):
-                AddToken(TokenType.PIPE);
+            case '|':
+                AddToken(
+                    Match('>') ? TokenType.PIPE
+                    : Match('=') ? TokenType.BAR_EQUAL
+                    : TokenType.BAR
+                );
                 break;
             default:
                 if (IsDigit(c))
@@ -263,6 +285,16 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
     private void Number()
     {
+        if (source[start] == '0' && Peek() is 'x' or 'X' or 'b' or 'B')
+        {
+            int radix = Peek() is 'x' or 'X' ? 16 : 2;
+            if (DigitValue(PeekNext()) is int first && first < radix)
+            {
+                RadixNumber(radix);
+                return;
+            }
+        }
+
         while (IsDigit(Peek()))
             Advance();
 
@@ -276,6 +308,47 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
         AddToken(TokenType.NUMBER, SmoltObject.ParseNumber(source.AsSpan(start, current - start))!);
     }
+
+    /// <summary>"0xff" or "0b1010": a whole number in hexadecimal or binary, up to 64 bits.</summary>
+    private void RadixNumber(int radix)
+    {
+        Advance(); // the x or b
+        ulong value = 0;
+        bool tooBig = false;
+        char? wrong = null;
+        while (IsAlphanumeric(Peek()))
+        {
+            char c = Advance();
+            if (DigitValue(c) is not int digit || digit >= radix)
+            {
+                wrong ??= c;
+                continue;
+            }
+
+            if (value > (ulong.MaxValue - (ulong)digit) / (ulong)radix)
+                tooBig = true;
+            value = unchecked(value * (ulong)radix + (ulong)digit);
+        }
+
+        if (wrong is char bad)
+            Error(
+                radix == 16
+                    ? $"'{bad}' isn't a hexadecimal digit."
+                    : $"'{bad}' isn't a binary digit: use 0 or 1."
+            );
+        else if (tooBig)
+            Error("The number is too big: write it with at most 64 bits.");
+        AddToken(TokenType.NUMBER, new SmoltObject((decimal)value));
+    }
+
+    private static int? DigitValue(char c) =>
+        c switch
+        {
+            >= '0' and <= '9' => c - '0',
+            >= 'a' and <= 'f' => c - 'a' + 10,
+            >= 'A' and <= 'F' => c - 'A' + 10,
+            _ => null,
+        };
 
     private bool IsAlphanumeric(char c) => IsAlpha(c) || IsDigit(c);
 

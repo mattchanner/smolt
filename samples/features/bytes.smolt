@@ -1,0 +1,26 @@
+// Binary data: a list of bytes, numbers from 0 to 255, as File.readBytes
+// and an Http response's bytes give and File.writeBytes takes. The Bytes
+// module reads text and whole numbers from them, and Compress unpacks gzip,
+// zlib, deflate and brotli.
+
+let data = Bytes.fromText("héllo")
+print(data)                                   // [104, 195, 169, 108, 108, 111]
+print(Bytes.toText(data))                     // héllo
+print(Bytes.toText([104, 233], "latin1"))     // hé
+print(Bytes.hex(data), Bytes.base64(data))    // 68c3a96c6c6f aMOpbGxv
+
+// Whole numbers stored in bytes, least significant byte first unless
+// "big" is given, as file headers hold them.
+let header = [66, 77, 54, 0, 12, 0, 255, 255]
+print(Bytes.toText(header.slice(0, 2)))       // BM
+print(Bytes.uint(header, 2, 4))               // 786486
+print(Bytes.uint(header, 2, 2, "big"))        // 13824
+print(Bytes.int(header, 6, 2))                // -1
+print(Bytes.fromInt(54, 4))                   // [54, 0, 0, 0]
+print(Bytes.find(header, [12, 0]))            // 4
+
+// Compressing and decompressing.
+let packed = Compress.compress(Bytes.fromText("ab".repeat(100)), "zlib")
+print(packed.slice(0, 2), packed.count() < 20)                // [120, 156] true
+print(Bytes.toText(Compress.decompress(packed, "zlib")).length())   // 200
+print(Bytes.crc32(Bytes.fromText("123456789")))               // 3421780262
