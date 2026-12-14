@@ -38,3 +38,20 @@ try {
     print(e)                        // No overdrafts
 }
 print(dir(ada))                     // ["balance", "init", "owner"]
+
+// equals(other) makes == compare by value, and hash() lets equal
+// instances be one set item or map key.
+class Point {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+    equals(other) {
+        return other is Point and self.x == other.x and self.y == other.y
+    }
+    hash() { return self.x * 31 + self.y }
+}
+
+print(Point(1, 2) == Point(1, 2))                   // true
+print(Set([Point(1, 2), Point(1, 2)]).count())      // 1
+print(Point(3, 4) in [Point(1, 2), Point(3, 4)])    // true
