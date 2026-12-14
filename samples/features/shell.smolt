@@ -1,0 +1,31 @@
+#!/usr/bin/env smolt
+// Scripts in the shell. The line above lets this file run on its own
+// on Linux and macOS once it is marked executable (chmod +x shell.smolt).
+
+// Shell.sh runs a command line through the system's shell
+let greeting = Shell.sh("echo hello from the shell")
+print(greeting.ok, greeting.code)       // true 0
+print(greeting.output.trim())
+
+// A program that fails isn't an error: check ok or code
+let failed = Shell.sh("exit 3")
+print(failed.ok, failed.code)           // false 3
+
+// Options: the folder to run in, input, variables, a timeout
+let sorted = Shell.sh("sort", { input: "pear\napple\n", timeout: 10 })
+print(sorted.lines())                   // ["apple", "pear"]
+
+// Shell.run starts a program with arguments that need no quoting:
+// Shell.run("git", ["commit", "-m", "Fix the report's totals"])
+
+// Env.set changes the environment for the programs the script runs
+Env.set("SMOLT_GREETING", "hi")
+print(Env.get("SMOLT_GREETING"))              // hi
+
+// Env.stdinLines reads what was piped in: smolt shell.smolt < data.txt
+let piped = Env.stdinLines()
+print("${piped.count()} lines piped in")
+
+// Env.exit ends the script with an exit code for the shell
+if (!failed.ok) Env.exit(0)
+print("not reached")

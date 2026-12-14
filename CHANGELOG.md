@@ -22,6 +22,11 @@ together under one version. The heading of each release is what its GitHub Relea
   programs it runs; `nil` removes it.
 - **`Env.stdin()`** reads the rest of standard input as one string and **`Env.stdinLines()`** as a
   list of lines, so piped input (`cat data.csv | smolt report.smolt`) can be read in one go.
+- **A `Shell` module** runs other programs: `Shell.run(program, args)` with arguments that need
+  no quoting, and `Shell.sh(command)` through the system's shell for pipes and redirection. Each
+  waits and returns the exit `code`, `ok`, `output`, `errors` and `lines()`, and takes options for
+  the folder (`cwd`), standard `input`, `env` variables, a `timeout` and `echo` to print output as
+  it comes. Stopping the script ends the program. It isn't in `Builtins.Safe`.
 
 ## 0.6.0
 
