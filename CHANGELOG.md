@@ -9,6 +9,14 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.7.0
+
+Scripts in the shell, and classes that hold their own. A script can start with `#!`, run other
+programs with the new `Shell` module, read piped input and choose its exit code, so Smolt can
+replace a shell script or a build step. Classes declare their fields in the body, keep `_`
+members private, print with `toString()` and compare with `equals` and `hash`, and `const`
+names a value that can't be assigned again.
+
 ### Breaking changes
 
 - **Members whose names start with `_` are private to their class.** A script that reads or
@@ -48,20 +56,18 @@ together under one version. The heading of each release is what its GitHub Relea
   `history: list = []`. Each new instance gets them, the superclass's first, before `init` runs,
   with the value worked out afresh, so every instance has its own list. The editor completes,
   hovers, outlines and goes to them, and warns when a value doesn't fit its hint.
-
 - **Private members.** A field, method or static method whose name starts with `_` can only be
   used inside its class and the classes that inherit from it, on any of their instances, as `_`
   globals already were for modules. The editor reports a use from outside when it knows the
   class, and completion, `dir` and `help` leave them out. So a setter can now guard its field.
-- **`equals(other)` and `hash()`**: a class with `equals` is compared with it by `==`, `!=`,
-  `in`, `indexOf` and list equality, and with `hash()` its instances work as set items and map
-  keys by value. A class with `equals` but no `hash` can't be a set item or map key, which is an
-  error saying so.
-
 - **`toString()`**: an instance whose class has a `toString()` method (its own or inherited)
   prints with it, in `print`, `str`, interpolation, `+` with a string and lists, sets and maps,
   rather than as `Point instance`. It must return a string. The debugger's Variables panel still
   shows the class and fields.
+- **`equals(other)` and `hash()`**: a class with `equals` is compared with it by `==`, `!=`,
+  `in`, `indexOf` and list equality, and with `hash()` its instances work as set items and map
+  keys by value. A class with `equals` but no `hash` can't be a set item or map key, which is an
+  error saying so.
 
 ## 0.6.0
 
