@@ -637,6 +637,15 @@ public sealed class Interpreter
         throw at == null ? new RuntimeError(stopped) : new RuntimeError(at, stopped);
     }
 
+    /// <summary>Ends the script with an exit code (Env.exit): no catch or finally runs.</summary>
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal void Exit(int code)
+    {
+        ScriptExit exit = new(code);
+        stopped ??= exit.Message;
+        throw exit;
+    }
+
     /// <summary>Stops the run without throwing, for an exception filter: the error under way ends it, uncaught.</summary>
     internal void MarkStopped(string reason) => stopped ??= reason;
 

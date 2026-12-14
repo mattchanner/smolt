@@ -14,6 +14,10 @@ together under one version. The heading of each release is what its GitHub Relea
 - **A `#!` first line**, such as `#!/usr/bin/env smolt`, is skipped, so a script marked
   executable runs on its own on Linux and macOS. The formatter keeps it, and the editors colour
   it as a comment.
+- **`Env.exit(code)`** ends the script with an exit code (0 to 255), which `smolt` returns to the
+  shell and the debug adapter reports. No `catch` or `finally` runs, and it ends a REPL session.
+  `SmoltLang.ExitCode` gives the code to a host after a run; a host's `Call` or `Evaluate` that
+  exits fails with "The script exited with code 3.".
 
 ## 0.6.0
 

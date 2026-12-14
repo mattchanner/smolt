@@ -53,6 +53,10 @@ public static partial class Repl
             }
 
             Execute(smolt, entry);
+
+            // Env.exit ends the session; its code is in smolt.ExitCode.
+            if (smolt.ExitCode != null)
+                return;
         }
     }
 

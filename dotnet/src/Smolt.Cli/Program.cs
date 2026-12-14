@@ -127,7 +127,7 @@ public static class Program
             return 65;
         if (smolt.HasRuntimeError)
             return 70;
-        return 0;
+        return smolt.ExitCode ?? 0;
     }
 
     /// <summary>
@@ -195,7 +195,8 @@ public static class Program
     private static int RunPrompt()
     {
         Terminal.WriteBanner();
-        Repl.Run(new SmoltLang { Imports = ImportPolicy.DotNet }, Console.In, Console.Out);
-        return 0;
+        SmoltLang smolt = new() { Imports = ImportPolicy.DotNet };
+        Repl.Run(smolt, Console.In, Console.Out);
+        return smolt.ExitCode ?? 0;
     }
 }
