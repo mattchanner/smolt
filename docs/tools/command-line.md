@@ -62,6 +62,9 @@ run of the same call, as in a recursion that went too deep, is shown once with a
 
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
 
+On Linux and macOS, a script whose first line is `#!/usr/bin/env smolt` runs on its own once it
+is marked executable: `chmod +x tidy.smolt`, then `./tidy.smolt`.
+
 Scripts run by `smolt` may import .NET namespaces (`import dotnet "System.Text" as text`; see
 [Imports and modules](../reference/modules.md#net-namespaces)): the command runs your own scripts,
 so it allows what an application embedding Smolt has to opt in to. So do `smolt test`, the REPL
