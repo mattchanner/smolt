@@ -1,0 +1,24 @@
+let user = {
+    name: "Ada",
+    email: "ada@example.com",
+    tags: ["admin"]
+}
+
+// Keys read and write with a dot
+user.city = "Leeds"
+user.tags += ["beta"]
+user.logins = (user.logins ?? 0) + 1
+
+// Take what you need and keep the rest
+let { name, email: mail, ...rest } = user
+print("${name} <${mail}>")
+// Ada <ada@example.com>
+for (let [key, value] in rest.entries())
+    print("${key}: ${value}")
+// tags: ["admin", "beta"], city: Leeds, ...
+
+// Copy with changes, and unpack lists too
+let grace = { ...user, name: "Grace" }
+let [role, ...more] = grace.tags
+print(grace.name, role, more)
+// Grace admin ["beta"]
