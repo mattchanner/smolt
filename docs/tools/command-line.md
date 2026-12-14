@@ -44,6 +44,7 @@ The exit code says how it went, so scripts can be used from build tools and othe
 | `0` | The script ran to the end. |
 | `65` | A syntax or scope error: nothing ran. Every such error in the script is listed. |
 | `70` | A runtime error stopped the script. The message says what and on which line. |
+| any | The script called `Env.exit(code)`: `Env.exit(1)` reports a failure of the script's own. |
 
 A runtime error inside a function is followed by the calls that led to it, innermost first, so
 you can see how the script got there:

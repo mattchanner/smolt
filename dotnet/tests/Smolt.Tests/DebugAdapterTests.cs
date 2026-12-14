@@ -228,6 +228,20 @@ public sealed class DebugAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task Env_exit_gives_the_exit_code()
+    {
+        string program = Script(
+            "exits.smolt",
+            "print(\"before\")\nEnv.exit(4)\nprint(\"after\")\n"
+        );
+
+        Client client = await new Client().Launched(program);
+
+        Assert.Equal("before\n", client.Output());
+        Assert.Equal(4, client.ExitCode());
+    }
+
+    [Fact]
     public async Task A_script_with_syntax_errors_doesnt_run_and_exits_with_65()
     {
         string program = Script("broken.smolt", "print(\"never\")\nlet = 3\n");
