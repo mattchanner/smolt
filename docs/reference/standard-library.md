@@ -15,6 +15,7 @@
 | `Dir` | `list(path)` gives the names in a folder; `files(path)`, `files(path, "*.json")` and `files(path, "*.json", true)` give full paths of files, the last including the folders below. `create` makes a folder and those above it, `delete(path)` an empty one (`delete(path, true)` everything in it), and `exists` checks. |
 | `Path` | `join(a, b)` (up to four parts), `name`, `extension`, `folder` and `full`. These work on the text and don't look at the disk, except that `full` starts from the script's folder. |
 | `Env` | `get(name)` reads an environment variable (`nil` if it isn't set), and `get(name, default)` gives the default instead; keep secrets there rather than in scripts. `Env.args` is the list of arguments given after the script's name. `Env.set(name, value)` sets one for the rest of the script and the programs it runs (`nil` removes it). `Env.stdin()` reads the rest of standard input as one string, so `cat data.csv \| smolt report.smolt` works, and `Env.stdinLines()` as a list of lines. `Env.exit(code)` ends the script at once with that exit code (0 when left out, at most 255), which `smolt` returns to the shell; nothing catches it and `finally` blocks don't run. |
+| `Shell` | `run(program, args)` runs a program and `sh(command)` a command line through the system's shell, and each waits for it to finish and returns its `code`, `output`, `errors` and `ok`. See [Running programs](#running-programs). |
 | `Json` | `parse(text)` makes maps, lists and `nil` from JSON, with numbers exact where a decimal holds them, and an error names the line and column of a mistake. `stringify(value)` writes compact JSON, and `stringify(value, 2)` indents it by two spaces. |
 | `Regex` | Regular expressions: `test(pattern, text)`, `find` (the first match, or `nil`), `findAll`, `replace(pattern, text, replacement)`, `split` and `escape`, with flags such as `"i"` as an optional last argument. See [Regular expressions](#regular-expressions). |
 | `Date` | `now()` (UTC), `local()`, `today()`, `of(year, month, day)` with an optional hour, minute and second, `parse(text)` and `fromTimestamp(seconds)`. A date has `year`, `month`, `day`, `hour`, `minute`, `second`, `dayOfWeek` and `timestamp`; `format("dd MMM yyyy")` and `iso()` write it; `addDays`, `addHours`, `addMinutes`, `addSeconds` and `addMonths` return a new date; `secondsUntil(other)`, `daysUntil(other)`, `isBefore`, `isAfter` and `isSame` compare two. |
@@ -97,6 +98,42 @@ print(Regex.escape("1+1")) // 1\+1
 Each function takes optional flags as its last argument, a string of letters in any order: `i` ignores case, `m` makes `^` and `$` match at the start and end of each line, `s` lets `.` match a line break, and `x` ignores spaces and `#` comments in the pattern. `Regex.test("^a.b$", "A\nB", "is")` is true.
 
 A pattern that isn't valid is an error saying what is wrong and where, and a match taking longer than a second is stopped with an error naming the pattern, so a pattern that backtracks without end can't hang a script. Both can be caught with `try`. Patterns are compiled once and kept, so using the same one in a loop is cheap.
+
+## Running programs
+
+`Shell.run(program, args)` starts a program with a list of arguments, which need no quoting, and
+waits for it. `Shell.sh(command)` runs a command line through the system's shell (`cmd` on
+Windows, `sh` elsewhere), for pipes and redirection. Both return a result with the program's exit
+`code`, `ok` (the code is 0), its `output` and `errors` (what it wrote to standard output and
+standard error) and `lines()` (the output's lines). A program that fails is not an error, so
+check `ok`; one that can't be started is.
+
+```js
+let git = ["status", "--short"]
+let status = Shell.run("git", git)
+if (!status.ok) {
+    print(status.errors)
+    Env.exit(1)
+}
+for (let line in status.lines())
+    print("changed: ${line}")
+
+let log = "git log --oneline | wc -l"
+let count = Shell.sh(log).output.trim()
+```
+
+Each takes a map of options last:
+
+| Option | |
+|---|---|
+| `cwd` | The folder to run in, relative to the script's folder. |
+| `input` | Text written to the program's standard input. |
+| `env` | A map of environment variables to add for the program; `nil` removes one. |
+| `timeout` | Seconds to wait; the program is ended and it is an error after that. |
+| `echo` | `true` prints each line of output as it comes, as well as keeping it, for long builds. |
+
+Stopping the script ends the program and anything it started. `Shell` isn't in a host's safe
+set of built-ins, so the playground doesn't have it.
 
 ## Calling web APIs
 
