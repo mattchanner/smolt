@@ -226,7 +226,7 @@ public sealed partial class SmoltDebugAdapter
         int exitCode =
             smolt.HasError ? ErrorsBeforeRunning
             : smolt.HasRuntimeError ? RuntimeErrorExit
-            : 0;
+            : smolt.ExitCode ?? 0;
         await EventAsync("exited", new JsonObject { ["exitCode"] = exitCode });
         await EventAsync("terminated");
     }
