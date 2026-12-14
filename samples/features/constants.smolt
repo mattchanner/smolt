@@ -1,0 +1,20 @@
+// Constants: names that can't be assigned again.
+
+const rate = 0.2
+const [low, high] = [10, 100]
+
+fun withTax(price) {
+    return price * (1 + rate)
+}
+
+print(withTax(50))
+
+// Only the name is fixed: a constant list can still change.
+const seen = []
+for (const n in [5, 50, 500]) {
+    if (n >= low and n <= high) seen.add(n)
+}
+print(seen)
+
+// rate = 0.3 would be an error before the script runs:
+// 'rate' is a constant, so it can't be assigned.
