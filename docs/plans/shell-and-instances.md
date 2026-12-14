@@ -73,8 +73,9 @@ have `File`.
 When a class has a `toString()` method (its own or inherited), `print`, `str`, interpolation,
 `+` with a string and collections' printed forms use it. Today they print `Account instance`.
 
-Decision: it must return a string ("toString() must return a string, not number."). An error
-in it is reported at the call that printed the instance. The debugger's Variables panel and
+Decision: it must return a string ("Odd.toString() must return a string, not number."), and one
+with a required parameter isn't used. An error in it is an error like any other, at its own
+line and with the call that printed the instance in its stack trace. The debugger's Variables panel and
 `help` keep showing fields, not `toString()`, since running script code while paused is not
 safe.
 

@@ -196,6 +196,7 @@ print(Circle.unit().area())
 ```
 
 A getter with no setter is read-only: assigning it is an error.
+A `toString()` method gives an instance its printed form, for `print`, `str` and `"${c}"`.
 
 [Classes](reference/classes.md)
 

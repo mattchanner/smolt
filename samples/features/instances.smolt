@@ -1,0 +1,15 @@
+// Instances that print, compare and keep their state to themselves.
+
+// toString() gives an instance its printed form: print, str,
+// interpolation and lists of instances all use it.
+class Money {
+    init(pence) { self.pence = pence }
+    toString() {
+        return "£" + (self.pence / 100).fixed(2)
+    }
+}
+
+let price = Money(1250)
+print(price)                        // £12.50
+print("Total: ${price}")            // Total: £12.50
+print([Money(99), Money(100)])      // [£0.99, £1.00]

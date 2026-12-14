@@ -392,9 +392,40 @@ public sealed class Interpreter
     internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
         Invoke(function, HostCall, arguments.ToList());
 
+    /// <summary>The interpreter running a script on this thread, if any: printing an instance calls its toString() through it.</summary>
+    [ThreadStatic]
+    private static Interpreter? running;
+
+    internal static Interpreter? Running => running;
+
+    /// <summary>Calls an instance's toString(), which must return a string.</summary>
+    internal string TextOf(SmoltInstance instance, SmoltFunction method)
+    {
+        if (callDepth >= MaxCallDepth)
+            throw new RuntimeError("Stack overflow.");
+
+        callDepth++;
+        SmoltObject text;
+        try
+        {
+            text = method.Bind(instance).Call(this, []);
+        }
+        finally
+        {
+            callDepth--;
+        }
+
+        return text.IsStr
+            ? text.ToString()
+            : throw new RuntimeError(
+                $"{instance.Class.Name}.toString() must return a string, not {text.TypeName}."
+            );
+    }
+
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
         scriptThread = Thread.CurrentThread;
+        running = this;
         this.output = output;
         StartLimits(cancellationToken);
         environment = null;
@@ -411,6 +442,7 @@ public sealed class Interpreter
     private void End()
     {
         scriptThread = null;
+        running = null;
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;

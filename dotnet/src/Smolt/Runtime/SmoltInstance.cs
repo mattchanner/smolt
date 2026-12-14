@@ -73,5 +73,16 @@ public class SmoltInstance(SmoltClass @class)
             fields[name] = value;
     }
 
-    public override string ToString() => $"{@class.Name} instance";
+    /// <summary>
+    /// The instance's printed form: what its class's toString() returns while a script runs on
+    /// this thread, otherwise <see cref="PlainText"/>.
+    /// </summary>
+    public override string ToString() =>
+        @class.FindMethod("toString") is { IsGetter: false, MinArity: 0 } method
+        && Interpreter.Running is { } interpreter
+            ? interpreter.TextOf(this, method)
+            : PlainText;
+
+    /// <summary>"Account instance": the printed form without running the script's toString().</summary>
+    public string PlainText => $"{@class.Name} instance";
 }
