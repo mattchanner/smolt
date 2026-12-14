@@ -18,6 +18,10 @@ together under one version. The heading of each release is what its GitHub Relea
   shell and the debug adapter reports. No `catch` or `finally` runs, and it ends a REPL session.
   `SmoltLang.ExitCode` gives the code to a host after a run; a host's `Call` or `Evaluate` that
   exits fails with "The script exited with code 3.".
+- **`Env.set(name, value)`** sets an environment variable for the rest of the script and the
+  programs it runs; `nil` removes it.
+- **`Env.stdin()`** reads the rest of standard input as one string and **`Env.stdinLines()`** as a
+  list of lines, so piped input (`cat data.csv | smolt report.smolt`) can be read in one go.
 
 ## 0.6.0
 
