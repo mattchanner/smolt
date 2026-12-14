@@ -1,0 +1,43 @@
+// A parameter can have a default value
+fun greet(name, greeting = "Hello") {
+    return "${greeting}, ${name}!"
+}
+print(greet("Ada"))            // Hello, Ada!
+print(greet("Ada", "Hi"))      // Hi, Ada!
+
+// ...rest gathers the extra arguments into a list
+fun total(...amounts) {
+    let sum = 0
+    for (let a in amounts) sum += a
+    return sum
+}
+print(total(1, 2, 3))          // 6
+let prices = [4, 5]
+print(total(...prices))        // 9: ... spreads a list into a call
+
+// Type hints are checked when the function is called:
+// try area("3", 4)
+fun area(width: number, height: number): number {
+    return width * height
+}
+print(area(3, 4))              // 12
+
+// A function can call itself
+fun factorial(n) {
+    return n <= 1 ? 1 : n * factorial(n - 1)
+}
+print(factorial(20))           // 2432902008176640000
+
+// A function remembers the variables around it
+fun counter() {
+    let count = 0
+    fun next() {
+        count += 1
+        return count
+    }
+    return next
+}
+let tick = counter()
+tick()
+tick()
+print(tick())                  // 3

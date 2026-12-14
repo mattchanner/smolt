@@ -1,24 +1,24 @@
-class Order {
-    init(item, qty, price) {
-        self.item = item
-        self.qty = qty
-        self.price = price
+class Account {
+    init(owner) { self.owner = owner }
+    static open(owner, amount) {
+        let account = self(owner)
+        account.balance = amount
+        return account
     }
-    total { return self.qty * self.price }
+    balance { return self._balance ?? 0 }
+    set balance(value) {
+        if (value < 0) throw "No overdrafts"
+        self._balance = value
+    }
 }
 
-let orders = [
-    Order("tea", 2, 3.5),
-    Order("cake", 1, 4),
-    Order("tea", 1, 3.5)
-]
-
-let spend = Map()
-for (let o in orders) {
-    let sum = spend.get(o.item, 0)
-    spend[o.item] = sum + o.total
+class Savings < Account {
+    interest { return self.balance * 0.05 }
 }
 
-for (let [item, sum] in spend.entries())
-    print("${item}: ${sum.fixed(2)}")
-// tea: 10.50, then cake: 4.00
+let ada = Savings.open("Ada", 200)
+ada.balance += 50
+print(ada.interest)       // 12.5
+print(ada is Account)     // true
+try { ada.balance = -1 }
+catch (e) { print(e) }    // No overdrafts
