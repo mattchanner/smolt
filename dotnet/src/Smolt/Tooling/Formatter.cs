@@ -323,6 +323,15 @@ public static class Formatter
             return i;
         }
 
+        /// <summary>The index of the first token after this one, skipping comments; null if none.</summary>
+        private int? NextCode(int index)
+        {
+            int i = index + 1;
+            while (i < pieces.Count && pieces[i].IsComment)
+                i++;
+            return i < pieces.Count ? i : null;
+        }
+
         // ---- Spaces ----
 
         private bool Space(Piece before, Piece after, int index)
@@ -360,14 +369,23 @@ public static class Formatter
             if (b == TokenType.COLON)
                 return true;
 
-            // Prefix -x and ++x hold on to their operand; postfix x++ to what it follows.
+            // Prefix -x, ~x and ++x hold on to their operand; postfix x++ to what it follows.
             int op = CodeBefore(index);
-            if (b is TokenType.MINUS or TokenType.PLUS && IsPrefix(op))
+            if (b is TokenType.MINUS or TokenType.PLUS or TokenType.TILDE && IsPrefix(op))
                 return false;
             if (b is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
                 return !IsPrefix(op);
             if (a is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
                 return IsPrefix(index);
+
+            // "using (let": a statement like if (, not a call of something named using.
+            if (
+                a == TokenType.LEFT_PAREN
+                && before.Token is { Lexeme: "using" }
+                && NextCode(index) is { } inside
+                && pieces[inside].Type == TokenType.VAR
+            )
+                return true;
 
             // A call or an index holds on to what it calls; if (, [1, 2] and the like don't.
             if (a is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE)
@@ -453,6 +471,11 @@ public static class Formatter
                     or TokenType.SLASH
                     or TokenType.PERCENT
                     or TokenType.HAT
+                    or TokenType.AMPERSAND
+                    or TokenType.BAR
+                    or TokenType.TILDE
+                    or TokenType.LESS_LESS
+                    or TokenType.GREATER_GREATER
                     or TokenType.AND
                     or TokenType.OR
                     or TokenType.EQUAL
@@ -467,6 +490,10 @@ public static class Formatter
                     or TokenType.STAR_EQUAL
                     or TokenType.SLASH_EQUAL
                     or TokenType.PERCENT_EQUAL
+                    or TokenType.AMPERSAND_EQUAL
+                    or TokenType.BAR_EQUAL
+                    or TokenType.LESS_LESS_EQUAL
+                    or TokenType.GREATER_GREATER_EQUAL
                     or TokenType.QUESTION
                     or TokenType.QUESTION_QUESTION
                     or TokenType.PIPE

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
@@ -122,6 +123,15 @@ public static class NativeModules
 
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
+    /// <summary>toList() on a .NET object that holds items: a copy of them as a list.</summary>
+    private static readonly NativeMethod ToList = new(
+        "toList",
+        "Returns the object's items as a list. A for loop over the object goes through them too.",
+        ResultKind.List,
+        (_, self, _) => new SmoltObject(new SmoltList(Interop.ItemsOf(self)!)),
+        "toList()"
+    );
+
     /// <param name="settable">Whether scripts may set its settable properties: an object's, not a module's.</param>
     private static NativeType Build(Type type, string name, bool instance, bool settable = false)
     {
@@ -145,6 +155,8 @@ public static class NativeModules
         if (instance)
         {
             methods.AddRange(ScriptEvents.MethodsFor(type, taken));
+            if (typeof(IEnumerable).IsAssignableFrom(type) && !taken.Contains("toList"))
+                methods.Add(ToList);
             taken.UnionWith(methods.Select(m => m.Name));
         }
 

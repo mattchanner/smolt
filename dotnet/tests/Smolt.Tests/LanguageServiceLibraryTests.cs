@@ -154,8 +154,8 @@ public class LanguageServiceLibraryTests
         var (service, line, column) = At("let n = num(|");
 
         Assert.Equal(
-            "num(value)",
-            service.GetSignatureHelp(line, column)?.Signatures.Single().Label
+            ["num(value)", "num(text, base)"],
+            service.GetSignatureHelp(line, column)?.Signatures.Select(s => s.Label)
         );
     }
 

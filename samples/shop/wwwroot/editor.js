@@ -74,7 +74,7 @@ const smolt = StreamLanguage.define({
         return 'punctuation';
       }
     }
-    if (stream.match(/^\d+(\.\d+)?/)) return 'number';
+    if (stream.match(/^(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+(\.\d+)?)/)) return 'number';
 
     const word = stream.match(/^[A-Za-z_][A-Za-z0-9_]*/);
     if (word) {
@@ -82,6 +82,8 @@ const smolt = StreamLanguage.define({
       const declaring = state.declaring;
       state.declaring = name === 'fun' || name === 'class' || name === 'enum';
       if (keywords.has(name)) return 'keyword';
+      // 'using' is a keyword only starting a using statement: using (let name = value).
+      if (name === 'using' && stream.match(/^\s*\(\s*(let|const)\b/, false)) return 'keyword';
       if (name === 'true' || name === 'false' || name === 'nil') return 'atom';
       if (name === 'self' || name === 'base') return 'self';
       if (declaring) return 'definition';
@@ -90,7 +92,7 @@ const smolt = StreamLanguage.define({
       return 'name';
     }
 
-    if (stream.match(/^(\|>|=>|\?\.|\?\?|\.\.\.|==|!=|<=|>=|\+\+|--|[-+*/%^]=|[-+*/%^!?:<>=])/)) return 'operator';
+    if (stream.match(/^(\|>|=>|\?\.|\?\?|\.\.\.|<<=|>>=|<<|>>|==|!=|<=|>=|\+\+|--|[-+*/%^&|]=|[-+*/%^!?:<>=&|~])/)) return 'operator';
     const bracket = stream.next();
     if ('([{'.includes(bracket)) state.depth++;
     else if (')]}'.includes(bracket)) state.depth = Math.max(0, state.depth - 1);
