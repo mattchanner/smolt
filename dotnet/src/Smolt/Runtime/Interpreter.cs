@@ -827,6 +827,7 @@ public sealed class Interpreter
         )
         {
             Documentation = @class.Documentation,
+            Declaration = @class,
         };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
@@ -1606,6 +1607,7 @@ public sealed class Interpreter
             case GetExpr get:
             {
                 SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+                CheckPrivate(target, get.Name, get.InsideClass);
                 SmoltObject updated = Apply(
                     op,
                     GetMember(target, get.Name),
@@ -1815,6 +1817,7 @@ public sealed class Interpreter
     private SmoltObject IncrementMember(UnaryExpr unary, GetExpr get)
     {
         SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+        CheckPrivate(target, get.Name, get.InsideClass);
         SmoltObject old = GetMember(target, get.Name);
         try
         {
@@ -1939,6 +1942,7 @@ public sealed class Interpreter
             if (IsSkipped(obj) || get.Optional && obj.IsNil)
                 return Skipped;
 
+            CheckPrivate(obj, get.Name, get.InsideClass);
             if (
                 !call.HasSpread
                 && obj.AsSmoltInstance() is { } instance
@@ -2154,8 +2158,38 @@ public sealed class Interpreter
         if (IsSkipped(obj) || getExpr.Optional && obj.IsNil)
             return Skipped;
 
+        CheckPrivate(obj, getExpr.Name, getExpr.InsideClass);
         return GetMember(obj, getExpr.Name);
     }
+
+    /// <summary>True for a name only its class may use: it starts with '_' and isn't '_' itself.</summary>
+    internal static bool IsPrivateName(string name) => name.Length > 1 && name[0] == '_';
+
+    /// <summary>
+    /// '_name' on an instance or class is allowed only in code written inside that class or a
+    /// class it inherits from (<paramref name="inside"/>, recorded by the resolver).
+    /// </summary>
+    private static void CheckPrivate(SmoltObject obj, Token name, ClassStmt? inside)
+    {
+        if (!IsPrivateName(name.Lexeme))
+            return;
+
+        SmoltClass? owner = obj.AsSmoltInstance()?.Class ?? obj.AsClass();
+        if (owner == null)
+            return;
+
+        for (SmoltClass? c = owner; c != null; c = c.Superclass)
+        {
+            if (inside != null && c.Declaration == inside)
+                return;
+        }
+
+        throw new RuntimeError(name, PrivateMember(name.Lexeme, owner.Name));
+    }
+
+    /// <summary>The error for using a class's private member from outside it, shared with tooling.</summary>
+    public static string PrivateMember(string name, string className) =>
+        $"'{name}' is private to {className}.";
 
     private SmoltObject GetMember(SmoltObject obj, Token name) =>
         obj.SmoltType switch
@@ -2190,6 +2224,7 @@ public sealed class Interpreter
     public SmoltObject VisitSet(SetExpr setExpr)
     {
         SmoltObject target = Fields(Evaluate(setExpr.Object), setExpr.Name);
+        CheckPrivate(target, setExpr.Name, setExpr.InsideClass);
         SmoltObject value = Evaluate(setExpr.Value);
         SetMember(target, setExpr.Name, value);
         return value;
