@@ -20,6 +20,8 @@
 
   <RuleSet name="Code" ignoreCase="false">
     <Span color="Comment" begin="//" />
+    <!-- A "#!" first line; elsewhere it is an error anyway. -->
+    <Span color="Comment" begin="^\#!" />
     <Span color="String" multiline="true">
       <Begin>"</Begin>
       <End>"</End>
@@ -36,6 +38,7 @@
 
     <Keywords color="Declaration">
       <Word>let</Word>
+      <Word>const</Word>
       <Word>fun</Word>
       <Word>class</Word>
       <Word>lambda</Word>
@@ -95,6 +98,7 @@
       <Word>Json</Word>
       <Word>Regex</Word>
       <Word>Env</Word>
+      <Word>Shell</Word>
       <Word>Http</Word>
       <Word>OAuth</Word>
       <Word>Date</Word>

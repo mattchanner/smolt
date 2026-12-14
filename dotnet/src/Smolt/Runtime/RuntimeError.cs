@@ -95,3 +95,12 @@ public sealed class ThrownError(Token keyword, SmoltObject value)
 {
     public SmoltObject Value { get; } = value;
 }
+
+/// <summary>
+/// Env.exit ending the script with an exit code. It goes out as a stop does, so no catch or
+/// finally runs; a run records the code instead of an error, and a host's call reports it.
+/// </summary>
+public sealed class ScriptExit(int code) : RuntimeError($"The script exited with code {code}.")
+{
+    public int Code { get; } = code;
+}

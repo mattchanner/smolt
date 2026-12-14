@@ -281,7 +281,8 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
         );
 
     /// <summary>
-    /// Smolt equality: by value for nil, booleans, numbers, strings, lists, sets and maps; by identity
+    /// Smolt equality: by value for nil, booleans, numbers, strings, lists, sets and maps; for
+    /// instances by their class's equals(other) while a script runs, if it has one; by identity
     /// otherwise. An exact number and a double are compared as doubles.
     /// </summary>
     public static bool operator ==(SmoltObject left, SmoltObject right)
@@ -299,6 +300,10 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
             SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
             SmoltType.Enum => left.reference!.Equals(right.reference),
+            // By the class's equals(other) when it has one, otherwise the same instance.
+            SmoltType.Instance => ((SmoltInstance)left.reference!).IsEqualTo(
+                (SmoltInstance)right.reference!
+            ),
             // The same .NET object, though each read of it from .NET wraps it anew.
             SmoltType.Native => Equals(
                 ((NativeObject)left.reference!).Value,
@@ -353,6 +358,7 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
                     hash ^ HashCode.Combine(e.Key, e.Value)
                 ),
             SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
+            SmoltType.Instance => ((SmoltInstance)reference!).HashCode(),
             _ => HashCode.Combine(SmoltType, reference),
         };
 

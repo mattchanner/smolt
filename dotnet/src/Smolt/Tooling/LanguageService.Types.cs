@@ -432,6 +432,13 @@ public sealed partial class LanguageService
         return null;
     }
 
+    /// <summary>
+    /// True when code at the token may use the '_' members of the class: it is written inside
+    /// that class or one it inherits from, as the interpreter checks.
+    /// </summary>
+    private bool MayUsePrivate(Symbol classSymbol, Token at) =>
+        EnclosingClass(at) is { } inside && ClassChain(classSymbol).Contains(inside);
+
     /// <summary>True inside a static method, where 'self' and 'base' mean classes rather than instances.</summary>
     private bool InStaticMethod(Token token)
     {

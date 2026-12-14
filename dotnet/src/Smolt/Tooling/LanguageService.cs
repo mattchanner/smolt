@@ -481,6 +481,10 @@ public sealed partial class LanguageService
             case TypeKind.Instance
             or TypeKind.Class:
                 return MembersOf(receiver.Symbol!, receiver.Kind == TypeKind.Class)
+                    .Where(m =>
+                        !Interpreter.IsPrivateName(m.Name)
+                        || MayUsePrivate(receiver.Symbol!, tokens[dot])
+                    )
                     .Select(m => new CompletionItem(
                         m.Name,
                         m.Kind == SymbolKind.Field || m.IsGetter || m.IsSetter

@@ -20,6 +20,8 @@ public static class KeywordDocs
         ["lambda"] =
             "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
         ["let"] = "Declares a variable: let name = value;",
+        ["const"] =
+            "Declares a constant, a variable that can't be assigned again: const rate = 0.2",
         ["if"] = "Runs a statement when a condition is truthy: if (cond) ... else ...",
         ["else"] = "The branch an if statement takes when its condition is falsy.",
         ["for"] =
