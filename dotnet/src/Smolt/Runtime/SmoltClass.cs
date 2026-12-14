@@ -10,6 +10,7 @@ public class SmoltClass : IScriptCallable
     private readonly Dictionary<string, SmoltFunction> setters;
     private readonly Dictionary<string, SmoltFunction> staticSetters;
     private readonly SmoltFunction? initializer;
+    private readonly SmoltFunction? fieldInitializer;
 
     public SmoltClass(
         string name,
@@ -17,9 +18,12 @@ public class SmoltClass : IScriptCallable
         Dictionary<string, SmoltFunction> methods,
         Dictionary<string, SmoltFunction>? statics = null,
         Dictionary<string, SmoltFunction>? setters = null,
-        Dictionary<string, SmoltFunction>? staticSetters = null
+        Dictionary<string, SmoltFunction>? staticSetters = null,
+        SmoltFunction? fieldInitializer = null
     )
     {
+        this.fieldInitializer = fieldInitializer;
+        HasFields = fieldInitializer != null || superclass is { HasFields: true };
         Name = name;
         this.superclass = superclass;
         this.methods = methods;
@@ -40,6 +44,24 @@ public class SmoltClass : IScriptCallable
     public bool HasAccessors { get; }
 
     public string Name { get; }
+
+    /// <summary>True when this class or a superclass declares fields in its body, which each new instance gets before 'init' runs.</summary>
+    public bool HasFields { get; }
+
+    /// <summary>Sets the fields declared in the class bodies, the superclass's first, on a new instance.</summary>
+    private void InitializeFields(Interpreter interpreter, SmoltInstance instance)
+    {
+        superclass?.InitializeFields(interpreter, instance);
+        fieldInitializer?.Bind(instance).Call(interpreter, []);
+    }
+
+    private SmoltInstance New(Interpreter interpreter)
+    {
+        SmoltInstance instance = new(this);
+        if (HasFields)
+            InitializeFields(interpreter, instance);
+        return instance;
+    }
 
     public SmoltClass? Superclass => superclass;
 
@@ -87,21 +109,27 @@ public class SmoltClass : IScriptCallable
 
     public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
     {
-        SmoltInstance instance = new(this);
+        SmoltInstance instance = New(interpreter);
         initializer?.Bind(instance).Call(interpreter, arguments);
         return new SmoltObject(instance);
     }
 
-    // A call from a script makes the instance first and runs init in a scope for it, with no bound copy of init.
+    // A call from a script makes the instance first and runs init in a scope for it, with no bound
+    // copy of init. Fields are set in Run, once the arguments have been evaluated.
     Environment? IScriptCallable.NewScope() =>
         initializer == null
             ? Environment.Scope(null, 0)
             : initializer.ScopeFor(new SmoltObject(new SmoltInstance(this)));
 
-    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given) =>
-        initializer == null
-            ? new SmoltObject(new SmoltInstance(this))
-            : ((IScriptCallable)initializer).Run(interpreter, env, given);
+    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    {
+        if (initializer == null)
+            return new SmoltObject(New(interpreter));
+
+        if (HasFields)
+            InitializeFields(interpreter, env.Enclosing!.Values[0].AsSmoltInstance()!);
+        return ((IScriptCallable)initializer).Run(interpreter, env, given);
+    }
 
     public override string ToString() => Name;
 }

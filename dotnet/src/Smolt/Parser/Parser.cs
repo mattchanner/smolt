@@ -237,6 +237,7 @@ public class Parser
         }
 
         List<FunctionStmt> methods = [];
+        List<FieldStmt> fields = [];
         if (!Check(TokenType.LEFT_BRACE))
         {
             // A header on its own ("class Circle" mid-edit): keep the class so its name resolves.
@@ -251,6 +252,17 @@ public class Parser
             try
             {
                 bool isStatic = Match(TokenType.STATIC);
+                if (IsFieldAhead())
+                {
+                    if (isStatic)
+                        Error(
+                            Previous(),
+                            "A field can't be static; use a static getter for a class's value."
+                        );
+                    fields.Add(Field());
+                    continue;
+                }
+
                 if (Check(TokenType.FUN))
                 {
                     Error(Peek(), "Methods don't start with 'fun'.");
@@ -269,7 +281,47 @@ public class Parser
         }
 
         CloseBrace(open, "class body");
-        return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
+        return new ClassStmt(name, superclass, methods)
+        {
+            Span = SpanFrom(name),
+            Fields = fields,
+            FieldInitializer =
+                fields.Count == 0
+                    ? null
+                    : new FunctionStmt(
+                        name with
+                        {
+                            Lexeme = $"{name.Lexeme} (fields)",
+                        },
+                        [],
+                        [.. fields]
+                    )
+                    {
+                        // Only the class's name, so the scope it gets never holds the caret.
+                        Span = SourceSpan.From(name, name),
+                    },
+        };
+    }
+
+    /// <summary>"name = value" or "name: hint" in a class body, where a method would be "name(" and a getter "name {".</summary>
+    private bool IsFieldAhead() =>
+        Check(TokenType.IDENTIFIER) && PeekAt(1).Type is TokenType.EQUAL or TokenType.COLON;
+
+    /// <summary>"name: hint = value" in a class body: the hint, the value or both.</summary>
+    private FieldStmt Field()
+    {
+        Token name = Advance();
+        TypeHint? hint = Match(TokenType.COLON) ? Hint() : null;
+        Expr? value = Match(TokenType.EQUAL) ? Expression() : null;
+        ConsumeSemicolon("Expect ';' after the field.");
+        return Stamped(
+            new FieldStmt(name, value)
+            {
+                Hint = hint,
+                Line = name.Line,
+                File = name.File,
+            }
+        );
     }
 
     /// <summary>

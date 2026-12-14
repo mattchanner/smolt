@@ -57,8 +57,14 @@ public sealed partial class LanguageService
 
         foreach (
             Symbol variable in AllSymbols(symbols.Global)
+                .SelectMany(s => s.Kind == SymbolKind.Class ? [s, .. s.Fields] : new[] { s })
                 .Where(s =>
-                    s is { Kind: SymbolKind.Variable, Hint: not null, Initializer: not null }
+                    s
+                        is {
+                            Kind: SymbolKind.Variable or SymbolKind.Field,
+                            Hint: not null,
+                            Initializer: not null,
+                        }
                 )
         )
         {

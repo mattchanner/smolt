@@ -197,6 +197,7 @@ print(Circle.unit().area())
 ```
 
 A getter with no setter is read-only: assigning it is an error.
+Fields can be declared in the class body, `balance = 0`, and each instance gets them before `init`.
 A `toString()` method gives an instance its printed form, for `print`, `str` and `"${c}"`.
 Members whose names start with `_` are private to the class and its subclasses.
 `equals(other)` and `hash()` make instances compare by value, in `==`, sets and maps.

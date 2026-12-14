@@ -831,13 +831,28 @@ public sealed class Interpreter
             methods,
             statics,
             setters,
-            staticSetters
+            staticSetters,
+            @class.FieldInitializer == null
+                ? null
+                : new SmoltFunction(@class.FieldInitializer, methodClosure, false, binding)
         )
         {
             Documentation = @class.Documentation,
             Declaration = @class,
         };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
+        return Completion.Normal;
+    }
+
+    /// <summary>
+    /// A field declared in a class body: runs in the class's field initializer, whose scope's
+    /// enclosing scope holds 'self', and sets the field directly, as the resolver has made sure
+    /// no getter or setter of the class shares its name.
+    /// </summary>
+    public Completion VisitField(FieldStmt field)
+    {
+        SmoltObject value = field.Value == null ? SmoltObject.Nil : Evaluate(field.Value);
+        environment!.Enclosing!.Values[0].AsSmoltInstance()!.Set(field.Name, value);
         return Completion.Normal;
     }
 

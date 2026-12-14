@@ -48,7 +48,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/help-and-dir.smolt` | `help` and `dir`, and doc comments. |
 | `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
 | `features/constants.smolt` | `const` names that can't be assigned again, in destructuring and `for` loops, holding a list that still changes. |
-| `features/instances.smolt` | Instances with a printed form from `toString()`, private `_` members guarded by a setter, and `equals` and `hash` comparing by value. |
+| `features/instances.smolt` | Fields declared in the class body, and instances with a printed form from `toString()`, private `_` members guarded by a setter, and `equals` and `hash` comparing by value. |
 | `features/shell.smolt` | Scripts in the shell: a `#!` line, `Shell.sh` and `Shell.run`, `Env.set`, piped input with `Env.stdinLines` and `Env.exit`. |
 | `features/parallel-requests.smolt` | `Http.all` fetching the weather in five cities at once. Needs an internet connection. |
 
