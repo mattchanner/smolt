@@ -1,0 +1,33 @@
+fun withdraw(balance, amount) {
+    if (amount > balance) throw "Not enough money"
+    return balance - amount
+}
+
+try {
+    print(withdraw(10, 3))     // 7
+    print(withdraw(10, 30))
+    print("Never printed")
+} catch (e) {
+    print("Failed: ${e}")      // Failed: Not enough money
+} finally {
+    print("finally runs however the try ends")
+}
+
+// Errors from Smolt itself are caught the same way
+try {
+    let xs = [1, 2]
+    print(xs[5])
+} catch (e) {
+    print(e)
+}
+
+// Any value can be thrown, such as a map
+try {
+    throw { code: 404, reason: "Not found" }
+} catch (e) {
+    print("${e.code}: ${e.reason}")   // 404: Not found
+}
+
+// assert stops the script when something isn't so
+assert(withdraw(5, 5) == 0, "should leave nothing")
+print("All good")

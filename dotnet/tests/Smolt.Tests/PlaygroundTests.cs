@@ -196,20 +196,36 @@ public class PlaygroundTests
         throw new DirectoryNotFoundException("site");
     }
 
-    /// <summary>The scripts the playground's examples menu offers: its own, and the home page's marked play.</summary>
-    public static TheoryData<string> MenuExamples()
+    /// <summary>The steps of the playground's tour, in build.mjs: its own files, and home page examples.</summary>
+    private static IEnumerable<string> TourSteps()
+    {
+        string build = File.ReadAllText(Path.Combine(SiteFolder(), "build.mjs"));
+        int start = build.IndexOf("const tour = [", StringComparison.Ordinal);
+        string tour = build[start..build.IndexOf("];", start, StringComparison.Ordinal)];
+        return System
+            .Text.RegularExpressions.Regex.Matches(tour, "(file|home): \"([^\"]+)\"")
+            .Select(m =>
+                m.Groups[1].Value == "home"
+                    ? Path.Combine("examples", m.Groups[2].Value)
+                    : Path.Combine("play", "examples", m.Groups[2].Value)
+            );
+    }
+
+    /// <summary>The scripts the playground's examples menu offers.</summary>
+    public static TheoryData<string> MenuExamples() => new(TourSteps());
+
+    [Fact]
+    public void The_tour_has_every_playground_example_and_each_step_exists()
     {
         string site = SiteFolder();
-        IEnumerable<string> home = System
-            .Text.RegularExpressions.Regex.Matches(
-                File.ReadAllText(Path.Combine(site, "build.mjs")),
-                "file: \"([^\"]+)\", play: true"
-            )
-            .Select(m => Path.Combine("examples", m.Groups[1].Value));
-        IEnumerable<string> own = Directory
-            .GetFiles(Path.Combine(site, "play", "examples"), "*.smolt")
-            .Select(f => Path.Combine("play", "examples", Path.GetFileName(f)));
-        return new(home.Concat(own).Order());
+        string[] steps = TourSteps().ToArray();
+        Assert.All(steps, step => Assert.True(File.Exists(Path.Combine(site, step)), step));
+        Assert.Empty(
+            Directory
+                .GetFiles(Path.Combine(site, "play", "examples"), "*.smolt")
+                .Select(f => Path.Combine("play", "examples", Path.GetFileName(f)))
+                .Except(steps)
+        );
     }
 
     [Theory]

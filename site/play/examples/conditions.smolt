@@ -1,0 +1,26 @@
+let temperature = 18
+
+if (temperature > 25) {
+    print("Hot")
+} else if (temperature > 15) {
+    print("Mild")
+} else {
+    print("Cold")
+}
+
+// and, or and ! combine conditions
+let sunny = true
+if (sunny and temperature > 15) print("Picnic!")
+if (!sunny or temperature < 10) print("Stay in")
+
+// Only nil and false are false, so 0 and "" count as true
+if (0) print("0 is true")
+
+// cond ? a : b picks one of two values
+let wear = temperature < 12 ? "coat" : "jumper"
+print(wear)                          // jumper
+
+// ?? gives a fallback for nil, and ?. stops at nil
+let nickname = nil
+print(nickname ?? "no nickname")     // no nickname
+print(nickname?.upper())             // nil

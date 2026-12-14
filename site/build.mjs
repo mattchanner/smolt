@@ -299,16 +299,17 @@ ${html}
 
 // --- Home page ------------------------------------------------------------------------------
 
-// Each example's `play` says whether the playground offers it: it can't use .NET namespaces,
-// files or the web, and a file of tests has nothing to show when it runs.
+// The examples that run in the playground (no .NET namespaces, files or web) are also steps of
+// its tour, below.
 const examples = [
-  { file: "1-classes.smolt", play: true, title: "Classes with getters", caption: "Classes with getters, maps that count, and a loop that unpacks each entry." },
-  { file: "2-dotnet.smolt", play: false, title: ".NET libraries, one import away", caption: "Import any .NET namespace and use its types as Smolt's own, with completion in the editor." },
-  { file: "3-matching.smolt", play: true, title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
-  { file: "4-pipelines.smolt", play: true, title: "Pipelines and lambdas", caption: "Pass a value through functions with |>, and work on lists with small lambdas." },
-  { file: "5-files.smolt", play: false, title: "Files, JSON and dates", caption: "Files, JSON and dates are built in, and ?? and ?. take care of what's missing." },
-  { file: "6-web.smolt", play: false, title: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
-  { file: "7-tests.smolt", play: false, title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+  { file: "1-classes.smolt", title: "Classes", caption: "Classes with inheritance, static methods, and getters and setters that guard their fields." },
+  { file: "2-maps.smolt", title: "Maps and destructuring", caption: "Map literals whose keys read and write with a dot, destructuring that takes what you need and keeps the rest, and spread to copy with changes." },
+  { file: "3-dotnet.smolt", title: ".NET libraries, one import away", caption: "Import any .NET namespace for what the standard library leaves out, such as cultures and time zones, with completion in the editor." },
+  { file: "4-matching.smolt", title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
+  { file: "5-pipelines.smolt", title: "Pipelines and lambdas", caption: "Arrow functions are values: store them, return them from functions, hand them to list methods, and pass the result on with |>." },
+  { file: "6-files.smolt", title: "Files, JSON and dates", caption: "Write JSON to a file, read it back, and work with the dates in it, while ?? and ?. take care of what's missing." },
+  { file: "7-web.smolt", title: "Web APIs", caption: "Call web APIs with Http, and sign in with OAuth when an API needs it." },
+  { file: "8-tests.smolt", title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
 ];
 
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -390,15 +391,31 @@ function buildHome() {
 // copied beside it, but play/examples/, which is embedded with the home page's examples. The
 // .NET runtime and Smolt, published into .playground/ (npm run playground), go in _framework/.
 const play = path.join(here, "play");
-const playExamples = [
-  { file: "enums.smolt", title: "Enums and match" },
-  { file: "numbers.smolt", title: "Exact numbers" },
+// The examples menu is a tour of the language, each step building on the ones before. A step is
+// a file in play/examples/, or one of the home page's examples (home:).
+const tour = [
+  { file: "hello.smolt", title: "Hello and variables" },
+  { file: "numbers.smolt", title: "Numbers and operators" },
+  { file: "strings.smolt", title: "Strings" },
+  { file: "conditions.smolt", title: "Conditions and logic" },
+  { file: "loops.smolt", title: "Loops" },
+  { file: "lists.smolt", title: "Lists and sets" },
+  { home: "2-maps.smolt", title: "Maps and destructuring" },
+  { file: "functions.smolt", title: "Functions" },
+  { home: "5-pipelines.smolt", title: "Lambdas and pipelines" },
+  { home: "1-classes.smolt", title: "Classes" },
+  { home: "4-matching.smolt", title: "Pattern matching" },
+  { file: "enums.smolt", title: "Enums" },
+  { file: "errors.smolt", title: "Errors" },
+  { file: "help.smolt", title: "Help and documentation" },
 ];
 
 function buildPlay() {
   const scripts = [
-    ...examples.filter((e) => e.play).map((e) => ({ title: e.title, source: fs.readFileSync(path.join(here, "examples", e.file), "utf8") })),
-    ...playExamples.map((e) => ({ title: e.title, source: fs.readFileSync(path.join(play, "examples", e.file), "utf8") })),
+    ...tour.map((e, i) => ({
+      title: `${i + 1}. ${e.title}`,
+      source: fs.readFileSync(e.home ? path.join(here, "examples", e.home) : path.join(play, "examples", e.file), "utf8"),
+    })),
   ];
   // Inside a script element only "</" could end it early.
   const json = JSON.stringify(scripts).replaceAll("</", "<\\/");

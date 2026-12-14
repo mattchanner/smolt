@@ -1,0 +1,21 @@
+// Welcome to Smolt! Press Run, or Ctrl+Enter.
+// Each example in the menu builds on the one before.
+
+print("Hello, Smolt!")
+
+// let makes a variable; the end of a line ends a statement
+let name = "Ada"
+let year = 1815
+print(name, year)          // Ada 1815
+
+// Assign again to change it
+year = 1843
+
+// ${...} puts a value inside a string
+print("${name} wrote her notes in ${year}")
+
+// Every value has a type
+print(type(name))          // string
+print(type(year))          // number
+print(type(true))          // boolean
+print(type(nil))           // nil
