@@ -3,6 +3,7 @@
   "name": "Smolt",
   "scopeName": "source.smolt",
   "patterns": [
+    { "include": "#shebang" },
     { "include": "#comment" },
     { "include": "#string" },
     { "include": "#number" },
@@ -15,6 +16,11 @@
     { "include": "#punctuation" }
   ],
   "repository": {
+    "shebang": {
+      "comment": "A '#!' first line, which Unix runs the script with.",
+      "match": "\\A#!.*$",
+      "name": "comment.line.number-sign.shebang.smolt"
+    },
     "comment": {
       "match": "//.*$",
       "name": "comment.line.double-slash.smolt"

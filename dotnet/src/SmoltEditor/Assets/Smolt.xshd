@@ -20,6 +20,8 @@
 
   <RuleSet name="Code" ignoreCase="false">
     <Span color="Comment" begin="//" />
+    <!-- A "#!" first line; elsewhere it is an error anyway. -->
+    <Span color="Comment" begin="^\#!" />
     <Span color="String" multiline="true">
       <Begin>"</Begin>
       <End>"</End>
