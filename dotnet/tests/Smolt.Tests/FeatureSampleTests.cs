@@ -98,6 +98,30 @@ public class FeatureSampleTests
         Assert.Equal(expected, problems);
     }
 
+    /// <summary>
+    /// Samples whose every print is on one line with what it prints in a comment after it.
+    /// </summary>
+    [Theory]
+    [InlineData("bitwise.smolt")]
+    [InlineData("bytes.smolt")]
+    [InlineData("list-helpers.smolt")]
+    public void A_sample_prints_what_the_comment_on_each_print_says(string name)
+    {
+        string source = File.ReadAllText(Path.Combine(Folder, name));
+        string[] expected = source
+            .Split('\n')
+            .Where(line => line.StartsWith("print(", StringComparison.Ordinal))
+            .Select(line =>
+                line[(line.LastIndexOf("// ", StringComparison.Ordinal) + 3)..].TrimEnd()
+            )
+            .ToArray();
+
+        RunResult result = SmoltRunner.RunOnce(source);
+
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        Assert.Equal(expected, result.Output);
+    }
+
     [Fact]
     public void The_enums_sample_prints_what_its_comments_say()
     {

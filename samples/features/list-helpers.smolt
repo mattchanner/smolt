@@ -1,0 +1,22 @@
+// More list methods: findIndex, sum, min, max (each with an optional key),
+// unique, chunk, zip and repeat.
+
+let scores = [70, 92, 85, 92]
+print(scores.sum(), scores.min(), scores.max())         // 339 70 92
+print(scores.unique())                                  // [70, 92, 85]
+print(scores.findIndex(s => s > 80))                    // 1
+
+let words = ["fig", "banana", "kiwi"]
+print(words.max(w => w.length()))                       // banana
+print(words.min(w => w.length()))                       // fig
+print([].max())                                         // nil
+
+print(range(7).chunk(3))                                // [[0, 1, 2], [3, 4, 5], [6]]
+print(words.zip(scores))                                // [["fig", 70], ["banana", 92], ["kiwi", 85]]
+
+// A row of zeros, and a grid made row by row, since repeat doesn't copy
+// what it repeats.
+print([0].repeat(4))                                    // [0, 0, 0, 0]
+let grid = range(2).map(_ => [0].repeat(3))
+grid[0][1] = 5
+print(grid)                                             // [[0, 5, 0], [0, 0, 0]]

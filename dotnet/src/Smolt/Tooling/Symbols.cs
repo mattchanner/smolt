@@ -184,6 +184,13 @@ public sealed class SymbolTable
 
     internal void AddEnumKeyword(Token token) => enumKeywords.Add(token);
 
+    private readonly HashSet<Token> usingKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the 'using' starting a using statement, which the scanner sees as a plain name.</summary>
+    public bool IsUsingKeyword(Token token) => usingKeywords.Contains(token);
+
+    internal void AddUsingKeyword(Token token) => usingKeywords.Add(token);
+
     private readonly List<MatchExpr> matchExpressions = [];
 
     /// <summary>Every match expression, in the order the Resolver met them.</summary>

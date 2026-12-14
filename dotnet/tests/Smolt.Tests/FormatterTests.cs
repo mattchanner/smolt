@@ -369,4 +369,19 @@ public class FormatterTests
         Assert.True(Formatter.SameTokens(source, once), $"{path} lost or changed a token.");
         Assert.Equal(once, Formatter.LayOut(once, SmoltLang.Analyze(once)));
     }
+
+    [Fact]
+    public void Spaces_bitwise_operators_and_holds_a_prefix_tilde_to_its_operand()
+    {
+        Formats(
+            "let a=~x&0xff|y<<2\nb>>=1\nc|=d~e\nlet n = -~x\n",
+            "let a = ~x & 0xff | y << 2\nb >>= 1\nc |= d ~ e\nlet n = -~x\n"
+        );
+    }
+
+    [Fact]
+    public void A_line_ending_in_a_bitwise_operator_continues_on_the_next()
+    {
+        Formats("let mask = a |\nb |\nc\n", "let mask = a |\n    b |\n    c\n");
+    }
 }

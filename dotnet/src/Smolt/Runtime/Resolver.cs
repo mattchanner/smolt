@@ -808,6 +808,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     /// An enum binds its name as a class does; its members are values, not variables, so they
     /// need no slots. For tooling, the members are recorded as the enum symbol's members.
     /// </summary>
+    public object? VisitUsing(UsingStmt usingStmt)
+    {
+        symbols?.AddUsingKeyword(usingStmt.Keyword);
+        Resolve(usingStmt.Body);
+        return null;
+    }
+
     public object? VisitEnum(EnumStmt @enum)
     {
         @enum.Slot = Declare(@enum.Name);

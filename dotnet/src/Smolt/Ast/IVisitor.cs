@@ -49,4 +49,5 @@ public interface IStmtVisitor<R>
     R VisitImport(ImportStmt import);
     R VisitTry(TryStmt tryStmt);
     R VisitMatch(MatchStmt match);
+    R VisitUsing(UsingStmt usingStmt);
 }

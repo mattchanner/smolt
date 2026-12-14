@@ -135,4 +135,14 @@ public class InlayHintTests
             Shown("let a = 1 + 1;\nlet b = 2 + 2;", startLine: 2, endLine: 2)
         );
     }
+
+    [Fact]
+    public void Bitwise_results_are_numbers()
+    {
+        Assert.Equal(
+            "fun f(x) { return x; }\nlet a⟨: number⟩ = f(1) & 0xff;\nlet b⟨: number⟩ = ~f(1);",
+            Shown("fun f(x) { return x; }\nlet a = f(1) & 0xff;\nlet b = ~f(1);")
+                .Replace("⟨x: ⟩", "")
+        );
+    }
 }

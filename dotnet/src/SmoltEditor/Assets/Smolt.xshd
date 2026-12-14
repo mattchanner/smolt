@@ -102,6 +102,8 @@
       <Word>Http</Word>
       <Word>OAuth</Word>
       <Word>Date</Word>
+      <Word>Bytes</Word>
+      <Word>Compress</Word>
     </Keywords>
 
     <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->
@@ -114,9 +116,12 @@
     <Rule color="FunctionName">(?&lt;=\b(fun|class)\s+)[A-Za-z_][A-Za-z0-9_]*</Rule>
     <Rule color="FunctionName">(?&lt;=\benum\s+)[A-Za-z_][A-Za-z0-9_]*(?=\s*\{)</Rule>
 
+    <!-- 'using' starting a using statement, 'using (let'; a variable called using stays plain. -->
+    <Rule color="Keyword">\busing(?=\s*\(\s*(let|const)\b)</Rule>
+
     <!-- 'dotnet' is a keyword only right after 'import', so it stays an ordinary name elsewhere. -->
     <Rule color="Declaration">(?&lt;=\bimport\s+)dotnet\b</Rule>
 
-    <Rule color="Number">\b[0-9]+(\.[0-9]+)?\b</Rule>
+    <Rule color="Number">\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+(\.[0-9]+)?)\b</Rule>
   </RuleSet>
 </SyntaxDefinition>

@@ -227,6 +227,77 @@ public static partial class Library
                             ),
                     "find(test)"
                 ),
+                Method(
+                    "findIndex",
+                    "Returns the index of the first item for which test(item) is truthy, or -1.",
+                    ResultKind.Number,
+                    (i, l, a) =>
+                        new SmoltObject(
+                            L(l)
+                                .Items.ToList()
+                                .FindIndex(item =>
+                                    Native.Callback(i, a[0], "findIndex", item).IsTruthy()
+                                )
+                        ),
+                    "findIndex(test)"
+                ),
+                Method(
+                    "sum",
+                    "Returns the total of the items, which must be numbers: 0 for an empty list.",
+                    ResultKind.Number,
+                    (_, l, _) => Sum(L(l).Items),
+                    "sum()"
+                ),
+                Method(
+                    "min",
+                    "Returns the smallest item, or nil for an empty list. Given key, compares key(item) instead: people.min(p => p.age) is the youngest. The first of equal items wins.",
+                    ResultKind.Unknown,
+                    (i, l, a) => Extreme(i, L(l).Items, a, "min", smallest: true),
+                    "min()",
+                    "min(key)"
+                ),
+                Method(
+                    "max",
+                    "Returns the largest item, or nil for an empty list. Given key, compares key(item) instead: words.max(w => w.length()) is the longest. The first of equal items wins.",
+                    ResultKind.Unknown,
+                    (i, l, a) => Extreme(i, L(l).Items, a, "max", smallest: false),
+                    "max()",
+                    "max(key)"
+                ),
+                Method(
+                    "unique",
+                    "Returns a new list without repeated items, each kept where it first appears.",
+                    ResultKind.List,
+                    (_, l, _) => ListOf(L(l).Items.Distinct().ToList()),
+                    "unique()"
+                ),
+                Method(
+                    "chunk",
+                    "Returns the items in lists of size, in order; the last may be shorter: [1, 2, 3, 4, 5].chunk(2) is [[1, 2], [3, 4], [5]].",
+                    ResultKind.List,
+                    (_, l, a) => Chunk(L(l).Items, Native.Whole(a[0], "size")),
+                    "chunk(size)"
+                ),
+                Method(
+                    "zip",
+                    "Returns a list of [item, other item] pairs, one for each position both lists have: [1, 2].zip([\"a\", \"b\"]) is [[1, \"a\"], [2, \"b\"]].",
+                    ResultKind.List,
+                    (_, l, a) =>
+                        ListOf(
+                            L(l)
+                                .Items.Zip(Native.Items(a[0], "zip"))
+                                .Select(p => ListOf([p.First, p.Second]))
+                                .ToList()
+                        ),
+                    "zip(other)"
+                ),
+                Method(
+                    "repeat",
+                    "Returns a new list of the items repeated count times: [0].repeat(3) is [0, 0, 0]. The items themselves aren't copied, so [[]].repeat(3) holds the same list three times.",
+                    ResultKind.List,
+                    (i, l, a) => RepeatList(i, L(l).Items, Native.Whole(a[0], "count")),
+                    "repeat(count)"
+                ),
             ]
         );
 
@@ -512,6 +583,75 @@ public static partial class Library
         }
 
         return items;
+    }
+
+    private static SmoltObject Sum(IList<SmoltObject> items)
+    {
+        SmoltObject total = new(0);
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (!items[i].IsNumber)
+                throw new RuntimeError(
+                    $"sum() needs numbers, but item {i} is {items[i].TypeName}."
+                );
+            total = SmoltObject.Add(total, items[i]);
+        }
+
+        return total;
+    }
+
+    /// <summary>min() and max(): the first item whose key (the item itself without one) is smallest or largest.</summary>
+    private static SmoltObject Extreme(
+        Interpreter interpreter,
+        IList<SmoltObject> items,
+        SmoltObject[] arguments,
+        string method,
+        bool smallest
+    )
+    {
+        List<SmoltObject> snapshot = items.ToList();
+        if (snapshot.Count == 0)
+            return SmoltObject.Nil;
+
+        SmoltObject KeyOf(SmoltObject item) =>
+            arguments.Length == 0 ? item : Native.Callback(interpreter, arguments[0], method, item);
+
+        SmoltObject best = snapshot[0],
+            bestKey = KeyOf(best);
+        for (int i = 1; i < snapshot.Count; i++)
+        {
+            SmoltObject key = KeyOf(snapshot[i]);
+            if (smallest ? key < bestKey : bestKey < key)
+                (best, bestKey) = (snapshot[i], key);
+        }
+
+        return best;
+    }
+
+    private static SmoltObject Chunk(IList<SmoltObject> items, int size)
+    {
+        if (size < 1)
+            throw new RuntimeError($"The size must be at least 1, not {size}.");
+        return ListOf(items.Chunk(size).Select(chunk => ListOf(chunk)).ToList());
+    }
+
+    private static SmoltObject RepeatList(
+        Interpreter interpreter,
+        IList<SmoltObject> items,
+        int count
+    )
+    {
+        if (count < 0)
+            throw new RuntimeError("The count can't be negative.");
+
+        long total = (long)items.Count * count;
+        if (total > Array.MaxLength)
+            throw new RuntimeError($"A list can't hold {total} items.");
+        interpreter.Reserve(Interpreter.BytesPerItem * total);
+        List<SmoltObject> repeated = new((int)total);
+        for (int i = 0; i < count; i++)
+            repeated.AddRange(items);
+        return ListOf(repeated);
     }
 
     private static SmoltObject Reduce(

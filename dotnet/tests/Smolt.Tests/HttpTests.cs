@@ -54,6 +54,19 @@ public sealed class HttpTests : IDisposable
                 context.Response.Headers["X-Answer"] = "42";
                 return Results.Text("plain", "text/plain");
             });
+            app.MapGet("/bytes", () => Results.Bytes(new byte[] { 0, 1, 127, 255 }, "image/png"));
+            app.MapGet("/latin1", () =>
+                Results.Bytes(
+                    new byte[] { 0x63, 0x61, 0x66, 0xE9 },
+                    "text/plain; charset=iso-8859-1"
+                )
+            );
+            app.MapGet("/cookies", (HttpContext context) =>
+            {
+                context.Response.Cookies.Append("info", "B");
+                context.Response.Cookies.Append("theme", "dark");
+                return "set";
+            });
         });
 
     public void Dispose() => server.Dispose();
@@ -280,6 +293,59 @@ public sealed class HttpTests : IDisposable
         Assert.Equal(
             ["caught"],
             Output("""try { Http.get("http://127.0.0.1:1/"); } catch (e) { print("caught"); }""")
+        );
+    }
+
+    [Fact]
+    public void A_response_gives_its_body_as_bytes()
+    {
+        Assert.Equal(
+            ["[0, 1, 127, 255]", "4"],
+            Output("let r = Http.get(url + \"/bytes\")\nprint(r.bytes)\nprint(r.bytes.count())")
+        );
+    }
+
+    [Fact]
+    public void Text_is_decoded_with_the_charset_the_response_names()
+    {
+        Assert.Equal(["café"], Output("print(Http.get(url + \"/latin1\").text)"));
+    }
+
+    [Fact]
+    public void A_response_gives_the_cookies_it_sets_by_name()
+    {
+        Assert.Equal(
+            ["B", "dark"],
+            Output(
+                "let c = Http.get(url + \"/cookies\").cookies\nprint(c.info)\nprint(c[\"theme\"])"
+            )
+        );
+    }
+
+    [Fact]
+    public void The_auth_option_sends_basic_authentication()
+    {
+        Assert.Equal(
+            ["Basic YWRhOnNlY3JldA=="],
+            Output("print(Http.get(url + \"/echo\", { auth: [\"ada\", \"secret\"] }).json().auth)")
+        );
+    }
+
+    [Fact]
+    public void The_auth_option_must_be_a_user_and_a_password()
+    {
+        Assert.Contains(
+            "The auth option must be a list of a user name and a password",
+            Error("Http.get(url + \"/echo\", { auth: \"ada\" })")
+        );
+    }
+
+    [Fact]
+    public void Token_and_auth_are_not_both_given()
+    {
+        Assert.Contains(
+            "Give only one of the options token and auth",
+            Error("Http.get(url + \"/echo\", { token: \"t\", auth: [\"a\", \"b\"] })")
         );
     }
 }

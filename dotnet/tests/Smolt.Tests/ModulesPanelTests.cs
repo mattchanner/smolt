@@ -164,6 +164,8 @@ public class ModulesPanelTests
             .ToArray();
         Assert.Equal(
             [
+                "Bytes",
+                "Compress",
                 "Date",
                 "Dir",
                 "Env",
