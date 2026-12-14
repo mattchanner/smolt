@@ -1,0 +1,23 @@
+// while repeats as long as its condition holds
+let n = 1
+while (n < 100) n *= 2
+print(n)                       // 128
+
+// The three-part for: start; condition; step
+for (let i = 0; i < 3; i++) print("Lap ${i}")
+
+// for-in walks a list, or the characters of a string
+for (let fruit in ["apple", "pear"]) print(fruit)
+for (let letter in "abc") print(letter)
+
+// range(start, end) counts from start up to just before end
+let total = 0
+for (let i in range(1, 11)) total += i
+print(total)                   // 55
+
+// continue skips to the next pass, break leaves the loop
+for (let i in range(10)) {
+    if (i % 2 == 0) continue
+    if (i > 7) break
+    print(i)                   // 1, 3, 5, 7
+}

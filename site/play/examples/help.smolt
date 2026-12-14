@@ -1,0 +1,15 @@
+// help() describes any value, and dir() lists
+// what you can write after a dot
+help(Math.round)
+print(dir("text"))
+
+// Adds VAT at the given rate.
+fun withVat(price, rate = 0.2) {
+    return price * (1 + rate)
+}
+
+// The comment just above withVat is its documentation
+help(withVat)
+
+// The editor shows the same help: hover over a name,
+// or type a dot and pick from the list
