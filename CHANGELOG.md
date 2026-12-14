@@ -40,6 +40,10 @@ together under one version. The heading of each release is what its GitHub Relea
   used inside its class and the classes that inherit from it, on any of their instances, as `_`
   globals already were for modules. The editor reports a use from outside when it knows the
   class, and completion, `dir` and `help` leave them out. So a setter can now guard its field.
+- **`equals(other)` and `hash()`**: a class with `equals` is compared with it by `==`, `!=`,
+  `in`, `indexOf` and list equality, and with `hash()` its instances work as set items and map
+  keys by value. A class with `equals` but no `hash` can't be a set item or map key, which is an
+  error saying so.
 
 - **`toString()`**: an instance whose class has a `toString()` method (its own or inherited)
   prints with it, in `print`, `str`, interpolation, `+` with a string and lists, sets and maps,

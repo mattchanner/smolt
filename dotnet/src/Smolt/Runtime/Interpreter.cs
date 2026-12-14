@@ -398,23 +398,31 @@ public sealed class Interpreter
 
     internal static Interpreter? Running => running;
 
-    /// <summary>Calls an instance's toString(), which must return a string.</summary>
-    internal string TextOf(SmoltInstance instance, SmoltFunction method)
+    /// <summary>Calls one of an instance's methods for the runtime, as toString() and equals() are.</summary>
+    internal SmoltObject CallMethod(
+        SmoltInstance instance,
+        SmoltFunction method,
+        SmoltObject[] arguments
+    )
     {
         if (callDepth >= MaxCallDepth)
             throw new RuntimeError("Stack overflow.");
 
         callDepth++;
-        SmoltObject text;
         try
         {
-            text = method.Bind(instance).Call(this, []);
+            return method.Bind(instance).Call(this, arguments);
         }
         finally
         {
             callDepth--;
         }
+    }
 
+    /// <summary>Calls an instance's toString(), which must return a string.</summary>
+    internal string TextOf(SmoltInstance instance, SmoltFunction method)
+    {
+        SmoltObject text = CallMethod(instance, method, []);
         return text.IsStr
             ? text.ToString()
             : throw new RuntimeError(

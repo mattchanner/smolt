@@ -37,6 +37,30 @@ Calling a class makes an instance. Fields are created by assigning to them, on `
 
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
+Two instances are `==` only when they are the same instance, unless the class has an
+`equals(other)` method, which `==`, `!=`, `in`, `indexOf` and comparing lists then use. A class
+with `equals` needs `hash()` too, returning a number that is the same for equal instances, before
+its instances can be set items or map keys ("Point has equals() but no hash(), so it can't be a
+set item or map key.").
+
+```js
+class Point {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+    equals(other) {
+        return other is Point
+            and self.x == other.x
+            and self.y == other.y
+    }
+    hash() { return self.x * 31 + self.y }
+}
+print(Point(1, 2) == Point(1, 2))  // true
+let points = [Point(1, 2), Point(1, 2)]
+print(Set(points).count())         // 1
+```
+
 A field, method, getter, setter or static method whose name starts with `_` (other than `_`
 itself) is private: only code written inside the class, or a class that inherits from it, may
 use it, on any instance of that class. Anywhere else it is an error ("'_balance' is private to
