@@ -1,14 +1,18 @@
 class Account {
+    owner: string
+    _balance = 0  // _ keeps it private
+
     init(owner) { self.owner = owner }
-    static open(owner, amount) {
-        let account = self(owner)
-        account.balance = amount
-        return account
-    }
-    balance { return self._balance ?? 0 }
+
+    balance { return self._balance }
     set balance(value) {
         if (value < 0) throw "No overdrafts"
         self._balance = value
+    }
+    // how print and "${}" show it
+    toString() {
+        let b = self._balance
+        return "${self.owner}: ${b}"
     }
 }
 
@@ -16,9 +20,9 @@ class Savings < Account {
     interest { return self.balance * 0.05 }
 }
 
-let ada = Savings.open("Ada", 200)
-ada.balance += 50
+let ada = Savings("Ada")
+ada.balance += 250
+print(ada)                // Ada: 250
 print(ada.interest)       // 12.5
-print(ada is Account)     // true
 try { ada.balance = -1 }
 catch (e) { print(e) }    // No overdrafts
