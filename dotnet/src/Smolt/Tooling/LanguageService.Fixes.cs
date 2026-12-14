@@ -137,6 +137,7 @@ public sealed partial class LanguageService
         }
 
         found.AddRange(ReadOnlyAssignments());
+        found.AddRange(PrivateAccesses());
         found.AddRange(MethodNamedKeys());
         found.AddRange(HintDiagnostics());
         found.AddRange(UncoveredEnumMembers());
@@ -247,6 +248,34 @@ public sealed partial class LanguageService
                     name.Lexeme.Length,
                     Interpreter.NotSettable(native, name.Lexeme)
                 );
+        }
+    }
+
+    /// <summary>'a._balance' outside Account: a private member, when the receiver's class is certain.</summary>
+    private IEnumerable<Diagnostic> PrivateAccesses()
+    {
+        foreach (MemberAccess access in symbols.MemberAccesses)
+        {
+            Token name = access.Name;
+            if (
+                access.ViaBase
+                || !Interpreter.IsPrivateName(name.Lexeme)
+                || KnownTypeOf(access.Object)
+                    is not {
+                        Kind: TypeKind.Instance or TypeKind.Class,
+                        Symbol: { Kind: SymbolKind.Class } owner
+                    }
+                || MayUsePrivate(owner, name)
+            )
+                continue;
+
+            yield return new Diagnostic(
+                DiagnosticKind.Semantic,
+                name.Line,
+                name.Column,
+                name.Lexeme.Length,
+                Interpreter.PrivateMember(name.Lexeme, owner.Name)
+            );
         }
     }
 

@@ -37,6 +37,27 @@ Calling a class makes an instance. Fields are created by assigning to them, on `
 
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
+A field, method, getter, setter or static method whose name starts with `_` (other than `_`
+itself) is private: only code written inside the class, or a class that inherits from it, may
+use it, on any instance of that class. Anywhere else it is an error ("'_balance' is private to
+Account."), which the editor shows as you type when it knows the class, and completion, `dir` and
+`help` leave such members out. So a setter can guard a field that nothing else can write:
+
+```js
+class Account {
+    init() { self._balance = 0 }
+    balance { return self._balance }
+    set balance(n) {
+        if (n < 0) throw "No overdrafts"
+        self._balance = n
+    }
+}
+let a = Account()
+a.balance = 10   // runs the setter
+// an error: private to Account
+a._balance = -5
+```
+
 An instance prints as `Point instance` unless its class (or one it inherits from) has a
 `toString()` method, whose result `print`, `str`, `"${p}"`, `+` with a string and the printed
 form of lists, sets and maps then use. It must return a string. The debugger's Variables panel

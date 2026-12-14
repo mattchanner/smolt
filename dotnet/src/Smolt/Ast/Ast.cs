@@ -477,6 +477,9 @@ public class LambdaExpression(
 
 public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 {
+    /// <summary>The class whose body it is written in, if any, which may use its '_' members; set by the resolver.</summary>
+    public ClassStmt? InsideClass { get; internal set; }
+
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
 
@@ -490,6 +493,9 @@ public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 
 public class SetExpr(Expr obj, Token name, Expr value) : Expr
 {
+    /// <summary>The class whose body it is written in, if any, which may use its '_' members; set by the resolver.</summary>
+    public ClassStmt? InsideClass { get; internal set; }
+
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
     public Expr Value { get; } = value;

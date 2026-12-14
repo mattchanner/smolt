@@ -122,13 +122,16 @@ public static class HelpText
                     .Concat(
                         Chain(instance.Class).SelectMany(c => c.Methods.Keys.Concat(c.Setters.Keys))
                     )
+                    .Where(name => !Interpreter.IsPrivateName(name))
                 : [],
             SmoltType.Class => value.AsHostType() is { } host ? NamesOf(host.Statics)
             : value.AsScriptEnum() is { } scriptEnum
                 ? scriptEnum
                     .Members.Select(m => m.AsScriptEnumMember()!.Name)
                     .Concat(NamesOf(Library.ScriptEnumType))
-            : Chain(value.GetClass()).SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys)),
+            : Chain(value.GetClass())
+                .SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys))
+                .Where(name => !Interpreter.IsPrivateName(name)),
             SmoltType.Native => NamesOf(value.AsNative()!.Type),
             SmoltType.Enum => NamesOf(
                 value.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum
@@ -349,7 +352,7 @@ public static class HelpText
         Documentation(instance.Class.Documentation, Indent, lines);
         Section(
             "Fields",
-            instance.Fields,
+            instance.Fields.Where(f => !Interpreter.IsPrivateName(f.Key)),
             f => $"{f.Key} = {Shorten(f.Value.Repr())}",
             _ => null,
             lines
@@ -387,12 +390,14 @@ public static class HelpText
     }
 
     /// <summary>The methods, and the setters whose name no method or getter has, in name order.</summary>
+    /// <remarks>Private ('_') members are left out: they are the class's own business.</remarks>
     private static List<(string Name, SmoltFunction Function, SmoltClass Owner)> WithSetters(
         List<(string Name, SmoltFunction Function, SmoltClass Owner)> methods,
         List<(string Name, SmoltFunction Function, SmoltClass Owner)> setters
     ) =>
         methods
             .Concat(setters.Where(s => !methods.Exists(m => m.Name == s.Name)))
+            .Where(m => !Interpreter.IsPrivateName(m.Name))
             .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

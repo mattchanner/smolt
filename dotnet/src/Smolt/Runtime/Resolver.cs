@@ -159,6 +159,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitGet(GetExpr getExpr)
     {
         Resolve(getExpr.Object);
+        getExpr.InsideClass = currentClassStmt;
         symbols?.AddMemberAccess(new MemberAccess(getExpr.Name, getExpr.Object, false));
         return null;
     }
@@ -195,6 +196,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         Resolve(setExpr.Value);
         Resolve(setExpr.Object);
+        setExpr.InsideClass = currentClassStmt;
 
         if (symbols != null)
         {

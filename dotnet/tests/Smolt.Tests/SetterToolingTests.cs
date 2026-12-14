@@ -243,7 +243,8 @@ public class SetterToolingTests
             """
         );
 
-        Assert.Equal(["celsius", "_c"], items.Select(i => i.Label));
+        // _c is private to the class, so it isn't offered outside it.
+        Assert.Equal(["celsius"], items.Select(i => i.Label));
         Assert.Equal(CompletionKind.Field, items[0].Kind);
         Assert.Equal("getter Temperature.celsius", items[0].Detail);
     }
