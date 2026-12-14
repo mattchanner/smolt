@@ -201,6 +201,12 @@ public sealed partial class SmoltLang
 
     public bool HasRuntimeError => diagnostics.Any(d => d.Kind == DiagnosticKind.Runtime);
 
+    /// <summary>
+    /// The exit code the most recent run ended with through <c>Env.exit(code)</c>; null when it
+    /// ran to its end or stopped with an error. An exit is not an error: it reports nothing.
+    /// </summary>
+    public int? ExitCode { get; private set; }
+
     /// <summary>Clears all global state and diagnostics, and removes the script's event handlers (<see cref="Unsubscribe"/>).</summary>
     public void Reset()
     {
@@ -247,6 +253,7 @@ public sealed partial class SmoltLang
 
     private void RunOnScriptThread(SmoltScript script, CancellationToken cancellationToken)
     {
+        ExitCode = null;
         foreach (Diagnostic diagnostic in script.Diagnostics)
             Report(diagnostic);
 
@@ -259,6 +266,10 @@ public sealed partial class SmoltLang
             interpreter.Input = Input;
             interpreter.BaseDirectory = BaseDirectory;
             interpreter.Interpret(script, Output, cancellationToken);
+        }
+        catch (ScriptExit exit)
+        {
+            ExitCode = exit.Code;
         }
         catch (RuntimeError error)
         {

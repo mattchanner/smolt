@@ -935,6 +935,13 @@ public partial class MainWindowViewModel : ObservableObject
             Status = count == 1 ? "Finished with 1 error" : $"Finished with {count} errors";
             AppendOutput([new OutputLine($"Finished with errors in {elapsed}", OutputKind.Info)]);
         }
+        else if (smolt.ExitCode is { } code)
+        {
+            Status = $"Exited with code {code} after {elapsed}";
+            AppendOutput([
+                new OutputLine($"Exited with code {code} after {elapsed}", OutputKind.Info),
+            ]);
+        }
         else
         {
             Status = $"Finished in {elapsed}";

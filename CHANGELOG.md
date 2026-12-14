@@ -9,6 +9,55 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Breaking changes
+
+- **Members whose names start with `_` are private to their class.** A script that reads or
+  writes another class's `_field`, or calls its `_method()`, from outside it now stops with
+  "'_balance' is private to Account.". Rename the member, or reach it through a method.
+- **`const` is a keyword**, so a variable, parameter or function named `const` must be renamed.
+
+### Scripts in the shell
+
+- **A `#!` first line**, such as `#!/usr/bin/env smolt`, is skipped, so a script marked
+  executable runs on its own on Linux and macOS. The formatter keeps it, and the editors colour
+  it as a comment.
+- **`Env.exit(code)`** ends the script with an exit code (0 to 255), which `smolt` returns to the
+  shell and the debug adapter reports. No `catch` or `finally` runs, and it ends a REPL session.
+  `SmoltLang.ExitCode` gives the code to a host after a run; a host's `Call` or `Evaluate` that
+  exits fails with "The script exited with code 3.".
+- **`Env.set(name, value)`** sets an environment variable for the rest of the script and the
+  programs it runs; `nil` removes it.
+- **`Env.stdin()`** reads the rest of standard input as one string and **`Env.stdinLines()`** as a
+  list of lines, so piped input (`cat data.csv | smolt report.smolt`) can be read in one go.
+- **A `Shell` module** runs other programs: `Shell.run(program, args)` with arguments that need
+  no quoting, and `Shell.sh(command)` through the system's shell for pipes and redirection. Each
+  waits and returns the exit `code`, `ok`, `output`, `errors` and `lines()`, and takes options for
+  the folder (`cwd`), standard `input`, `env` variables, a `timeout` and `echo` to print output as
+  it comes. Stopping the script ends the program. It isn't in `Builtins.Safe`.
+
+### Constants
+
+- **`const rate = 0.2`** declares a variable that can't be assigned again. Assigning it (`=`,
+  `+=`, `++`) or declaring a global of the same name again is an error before the script runs,
+  which the editors underline. It works in destructuring (`const [a, b] = pair`) and `for`-in
+  loops (`for (const item in items)`); a constant list or map can still be changed.
+
+### Classes
+
+- **Private members.** A field, method or static method whose name starts with `_` can only be
+  used inside its class and the classes that inherit from it, on any of their instances, as `_`
+  globals already were for modules. The editor reports a use from outside when it knows the
+  class, and completion, `dir` and `help` leave them out. So a setter can now guard its field.
+- **`equals(other)` and `hash()`**: a class with `equals` is compared with it by `==`, `!=`,
+  `in`, `indexOf` and list equality, and with `hash()` its instances work as set items and map
+  keys by value. A class with `equals` but no `hash` can't be a set item or map key, which is an
+  error saying so.
+
+- **`toString()`**: an instance whose class has a `toString()` method (its own or inherited)
+  prints with it, in `print`, `str`, interpolation, `+` with a string and lists, sets and maps,
+  rather than as `Point instance`. It must return a string. The debugger's Variables panel still
+  shows the class and fields.
+
 ## 0.6.0
 
 Smolt in the browser, and a faster interpreter. The new

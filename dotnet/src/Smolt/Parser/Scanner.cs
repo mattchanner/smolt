@@ -23,6 +23,8 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         { "self", TokenType.THIS },
         { "true", TokenType.TRUE },
         { "let", TokenType.VAR },
+        // A constant is declared as a variable is; the resolver refuses assigning it.
+        { "const", TokenType.VAR },
         { "while", TokenType.WHILE },
         { "lambda", TokenType.LAMBDA },
         { "break", TokenType.BREAK },
@@ -58,6 +60,15 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
     public List<Token> ScanTokens()
     {
+        // A "#!" first line, as Unix runs a script with: kept as a comment, so the formatter
+        // keeps it, but not one on its own line, so it never documents what follows.
+        if (source.StartsWith("#!", StringComparison.Ordinal))
+        {
+            while (Peek() != '\n' && !IsAtEnd())
+                Advance();
+            comments.Add(new Comment(1, 1, source[..current].TrimEnd('\r'), false));
+        }
+
         while (!IsAtEnd())
         {
             start = current;

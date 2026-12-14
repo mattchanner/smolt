@@ -37,6 +37,70 @@ Calling a class makes an instance. Fields are created by assigning to them, on `
 
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
+Two instances are `==` only when they are the same instance, unless the class has an
+`equals(other)` method, which `==`, `!=`, `in`, `indexOf` and comparing lists then use. A class
+with `equals` needs `hash()` too, returning a number that is the same for equal instances, before
+its instances can be set items or map keys ("Point has equals() but no hash(), so it can't be a
+set item or map key.").
+
+```js
+class Point {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+    equals(other) {
+        return other is Point
+            and self.x == other.x
+            and self.y == other.y
+    }
+    hash() { return self.x * 31 + self.y }
+}
+print(Point(1, 2) == Point(1, 2))  // true
+let points = [Point(1, 2), Point(1, 2)]
+print(Set(points).count())         // 1
+```
+
+A field, method, getter, setter or static method whose name starts with `_` (other than `_`
+itself) is private: only code written inside the class, or a class that inherits from it, may
+use it, on any instance of that class. Anywhere else it is an error ("'_balance' is private to
+Account."), which the editor shows as you type when it knows the class, and completion, `dir` and
+`help` leave such members out. So a setter can guard a field that nothing else can write:
+
+```js
+class Account {
+    init() { self._balance = 0 }
+    balance { return self._balance }
+    set balance(n) {
+        if (n < 0) throw "No overdrafts"
+        self._balance = n
+    }
+}
+let a = Account()
+a.balance = 10   // runs the setter
+// an error: private to Account
+a._balance = -5
+```
+
+An instance prints as `Point instance` unless its class (or one it inherits from) has a
+`toString()` method, whose result `print`, `str`, `"${p}"`, `+` with a string and the printed
+form of lists, sets and maps then use. It must return a string. The debugger's Variables panel
+still shows the class's name and fields, as it can't run script code while the script is paused.
+
+```js
+class Point {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+    toString() {
+        return "(${self.x}, ${self.y})"
+    }
+}
+// [(1, 2), (3, 4)]
+print([Point(1, 2), Point(3, 4)])
+```
+
 A method marked `static` belongs to the class rather than its instances, and a method written without parentheses is a getter, which runs when its property is read:
 
 ```js

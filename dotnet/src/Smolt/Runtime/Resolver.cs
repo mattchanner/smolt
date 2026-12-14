@@ -23,6 +23,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         public readonly Dictionary<string, Symbol> Symbols = new();
         public readonly SymbolScope? SymbolScope = symbolScope;
         public int SlotCount;
+
+        // The names declared with 'const' in this scope.
+        public readonly HashSet<string> Constants = [];
     }
 
     private readonly List<Scope> scopes = [];
@@ -41,6 +44,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     private Symbol? currentClassSymbol;
     private ClassStmt? currentClassStmt;
 
+    // Set while the names of a 'const' declaration are declared.
+    private bool declaringConst;
+
+    // Globals declared with 'const', and every assignment to a global, checked against them once
+    // the file is resolved, since a function may assign a global declared further down.
+    private readonly HashSet<string> globalConstants = [];
+    private readonly List<Token> globalAssignments = [];
+
     // The global names this file uses, numbered in order of first use: a global reference's Slot.
     private readonly Dictionary<string, int> globalNumbers = new();
 
@@ -49,12 +60,45 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     public void Resolve(List<Stmt> statements)
     {
+        bool topLevel = scopes.Count == 0;
         foreach (Stmt statement in statements)
             Resolve(statement);
+
+        if (!topLevel)
+            return;
+
+        foreach (Token name in globalAssignments)
+        {
+            if (globalConstants.Contains(name.Lexeme))
+                Error(name, ConstantAssigned(name));
+        }
+
+        globalAssignments.Clear();
+    }
+
+    private static string ConstantAssigned(Token name) =>
+        $"'{name.Lexeme}' is a constant, so it can't be assigned.";
+
+    /// <summary>An assignment to a name, as '=', '+=' or '++': an error if it is a constant.</summary>
+    private void CheckAssignable(Token name)
+    {
+        for (int depth = 0; depth < scopes.Count; depth++)
+        {
+            Scope scope = scopes[scopes.Count - 1 - depth];
+            if (scope.Names.ContainsKey(name.Lexeme))
+            {
+                if (scope.Constants.Contains(name.Lexeme))
+                    Error(name, ConstantAssigned(name));
+                return;
+            }
+        }
+
+        globalAssignments.Add(name);
     }
 
     public object? VisitAssignment(AssignmentExpr assignment)
     {
+        CheckAssignable(assignment.Name);
         Resolve(assignment.Value);
         ResolveLocal(assignment, assignment.Name);
         return null;
@@ -82,6 +126,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     public object? VisitCompoundAssign(CompoundAssignExpr compound)
     {
+        if (compound.Target is VariableExpr variable)
+            CheckAssignable(variable.Name);
         Resolve(compound.Value);
         Resolve(compound.Target);
         MarkUpdate(compound.Target);
@@ -113,7 +159,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         Resolve(unary.Right);
         if (unary.Operator.Type is TokenType.PLUS_PLUS or TokenType.MINUS_MINUS)
+        {
             MarkUpdate(unary.Right);
+            if (unary.Right is VariableExpr variable)
+                CheckAssignable(variable.Name);
+        }
         return null;
     }
 
@@ -159,6 +209,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitGet(GetExpr getExpr)
     {
         Resolve(getExpr.Object);
+        getExpr.InsideClass = currentClassStmt;
         symbols?.AddMemberAccess(new MemberAccess(getExpr.Name, getExpr.Object, false));
         return null;
     }
@@ -195,6 +246,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         Resolve(setExpr.Value);
         Resolve(setExpr.Object);
+        setExpr.InsideClass = currentClassStmt;
 
         if (symbols != null)
         {
@@ -385,8 +437,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Resolve(forIn.Collection);
 
         BeginScope(ScopeKind.Block, forIn.Span);
+        declaringConst = forIn.IsConst;
         DeclarePattern(forIn.Target);
         DefinePattern(forIn.Target);
+        declaringConst = false;
         openForIns.Add(forIn);
         ResolveLoopBody(forIn.Body);
         openForIns.RemoveAt(openForIns.Count - 1);
@@ -397,9 +451,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     public object? VisitLetPattern(LetPatternStmt letPattern)
     {
+        declaringConst = letPattern.IsConst;
         DeclarePattern(letPattern.Pattern);
+        declaringConst = false;
         Resolve(letPattern.Initializer);
+        declaringConst = letPattern.IsConst;
         DefinePattern(letPattern.Pattern);
+        declaringConst = false;
         return null;
     }
 
@@ -539,7 +597,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         {
             case BindingPattern binding:
                 Define(binding.Name);
-                Record(binding.Name, SymbolKind.Variable, $"let {binding.Name.Lexeme}");
+                Record(
+                    binding.Name,
+                    SymbolKind.Variable,
+                    $"{(declaringConst ? "const" : "let")} {binding.Name.Lexeme}"
+                );
                 break;
             case ListPattern list:
                 foreach (Pattern item in list.Items)
@@ -577,7 +639,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     public object? VisitVar(VarStmt var)
     {
+        declaringConst = var.IsConst;
         var.Slot = Declare(var.Name);
+        declaringConst = false;
         ResolveHint(var.Hint);
 
         if (var.Initializer != null)
@@ -587,7 +651,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Record(
             var.Name,
             SymbolKind.Variable,
-            $"let {var.Name.Lexeme}{HintText(var.Hint)}",
+            $"{(var.IsConst ? "const" : "let")} {var.Name.Lexeme}{HintText(var.Hint)}",
             var.Initializer,
             hint: var.Hint
         );
@@ -996,12 +1060,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     private int Declare(Token name)
     {
         if (scopes.Count == 0)
+        {
+            // A global may be declared again, but not a constant.
+            if (globalConstants.Contains(name.Lexeme))
+                Error(name, $"'{name.Lexeme}' is a constant, so it can't be declared again.");
+            if (declaringConst)
+                globalConstants.Add(name.Lexeme);
             return -1;
+        }
 
         Scope scope = scopes[^1];
 
         if (scope.Names.ContainsKey(name.Lexeme))
             Error(name, "A variable with this name already exists in this scope.");
+        if (declaringConst)
+            scope.Constants.Add(name.Lexeme);
 
         int slot = scope.SlotCount++;
         scope.Names[name.Lexeme] = (slot, false);

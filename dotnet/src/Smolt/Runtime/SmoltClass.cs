@@ -1,3 +1,5 @@
+using Smolt.Ast;
+
 namespace Smolt.Runtime;
 
 public class SmoltClass : IScriptCallable
@@ -40,6 +42,9 @@ public class SmoltClass : IScriptCallable
     public string Name { get; }
 
     public SmoltClass? Superclass => superclass;
+
+    /// <summary>The class statement that made it, which private names are checked against; null for one made otherwise.</summary>
+    public ClassStmt? Declaration { get; init; }
 
     /// <summary>The comment lines above the class's declaration, which help() shows.</summary>
     public string? Documentation { get; init; }

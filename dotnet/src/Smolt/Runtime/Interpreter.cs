@@ -392,9 +392,48 @@ public sealed class Interpreter
     internal SmoltObject CallInline(ISmoltCallable function, SmoltObject[] arguments) =>
         Invoke(function, HostCall, arguments.ToList());
 
+    /// <summary>The interpreter running a script on this thread, if any: printing an instance calls its toString() through it.</summary>
+    [ThreadStatic]
+    private static Interpreter? running;
+
+    internal static Interpreter? Running => running;
+
+    /// <summary>Calls one of an instance's methods for the runtime, as toString() and equals() are.</summary>
+    internal SmoltObject CallMethod(
+        SmoltInstance instance,
+        SmoltFunction method,
+        SmoltObject[] arguments
+    )
+    {
+        if (callDepth >= MaxCallDepth)
+            throw new RuntimeError("Stack overflow.");
+
+        callDepth++;
+        try
+        {
+            return method.Bind(instance).Call(this, arguments);
+        }
+        finally
+        {
+            callDepth--;
+        }
+    }
+
+    /// <summary>Calls an instance's toString(), which must return a string.</summary>
+    internal string TextOf(SmoltInstance instance, SmoltFunction method)
+    {
+        SmoltObject text = CallMethod(instance, method, []);
+        return text.IsStr
+            ? text.ToString()
+            : throw new RuntimeError(
+                $"{instance.Class.Name}.toString() must return a string, not {text.TypeName}."
+            );
+    }
+
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
         scriptThread = Thread.CurrentThread;
+        running = this;
         this.output = output;
         StartLimits(cancellationToken);
         environment = null;
@@ -411,6 +450,7 @@ public sealed class Interpreter
     private void End()
     {
         scriptThread = null;
+        running = null;
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;
@@ -637,6 +677,15 @@ public sealed class Interpreter
         throw at == null ? new RuntimeError(stopped) : new RuntimeError(at, stopped);
     }
 
+    /// <summary>Ends the script with an exit code (Env.exit): no catch or finally runs.</summary>
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal void Exit(int code)
+    {
+        ScriptExit exit = new(code);
+        stopped ??= exit.Message;
+        throw exit;
+    }
+
     /// <summary>Stops the run without throwing, for an exception filter: the error under way ends it, uncaught.</summary>
     internal void MarkStopped(string reason) => stopped ??= reason;
 
@@ -786,6 +835,7 @@ public sealed class Interpreter
         )
         {
             Documentation = @class.Documentation,
+            Declaration = @class,
         };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
@@ -1565,6 +1615,7 @@ public sealed class Interpreter
             case GetExpr get:
             {
                 SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+                CheckPrivate(target, get.Name, get.InsideClass);
                 SmoltObject updated = Apply(
                     op,
                     GetMember(target, get.Name),
@@ -1774,6 +1825,7 @@ public sealed class Interpreter
     private SmoltObject IncrementMember(UnaryExpr unary, GetExpr get)
     {
         SmoltObject target = Fields(Evaluate(get.Object), get.Name);
+        CheckPrivate(target, get.Name, get.InsideClass);
         SmoltObject old = GetMember(target, get.Name);
         try
         {
@@ -1898,6 +1950,7 @@ public sealed class Interpreter
             if (IsSkipped(obj) || get.Optional && obj.IsNil)
                 return Skipped;
 
+            CheckPrivate(obj, get.Name, get.InsideClass);
             if (
                 !call.HasSpread
                 && obj.AsSmoltInstance() is { } instance
@@ -2113,8 +2166,38 @@ public sealed class Interpreter
         if (IsSkipped(obj) || getExpr.Optional && obj.IsNil)
             return Skipped;
 
+        CheckPrivate(obj, getExpr.Name, getExpr.InsideClass);
         return GetMember(obj, getExpr.Name);
     }
+
+    /// <summary>True for a name only its class may use: it starts with '_' and isn't '_' itself.</summary>
+    internal static bool IsPrivateName(string name) => name.Length > 1 && name[0] == '_';
+
+    /// <summary>
+    /// '_name' on an instance or class is allowed only in code written inside that class or a
+    /// class it inherits from (<paramref name="inside"/>, recorded by the resolver).
+    /// </summary>
+    private static void CheckPrivate(SmoltObject obj, Token name, ClassStmt? inside)
+    {
+        if (!IsPrivateName(name.Lexeme))
+            return;
+
+        SmoltClass? owner = obj.AsSmoltInstance()?.Class ?? obj.AsClass();
+        if (owner == null)
+            return;
+
+        for (SmoltClass? c = owner; c != null; c = c.Superclass)
+        {
+            if (inside != null && c.Declaration == inside)
+                return;
+        }
+
+        throw new RuntimeError(name, PrivateMember(name.Lexeme, owner.Name));
+    }
+
+    /// <summary>The error for using a class's private member from outside it, shared with tooling.</summary>
+    public static string PrivateMember(string name, string className) =>
+        $"'{name}' is private to {className}.";
 
     private SmoltObject GetMember(SmoltObject obj, Token name) =>
         obj.SmoltType switch
@@ -2149,6 +2232,7 @@ public sealed class Interpreter
     public SmoltObject VisitSet(SetExpr setExpr)
     {
         SmoltObject target = Fields(Evaluate(setExpr.Object), setExpr.Name);
+        CheckPrivate(target, setExpr.Name, setExpr.InsideClass);
         SmoltObject value = Evaluate(setExpr.Value);
         SetMember(target, setExpr.Name, value);
         return value;

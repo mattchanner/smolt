@@ -44,6 +44,7 @@ The exit code says how it went, so scripts can be used from build tools and othe
 | `0` | The script ran to the end. |
 | `65` | A syntax or scope error: nothing ran. Every such error in the script is listed. |
 | `70` | A runtime error stopped the script. The message says what and on which line. |
+| any | The script called `Env.exit(code)`: `Env.exit(1)` reports a failure of the script's own. |
 
 A runtime error inside a function is followed by the calls that led to it, innermost first, so
 you can see how the script got there:
@@ -61,6 +62,9 @@ run of the same call, as in a recursion that went too deep, is shown once with a
 (`... 39 more times`). An error at the top level of the script has no trace: its line says it all.
 
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
+
+On Linux and macOS, a script whose first line is `#!/usr/bin/env smolt` runs on its own once it
+is marked executable: `chmod +x tidy.smolt`, then `./tidy.smolt`.
 
 Scripts run by `smolt` may import .NET namespaces (`import dotnet "System.Text" as text`; see
 [Imports and modules](../reference/modules.md#net-namespaces)): the command runs your own scripts,

@@ -27,6 +27,7 @@ and maps by what they hold. [Values and types](reference/values.md)
 let count = 0
 count += 1
 count++
+const rate = 0.2  // can't be assigned again
 
 // unpack a list by position
 let [x, y] = [3, 4]
@@ -196,6 +197,9 @@ print(Circle.unit().area())
 ```
 
 A getter with no setter is read-only: assigning it is an error.
+A `toString()` method gives an instance its printed form, for `print`, `str` and `"${c}"`.
+Members whose names start with `_` are private to the class and its subclasses.
+`equals(other)` and `hash()` make instances compare by value, in `==`, sets and maps.
 
 [Classes](reference/classes.md)
 
@@ -294,8 +298,24 @@ let swapped = Regex.replace(
 print(swapped)  // home: ada
 ```
 
-Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
+Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables, arguments and standard input, and `OAuth`
 for access tokens. [The standard library](reference/standard-library.md)
+
+## Scripts in the shell
+
+```js
+#!/usr/bin/env smolt
+let git = ["status", "--short"]
+let status = Shell.run("git", git)
+if (!status.ok) Env.exit(1)
+print("${status.lines().count()} changed")
+
+// read what was piped in
+let rows = Env.stdinLines()
+```
+
+A `#!` line lets a script run on its own, `Shell` runs other programs, and `Env.exit` sets the
+exit code. [Running programs](reference/standard-library.md#running-programs)
 
 ## Where next
 

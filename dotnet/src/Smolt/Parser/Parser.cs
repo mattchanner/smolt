@@ -619,16 +619,19 @@ public class Parser
 
     private Stmt VarDeclaration()
     {
+        bool isConst = Previous().Lexeme == "const";
         Token name = Consume(TokenType.IDENTIFIER, "Expect variable name.");
         TypeHint? hint = Match(TokenType.COLON) ? Hint() : null;
 
         Expr? initializer = null;
         if (Match(TokenType.EQUAL))
             initializer = Expression();
+        else if (isConst)
+            Error(name, "A constant needs a value: const name = value.");
 
         ConsumeSemicolon("Expect ';' after variable declaration.");
 
-        return new VarStmt(name, initializer) { Hint = hint };
+        return new VarStmt(name, initializer) { Hint = hint, IsConst = isConst };
     }
 
     /// <summary>"let [a, b] = value;" or "let { a, b } = value;", after the 'let'.</summary>
@@ -1068,7 +1071,7 @@ public class Parser
     /// <summary>"for (let pattern in collection) body", after the '('.</summary>
     private Stmt ForInStatement(Token forToken)
     {
-        Advance(); // let
+        bool isConst = Advance().Lexeme == "const"; // let or const
         Pattern target = Pattern();
         Consume(TokenType.IN, "Expect 'in' after the loop variable.");
         Expr collection = Nested(Expression);
@@ -1079,7 +1082,11 @@ public class Parser
         );
         Stmt body = Statement();
 
-        return new ForInStmt(forToken, target, collection, body) { Span = SpanFrom(forToken) };
+        return new ForInStmt(forToken, target, collection, body)
+        {
+            Span = SpanFrom(forToken),
+            IsConst = isConst,
+        };
     }
 
     private Stmt IfStatement()

@@ -6,6 +6,7 @@
     "File",
     "Dir",
     "Env",
+    "Shell",
     "Http",
     "OAuth"
   ],

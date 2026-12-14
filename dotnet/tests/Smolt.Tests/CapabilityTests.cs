@@ -43,7 +43,7 @@ public sealed class CapabilityTests : IDisposable
     public void Safe_leaves_out_what_reaches_outside_the_script()
     {
         Assert.DoesNotContain(Builtins.Safe, name =>
-            name is "File" or "Dir" or "Env" or "Http" or "OAuth" or "input"
+            name is "File" or "Dir" or "Env" or "Shell" or "Http" or "OAuth" or "input"
         );
         Assert.All(Builtins.Safe, name => Assert.NotNull(Builtins.Find(name)));
     }

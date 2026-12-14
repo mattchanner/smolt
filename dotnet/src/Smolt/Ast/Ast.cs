@@ -292,6 +292,9 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
     /// <summary>"let names: list": the hint after the name.</summary>
     public TypeHint? Hint { get; init; }
 
+    /// <summary>Declared with 'const': the resolver refuses assigning it again.</summary>
+    public bool IsConst { get; init; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitVar(this);
 
     internal override Interpreter.Completion Run(Interpreter interpreter) =>
@@ -477,6 +480,9 @@ public class LambdaExpression(
 
 public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 {
+    /// <summary>The class whose body it is written in, if any, which may use its '_' members; set by the resolver.</summary>
+    public ClassStmt? InsideClass { get; internal set; }
+
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
 
@@ -490,6 +496,9 @@ public class GetExpr(Expr obj, Token name, bool optional = false) : Expr
 
 public class SetExpr(Expr obj, Token name, Expr value) : Expr
 {
+    /// <summary>The class whose body it is written in, if any, which may use its '_' members; set by the resolver.</summary>
+    public ClassStmt? InsideClass { get; internal set; }
+
     public Expr Object { get; } = obj;
     public Token Name { get; } = name;
     public Expr Value { get; } = value;
@@ -675,6 +684,9 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
     public Pattern Target { get; } = target;
     public Expr Collection { get; } = collection;
     public Stmt Body { get; } = body;
+
+    /// <summary>"for (const x in xs)": the loop variables can't be assigned in the body.</summary>
+    public bool IsConst { get; init; }
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 
@@ -699,6 +711,9 @@ public class LetPatternStmt(Token keyword, Pattern pattern, Expr initializer) : 
     /// <summary>A <see cref="ListPattern"/> or a <see cref="MapPattern"/>.</summary>
     public Pattern Pattern { get; } = pattern;
     public Expr Initializer { get; } = initializer;
+
+    /// <summary>Written 'const': the names it binds can't be assigned again.</summary>
+    public bool IsConst => Keyword.Lexeme == "const";
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitLetPattern(this);
 
