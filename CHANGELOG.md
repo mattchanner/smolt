@@ -44,6 +44,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ### Classes
 
+- **Fields declared in the class body**: `balance = 0`, `owner: string` or
+  `history: list = []`. Each new instance gets them, the superclass's first, before `init` runs,
+  with the value worked out afresh, so every instance has its own list. The editor completes,
+  hovers, outlines and goes to them, and warns when a value doesn't fit its hint.
+
 - **Private members.** A field, method or static method whose name starts with `_` can only be
   used inside its class and the classes that inherit from it, on any of their instances, as `_`
   globals already were for modules. The editor reports a use from outside when it knows the

@@ -301,6 +301,23 @@ public class VarStmt(Token name, Expr? initializer) : Declaration
         interpreter.VisitVar(this);
 }
 
+/// <summary>
+/// "balance: number = 0" in a class body: sets the field on 'self' (the slot of the enclosing
+/// scope) to the value, or nil, when an instance is made. Only ever in a class's
+/// <see cref="ClassStmt.FieldInitializer"/>.
+/// </summary>
+public class FieldStmt(Token name, Expr? value) : Stmt
+{
+    public Token Name { get; } = name;
+    public Expr? Value { get; } = value;
+    public TypeHint? Hint { get; init; }
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitField(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitField(this);
+}
+
 public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> methods)
     : Declaration
 {
@@ -308,6 +325,16 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
     public Token Name { get; } = name;
     public VariableExpr? Superclass { get; } = superclass;
     public List<FunctionStmt> Methods { get; } = methods;
+
+    /// <summary>"balance = 0": the fields declared in the class body, in order.</summary>
+    public List<FieldStmt> Fields { get; init; } = [];
+
+    /// <summary>
+    /// A method the parser makes from <see cref="Fields"/>, with no parameters and the fields as its
+    /// body, which sets them on each new instance before 'init' runs; null without fields. It is
+    /// resolved as a method but isn't one of <see cref="Methods"/>, so scripts can't call it.
+    /// </summary>
+    public FunctionStmt? FieldInitializer { get; init; }
 
     /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
     public string? Documentation { get; set; }
