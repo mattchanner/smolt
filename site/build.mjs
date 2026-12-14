@@ -302,7 +302,7 @@ ${html}
 // The examples that run in the playground (no .NET namespaces, files or web) are also steps of
 // its tour, below.
 const examples = [
-  { file: "1-classes.smolt", title: "Classes", caption: "Classes with inheritance, static methods, and getters and setters that guard their fields." },
+  { file: "1-classes.smolt", title: "Classes", caption: "Classes that declare their fields, keep _ members private, guard them with getters and setters, print themselves with toString() and pass it all on to subclasses." },
   { file: "2-maps.smolt", title: "Maps and destructuring", caption: "Map literals whose keys read and write with a dot, destructuring that takes what you need and keeps the rest, and spread to copy with changes." },
   { file: "3-dotnet.smolt", title: ".NET libraries, one import away", caption: "Import any .NET namespace for what the standard library leaves out, such as cultures and time zones, with completion in the editor." },
   { file: "4-matching.smolt", title: "Pattern matching", caption: "Pick values apart by class and shape, with a guard where one pattern isn't enough." },
