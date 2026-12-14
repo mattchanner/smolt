@@ -28,6 +28,13 @@ together under one version. The heading of each release is what its GitHub Relea
   the folder (`cwd`), standard `input`, `env` variables, a `timeout` and `echo` to print output as
   it comes. Stopping the script ends the program. It isn't in `Builtins.Safe`.
 
+### Classes
+
+- **`toString()`**: an instance whose class has a `toString()` method (its own or inherited)
+  prints with it, in `print`, `str`, interpolation, `+` with a string and lists, sets and maps,
+  rather than as `Point instance`. It must return a string. The debugger's Variables panel still
+  shows the class and fields.
+
 ## 0.6.0
 
 Smolt in the browser, and a faster interpreter. The new

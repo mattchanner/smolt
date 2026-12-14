@@ -139,6 +139,11 @@ public sealed record VariableNode(
             // "Status.Shipped", which says which enum as well as which member.
             text.Append(member.Enum.Name).Append('.').Append(member.Name);
         }
+        else if (value.AsSmoltInstance() is { } instance)
+        {
+            // Not its toString(): the debugger mustn't run script code while it shows a pause.
+            text.Append(instance.PlainText);
+        }
         else
         {
             text.Append(value.Repr());
