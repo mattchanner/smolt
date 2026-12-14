@@ -741,6 +741,8 @@ public class Parser
             return TryStatement();
         if (Match(TokenType.MATCH))
             return MatchStatement();
+        if (IsUsingAhead())
+            return UsingStatement(Advance());
         if (Match(TokenType.LEFT_BRACE))
         {
             Token open = Previous();
@@ -804,6 +806,43 @@ public class Parser
 
         BlockStmt? finallyBody = Match(TokenType.FINALLY) ? BlockStatement("finally") : null;
         return new TryStmt(keyword, body, catchKeyword, name, catchBody, finallyBody);
+    }
+
+    /// <summary>
+    /// "using (let" starts a using statement. 'using' is matched by its lexeme, so it isn't a
+    /// reserved word: no call can have 'let' as its first argument.
+    /// </summary>
+    private bool IsUsingAhead() =>
+        Peek() is { Type: TokenType.IDENTIFIER, Lexeme: "using" }
+        && PeekAt(1).Type == TokenType.LEFT_PAREN
+        && PeekAt(2).Type == TokenType.VAR;
+
+    /// <summary>
+    /// "using (let name = value) { ... }", after the 'using': a block holding the variable and a
+    /// <see cref="UsingStmt"/>, so the name is a local of that block.
+    /// </summary>
+    private Stmt UsingStatement(Token keyword)
+    {
+        Consume(TokenType.LEFT_PAREN, "Expect '(' after 'using'.");
+        Token let = Advance();
+        Token name = Consume(TokenType.IDENTIFIER, "Expect a name for the value to dispose.");
+        TypeHint? hint = Match(TokenType.COLON) ? Hint() : null;
+        Consume(TokenType.EQUAL, "Expect '=' and a value: using (let name = value) { ... }.");
+        Expr initializer = Nested(Expression);
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the value.", beforeBody: true);
+
+        VarStmt variable = new(name, initializer)
+        {
+            Hint = hint,
+            IsConst = let.Lexeme == "const",
+            Line = keyword.Line,
+            File = keyword.File,
+        };
+        BlockStmt body = BlockStatement("using (...)");
+        return new BlockStmt([Stamped(variable), new UsingStmt(keyword, variable, body)])
+        {
+            Span = SpanFrom(keyword),
+        };
     }
 
     private BlockStmt BlockStatement(string after)
@@ -1262,6 +1301,7 @@ public class Parser
                 or TokenType.LEFT_BRACE
                 or TokenType.MINUS
                 or TokenType.BANG
+                or TokenType.TILDE
                 or TokenType.NIL
                 or TokenType.TRUE
                 or TokenType.FALSE
@@ -1308,6 +1348,11 @@ public class Parser
                 or TokenType.SLASH
                 or TokenType.PERCENT
                 or TokenType.HAT
+                or TokenType.AMPERSAND
+                or TokenType.BAR
+                or TokenType.TILDE
+                or TokenType.LESS_LESS
+                or TokenType.GREATER_GREATER
                 or TokenType.EQUAL_EQUAL
                 or TokenType.BANG_EQUAL
                 or TokenType.GREATER
@@ -1368,7 +1413,11 @@ public class Parser
                 TokenType.MINUS_EQUAL,
                 TokenType.STAR_EQUAL,
                 TokenType.SLASH_EQUAL,
-                TokenType.PERCENT_EQUAL
+                TokenType.PERCENT_EQUAL,
+                TokenType.AMPERSAND_EQUAL,
+                TokenType.BAR_EQUAL,
+                TokenType.LESS_LESS_EQUAL,
+                TokenType.GREATER_GREATER_EQUAL
             )
         )
         {
@@ -1383,6 +1432,10 @@ public class Parser
                     TokenType.MINUS_EQUAL => TokenType.MINUS,
                     TokenType.STAR_EQUAL => TokenType.STAR,
                     TokenType.SLASH_EQUAL => TokenType.SLASH,
+                    TokenType.AMPERSAND_EQUAL => TokenType.AMPERSAND,
+                    TokenType.BAR_EQUAL => TokenType.BAR,
+                    TokenType.LESS_LESS_EQUAL => TokenType.LESS_LESS,
+                    TokenType.GREATER_GREATER_EQUAL => TokenType.GREATER_GREATER,
                     _ => TokenType.PERCENT,
                 };
                 return new CompoundAssignExpr(expr, compound with { Type = arithmetic }, value);
@@ -1507,12 +1560,22 @@ public class Parser
 
     private Expr Comparison() =>
         LeftAssociative(
-            Term,
+            BitOr,
             TokenType.GREATER,
             TokenType.GREATER_EQUAL,
             TokenType.LESS,
             TokenType.LESS_EQUAL
         );
+
+    // The bitwise operators bind tighter than comparisons, as in Python, so "x & 1 == 1" is
+    // "(x & 1) == 1"; from loose to tight: |, ~ (exclusive or), &, then << and >>.
+    private Expr BitOr() => LeftAssociative(BitXor, TokenType.BAR);
+
+    private Expr BitXor() => LeftAssociative(BitAnd, TokenType.TILDE);
+
+    private Expr BitAnd() => LeftAssociative(Shift, TokenType.AMPERSAND);
+
+    private Expr Shift() => LeftAssociative(Term, TokenType.LESS_LESS, TokenType.GREATER_GREATER);
 
     private Expr Term() => LeftAssociative(Factor, TokenType.MINUS, TokenType.PLUS);
 
@@ -1523,8 +1586,10 @@ public class Parser
     {
         Expr expr = operand();
 
-        // "-" starting a line is a new statement's negation, not a subtraction.
-        while (!(Check(TokenType.MINUS) && OnNewLine()) && Match(operators))
+        // "-" or "~" starting a line is a new statement's negation, not a subtraction.
+        while (
+            !((Check(TokenType.MINUS) || Check(TokenType.TILDE)) && OnNewLine()) && Match(operators)
+        )
         {
             Token op = Previous();
             Expr right = operand();
@@ -1536,7 +1601,7 @@ public class Parser
 
     private Expr Unary()
     {
-        if (Match(TokenType.BANG, TokenType.MINUS))
+        if (Match(TokenType.BANG, TokenType.MINUS, TokenType.TILDE))
         {
             Token op = Previous();
             return new UnaryExpr(op, Unary());

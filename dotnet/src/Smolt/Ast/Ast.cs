@@ -811,6 +811,25 @@ public class TryStmt(
         interpreter.VisitTry(this);
 }
 
+/// <summary>
+/// "using (let name = value) { ... }": runs the block, then disposes of the value however the
+/// block ends. The parser makes a block holding <see cref="Variable"/> then this, so the name is
+/// an ordinary local of that block; this runs the body and disposes of what the name held
+/// before it.
+/// </summary>
+public class UsingStmt(Token keyword, VarStmt variable, BlockStmt body) : Stmt
+{
+    /// <summary>The 'using', a plain name to the scanner.</summary>
+    public Token Keyword { get; } = keyword;
+    public VarStmt Variable { get; } = variable;
+    public BlockStmt Body { get; } = body;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitUsing(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitUsing(this);
+}
+
 /// <summary>"match (value) { pattern => statement ... }": runs the first arm whose pattern matches.</summary>
 public class MatchStmt(Token keyword, Expr subject, List<MatchArm> arms) : Stmt
 {

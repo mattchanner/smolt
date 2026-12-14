@@ -131,12 +131,12 @@ public class PipelineTests
     }
 
     [Fact]
-    public void A_bare_bar_is_still_an_unexpected_character()
+    public void A_bare_bar_is_bitwise_or_not_a_pipe()
     {
-        RunResult result = SmoltRunner.RunOnce("print(1) | 2;");
+        RunResult result = SmoltRunner.RunOnce("print(5 | 2);");
 
-        Assert.True(result.HasError);
-        Assert.Contains("Unexpected character '|'", result.Errors);
+        Assert.False(result.HasError, result.Errors);
+        Assert.Equal(["7"], result.Output);
     }
 
     [Fact]

@@ -43,9 +43,17 @@ small numbers print in exponent form (`1E-05`). An exact number and a double are
 doubles, and a set or map finds either form of an equal value, so `Set([2, Math.sqrt(4)])` holds
 one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both.
 
+Whole numbers can also be written in hexadecimal, `0xff`, or binary, `0b1010`, up to 64 bits;
+both are exact. `str(n, base)` writes a whole number in a base from 2 to 36 (`str(255, 16)` is
+`"ff"`, `str(5, 2)` is `"101"`) and `num(text, base)` reads one back (`num("ff", 16)` is `255`;
+a `0x` or `0b` prefix matching the base is allowed), giving `nil` if the text isn't a number in
+that base. The [bitwise operators](operators.md#bits) work on whole numbers.
+
 ## Strings
 
-Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, `matches(pattern)` for a [regular expression](standard-library.md#regular-expressions), and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
+Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, `reverse`, `matches(pattern)` for a [regular expression](standard-library.md#regular-expressions), and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
+
+`s.code()` gives the Unicode code point of the first character, or of the one at an index with `s.code(i)`, and `char(code)` turns a code point back into a string: `"A".code()` is `65` and `char(97)` is `"a"`. For turning many characters into bytes and back, see [`Bytes`](standard-library.md#binary-data).
 
 ## String interpolation
 

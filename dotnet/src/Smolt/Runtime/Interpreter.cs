@@ -1252,6 +1252,8 @@ public sealed class Interpreter
                 .GetString()
                 .Select(c => new SmoltObject(c.ToString()))
                 .ToList(),
+            // A .NET object that holds items, such as HttpClient's headers.
+            SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
             _ => throw new RuntimeError(
                 forIn.Keyword,
                 $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}."
@@ -1326,6 +1328,81 @@ public sealed class Interpreter
 
         returnValue = returning;
         return completion;
+    }
+
+    /// <summary>
+    /// The body of "using (let name = value) { ... }", then disposing of the value: when the body
+    /// ends normally, by return, break or continue, or with an error. A .NET object is disposed
+    /// even when the script is stopped; an instance's dispose() isn't run then, as no script
+    /// code runs after a stop.
+    /// </summary>
+    public Completion VisitUsing(UsingStmt usingStmt)
+    {
+        SmoltObject resource = environment!.Values[usingStmt.Variable.Slot];
+        CheckDisposable(resource, usingStmt.Keyword);
+
+        Completion completion;
+        try
+        {
+            completion = Execute(usingStmt.Body);
+        }
+        catch (RuntimeError)
+        {
+            Dispose(resource, usingStmt.Keyword);
+            throw;
+        }
+
+        // A return's value waits in a field, which a dispose() method would overwrite.
+        SmoltObject returning = returnValue;
+        Dispose(resource, usingStmt.Keyword);
+        returnValue = returning;
+        return completion;
+    }
+
+    private static void CheckDisposable(SmoltObject resource, Token keyword)
+    {
+        if (
+            resource.IsNil
+            || resource.AsNative()?.Value is IDisposable or IAsyncDisposable
+            || resource.AsSmoltInstance()?.Class.FindMethod("dispose") != null
+        )
+            return;
+
+        throw new RuntimeError(
+            keyword,
+            $"using needs something to dispose of: a .NET object that can be disposed, or an instance whose class has dispose(), not {resource.TypeName}."
+        );
+    }
+
+    private void Dispose(SmoltObject resource, Token keyword)
+    {
+        if (resource.AsSmoltInstance() is { } instance)
+        {
+            if (!Stopping)
+                Invoke(
+                    instance.Class.FindMethod("dispose")!.Bind(instance),
+                    keyword,
+                    new List<SmoltObject>()
+                );
+            return;
+        }
+
+        try
+        {
+            switch (resource.AsNative()?.Value)
+            {
+                case IDisposable disposable:
+                    disposable.Dispose();
+                    break;
+                case IAsyncDisposable asynchronous:
+                    asynchronous.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    break;
+            }
+        }
+        catch (Exception e) when (e is not RuntimeError)
+        {
+            throw new RuntimeError(keyword, $"Disposing of {resource} failed: {e.Message}");
+        }
     }
 
     /// <summary>The try block, and the catch block if it fails and there is one.</summary>
@@ -1728,6 +1805,11 @@ public sealed class Interpreter
                 TokenType.SLASH => left / right,
                 TokenType.PERCENT => left.Modulus(right),
                 TokenType.HAT => left.Power(right),
+                TokenType.AMPERSAND => SmoltObject.BitAnd(left, right),
+                TokenType.BAR => SmoltObject.BitOr(left, right),
+                TokenType.TILDE => SmoltObject.BitXor(left, right),
+                TokenType.LESS_LESS => SmoltObject.ShiftLeft(left, right),
+                TokenType.GREATER_GREATER => SmoltObject.ShiftRight(left, right),
                 TokenType.GREATER => SmoltObject.FromBool(left > right),
                 TokenType.GREATER_EQUAL => SmoltObject.FromBool(left >= right),
                 TokenType.LESS => SmoltObject.FromBool(left < right),
@@ -1794,6 +1876,8 @@ public sealed class Interpreter
                     return -right;
                 case TokenType.BANG:
                     return !right;
+                case TokenType.TILDE:
+                    return SmoltObject.BitNot(right);
                 case TokenType.PLUS_PLUS:
                 case TokenType.MINUS_MINUS:
                 {

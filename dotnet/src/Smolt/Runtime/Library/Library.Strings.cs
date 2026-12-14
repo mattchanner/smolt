@@ -114,6 +114,21 @@ public static partial class Library
                     "chars()"
                 ),
                 Method(
+                    "code",
+                    "Returns the Unicode code point of the first character, or of the character at index (negative counts from the end): \"A\".code() is 65. The opposite of char(code).",
+                    ResultKind.Number,
+                    (_, s, a) => new SmoltObject(CodeAt(Text(s), a)),
+                    "code()",
+                    "code(index)"
+                ),
+                Method(
+                    "reverse",
+                    "Returns the string with its characters in reverse order.",
+                    ResultKind.String,
+                    (_, s, _) => new SmoltObject(Reversed(Text(s))),
+                    "reverse()"
+                ),
+                Method(
                     "replace",
                     "Returns the string with every occurrence of old replaced by new.",
                     ResultKind.String,
@@ -206,6 +221,32 @@ public static partial class Library
 
     private static IEnumerable<string> Split(string text, string separator) =>
         separator.Length == 0 ? text.Select(c => c.ToString()) : text.Split(separator);
+
+    /// <summary>The code point at an index, a pair of surrogates read as one.</summary>
+    private static int CodeAt(string text, SmoltObject[] arguments)
+    {
+        int index = arguments.Length > 0 ? Native.Whole(arguments[0], "index") : 0;
+        if (index < 0)
+            index += text.Length;
+        if (index < 0 || index >= text.Length)
+            throw new RuntimeError(
+                text.Length == 0
+                    ? "code() needs a character, but the string is empty."
+                    : $"The index {index} is out of range (0 to {text.Length - 1})."
+            );
+
+        return char.IsSurrogatePair(text, index) ? char.ConvertToUtf32(text, index) : text[index];
+    }
+
+    /// <summary>The text backwards, keeping each surrogate pair in order.</summary>
+    private static string Reversed(string text)
+    {
+        System.Text.StringBuilder reversed = new(text.Length);
+        System.Globalization.StringInfo info = new(text);
+        for (int i = info.LengthInTextElements - 1; i >= 0; i--)
+            reversed.Append(info.SubstringByTextElements(i, 1));
+        return reversed.ToString();
+    }
 
     private static string Replace(string text, string old, string replacement) =>
         old.Length == 0

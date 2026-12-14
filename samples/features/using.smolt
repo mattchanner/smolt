@@ -1,0 +1,43 @@
+// using (let name = value) { ... } runs the block, then disposes of the value
+// however the block ends: normally, by return, break or continue, or with an
+// error. The value is a .NET object that can be disposed, such as a stream
+// from import dotnet "System.IO", an instance whose class has dispose(), or
+// nil. 'using' is only a keyword there, so a variable may still be called it.
+
+class Connection {
+    init(name) {
+        self.name = name
+        print("open " + name)
+    }
+
+    send(message) { print(self.name + " <- " + message) }
+
+    dispose() { print("closed " + self.name) }
+}
+
+using (let db = Connection("db")) {
+    db.send("hello")
+}
+// open db
+// db <- hello
+// closed db
+
+fun first(names) {
+    for (let name in names) {
+        using (let c = Connection(name)) {
+            if (name.startsWith("b")) return c.name
+        }
+    }
+    return nil
+}
+print(first(["a", "b", "c"]))
+// open a, closed a, open b, closed b, then b
+
+try {
+    using (let c = Connection("flaky")) {
+        throw "lost the connection"
+    }
+} catch (e) {
+    print("caught: " + e)
+}
+// open flaky, closed flaky, then caught: lost the connection
