@@ -37,6 +37,25 @@ Calling a class makes an instance. Fields are created by assigning to them, on `
 
 `is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
 
+An instance prints as `Point instance` unless its class (or one it inherits from) has a
+`toString()` method, whose result `print`, `str`, `"${p}"`, `+` with a string and the printed
+form of lists, sets and maps then use. It must return a string. The debugger's Variables panel
+still shows the class's name and fields, as it can't run script code while the script is paused.
+
+```js
+class Point {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+    toString() {
+        return "(${self.x}, ${self.y})"
+    }
+}
+// [(1, 2), (3, 4)]
+print([Point(1, 2), Point(3, 4)])
+```
+
 A method marked `static` belongs to the class rather than its instances, and a method written without parentheses is a getter, which runs when its property is read:
 
 ```js
