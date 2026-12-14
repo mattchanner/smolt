@@ -47,6 +47,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/print-function.smolt` | `print` as a function: several values, in a lambda, passed to `forEach` and at the end of a pipeline. |
 | `features/help-and-dir.smolt` | `help` and `dir`, and doc comments. |
 | `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
+| `features/shell.smolt` | Scripts in the shell: a `#!` line, `Shell.sh` and `Shell.run`, `Env.set`, piped input with `Env.stdinLines` and `Env.exit`. |
 | `features/parallel-requests.smolt` | `Http.all` fetching the weather in five cities at once. Needs an internet connection. |
 
 ## Embedding

@@ -294,8 +294,24 @@ let swapped = Regex.replace(
 print(swapped)  // home: ada
 ```
 
-Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables and arguments, and `OAuth`
+Also `Math`, `Random`, `Regex` for regular expressions, `Dir`, `Path`, `Env` for environment variables, arguments and standard input, and `OAuth`
 for access tokens. [The standard library](reference/standard-library.md)
+
+## Scripts in the shell
+
+```js
+#!/usr/bin/env smolt
+let git = ["status", "--short"]
+let status = Shell.run("git", git)
+if (!status.ok) Env.exit(1)
+print("${status.lines().count()} changed")
+
+// read what was piped in
+let rows = Env.stdinLines()
+```
+
+A `#!` line lets a script run on its own, `Shell` runs other programs, and `Env.exit` sets the
+exit code. [Running programs](reference/standard-library.md#running-programs)
 
 ## Where next
 

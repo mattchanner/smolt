@@ -123,6 +123,7 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(JsonModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(RegexModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(EnvModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(ShellModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(HttpModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(OAuthModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(DateModule))),

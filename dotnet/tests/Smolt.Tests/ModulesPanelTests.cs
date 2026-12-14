@@ -175,6 +175,7 @@ public class ModulesPanelTests
                 "Path",
                 "Random",
                 "Regex",
+                "Shell",
             ],
             modules
         );

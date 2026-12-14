@@ -97,6 +97,7 @@
       <Word>Json</Word>
       <Word>Regex</Word>
       <Word>Env</Word>
+      <Word>Shell</Word>
       <Word>Http</Word>
       <Word>OAuth</Word>
       <Word>Date</Word>
