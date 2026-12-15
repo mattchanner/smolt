@@ -35,9 +35,9 @@ public class MapLiteralTests
                 """
                 let empty = {};
                 print(empty);
-                print(empty.count());
+                print(empty.count);
                 let person = { name: "Ada", tags: ["x", "y"], address: { city: "London" } };
-                print(person["tags"].count());
+                print(person["tags"].count);
                 print(person.get("name"));
                 """
             )

@@ -216,7 +216,7 @@ public class DotNetImportTests
                 let names = specialized.StringCollection()
                 names.add("Ada")
                 names.add("Grace")
-                print(names.count())
+                print(names.count)
                 print(names)
                 """
             )
@@ -266,7 +266,7 @@ public class DotNetImportTests
             """
             let xs = Numbers()
             xs.add(2)
-            print(xs.count())
+            print(xs.count)
             """
         );
 

@@ -21,6 +21,6 @@ print(Bytes.find(header, [12, 0]))            // 4
 
 // Compressing and decompressing.
 let packed = Compress.compress(Bytes.fromText("ab".repeat(100)), "zlib")
-print(packed.slice(0, 2), packed.count() < 20)                // [120, 156] true
-print(Bytes.toText(Compress.decompress(packed, "zlib")).length())   // 200
+print(packed.slice(0, 2), packed.count < 20)                  // [120, 156] true
+print(Bytes.toText(Compress.decompress(packed, "zlib")).length)     // 200
 print(Bytes.crc32(Bytes.fromText("123456789")))               // 3421780262

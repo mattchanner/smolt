@@ -43,7 +43,7 @@ fun inOrder(tasks) {
     let waiting = Map()               // id to the number of tasks it still waits for
     let next = Map()                  // id to the tasks waiting on it
     for (let task in tasks) {
-        waiting[task.id] = task.after.count()
+        waiting[task.id] = task.after.count
         for (let id in task.after) {
             if (!(id in ids)) throw "'${task.id}' waits for '${id}', which isn't a task"
             if (!next.has(id)) next[id] = []
@@ -62,7 +62,7 @@ fun inOrder(tasks) {
         }
     }
 
-    if (ordered.count() < tasks.count()) {
+    if (ordered.count < tasks.count) {
         let stuck = tasks.filter((t) => waiting[t.id] > 0).map((t) => t.id)
         throw "These tasks wait for each other in a loop: ${stuck.join(", ")}"
     }
@@ -89,7 +89,7 @@ for (let task in ordered.slice(0).reverse()) {
 
 // ---- Report ----
 
-fun pad(text, width) { return text + " ".repeat(Math.max(0, width - text.length())) }
+fun pad(text, width) { return text + " ".repeat(Math.max(0, width - text.length)) }
 
 print("Project: ${projectEnd} working days")
 print("")

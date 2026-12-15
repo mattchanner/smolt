@@ -51,15 +51,15 @@ print(user.phone ?? "none")
 
 ### List methods
 
-Lists have `add`, `at`, `count`, `remove`, `insert`, `clear`, `isEmpty`, `contains`, `indexOf`, `slice`, `join`, `reverse` and `sort` (`reverse` and `sort` change the list in place and return it), and `map`, `filter`, `reduce`, `forEach`, `any`, `all`, `find` and `findIndex`, which take a function.
+A list's `count` is a property, `[1, 2].count` is `2`, as is a set's and a map's. Lists have the methods `add`, `at`, `remove`, `insert`, `clear`, `isEmpty`, `contains`, `indexOf`, `slice`, `join`, `reverse` and `sort` (`reverse` and `sort` change the list in place and return it; `sort` puts strings in character-code order, so `"Z"` before `"a"`, and takes a key, a function of one item, `people.sort(p => p.age)` or `words.sort(w => w.lower())`, or a comparison of two, `(a, b) => b - a`), and `map`, `filter`, `reduce`, `forEach`, `any`, `all`, `find` and `findIndex`, which take a function.
 
-`sum()` adds up numbers (`0` for an empty list). `min()` and `max()` give the smallest and largest item, or `nil` for an empty list, and take a key to compare by: `words.max(w => w.length())` is the longest word. `unique()` drops repeated items, keeping the first of each. `chunk(size)` splits a list into lists of that size, the last perhaps shorter. `xs.zip(ys)` pairs items up as `[x, y]` lists, as far as the shorter goes. `repeat(count)` repeats the items, so `[0].repeat(8)` is eight zeros; it doesn't copy them, so `[[]].repeat(3)` holds one list three times. Make a grid with `range(rows).map(_ => [0].repeat(columns))`.
+`sum()` adds up numbers (`0` for an empty list). `min()` and `max()` give the smallest and largest item, or `nil` for an empty list, and take a key to compare by: `words.max(w => w.length)` is the longest word. `unique()` drops repeated items, keeping the first of each. `chunk(size)` splits a list into lists of that size, the last perhaps shorter. `xs.zip(ys)` pairs items up as `[x, y]` lists, as far as the shorter goes. `repeat(count)` repeats the items, so `[0].repeat(8)` is eight zeros; it doesn't copy them, so `[[]].repeat(3)` holds one list three times. Make a grid with `range(rows).map(_ => [0].repeat(columns))`.
 
 ### Keys with `.`
 
 `map.name` is `map["name"]` for any key that is a name, so maps from `Json.parse` read as they do in JavaScript: `data.user.address?.city`. Setting (`user.email = ...`), compound assignment (`user.visits += 1`), `++` and `--`, and `?.` work the same way.
 
-A map's methods come first: `m.keys` is always the `keys` method, and so are `get`, `set`, `has`, `remove`, `count`, `isEmpty`, `clear`, `values`, `entries` and `forEach`. A key with one of those names is read and set with square brackets, `m["count"]`; setting it with `.` (`m.count = 1`) is an error, and the editor warns about a map literal or `m["count"] = ...` that gives a map such a key. Keys that aren't names, such as `"content-type"` or `3`, also need square brackets.
+A map's own members come first: `m.keys` is always the `keys` method, and so are `get`, `set`, `has`, `remove`, `count` (the property), `isEmpty`, `clear`, `values`, `entries` and `forEach`. A key with one of those names is read and set with square brackets, `m["count"]`; setting it with `.` (`m.count = 1`) is an error, and the editor warns about a map literal or `m["count"] = ...` that gives a map such a key. Keys that aren't names, such as `"content-type"` or `3`, also need square brackets.
 
 `{}` is an empty map. A `{` at the start of a statement begins a block, as in JavaScript, so a map can't start a statement; `Map()` and `Map(pairs)` make maps too.
 

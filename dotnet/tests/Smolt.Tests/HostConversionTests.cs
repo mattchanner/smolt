@@ -163,7 +163,7 @@ public class HostConversionTests
             Error(runner, """Order.deep([[1, "x"]])""")
         );
         Assert.Contains(
-            "Order expects a list of Line for lines but got string.",
+            "Order expects a list of Line for lines but got a string.",
             Error(runner, """Order("B2", "tea")""")
         );
     }
@@ -259,7 +259,7 @@ public class HostConversionTests
         SmoltRunner runner = Host();
 
         Assert.Contains(
-            "Order expects a Decision for decision but got number.",
+            "Order expects a Decision for decision but got a number.",
             Error(runner, "order.decision = 1")
         );
         Assert.Contains(
@@ -355,7 +355,7 @@ public class HostConversionTests
     public void A_wrong_value_for_a_date_says_a_Date_was_wanted()
     {
         Assert.Contains(
-            "Order.day expects a Date for day but got string.",
+            "Order.day expects a Date for day but got a string.",
             Error(Host(), """Order.day("2026-12-25")""")
         );
     }

@@ -564,7 +564,7 @@ public sealed partial class LanguageService
                 !e.IsSpread
                 && e.Key is LiteralExpr { Value: { IsStr: true } key }
                 && IsName(key.GetString())
-                && Library.Map.Find(key.GetString()) == null
+                && !Library.Map.Has(key.GetString())
             )
             .Select(e => ((LiteralExpr)e.Key).Value.GetString())
             .Distinct()

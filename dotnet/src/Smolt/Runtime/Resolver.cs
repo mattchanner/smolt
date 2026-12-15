@@ -518,10 +518,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         BeginScope(ScopeKind.Block, tryStmt.CatchBody.Span);
         Declare(name);
         Define(name);
-        Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})");
+        if (Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})") is { } caught)
+            caught.IsCaughtError = true;
         Resolve(tryStmt.CatchBody);
         EndScope();
     }
+
+    public object? VisitDestructureAssign(DestructureAssignExpr destructure)
+    {
+        Resolve(destructure.Value);
+        foreach (Expr assignment in destructure.Assignments)
+            Resolve(assignment);
+        return null;
+    }
+
+    public object? VisitDestructuredItem(DestructuredItemExpr item) => null;
 
     public object? VisitMatch(MatchStmt match)
     {

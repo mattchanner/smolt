@@ -38,7 +38,7 @@ public class JsonTests
                 let person = Json.parse("{\"name\": \"Ada\", \"age\": 36, \"tags\": [1, 2]}");
                 print(person["name"]);
                 print(person["age"] + 1);
-                print(person["tags"].count());
+                print(person["tags"].count);
                 print(type(Json.parse("12")));
                 """
             )

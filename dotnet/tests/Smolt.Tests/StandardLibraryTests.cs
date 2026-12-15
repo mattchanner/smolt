@@ -26,8 +26,8 @@ public class StandardLibraryTests
     // ---- Strings ----
 
     [Theory]
-    [InlineData("\"hello\".length()", "5")]
-    [InlineData("\"\".length()", "0")]
+    [InlineData("\"hello\".length", "5")]
+    [InlineData("\"\".length", "0")]
     [InlineData("\"Hello\".upper()", "HELLO")]
     [InlineData("\"Hello\".lower()", "hello")]
     [InlineData("\"  hi  \".trim() + \"!\"", "hi!")]
@@ -44,7 +44,7 @@ public class StandardLibraryTests
     [InlineData("\"a-b-c\".replace(\"-\", \"+\")", "a+b+c")]
     [InlineData("\"ab\".repeat(3)", "ababab")]
     [InlineData("\"hello\"[1]", "e")]
-    [InlineData("\"hello\".upper().length()", "5")]
+    [InlineData("\"hello\".upper().length", "5")]
     public void String_methods(string expression, string expected)
     {
         Assert.Equal(expected, Print(expression));
@@ -64,7 +64,7 @@ public class StandardLibraryTests
     [Fact]
     public void Escaped_quote_does_not_end_a_string()
     {
-        Assert.Equal(["5"], Run(@"print(""a\""bc"".length() + 1);"));
+        Assert.Equal(["5"], Run(@"print(""a\""bc"".length + 1);"));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class StandardLibraryTests
     [Fact]
     public void Unknown_string_method_is_a_runtime_error()
     {
-        Assert.Contains("String does not contain a method named 'nope'", Error("\"abc\".nope();"));
+        Assert.Contains("String has no 'nope'.", Error("\"abc\".nope();"));
     }
 
     [Fact]
@@ -337,7 +337,7 @@ public class StandardLibraryTests
     [InlineData("Set()", "Set {}")]
     [InlineData("Set([3, 1, 3, 2])", "Set {3, 1, 2}")]
     [InlineData("Set([\"a\"])", "Set {\"a\"}")]
-    [InlineData("Set([1, 2]).count()", "2")]
+    [InlineData("Set([1, 2]).count", "2")]
     [InlineData("Set([1, 2]).contains(2)", "true")]
     [InlineData("Set([1, 2]).union(Set([2, 3]))", "Set {1, 2, 3}")]
     [InlineData("Set([1, 2]).union([3])", "Set {1, 2, 3}")]
@@ -353,9 +353,9 @@ public class StandardLibraryTests
     [InlineData("Set([1, 2]) == Set([2, 1])", "true")]
     [InlineData("Set([1]) == Set([2])", "false")]
     [InlineData("Set([2, 1]).toList()", "[2, 1]")]
-    [InlineData("Set([[1, 2], [1, 2]]).count()", "1")]
-    [InlineData("Set([0, -0]).count()", "1")]
-    [InlineData("Set(\"hello\".chars()).count()", "4")]
+    [InlineData("Set([[1, 2], [1, 2]]).count", "1")]
+    [InlineData("Set([0, -0]).count", "1")]
+    [InlineData("Set(\"hello\".chars()).count", "4")]
     [InlineData("Set().isEmpty()", "true")]
     public void Set_operations(string expression, string expected)
     {
@@ -393,7 +393,7 @@ public class StandardLibraryTests
         Assert.Equal(
             ["1", "nil", "Map {\"a\": 1, \"b\": 2}", "2"],
             Run(
-                "let m = Map(); m[\"a\"] = 1; m[\"b\"] = 2; print(m[\"a\"]); print(m[\"z\"]); print(m); print(m.count());"
+                "let m = Map(); m[\"a\"] = 1; m[\"b\"] = 2; print(m[\"a\"]); print(m[\"z\"]); print(m); print(m.count);"
             )
         );
     }
@@ -565,7 +565,7 @@ public class StandardLibraryTests
                 File.write(path, "one\ntwo");
                 File.append(path, "\nthree");
                 print(File.exists(path));
-                print(File.read(path).length());
+                print(File.read(path).length);
                 print(File.lines(path));
                 """
             );

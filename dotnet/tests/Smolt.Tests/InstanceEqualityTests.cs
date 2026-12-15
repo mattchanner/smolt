@@ -38,7 +38,7 @@ public class InstanceEqualityTests
             """
             print(Point(1, 2) in [Point(0, 0), Point(1, 2)])
             print([Point(3, 4)].indexOf(Point(3, 4)))
-            print(Set([Point(1, 2), Point(1, 2), Point(2, 1)]).count())
+            print(Set([Point(1, 2), Point(1, 2), Point(2, 1)]).count)
             let names = Map()
             names[Point(0, 0)] = "origin"
             print(names[Point(0, 0)])
@@ -57,7 +57,7 @@ public class InstanceEqualityTests
             """
             class Box { }
             let b = Box()
-            print(b == b, Box() == Box(), Set([Box(), Box(), b, b]).count())
+            print(b == b, Box() == Box(), Set([Box(), Box(), b, b]).count)
             """
         );
 
@@ -70,7 +70,7 @@ public class InstanceEqualityTests
         RunResult result = Run(
             """
             class Pixel < Point { }
-            print(Pixel(1, 1) == Pixel(1, 1), Set([Pixel(1, 1), Pixel(1, 1)]).count())
+            print(Pixel(1, 1) == Pixel(1, 1), Set([Pixel(1, 1), Pixel(1, 1)]).count)
             """
         );
 
@@ -111,6 +111,6 @@ public class InstanceEqualityTests
             """
         );
 
-        Assert.Contains("Tag.hash() must return a number, not string.", result.Errors);
+        Assert.Contains("Tag.hash() must return a number, not a string.", result.Errors);
     }
 }

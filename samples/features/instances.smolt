@@ -56,5 +56,5 @@ class Point {
 }
 
 print(Point(1, 2) == Point(1, 2))                   // true
-print(Set([Point(1, 2), Point(1, 2)]).count())      // 1
+print(Set([Point(1, 2), Point(1, 2)]).count)        // 1
 print(Point(3, 4) in [Point(1, 2), Point(3, 4)])    // true

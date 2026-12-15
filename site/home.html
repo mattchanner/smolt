@@ -53,7 +53,7 @@ fun discount(order) {
         Tier.Silver => 5,
         _ => 0
     }
-    if (order.lines.count() >= 20) {
+    if (order.lines.count >= 20) {
         percent += 5
         order.reasons.add("bulk order")
     }

@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Smolt.Ast;
 using Smolt.Modules;
 using Smolt.Parser;
+using Smolt.StandardLibrary;
 
 namespace Smolt.Runtime;
 
@@ -346,7 +347,7 @@ public sealed class Interpreter
     {
         ISmoltCallable callable = function.AsCallable()
             ?? throw new RuntimeError(
-                $"Only functions and classes can be called, not {function.TypeName}."
+                $"Only functions and classes can be called, not {function.Described}."
             );
 
         Begin(output, cancellationToken);
@@ -426,7 +427,7 @@ public sealed class Interpreter
         return text.IsStr
             ? text.ToString()
             : throw new RuntimeError(
-                $"{instance.Class.Name}.toString() must return a string, not {text.TypeName}."
+                $"{instance.Class.Name}.toString() must return a string, not {text.Described}."
             );
     }
 
@@ -464,7 +465,7 @@ public sealed class Interpreter
         SmoltObject callee = Interop.FromClr(function);
         ISmoltCallable callable = callee.AsCallable()
             ?? throw new RuntimeError(
-                $"Only functions and classes can be called, not {callee.TypeName}."
+                $"Only functions and classes can be called, not {callee.Described}."
             );
         return Interop.ToObject(
             Invoke(callable, HostCall, arguments.Select(Interop.FromClr).ToList())
@@ -1028,17 +1029,23 @@ public sealed class Interpreter
         }
 
         if (Imports == ImportPolicy.None)
-            throw new RuntimeError(import.Path, ImportRefusal.AnyFile);
+            throw new RuntimeError(import.Path, ImportRefusal.AnyFile) { Kind = ErrorKinds.Import };
 
         string directory = currentDirectory ?? Directory.GetCurrentDirectory();
         string path = Locator.Find(written, directory, Sources == null ? null : Exists)
-            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory));
+            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory))
+            {
+                Kind = ErrorKinds.Import,
+            };
 
         if (!Locator.Allows(path))
-            throw new RuntimeError(import.Path, ModuleLocator.Outside(written));
+            throw new RuntimeError(import.Path, ModuleLocator.Outside(written))
+            {
+                Kind = ErrorKinds.Import,
+            };
 
         if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
-            throw new RuntimeError(import.Path, refused);
+            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -1051,7 +1058,10 @@ public sealed class Interpreter
                 throw new RuntimeError(
                     import.Path,
                     $"These files import each other: {string.Join(" imports ", cycle)}."
-                );
+                )
+                {
+                    Kind = ErrorKinds.Import,
+                };
             }
 
             module = ModuleLocator.IsAssembly(path)
@@ -1068,10 +1078,13 @@ public sealed class Interpreter
     private NativeType ImportNamespace(ImportStmt import, string written)
     {
         if (ImportRefusal.Of(Imports, written, dotNet: true, null) is { } refused)
-            throw new RuntimeError(import.Path, refused);
+            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
 
         return DotNetNamespaces.Find(written)
-            ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!);
+            ?? throw new RuntimeError(import.Path, DotNetNamespaces.Problem(written)!)
+            {
+                Kind = ErrorKinds.Import,
+            };
     }
 
     private static SmoltModule LoadAssembly(ImportStmt import, string path)
@@ -1082,7 +1095,7 @@ public sealed class Interpreter
         }
         catch (ScriptError e)
         {
-            throw new RuntimeError(import.Path, e.Message);
+            throw new RuntimeError(import.Path, e.Message) { Kind = ErrorKinds.Import };
         }
     }
 
@@ -1104,7 +1117,10 @@ public sealed class Interpreter
             throw new RuntimeError(
                 import.Path,
                 $"Can't read '{import.Path.Literal!.Value.GetString()}': {e.Message}"
-            );
+            )
+            {
+                Kind = ErrorKinds.Import,
+            };
         }
     }
 
@@ -1115,7 +1131,10 @@ public sealed class Interpreter
             ?? throw new RuntimeError(
                 import.Path,
                 $"Can't read '{import.Path.Literal!.Value.GetString()}': there's no such file."
-            );
+            )
+            {
+                Kind = ErrorKinds.Import,
+            };
 
         SmoltScript script = SmoltScript.ForImport(path, source);
         if (script.HasErrors)
@@ -1123,7 +1142,10 @@ public sealed class Interpreter
                 import.Path,
                 path,
                 script.Diagnostics.Where(d => !d.IsWarning).ToList()
-            );
+            )
+            {
+                Kind = ErrorKinds.Import,
+            };
 
         Globals moduleGlobals = new();
         DefineNatives(moduleGlobals);
@@ -1238,7 +1260,7 @@ public sealed class Interpreter
             )
                 throw new RuntimeError(
                     forIn.Keyword,
-                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.TypeName}."
+                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.Described}."
                 );
         }
 
@@ -1256,7 +1278,7 @@ public sealed class Interpreter
             SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
             _ => throw new RuntimeError(
                 forIn.Keyword,
-                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.TypeName}."
+                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.Described}."
             ),
         };
 
@@ -1297,8 +1319,63 @@ public sealed class Interpreter
         return Completion.Normal;
     }
 
-    public Completion VisitThrow(ThrowStmt throwStmt) =>
-        throw new ThrownError(throwStmt.Keyword, Evaluate(throwStmt.Value));
+    // The items a "[a, b] = value" is assigning, read by its DestructuredItemExprs.
+    private SmoltObject[] destructuring = [];
+
+    public SmoltObject VisitDestructureAssign(DestructureAssignExpr destructure)
+    {
+        SmoltObject value = Evaluate(destructure.Value);
+        int needed = destructure.HasRest ? destructure.Targets - 1 : destructure.Targets;
+        SmoltObject[] items = value.AsList() is { } list
+            ? [.. list.Items]
+            : throw new RuntimeError(
+                destructure.Bracket,
+                $"Expected a list to unpack but got {value.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+        if (destructure.HasRest ? items.Length < needed : items.Length != needed)
+            throw new RuntimeError(
+                destructure.Bracket,
+                $"Expected a list of {(destructure.HasRest ? "at least " : "")}{needed} to unpack but got {items.Length}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+
+        SmoltObject[] previous = destructuring;
+        destructuring = items;
+        try
+        {
+            foreach (Expr assignment in destructure.Assignments)
+                Evaluate(assignment);
+        }
+        finally
+        {
+            destructuring = previous;
+        }
+
+        return value;
+    }
+
+    public SmoltObject VisitDestructuredItem(DestructuredItemExpr item) =>
+        item.Rest
+            ? new SmoltObject(destructuring[item.Index..].ToList())
+            : destructuring[item.Index];
+
+    public Completion VisitThrow(ThrowStmt throwStmt)
+    {
+        SmoltObject value = Evaluate(throwStmt.Value);
+        string kind = ErrorKinds.Error;
+        if (value.AsNative()?.Value is ErrorValue error)
+        {
+            error.ThrownAt(throwStmt.Keyword);
+            kind = error.Kind;
+        }
+
+        throw new ThrownError(throwStmt.Keyword, value) { Kind = kind };
+    }
 
     public Completion VisitTry(TryStmt tryStmt)
     {
@@ -1370,7 +1447,7 @@ public sealed class Interpreter
 
         throw new RuntimeError(
             keyword,
-            $"using needs something to dispose of: a .NET object that can be disposed, or an instance whose class has dispose(), not {resource.TypeName}."
+            $"using needs something to dispose of: a .NET object that can be disposed, or an instance whose class has dispose(), not {resource.Described}."
         );
     }
 
@@ -1401,7 +1478,10 @@ public sealed class Interpreter
         }
         catch (Exception e) when (e is not RuntimeError)
         {
-            throw new RuntimeError(keyword, $"Disposing of {resource} failed: {e.Message}");
+            throw new RuntimeError(keyword, $"Disposing of {resource} failed: {e.Message}")
+            {
+                Kind = ErrorKinds.Module,
+            };
         }
     }
 
@@ -1426,10 +1506,10 @@ public sealed class Interpreter
         }
         catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
         {
-            // A thrown value arrives as it was thrown; the interpreter's own errors as their message.
+            // A thrown value arrives as it was thrown; the interpreter's own errors as an Error.
             SmoltObject value = error is ThrownError thrown
                 ? thrown.Value
-                : new SmoltObject(error.Message);
+                : Interop.FromClr(new ErrorValue(error));
             if (tryStmt.CatchName == null)
                 return Execute(tryStmt.CatchBody);
 
@@ -1599,8 +1679,11 @@ public sealed class Interpreter
                 pattern.Token,
                 value.IsMap || value.IsInstance
                     ? $"The values of {string.Join(", ", entries.Select(e => e.KeyText))} don't fit their patterns."
-                    : $"Expected a map or an instance to unpack but got {value.TypeName}."
-            );
+                    : $"Expected a map or an instance to unpack but got {value.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
 
         if (pattern is ListPattern list)
         {
@@ -1611,8 +1694,11 @@ public sealed class Interpreter
                 list.Token,
                 value.AsList() is { } items
                     ? $"Expected a list of {expected} to unpack but got {items.Items.Count}."
-                    : $"Expected a list of {expected} to unpack but got {value.TypeName}."
-            );
+                    : $"Expected a list of {expected} to unpack but got {value.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
         }
 
         throw new RuntimeError(pattern.Token, $"{value.Repr()} doesn't match the pattern.");
@@ -1681,7 +1767,10 @@ public sealed class Interpreter
                 withheld.Contains(name.Lexeme)
                     ? $"'{name.Lexeme}' isn't available to this script."
                     : $"Undefined variable '{name.Lexeme}'."
-            );
+            )
+            {
+                Kind = ErrorKinds.Name,
+            };
 
         // A reference the Resolver didn't number is looked up by name each time.
         if ((uint)reference.Slot < (uint)cells.Length)
@@ -1752,10 +1841,10 @@ public sealed class Interpreter
             SmoltType.Str => item.AsString() is { } text
                 ? collection.GetString().Contains(text, StringComparison.Ordinal)
                 : throw new RuntimeError(
-                    $"'in' a string needs a string on the left, not {item.TypeName}."
+                    $"'in' a string needs a string on the left, not {item.Described}."
                 ),
             _ => throw new RuntimeError(
-                $"'in' needs a list, set, map or string on the right, not {collection.TypeName}."
+                $"'in' needs a list, set, map or string on the right, not {collection.Described}."
             ),
         };
 
@@ -1820,8 +1909,11 @@ public sealed class Interpreter
                 TokenType.IS => right.IsClass
                     ? SmoltObject.FromBool(IsA(left, right))
                     : throw new RuntimeError(
-                        $"The right side of 'is' must be a class, not {right.TypeName}."
-                    ),
+                        $"The right side of 'is' must be a class, not {right.Described}."
+                    )
+                    {
+                        Kind = ErrorKinds.Type,
+                    },
                 _ => throw new RuntimeError($"Unknown binary operator '{@operator.Lexeme}'."),
             };
         }
@@ -2042,6 +2134,8 @@ public sealed class Interpreter
     public SmoltObject VisitCall(CallExpr call)
     {
         SmoltObject callee;
+        // For 'text.length()': the property called, so the error can say to leave out the ().
+        string? calledProperty = null;
         if (call.Callee is GetExpr get)
         {
             // "obj.name(...)": as VisitGet, but calling an instance's method needs no bound copy of it.
@@ -2066,6 +2160,11 @@ public sealed class Interpreter
                 return CallNative(native, obj, call);
 
             callee = GetMember(obj, get.Name);
+            if (
+                !callee.IsCallable
+                && (obj.IsMap ? Library.Map : LibraryOf(obj))?.FindProperty(get.Name.Lexeme) != null
+            )
+                calledProperty = get.Name.Lexeme;
         }
         else
             callee = Evaluate(call.Callee);
@@ -2074,7 +2173,15 @@ public sealed class Interpreter
             return Skipped;
 
         ISmoltCallable function = callee.AsCallable()
-            ?? throw new RuntimeError(call.Paren, "Can only call functions and classes.");
+            ?? throw new RuntimeError(
+                call.Paren,
+                calledProperty != null
+                    ? $"'{calledProperty}' is a property, not a method: leave out the (), as in .{calledProperty}."
+                    : $"Only functions and classes can be called, not {callee.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
 
         if (call.HasSpread)
             return Invoke(function, call.Paren, Spread(call.Arguments));
@@ -2116,7 +2223,10 @@ public sealed class Interpreter
             throw new RuntimeError(
                 call.Paren,
                 $"Expected {method.ArgumentCounts[0]} arguments but got {count}."
-            );
+            )
+            {
+                Kind = ErrorKinds.Arguments,
+            };
 
         SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
         for (int i = 0; i < count; i++)
@@ -2153,7 +2263,10 @@ public sealed class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.");
+            throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
         }
     }
 
@@ -2207,7 +2320,7 @@ public sealed class Interpreter
                 ?? value.AsSet()?.Items
                 ?? throw new RuntimeError(
                     spread.Dots,
-                    $"Only a list or a set can be spread here, not {value.TypeName}."
+                    $"Only a list or a set can be spread here, not {value.Described}."
                 );
             if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
                 Reserve(BytesPerItem * ((long)values.Count + count), spread.Dots);
@@ -2229,7 +2342,10 @@ public sealed class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.");
+            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
         }
 
         return Invoke(function, paren, arguments.ToArray());
@@ -2291,7 +2407,10 @@ public sealed class Interpreter
                 return;
         }
 
-        throw new RuntimeError(name, PrivateMember(name.Lexeme, owner.Name));
+        throw new RuntimeError(name, PrivateMember(name.Lexeme, owner.Name))
+        {
+            Kind = ErrorKinds.Member,
+        };
     }
 
     /// <summary>The error for using a class's private member from outside it, shared with tooling.</summary>
@@ -2307,25 +2426,28 @@ public sealed class Interpreter
             : obj.AsScriptEnum() is { } scriptEnum ? scriptEnum.Get(obj, name)
             : StaticMember(obj.GetClass(), name),
             SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
-            SmoltType.List => Library.List.Get(obj, name),
-            SmoltType.Str => Library.String.Get(obj, name),
+            SmoltType.List => Library.List.Get(obj, name, this),
+            SmoltType.Str => Library.String.Get(obj, name, this),
             SmoltType.Num => Library.Number.Get(obj, name),
-            SmoltType.Set => Library.Set.Get(obj, name),
-            SmoltType.Map => MapMember(obj, name),
+            SmoltType.Set => Library.Set.Get(obj, name, this),
+            SmoltType.Map => MapMember(obj, name, this),
             SmoltType.Module => obj.AsModule()!.Get(name, this),
             SmoltType.Enum => (
                 obj.AsScriptEnumMember() != null ? Library.ScriptEnumValue : Library.Enum
             ).Get(obj, name, this),
-            _ => throw new RuntimeError(name, "Only instances have properties."),
+            _ => throw new RuntimeError(name, $"Can't read '{name.Lexeme}' of {obj.Described}.")
+            {
+                Kind = ErrorKinds.Member,
+            },
         };
 
     /// <summary>
     /// 'map.name': a Map method if there is one by that name (methods win, so 'm.keys' is always
     /// the method), otherwise the value of the key "name", nil if it isn't there.
     /// </summary>
-    private static SmoltObject MapMember(SmoltObject map, Token name) =>
-        Library.Map.Find(name.Lexeme) != null
-            ? Library.Map.Get(map, name)
+    private static SmoltObject MapMember(SmoltObject map, Token name, Interpreter interpreter) =>
+        Library.Map.Has(name.Lexeme)
+            ? Library.Map.Get(map, name, interpreter)
             : map.GetMap().Get(new SmoltObject(name.Lexeme));
 
     public SmoltObject VisitSet(SetExpr setExpr)
@@ -2349,14 +2471,20 @@ public sealed class Interpreter
         {
             return native.Type.FindProperty(name.Lexeme) is { Set: not null }
                 ? target
-                : throw new RuntimeError(name, NotSettable(native.Type, name.Lexeme));
+                : throw new RuntimeError(name, NotSettable(native.Type, name.Lexeme))
+                {
+                    Kind = ErrorKinds.Member,
+                };
         }
 
-        if (target.SmoltType == SmoltType.Map && Library.Map.Find(name.Lexeme) != null)
+        if (target.SmoltType == SmoltType.Map && Library.Map.Has(name.Lexeme))
             throw new RuntimeError(
                 name,
-                $"'{name.Lexeme}' is a Map method; set the key with [\"{name.Lexeme}\"]."
-            );
+                $"'{name.Lexeme}' is a Map member; set the key with [\"{name.Lexeme}\"]."
+            )
+            {
+                Kind = ErrorKinds.Member,
+            };
 
         if (target.SmoltType == SmoltType.Class && target.AsClass() is { } smoltClass)
         {
@@ -2364,11 +2492,17 @@ public sealed class Interpreter
                 return target;
 
             if (smoltClass.FindStatic(name.Lexeme) is { IsGetter: true })
-                throw new RuntimeError(name, NoSetter(name));
+                throw new RuntimeError(name, NoSetter(name)) { Kind = ErrorKinds.Member };
         }
 
         if (target.SmoltType is not (SmoltType.Instance or SmoltType.Map))
-            throw new RuntimeError(name, "Only instances and maps have fields.");
+            throw new RuntimeError(
+                name,
+                $"Can't set '{name.Lexeme}' on {target.Described}: only instances and maps have fields."
+            )
+            {
+                Kind = ErrorKinds.Member,
+            };
 
         return target;
     }
@@ -2414,7 +2548,7 @@ public sealed class Interpreter
             }
 
             if (instance.Class.FindMethod(name.Lexeme) is { IsGetter: true })
-                throw new RuntimeError(name, NoSetter(name));
+                throw new RuntimeError(name, NoSetter(name)) { Kind = ErrorKinds.Member };
         }
 
         instance.Set(name, value);
@@ -2461,7 +2595,10 @@ public sealed class Interpreter
             getter is { IsGetter: true }
                 ? NoSetter(superExpr.Method)
                 : $"The superclass has no setter '{name}'."
-        );
+        )
+        {
+            Kind = ErrorKinds.Member,
+        };
     }
 
     public SmoltObject VisitSuper(SuperExpr superExpr)
@@ -2487,7 +2624,10 @@ public sealed class Interpreter
                 ) != null
                     ? NoGetter(superExpr.Method)
                     : $"Undefined property '{superExpr.Method.Lexeme}'."
-            );
+            )
+            {
+                Kind = ErrorKinds.Member,
+            };
 
         return Member(method.Bind(self), superExpr.Method);
     }
@@ -2509,7 +2649,7 @@ public sealed class Interpreter
             return Member(method.Bind(new SmoltObject(smoltClass)), name);
 
         if (smoltClass.FindStaticSetter(name.Lexeme) != null)
-            throw new RuntimeError(name, NoGetter(name));
+            throw new RuntimeError(name, NoGetter(name)) { Kind = ErrorKinds.Member };
 
         if (smoltClass.FindMethod(name.Lexeme) != null)
             throw new RuntimeError(
@@ -2557,7 +2697,7 @@ public sealed class Interpreter
             SmoltMap other = value.AsMap()
                 ?? throw new RuntimeError(
                     spread.Dots,
-                    $"Only a map can be spread into a map, not {value.TypeName}."
+                    $"Only a map can be spread into a map, not {value.Described}."
                 );
             foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
                 map.Set(pair.Key, pair.Value);

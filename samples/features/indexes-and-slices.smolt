@@ -21,6 +21,6 @@ print(word.substring(-3))  // olt
 print(word.substring(0, 100))
 
 // The first few of anything, without checking its length first.
-fun preview(items) { return items.slice(0, 3).join(", ") + (items.count() > 3 ? "..." : "") }
+fun preview(items) { return items.slice(0, 3).join(", ") + (items.count > 3 ? "..." : "") }
 print(preview(["one"]))
 print(preview(range(10)))

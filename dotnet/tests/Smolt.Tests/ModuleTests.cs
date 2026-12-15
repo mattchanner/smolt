@@ -162,7 +162,7 @@ public sealed class ModuleTests : IDisposable
     public void Wrong_arguments_say_what_was_expected()
     {
         Assert.Contains(
-            "Shapes.area expects a number for width but got string.",
+            "Shapes.area expects a number for width but got a string.",
             RunWithShapes("shapes.area(\"wide\");").Errors
         );
         Assert.Contains(

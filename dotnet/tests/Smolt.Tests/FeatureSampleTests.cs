@@ -104,7 +104,9 @@ public class FeatureSampleTests
     [Theory]
     [InlineData("bitwise.smolt")]
     [InlineData("bytes.smolt")]
+    [InlineData("errors.smolt")]
     [InlineData("list-helpers.smolt")]
+    [InlineData("strings-and-numbers.smolt")]
     public void A_sample_prints_what_the_comment_on_each_print_says(string name)
     {
         string source = File.ReadAllText(Path.Combine(Folder, name));

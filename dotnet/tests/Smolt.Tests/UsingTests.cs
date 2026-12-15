@@ -114,7 +114,7 @@ public class UsingTests
         RunResult result = SmoltRunner.RunOnce("using (let r = 5) { print(\"ran\") }");
         Assert.Empty(result.Output);
         Assert.Contains("using needs something to dispose of", result.Errors);
-        Assert.Contains("not number", result.Errors);
+        Assert.Contains("not a number", result.Errors);
     }
 
     [Fact]

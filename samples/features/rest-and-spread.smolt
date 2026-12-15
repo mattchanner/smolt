@@ -35,5 +35,5 @@ print(connect({}))
 print(connect({ host: "example.com", secure: true, port: 443 }))
 
 // Arrow functions take a rest parameter too.
-let first = (...items) => items.count() == 0 ? nil : items[0]
+let first = (...items) => items.count == 0 ? nil : items[0]
 print(first("a", "b"))

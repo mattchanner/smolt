@@ -119,7 +119,7 @@ public class LimitTests
     public void Limits_are_off_unless_set()
     {
         SmoltLang smolt = Create();
-        smolt.Run("for (let i in range(100000)) {}\nprint(\"x\".repeat(100000).length())");
+        smolt.Run("for (let i in range(100000)) {}\nprint(\"x\".repeat(100000).length)");
 
         Assert.False(smolt.HasRuntimeError, errors.ToString());
     }
@@ -206,7 +206,7 @@ public class LimitTests
             """
             let kept = []
             try {
-              while (true) { kept.add("item ${kept.count()}") }
+              while (true) { kept.add("item ${kept.count}") }
             } catch (e) {
               print("caught")
             } finally {
@@ -279,7 +279,7 @@ public class LimitTests
     {
         SmoltLang smolt = Create();
         smolt.MaxMemory = 10 * MB;
-        smolt.Run("fun make(n) { return \"x\".repeat(n).length() }");
+        smolt.Run("fun make(n) { return \"x\".repeat(n).length }");
 
         for (int i = 0; i < 5; i++)
             Assert.Equal(1_000_000, smolt.Call<int>("make", 1_000_000));

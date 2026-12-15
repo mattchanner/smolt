@@ -106,7 +106,7 @@ public class LiveCollectionTests
                 """
                 let q = order.quantities
                 print(q)
-                print(q.count())
+                print(q.count)
                 q.forEach((n) => nil)
                 let total = 0
                 for (let n in q) total += n
@@ -121,7 +121,7 @@ public class LiveCollectionTests
                 print(Math.max(...q) + 1)
                 print(q.contains(1))
                 print(q.map((n) => n * 2))
-                print(q.count())
+                print(q.count)
                 """
             )
         );
@@ -150,7 +150,7 @@ public class LiveCollectionTests
             runner.Run("order.quantities.add(1.5)").Errors
         );
         Assert.Contains(
-            "The item must be a number, not string.",
+            "The item must be a number, not a string.",
             runner.Run("order.quantities.add(\"two\")").Errors
         );
         Assert.Contains(
@@ -158,11 +158,11 @@ public class LiveCollectionTests
             runner.Run("order.quantities[0] = nil").Errors
         );
         Assert.Contains(
-            "The value must be a number, not string.",
+            "The value must be a number, not a string.",
             runner.Run("order.stock.tea = \"lots\"").Errors
         );
         Assert.Contains(
-            "The keys of this map must be strings, not number.",
+            "The keys of this map must be strings, not a number.",
             runner.Run("order.stock[1] = 1").Errors
         );
     }

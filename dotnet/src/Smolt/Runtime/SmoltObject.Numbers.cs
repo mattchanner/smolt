@@ -385,7 +385,7 @@ public readonly partial struct SmoltObject
     internal long Bits(string op)
     {
         if (!IsNumber)
-            throw new RuntimeError($"'{op}' needs whole numbers, not {TypeName}.");
+            throw new RuntimeError($"'{op}' needs whole numbers, not {Described}.");
         if (IsSmallWhole)
             return (long)number;
         if (reference is decimal exact)

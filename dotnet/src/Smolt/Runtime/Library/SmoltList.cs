@@ -62,7 +62,10 @@ public class SmoltList
         double value = index.GetNumber();
         double from = value < 0 ? value + Items.Count : value;
         if (from < 0 || from >= Items.Count || !index.IsWhole)
-            throw new RuntimeError($"List index {index} is out of range (count {Items.Count}).");
+            throw new RuntimeError($"List index {index} is out of range (count {Items.Count}).")
+            {
+                Kind = ErrorKinds.Index,
+            };
 
         return (int)from;
     }

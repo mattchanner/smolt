@@ -52,7 +52,7 @@ public sealed class SmoltMap
             host!.Set(
                 key.AsString()
                     ?? throw new RuntimeError(
-                        $"The keys of this map must be strings, not {key.TypeName}."
+                        $"The keys of this map must be strings, not {key.Described}."
                     ),
                 value
             );

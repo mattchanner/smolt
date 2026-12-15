@@ -84,11 +84,11 @@ try {
         return Math.round((temperature - coldest) / Math.max(1, warmest - coldest) * width)
     }
 
-    print("${where.name}, ${where.get("admin1", where.country)}: the next ${daily.time.count()} days")
+    print("${where.name}, ${where.get("admin1", where.country)}: the next ${daily.time.count} days")
     print("")
     print("${padRight("", 7)}  ${padLeft("low", 5)}  ${padLeft("high", 5)}  ${padRight("${coldest}°", width / 2)}${padLeft("${warmest}°", width / 2 + 1)}   rain")
 
-    for (let i in range(daily.time.count())) {
+    for (let i in range(daily.time.count)) {
         let from = column(lows[i])
         let to = column(highs[i])
         let bar = " ".repeat(from) + "=".repeat(Math.max(1, to - from + 1))

@@ -88,7 +88,10 @@ public static partial class Library
             : flag.AsString() is { } name && Interop.EnumByName(type, name) is { } named ? named
             : throw new RuntimeError(
                 $"has expects a {type.Name} but got {(flag.AsEnum() is { } wrong ? wrong.GetType().Name : flag.TypeName)}."
-            );
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
 
         return value.HasFlag(other);
     }

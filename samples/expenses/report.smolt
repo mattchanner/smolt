@@ -58,7 +58,7 @@ for (let e in expenses) {
 
 let width = 14
 print(fmt.padRight("Category", width) + months.map((m) => fmt.padLeft(m, 11)).join("") + fmt.padLeft("Total", 11))
-print("-".repeat(width + 11 * (months.count() + 1)))
+print("-".repeat(width + 11 * (months.count + 1)))
 
 for (let category in categories) {
     let row = byCategory[category]
@@ -69,7 +69,7 @@ for (let category in categories) {
 }
 
 let grandTotal = byMonth.values().reduce((a, b) => a + b, 0)
-print("-".repeat(width + 11 * (months.count() + 1)))
+print("-".repeat(width + 11 * (months.count + 1)))
 print(fmt.padRight("Total", width) + months.map((m) => fmt.padLeft(fmt.money(byMonth[m]), 11)).join("") +
         fmt.padLeft(fmt.money(grandTotal), 11))
 
@@ -109,4 +109,4 @@ for (let [payee, total] in payees)
 let biggest = expenses.filter((e) => e.category != "Rent").sort((a, b) => b.amount - a.amount)[0]
 print("")
 print("Largest single payment: ${fmt.money(biggest.amount)} to ${biggest.payee} on ${biggest.date}")
-print("Average month: ${fmt.money(grandTotal / months.count())} over ${expenses.count()} payments")
+print("Average month: ${fmt.money(grandTotal / months.count)} over ${expenses.count} payments")

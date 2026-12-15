@@ -27,7 +27,7 @@ for (let i = 0; i < 100000; i++) {
   items.add(i);
 }
 let total = 0;
-for (let i = 0; i < items.count(); i++) {
+for (let i = 0; i < items.count; i++) {
   total = total + items.at(i);
 }
 print(total);

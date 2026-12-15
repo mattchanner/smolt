@@ -125,7 +125,7 @@ public sealed class BytesTests : IDisposable
                 $"""
                 let data = Bytes.fromText("hello hello hello hello")
                 let packed = Compress.compress(data, "{format}")
-                print(packed.count() < data.count() + 20)
+                print(packed.count < data.count + 20)
                 print(Bytes.toText(Compress.decompress(packed, "{format}")))
                 """
             )

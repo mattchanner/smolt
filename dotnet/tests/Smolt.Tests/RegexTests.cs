@@ -96,7 +96,7 @@ public class RegexTests
                 let all = Regex.findAll("\\d+", "a1b22c333")
                 print(all.map((m) => m.value))
                 print(all.map((m) => m.index))
-                print(Regex.findAll("x", "abc").count())
+                print(Regex.findAll("x", "abc").count)
                 """
             )
         );
@@ -275,7 +275,10 @@ public class RegexTests
     public void FindAll_results_complete_list_methods_and_find_results_their_members()
     {
         Assert.Equal(
-            Library.List.Methods.Select(m => m.Name),
+            Library
+                .List.Methods.Select(m => m.Name)
+                .Concat(Library.List.Properties.Select(p => p.Name))
+                .Order(StringComparer.OrdinalIgnoreCase),
             Members("Regex.findAll(\"a\", \"b\").|")
         );
         Assert.Equal(

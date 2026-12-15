@@ -37,7 +37,10 @@ internal static class Parameters
         if (arguments.Length < required)
         {
             string expected = required == 1 ? "1 argument" : $"{required} arguments";
-            throw new RuntimeError($"Expected at least {expected} but got {arguments.Length}.");
+            throw new RuntimeError($"Expected at least {expected} but got {arguments.Length}.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
         }
 
         int given = Math.Min(arguments.Length, fixedCount);

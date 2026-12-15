@@ -223,8 +223,11 @@ internal static class ScriptEvents
         EventInfo info = Find(self, name);
         if (handler.AsCallable() == null)
             throw new RuntimeError(
-                $"on expects a function for the handler but got {handler.TypeName}."
-            );
+                $"on expects a function for the handler but got {handler.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
 
         interpreter.Subscriptions.Add(self.AsNative()!.Value, info, handler, interpreter);
         return SmoltObject.Nil;
@@ -235,8 +238,11 @@ internal static class ScriptEvents
         object target = self.AsNative()!.Value;
         string text = name.AsString()
             ?? throw new RuntimeError(
-                $"Expected the event's name as a string but got {name.TypeName}."
-            );
+                $"Expected the event's name as a string but got {name.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
         EventInfo[] events = target
             .GetType()
             .GetEvents(BindingFlags.Public | BindingFlags.Instance);

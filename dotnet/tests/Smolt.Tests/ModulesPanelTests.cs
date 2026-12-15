@@ -169,6 +169,7 @@ public class ModulesPanelTests
                 "Date",
                 "Dir",
                 "Env",
+                "Error",
                 "File",
                 "Http",
                 "Json",

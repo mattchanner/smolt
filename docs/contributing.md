@@ -2,6 +2,10 @@
 
 [Documentation](README.md)
 
+Everyone taking part follows the [code of conduct](../CODE_OF_CONDUCT.md). Report bugs and
+ideas through the issue forms, and security problems privately, as [SECURITY.md](../SECURITY.md)
+describes.
+
 ## Building and testing
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). From the repository root:

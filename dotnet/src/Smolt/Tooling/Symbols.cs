@@ -60,6 +60,9 @@ public sealed class Symbol
     /// <summary>For methods: declared 'static', so reached through the class.</summary>
     public bool IsStatic { get; init; }
 
+    /// <summary>For a catch block's variable: what was caught, most often an Error.</summary>
+    public bool IsCaughtError { get; internal set; }
+
     /// <summary>For methods: a getter, read as a property rather than called.</summary>
     public bool IsGetter { get; init; }
 

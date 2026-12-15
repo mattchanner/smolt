@@ -144,7 +144,7 @@ public class HostTypeTests
         );
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("The right side of 'is' must be a class, not string.", result.Errors);
+        Assert.Contains("The right side of 'is' must be a class, not a string.", result.Errors);
         Assert.Contains("line 2", result.Errors);
     }
 
@@ -189,7 +189,10 @@ public class HostTypeTests
         Assert.Contains("Expected 1 or 2 arguments but got 3.", tooMany.Errors);
 
         RunResult wrongType = runner.Run("Discount(\"ten\")");
-        Assert.Contains("Discount expects a number for percent but got string.", wrongType.Errors);
+        Assert.Contains(
+            "Discount expects a number for percent but got a string.",
+            wrongType.Errors
+        );
 
         RunResult abstractType = runner.Run("Shape()");
         Assert.Contains(
