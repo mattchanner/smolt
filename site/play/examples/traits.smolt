@@ -1,0 +1,39 @@
+// A trait gives methods to classes that don't
+// inherit from each other. A method with no
+// body is required; the rest are given to
+// every class that takes the trait.
+trait Comparable {
+    compare(other)
+    lessThan(other) { return self.compare(other) < 0 }
+    max(other) { return self.lessThan(other) ? other : self }
+}
+
+data class Money(pence: number) with Comparable {
+    compare(other) { return self.pence - other.pence }
+}
+
+class Version with Comparable {
+    init(major, minor) {
+        self.major = major
+        self.minor = minor
+    }
+    compare(other) {
+        return self.major != other.major
+            ? self.major - other.major
+            : self.minor - other.minor
+    }
+    toString() { return "v${self.major}.${self.minor}" }
+}
+
+print(Money(250).lessThan(Money(300)))       // true
+print(Version(1, 4).max(Version(2, 0)))      // v2.0
+
+// is, hints and match accept any class taking it
+print(Money(1) is Comparable)                // true
+fun largest(items: list): Comparable {
+    return items.reduce((a, b) => a.max(b))
+}
+print(largest([Money(30), Money(5), Money(12)]))   // Money(pence: 30)
+
+// A class without compare is an error where it is
+// declared: try deleting the compare in Version
