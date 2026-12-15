@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.10.0
+
+Traits: methods that classes share without inheriting from each other, with the editor checking
+that each class has what its traits require.
+
 ### Language
 
 - Traits: `trait Comparable { compare(other); lessThan(other) { ... } }` declares methods that
