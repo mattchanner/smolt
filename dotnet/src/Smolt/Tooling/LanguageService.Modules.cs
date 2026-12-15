@@ -136,7 +136,8 @@ public sealed partial class LanguageService
                     },
                     StartLine = item.StartLine,
                     EndLine = item.EndLine,
-                    StartsExpanded = item.Kind is OutlineKind.Class or OutlineKind.Enum,
+                    StartsExpanded =
+                        item.Kind is OutlineKind.Class or OutlineKind.Enum or OutlineKind.Trait,
                 };
             })
             .ToList();
@@ -144,7 +145,7 @@ public sealed partial class LanguageService
     private static ModuleItemKind KindOf(OutlineKind kind) =>
         kind switch
         {
-            OutlineKind.Class or OutlineKind.Enum => ModuleItemKind.Class,
+            OutlineKind.Class or OutlineKind.Enum or OutlineKind.Trait => ModuleItemKind.Class,
             OutlineKind.EnumMember => ModuleItemKind.Value,
             OutlineKind.Method => ModuleItemKind.Method,
             OutlineKind.Field => ModuleItemKind.Field,

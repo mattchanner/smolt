@@ -74,6 +74,13 @@ public class SmoltClass : IScriptCallable
 
     public bool IsData => DataFields != null;
 
+    /// <summary>The traits the class takes ("with Comparable"), not counting its superclass's.</summary>
+    public IReadOnlyList<ScriptTrait> Traits { get; init; } = [];
+
+    /// <summary>Whether this class, or a class it inherits from, takes the trait.</summary>
+    public bool HasTrait(ScriptTrait trait) =>
+        Traits.Contains(trait) || superclass != null && superclass.HasTrait(trait);
+
     /// <summary>The class statement that made it, which private names are checked against; null for one made otherwise.</summary>
     public ClassStmt? Declaration { get; init; }
 

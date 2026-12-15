@@ -726,13 +726,26 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Define(@class.Name);
         if (@class.DataKeyword != null)
             symbols?.AddDataKeyword(@class.DataKeyword);
+        if (@class.WithKeyword != null)
+            symbols?.AddTraitKeyword(@class.WithKeyword);
+        List<Token> traitNames =
+        [
+            .. @class.Traits.Select(t => t is GetExpr get ? get.Name : ((VariableExpr)t).Name),
+        ];
+        string traitText =
+            traitNames.Count == 0
+                ? ""
+                : " with " + string.Join(", ", traitNames.Select(t => t.Lexeme));
         Symbol? classSymbol = Record(
             @class.Name,
             SymbolKind.Class,
-            @class.IsData ? $"data class {@class.Name.Lexeme}{ParameterList(@class.Methods[0])}"
+            (
+                @class.IsData ? $"data class {@class.Name.Lexeme}{ParameterList(@class.Methods[0])}"
                 : @class.Superclass == null ? $"class {@class.Name.Lexeme}"
-                : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}",
-            superclass: @class.Superclass?.Name
+                : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}"
+            ) + traitText,
+            superclass: @class.Superclass?.Name,
+            traits: @class.Traits
         );
 
         if (@class.Superclass != null)
@@ -742,7 +755,17 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
             currentClass = ClassType.Subclass;
             Resolve(@class.Superclass);
+        }
 
+        foreach (Expr trait in @class.Traits)
+        {
+            Resolve(trait);
+            if (trait is VariableExpr named && named.Name.Lexeme == @class.Name.Lexeme)
+                Error(named.Name, "A class can't take itself as a trait.");
+        }
+
+        if (@class.Superclass != null)
+        {
             // Matches the one-slot environment holding 'base' created by the interpreter.
             BeginScope(ScopeKind.Base, @class.Span);
             DeclareDefined("base");
@@ -914,6 +937,58 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         return null;
     }
 
+    /// <summary>
+    /// A trait: its defaults are resolved as methods, inside a scope holding 'self' (matching the
+    /// one SmoltFunction.Bind makes), and its required methods just for their parameters' hints.
+    /// </summary>
+    public object? VisitTrait(TraitStmt trait)
+    {
+        trait.Slot = Declare(trait.Name);
+        Define(trait.Name);
+        symbols?.AddTraitKeyword(trait.Keyword);
+        Symbol? traitSymbol = Record(
+            trait.Name,
+            SymbolKind.Class,
+            $"trait {trait.Name.Lexeme}",
+            isTrait: true
+        );
+
+        ClassType enclosingClass = currentClass;
+        Symbol? enclosingClassSymbol = currentClassSymbol;
+        ClassStmt? enclosingClassStmt = currentClassStmt;
+        currentClass = ClassType.Class;
+        BeginScope(ScopeKind.Class, trait.Span, traitSymbol);
+        DeclareDefined("self");
+        currentClassSymbol = traitSymbol;
+        currentClassStmt = null;
+
+        HashSet<string> seen = [];
+        foreach (FunctionStmt method in trait.Methods)
+        {
+            if (!seen.Add(method.Name.Lexeme))
+                Error(method.Name, $"The trait already has a '{method.Name.Lexeme}'.");
+            if (method.Name.Lexeme == "init" && !method.IsRequired)
+                Error(method.Name, "A trait can't give init; a class makes its own instances.");
+
+            Symbol? methodSymbol =
+                traitSymbol == null ? null : RecordMethod(traitSymbol, method, method.IsRequired);
+            method.SlotCount = ResolveFunctionBody(
+                method,
+                method.Body,
+                FunctionType.Method,
+                method.Span,
+                methodSymbol
+            );
+            method.SlotNames = endedScopeNames;
+        }
+
+        EndScope();
+        currentClass = enclosingClass;
+        currentClassSymbol = enclosingClassSymbol;
+        currentClassStmt = enclosingClassStmt;
+        return null;
+    }
+
     public object? VisitEnum(EnumStmt @enum)
     {
         @enum.Slot = Declare(@enum.Name);
@@ -1069,10 +1144,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Expr? initializer = null,
         IReadOnlyList<string>? parameters = null,
         Token? superclass = null,
+        IReadOnlyList<Expr>? traits = null,
         string? importPath = null,
         TypeHint? hint = null,
         IFunctionNode? function = null,
-        string? dotNetNamespace = null
+        string? dotNetNamespace = null,
+        bool isTrait = false
     )
     {
         if (symbols == null)
@@ -1088,6 +1165,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             Initializer = initializer,
             Parameters = parameters ?? [],
             Superclass = superclass,
+            Traits = traits ?? [],
+            IsTrait = isTrait,
             ImportPath = importPath,
             DotNetNamespace = dotNetNamespace,
             Hint = hint,
@@ -1102,15 +1181,17 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         return symbol;
     }
 
-    private Symbol RecordMethod(Symbol classSymbol, FunctionStmt method)
+    private Symbol RecordMethod(Symbol classSymbol, FunctionStmt method, bool required = false)
     {
         Symbol symbol = new()
         {
             Name = method.Name.Lexeme,
             Kind = SymbolKind.Method,
             Declaration = method.Name,
+            IsRequired = required,
             Signature =
-                (method.IsStatic ? "static " : "")
+                (required ? "required " : "")
+                + (method.IsStatic ? "static " : "")
                 + (
                     method.IsGetter ? $"getter {classSymbol.Name}.{method.Name.Lexeme}"
                     : method.IsSetter

@@ -82,12 +82,17 @@ const smolt = StreamLanguage.define({
     if (word) {
       const name = word[0];
       const declaring = state.declaring;
-      state.declaring = name === 'fun' || name === 'class' || name === 'enum';
+      state.declaring = name === 'fun' || name === 'class' || name === 'enum' ||
+        (name === 'trait' && stream.match(/^\s+[A-Za-z_]\w*\s*\{/, false));
       if (keywords.has(name)) return 'keyword';
       // 'using' is a keyword only starting a using statement: using (let name = value).
       if (name === 'using' && stream.match(/^\s*\(\s*(let|const)\b/, false)) return 'keyword';
       // 'data' is a keyword only before 'class': data class Line(product, qty).
       if (name === 'data' && stream.match(/^\s+class\b/, false)) return 'keyword';
+      // 'trait' is a keyword only before a name and '{': trait Comparable { ... }.
+      if (name === 'trait' && state.declaring) return 'keyword';
+      // 'with' is a keyword only before the traits a class takes: class Money with Comparable.
+      if (name === 'with' && stream.match(/^\s+[A-Za-z_]/, false)) return 'keyword';
       if (name === 'true' || name === 'false' || name === 'nil') return 'atom';
       if (name === 'self' || name === 'base') return 'self';
       if (declaring) return 'definition';
