@@ -1,0 +1,37 @@
+// for and if inside [ ] build a list from another
+let prices = [4, 12, 7, 30]
+print([for (let p in prices) p * 2])
+// [8, 24, 14, 60]
+
+// An if keeps only what it lets through
+print([for (let p in prices) if (p > 10) p])
+// [12, 30]
+
+// ...and an else gives another item instead
+let labels = [
+    for (let p in prices)
+        if (p > 10) "dear" else "cheap"
+]
+print(labels)
+// ["cheap", "dear", "cheap", "dear"]
+
+// They mix with other items, and nest
+let pairs = [
+    for (let a in range(1, 3))
+        for (let b in range(1, 3)) [a, b]
+]
+print(pairs)
+// [[1, 1], [1, 2], [2, 1], [2, 2]]
+
+// In { } each pass adds an entry
+let users = [
+    { id: 7, name: "Ada" },
+    { id: 9, name: "Grace" }
+]
+let byId = { for (let u in users) [u.id]: u }
+print(byId[9].name)            // Grace
+
+// An if on its own adds an item only when it holds
+let express = true
+print(["post", if (express) "courier"])
+// ["post", "courier"]

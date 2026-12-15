@@ -13,12 +13,25 @@ try {
     print("finally runs however the try ends")
 }
 
-// Errors from Smolt itself are caught the same way
+// Errors from Smolt itself arrive as an Error,
+// which says what went wrong and where
 try {
     let xs = [1, 2]
     print(xs[5])
 } catch (e) {
-    print(e)
+    print(e.message)
+    print(e.kind, e.line)      // index 20
+}
+
+// Throw your own Error, with a kind to check
+fun load(name) {
+    if (name == "") throw Error("No name given", "input")
+    return "loaded ${name}"
+}
+try {
+    load("")
+} catch (e) {
+    if (e.kind == "input") print("Bad input: ${e}")
 }
 
 // Any value can be thrown, such as a map

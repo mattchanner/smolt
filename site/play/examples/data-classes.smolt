@@ -1,0 +1,41 @@
+// A data class is a value made of named fields:
+// it gets its init, printing and == for free
+data class Point(x: number, y: number)
+
+let p = Point(3, 4)
+print(p)                       // Point(x: 3, y: 4)
+print(p == Point(3, 4))        // true: same fields
+
+// Fields can't change; with makes a changed copy
+let q = p.with({ y: 0 })
+print(q, p.y)                  // Point(x: 3, y: 0) 4
+// try p.x = 1
+
+// A body can add methods and getters,
+// and fields can have defaults
+data class Line(item: string, qty = 1, price = 0) {
+    total { return self.qty * self.price }
+}
+let order = [Line("tea", 2, 1.5), Line("cake", 1, 3)]
+print(order.map(l => l.total).sum())   // 6
+
+// Equal values count once in a set
+let seen = Set([Point(1, 2), Point(1, 2)])
+print(seen.count)              // 1
+
+// match takes one apart by its fields
+fun where(pt) {
+    return match (pt) {
+        Point(0, 0) => "the origin"
+        Point(x, 0) => "on the x axis at ${x}"
+        Point(_, y) => "at height ${y}"
+    }
+}
+print(where(q))                // on the x axis at 3
+print(where(Point(0, 0)))      // the origin
+
+// A hint can take several types with |
+fun describe(v: Point | Line | nil): string {
+    return v == nil ? "nothing" : str(v)
+}
+print(describe(nil))           // nothing
