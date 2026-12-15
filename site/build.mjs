@@ -406,6 +406,7 @@ const tour = [
   { home: "5-pipelines.smolt", title: "Lambdas and pipelines" },
   { home: "1-classes.smolt", title: "Classes" },
   { file: "data-classes.smolt", title: "Data classes" },
+  { file: "traits.smolt", title: "Traits" },
   { home: "4-matching.smolt", title: "Pattern matching" },
   { file: "enums.smolt", title: "Enums" },
   { file: "errors.smolt", title: "Errors" },
