@@ -118,7 +118,7 @@ public class PipelineTests
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains("[line 2]", result.Errors);
-        Assert.Contains("Can only call functions and classes.", result.Errors);
+        Assert.Contains("Only functions and classes can be called, not a number.", result.Errors);
     }
 
     [Fact]

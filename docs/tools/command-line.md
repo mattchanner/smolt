@@ -80,7 +80,7 @@ empty line runs whatever has been typed. Because a line ending in `}` is complet
 on the same line as the `}` before it.
 
 An expression typed on its own shows its value, as in Python or Node: `1 + 2` shows `3`,
-`names.count()` the count, and a string shows in quotes. Declarations and `print` work as in a
+`names.count` the count, and a string shows in quotes. Declarations and `print` work as in a
 script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet. `help(x)`
 describes anything, and `dir(x)` lists what can follow `x.`.
 

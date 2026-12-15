@@ -48,13 +48,6 @@ public static partial class Library
                     "at(index)"
                 ),
                 Method(
-                    "count",
-                    "Returns the number of items.",
-                    ResultKind.Number,
-                    (_, l, _) => L(l).Count(),
-                    "count()"
-                ),
-                Method(
                     "remove",
                     "Removes the item at a zero-based index and returns it.",
                     ResultKind.Unknown,
@@ -135,7 +128,7 @@ public static partial class Library
                 ),
                 Method(
                     "sort",
-                    "Sorts the list in place and returns it. compare(a, b) returns a negative number if a comes first, 0 if equal, positive if b comes first.",
+                    "Sorts the list in place and returns it, smallest first; strings by character code, so \"Z\" before \"a\". Given a function of one item, sorts by what it returns: people.sort(p => p.age), words.sort(w => w.lower()). Given a function of two, compare(a, b) returns a negative number if a comes first, 0 if equal, positive if b comes first. Equal items keep their order.",
                     ResultKind.Same,
                     (i, l, a) =>
                     {
@@ -143,6 +136,7 @@ public static partial class Library
                         return l;
                     },
                     "sort()",
+                    "sort(key)",
                     "sort(compare)"
                 ),
                 Method(
@@ -258,7 +252,7 @@ public static partial class Library
                 ),
                 Method(
                     "max",
-                    "Returns the largest item, or nil for an empty list. Given key, compares key(item) instead: words.max(w => w.length()) is the longest. The first of equal items wins.",
+                    "Returns the largest item, or nil for an empty list. Given key, compares key(item) instead: words.max(w => w.length) is the longest. The first of equal items wins.",
                     ResultKind.Unknown,
                     (i, l, a) => Extreme(i, L(l).Items, a, "max", smallest: false),
                     "max()",
@@ -298,6 +292,15 @@ public static partial class Library
                     (i, l, a) => RepeatList(i, L(l).Items, Native.Whole(a[0], "count")),
                     "repeat(count)"
                 ),
+            ],
+            [
+                new NativeProperty(
+                    "count",
+                    "count",
+                    "The number of items: [1, 2].count is 2.",
+                    ResultKind.Number,
+                    (_, l) => new SmoltObject(L(l).Items.Count)
+                ),
             ]
         );
 
@@ -326,13 +329,6 @@ public static partial class Library
                     ResultKind.Bool,
                     (_, s, a) => Bool(S(s).Contains(a[0])),
                     "contains(value)"
-                ),
-                Method(
-                    "count",
-                    "Returns the number of values.",
-                    ResultKind.Number,
-                    (_, s, _) => new SmoltObject(S(s).Count),
-                    "count()"
                 ),
                 Method(
                     "isEmpty",
@@ -427,6 +423,15 @@ public static partial class Library
                     },
                     "forEach(f)"
                 ),
+            ],
+            [
+                new NativeProperty(
+                    "count",
+                    "count",
+                    "The number of values.",
+                    ResultKind.Number,
+                    (_, s) => new SmoltObject(S(s).Count)
+                ),
             ]
         );
 
@@ -467,13 +472,6 @@ public static partial class Library
                     ResultKind.Unknown,
                     (_, m, a) => M(m).Remove(a[0]),
                     "remove(key)"
-                ),
-                Method(
-                    "count",
-                    "Returns the number of keys.",
-                    ResultKind.Number,
-                    (_, m, _) => new SmoltObject(M(m).Count),
-                    "count()"
                 ),
                 Method(
                     "isEmpty",
@@ -526,6 +524,15 @@ public static partial class Library
                     },
                     "forEach(f)"
                 ),
+            ],
+            [
+                new NativeProperty(
+                    "count",
+                    "count",
+                    "The number of keys.",
+                    ResultKind.Number,
+                    (_, m) => new SmoltObject(M(m).Count)
+                ),
             ]
         );
 
@@ -550,6 +557,25 @@ public static partial class Library
         SmoltObject[] arguments
     )
     {
+        // A function of one item is a key: work out each item's key once, then sort by them.
+        if (arguments.Length > 0 && arguments[0].AsCallable() is { Arity: 1 } key)
+        {
+            SmoltObject[] snapshot = items.ToArray();
+            (SmoltObject Key, SmoltObject Item)[] keyed =
+            [
+                .. snapshot.Select(item =>
+                    (Native.Callback(interpreter, arguments[0], "sort", item), item)
+                ),
+            ];
+            (SmoltObject Key, SmoltObject Item)[] sorted = MergeSort(keyed, (a, b) =>
+                a.Key < b.Key ? -1
+                : b.Key < a.Key ? 1
+                : 0
+            );
+            Replace(items, [.. sorted.Select(pair => pair.Item)]);
+            return;
+        }
+
         Comparison<SmoltObject> compare =
             arguments.Length == 0
                 ? (a, b) =>
@@ -563,13 +589,13 @@ public static partial class Library
         Replace(items, MergeSort(items.ToArray(), compare));
     }
 
-    private static SmoltObject[] MergeSort(SmoltObject[] items, Comparison<SmoltObject> compare)
+    private static T[] MergeSort<T>(T[] items, Comparison<T> compare)
     {
         if (items.Length < 2)
             return items;
 
-        SmoltObject[] left = MergeSort(items[..(items.Length / 2)], compare);
-        SmoltObject[] right = MergeSort(items[(items.Length / 2)..], compare);
+        T[] left = MergeSort(items[..(items.Length / 2)], compare);
+        T[] right = MergeSort(items[(items.Length / 2)..], compare);
 
         int l = 0,
             r = 0;
@@ -592,7 +618,7 @@ public static partial class Library
         {
             if (!items[i].IsNumber)
                 throw new RuntimeError(
-                    $"sum() needs numbers, but item {i} is {items[i].TypeName}."
+                    $"sum() needs numbers, but item {i} is {items[i].Described}."
                 );
             total = SmoltObject.Add(total, items[i]);
         }

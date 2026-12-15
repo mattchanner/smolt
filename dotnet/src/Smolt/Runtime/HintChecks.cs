@@ -4,8 +4,9 @@ namespace Smolt.Runtime;
 
 /// <summary>
 /// Checks a call's arguments against the parameters' type hints as a function is entered: a
-/// built-in type's name ("number", "list"), a class (an instance of it or a subclass fits) or,
-/// once hosts can add them, a host type. Nil fits every hint, since a hint can't say "or nil".
+/// built-in type's name ("number", "list"), a class (an instance of it or a subclass fits), a host
+/// type, or several of those as a union, "number | string", which any of them fits. Nil fits every
+/// hint; a union may say "| nil" to show it's expected.
 /// </summary>
 /// <remarks>
 /// Only parameters in <see cref="IFunctionNode.HintedParameters"/> are looked at, so a function
@@ -47,6 +48,12 @@ internal static class HintChecks
     {
         if (value.IsNil)
             return true;
+
+        if (hint.IsUnion)
+            return hint.Options.Any(option => Fits(interpreter, value, option, closure, globals));
+
+        if (hint.IsNil)
+            return false;
 
         if (hint.IsBuiltin)
             return FitsBuiltin(value, hint.Text);

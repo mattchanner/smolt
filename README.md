@@ -80,7 +80,7 @@ print(area(both).fixed(2))  // 7.14
 ```js
 let words = text => text.lower().split(" ")
 fun longerThan(list, n) {
-    return list.filter(w => w.length() > n)
+    return list.filter(w => w.length > n)
 }
 
 "The Quick Brown Fox"

@@ -204,7 +204,7 @@ public class InterpreterTests
         );
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("List does not contain a method named 'nope'", result.Errors);
+        Assert.Contains("List has no 'nope'.", result.Errors);
         Assert.Contains("[line 2]", result.Errors);
     }
 
@@ -215,7 +215,7 @@ public class InterpreterTests
             """
             let l = [1, 2];
             l.add(3);
-            print(l.count());
+            print(l.count);
             print(l.at(2));
             """
         );

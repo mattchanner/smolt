@@ -7,8 +7,8 @@ print(scores.unique())                                  // [70, 92, 85]
 print(scores.findIndex(s => s > 80))                    // 1
 
 let words = ["fig", "banana", "kiwi"]
-print(words.max(w => w.length()))                       // banana
-print(words.min(w => w.length()))                       // fig
+print(words.max(w => w.length))                         // banana
+print(words.min(w => w.length))                         // fig
 print([].max())                                         // nil
 
 print(range(7).chunk(3))                                // [[0, 1, 2], [3, 4, 5], [6]]
@@ -20,3 +20,9 @@ print([0].repeat(4))                                    // [0, 0, 0, 0]
 let grid = range(2).map(_ => [0].repeat(3))
 grid[0][1] = 5
 print(grid)                                             // [[0, 5, 0], [0, 0, 0]]
+
+// sort takes a key, a function of one item, as min and max do, or a
+// comparison of two.
+print(words.sort(w => w.length))                        // ["fig", "kiwi", "banana"]
+print(["b", "a", "C"].sort(w => w.lower()))             // ["a", "b", "C"]
+print(scores.sort((a, b) => b - a))                     // [92, 92, 85, 70]

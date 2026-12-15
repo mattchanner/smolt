@@ -1,0 +1,43 @@
+// A hint can name several types with '|': the value may be any of them.
+// "| nil" says nil is expected (nil fits every hint anyway). Calls are
+// checked as the function is entered, and the editor warns where a value
+// fits none of them.
+
+fun label(id: number | string): string {
+    return "#${id}"
+}
+
+print(label(7), label("A7"))                   // #7 #A7
+
+class Circle {
+    init(r) { self.r = r }
+}
+data class Square(side: number)
+
+fun area(shape: Circle | Square): number {
+    return match (shape) {
+        Circle c => Math.round(Math.PI * c.r ^ 2, 2),
+        Square(side) => side * side
+    }
+}
+
+print(area(Circle(1)), area(Square(3)))        // 3.14 9
+
+fun find(name: string): Square | nil {
+    return name == "big" ? Square(10) : nil
+}
+
+print(find("big"), find("small"))              // Square(side: 10) nil
+
+// The editor warns about label(true); a value it can't know is checked as the call runs.
+fun labelOf(value) {
+    return label(value)
+}
+
+let message = "fits"
+try {
+    labelOf(true)
+} catch (e) {
+    message = e.message
+}
+print(message)                                 // label(id: number | string) was given a boolean.

@@ -387,6 +387,10 @@ public static class Formatter
             )
                 return true;
 
+            // "for (let x in xs) [x, x]" in a list: what follows an if's or for's ')' isn't a call or index.
+            if (b == TokenType.RIGHT_PAREN && lastClosedControl)
+                return true;
+
             // A call or an index holds on to what it calls; if (, [1, 2] and the like don't.
             if (a is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE)
                 return !IsOperand(b);

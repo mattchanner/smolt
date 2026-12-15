@@ -11,12 +11,12 @@ class Reader {
     }
 
     fail(message) {
-        let before = self.text.substring(0, Math.min(self.pos, self.text.length()))
+        let before = self.text.substring(0, Math.min(self.pos, self.text.length))
         let lines = before.split("\n")
-        throw "JSON error at line ${lines.count()}, column ${lines[-1].length() + 1}: ${message}"
+        throw "JSON error at line ${lines.count}, column ${lines[-1].length + 1}: ${message}"
     }
 
-    atEnd { return self.pos >= self.text.length() }
+    atEnd { return self.pos >= self.text.length }
     peek { return self.atEnd ? "" : self.text[self.pos] }
 
     skipSpace() {
@@ -24,9 +24,9 @@ class Reader {
     }
 
     expect(text) {
-        if (self.text.substring(self.pos, Math.min(self.pos + text.length(), self.text.length())) != text)
+        if (self.text.substring(self.pos, Math.min(self.pos + text.length, self.text.length)) != text)
             self.fail("expected '${text}'")
-        self.pos += text.length()
+        self.pos += text.length
     }
 
     value() {

@@ -22,7 +22,7 @@ public class ToStringTests
                 + """
                 let p = Point(1, 2)
                 print(p)
-                print(str(p).length())
+                print(str(p).length)
                 print("at ${p}")
                 print("at " + p)
                 """
@@ -86,7 +86,7 @@ public class ToStringTests
         );
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Odd.toString() must return a string, not number.", result.Errors);
+        Assert.Contains("Odd.toString() must return a string, not a number.", result.Errors);
         Assert.Contains("[line 2]", result.Errors);
     }
 

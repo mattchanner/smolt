@@ -18,5 +18,5 @@ for (let thing in things) {
     else print("not a shape: ${type(thing)}")
 }
 
-print(things.filter((t) => t is Shape).count())  // 2
+print(things.filter((t) => t is Shape).count)    // 2
 print(!(things[2] is Shape))                     // true

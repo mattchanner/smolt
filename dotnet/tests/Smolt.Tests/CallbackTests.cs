@@ -87,7 +87,7 @@ public class CallbackTests
         var (runner, _) = Host();
 
         RunResult wrong = runner.Run("shop.where((t) => \"yes\")");
-        Assert.Contains("The function's result must be a boolean, not string.", wrong.Errors);
+        Assert.Contains("The function's result must be a boolean, not a string.", wrong.Errors);
 
         RunResult failing = runner.Run(
             """

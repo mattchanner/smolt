@@ -308,11 +308,12 @@ public static class HelpText
     /// <summary>A type the host added: how to make one, its static members, and what an instance has.</summary>
     private static void DescribeHostType(HostType type, List<string> lines)
     {
-        lines.Add(
-            type.ClrType.IsEnum
-                ? $"enum {type.Name} (.NET {type.ClrType.Name})"
-                : $"class {type.Name} (.NET {type.ClrType.Name})"
-        );
+        // The standard library's own types (Error) don't name the .NET type behind them.
+        string clr =
+            type.ClrType.Assembly == typeof(HostType).Assembly
+                ? ""
+                : $" (.NET {type.ClrType.Name})";
+        lines.Add(type.ClrType.IsEnum ? $"enum {type.Name}{clr}" : $"class {type.Name}{clr}");
         Documentation(type.Constructor?.Documentation ?? type.Statics.Documentation, Indent, lines);
         if (type.Constructor != null)
             Section("Constructors", type.Constructor.Signatures, s => s, _ => null, lines);

@@ -327,14 +327,50 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         symbols?.AddMapLiteral(mapExpr);
         foreach (MapEntry entry in mapExpr.Entries)
-        {
-            if (entry.Name != null)
-                symbols?.AddMapKey(entry.Name);
-            Resolve(entry.Key);
-            if (!entry.IsSpread)
-                Resolve(entry.Value);
-        }
+            ResolveEntry(entry);
 
+        return null;
+    }
+
+    private void ResolveEntry(MapEntry entry)
+    {
+        if (entry.Name != null)
+            symbols?.AddMapKey(entry.Name);
+        Resolve(entry.Key);
+        if (!entry.IsSpread && !entry.IsElement)
+            Resolve(entry.Value);
+    }
+
+    /// <summary>A for in a list or map literal: its collection outside, its variables in a scope of their own around the element.</summary>
+    public object? VisitForElement(ForElement element)
+    {
+        Resolve(element.Collection);
+
+        BeginScope(ScopeKind.Block, element.Span);
+        declaringConst = element.IsConst;
+        DeclarePattern(element.Target);
+        DefinePattern(element.Target);
+        declaringConst = false;
+        openForIns.Add(element);
+        Resolve(element.Body);
+        openForIns.RemoveAt(openForIns.Count - 1);
+        element.SlotCount = EndScope();
+        element.SlotNames = endedScopeNames;
+        return null;
+    }
+
+    public object? VisitIfElement(IfElement element)
+    {
+        Resolve(element.Condition);
+        Resolve(element.Then);
+        if (element.Otherwise != null)
+            Resolve(element.Otherwise);
+        return null;
+    }
+
+    public object? VisitMapEntryElement(MapEntryElement element)
+    {
+        ResolveEntry(element.Entry);
         return null;
     }
 
@@ -518,10 +554,21 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         BeginScope(ScopeKind.Block, tryStmt.CatchBody.Span);
         Declare(name);
         Define(name);
-        Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})");
+        if (Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})") is { } caught)
+            caught.IsCaughtError = true;
         Resolve(tryStmt.CatchBody);
         EndScope();
     }
+
+    public object? VisitDestructureAssign(DestructureAssignExpr destructure)
+    {
+        Resolve(destructure.Value);
+        foreach (Expr assignment in destructure.Assignments)
+            Resolve(assignment);
+        return null;
+    }
+
+    public object? VisitDestructuredItem(DestructuredItemExpr item) => null;
 
     public object? VisitMatch(MatchStmt match)
     {
@@ -583,6 +630,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 break;
             case ClassPattern @class:
                 Resolve(@class.Type);
+                foreach (Pattern field in @class.Fields ?? [])
+                    DeclarePattern(field);
                 DeclarePattern(@class.Inner);
                 break;
             case ValuePattern value:
@@ -616,6 +665,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                     DefinePattern(map.Rest);
                 break;
             case ClassPattern @class:
+                foreach (Pattern field in @class.Fields ?? [])
+                    DefinePattern(field);
                 DefinePattern(@class.Inner);
                 break;
         }
@@ -673,11 +724,13 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         @class.Slot = Declare(@class.Name);
         Define(@class.Name);
+        if (@class.DataKeyword != null)
+            symbols?.AddDataKeyword(@class.DataKeyword);
         Symbol? classSymbol = Record(
             @class.Name,
             SymbolKind.Class,
-            @class.Superclass == null
-                ? $"class {@class.Name.Lexeme}"
+            @class.IsData ? $"data class {@class.Name.Lexeme}{ParameterList(@class.Methods[0])}"
+                : @class.Superclass == null ? $"class {@class.Name.Lexeme}"
                 : $"class {@class.Name.Lexeme} < {@class.Superclass.Name.Lexeme}",
             superclass: @class.Superclass?.Name
         );
@@ -700,6 +753,26 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         DeclareDefined("self");
         currentClassSymbol = classSymbol;
         currentClassStmt = @class;
+
+        if (@class.IsData && classSymbol != null)
+        {
+            DeclareDataFields(@class.Methods[0], classSymbol);
+
+            // with(changes), which every data class has: found as a method, typed as the class.
+            classSymbol.Members.Add(
+                new Symbol
+                {
+                    Name = "with",
+                    Kind = SymbolKind.Method,
+                    Declaration = @class.DataKeyword!,
+                    Signature =
+                        $"method {@class.Name.Lexeme}.with(changes: map): {@class.Name.Lexeme}",
+                    Parameters = ["changes: map"],
+                    Hint = new TypeHint(new VariableExpr(@class.Name), @class.Name.Lexeme),
+                    Owner = classSymbol,
+                }
+            );
+        }
 
         if (@class.FieldInitializer is { } fields)
         {
@@ -796,6 +869,32 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         }
     }
 
+    /// <summary>A data class's fields, as written after its name, recorded for tooling with their hints.</summary>
+    private void DeclareDataFields(FunctionStmt init, Symbol classSymbol)
+    {
+        for (int i = 0; i < init.DataFields.Count; i++)
+        {
+            Token name = init.DataFields[i];
+            if (classSymbol.Fields.Exists(f => f.Name == name.Lexeme))
+                continue;
+
+            TypeHint? hint = init.ParameterHints.ElementAtOrDefault(i);
+            Symbol symbol = new()
+            {
+                Name = name.Lexeme,
+                Kind = SymbolKind.Field,
+                Declaration = name,
+                Signature = $"field {classSymbol.Name}.{name.Lexeme}{HintText(hint)}",
+                Owner = classSymbol,
+                Hint = hint,
+                Initializer = ((FieldStmt)init.Body[i]).Value,
+            };
+            symbol.Assignments.Add(((FieldStmt)init.Body[i]).Value!);
+            classSymbol.Fields.Add(symbol);
+            symbols!.AddReference(name, symbol);
+        }
+    }
+
     public object? VisitField(FieldStmt field)
     {
         ResolveHint(field.Hint);
@@ -855,7 +954,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     }
 
     // The for-in loops being resolved, innermost last.
-    private readonly List<ForInStmt> openForIns = [];
+    private readonly List<IPassScope> openForIns = [];
 
     /// <returns>The number of slots the function's environment needs.</returns>
     private int ResolveFunctionBody(
@@ -867,7 +966,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     )
     {
         // A function or lambda made inside a for-in loop may keep its pass's variables.
-        foreach (ForInStmt forIn in openForIns)
+        foreach (IPassScope forIn in openForIns)
             forIn.HasClosures = true;
 
         List<Token> parameters = function.Parameters;
@@ -1101,8 +1200,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     /// <summary>A built-in type's name names no variable; a class is looked up as any name is.</summary>
     private void ResolveHint(TypeHint? hint)
     {
-        if (hint == null)
+        if (hint == null || hint.IsNil)
             return;
+
+        if (hint.IsUnion)
+        {
+            foreach (TypeHint option in hint.Options)
+                ResolveHint(option);
+            return;
+        }
 
         if (!hint.IsBuiltin)
             Resolve(hint.Type);
