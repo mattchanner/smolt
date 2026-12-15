@@ -9,8 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-Errors you can inspect, and the small things people reach for first: numbers with an exponent,
-raw strings for regular expressions, `format`, sorting by a key and swapping two variables.
+## 0.9.0
+
+Values and errors you can inspect. Data classes for values made of named fields, lists and maps
+built with `for`, union type hints, and catch blocks that receive an `Error` with a kind and a
+place, alongside the small things people reach for first: numbers with an exponent, raw strings
+for regular expressions, `format`, sorting by a key and swapping two variables. The Smolt editor
+goes to a definition on Ctrl+click and has a right-click menu.
 
 ### Breaking changes
 
