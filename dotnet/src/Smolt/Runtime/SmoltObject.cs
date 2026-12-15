@@ -159,7 +159,9 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             SmoltType.Class => "class",
             SmoltType.Callable => "function",
             SmoltType.Module => "module",
-            SmoltType.Native => "object",
+            SmoltType.Native => reference is NativeObject { Value: StandardLibrary.ErrorValue }
+                ? "error"
+                : "object",
             SmoltType.Enum => "enum",
             _ => SmoltType.ToString().ToLowerInvariant(),
         };
@@ -167,7 +169,24 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     public NativeObject? AsNative() => reference as NativeObject;
 
     private RuntimeError TypeError(string expected) =>
-        new($"Expected {expected} but got {SmoltType}.");
+        new($"Expected {expected} but got {Described}.") { Kind = ErrorKinds.Type };
+
+    /// <summary>
+    /// The value's type for a message, with its article: "nil", "a string", "an instance of
+    /// Point", "the class Point".
+    /// </summary>
+    public string Described =>
+        SmoltType switch
+        {
+            SmoltType.Nil => "nil",
+            SmoltType.Instance => $"an instance of {GetSmoltInstance().Class.Name}",
+            SmoltType.Class => $"the class {ToString().Trim('<', '>').Split(' ')[^1]}",
+            SmoltType.Enum => $"the enum value {ToString()}",
+            SmoltType.Native when TypeName == "object" => $"a {AsNative()!.Type.Name} object",
+            _ => TypeName is ['a' or 'e' or 'i' or 'o' or 'u', ..]
+                ? $"an {TypeName}"
+                : $"a {TypeName}",
+        };
 
     public bool IsTruthy() =>
         SmoltType switch
@@ -232,25 +251,28 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     public static SmoltObject operator -(SmoltObject right) =>
         right.IsNumber
             ? Negate(right)
-            : throw new RuntimeError(
-                $"Cannot apply operator '-' to operand of type {right.SmoltType}."
-            );
+            : throw new RuntimeError($"Cannot apply operator '-' to {right.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
     public static SmoltObject operator !(SmoltObject right) => FromBool(!right.IsTruthy());
 
     public static SmoltObject operator ++(SmoltObject right) =>
         right.IsNumber
             ? Add(right, One)
-            : throw new RuntimeError(
-                $"Cannot apply operator '++' to operand of type {right.SmoltType}."
-            );
+            : throw new RuntimeError($"Cannot apply operator '++' to {right.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
     public static SmoltObject operator --(SmoltObject right) =>
         right.IsNumber
             ? Subtract(right, One)
-            : throw new RuntimeError(
-                $"Cannot apply operator '--' to operand of type {right.SmoltType}."
-            );
+            : throw new RuntimeError($"Cannot apply operator '--' to {right.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
     public static bool operator >(SmoltObject left, SmoltObject right) =>
         Compare(">", left, right) > 0;
@@ -276,9 +298,10 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     }
 
     private static RuntimeError OperandError(string op, SmoltObject left, SmoltObject right) =>
-        new(
-            $"Cannot apply operator '{op}' to operands of type {left.SmoltType} and {right.SmoltType}."
-        );
+        new($"Cannot apply operator '{op}' to {left.Described} and {right.Described}.")
+        {
+            Kind = ErrorKinds.Type,
+        };
 
     /// <summary>
     /// Smolt equality: by value for nil, booleans, numbers, strings, lists, sets and maps; for

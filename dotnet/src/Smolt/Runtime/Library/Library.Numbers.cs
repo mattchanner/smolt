@@ -5,7 +5,10 @@ public static partial class Library
     private static SmoltObject Value(SmoltObject self) =>
         self.IsNumber
             ? self
-            : throw new RuntimeError($"Expected a number but got {self.TypeName}.");
+            : throw new RuntimeError($"Expected a number but got {self.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
     public static NativeType Number { get; } =
         new(

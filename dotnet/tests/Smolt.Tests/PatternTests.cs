@@ -29,7 +29,7 @@ public class PatternTests
         Assert.Contains("Expected a list of 2 items to unpack but got 3", result.Errors);
 
         result = SmoltRunner.RunOnce("let [a] = 5;");
-        Assert.Contains("Expected a list of 1 item to unpack but got number", result.Errors);
+        Assert.Contains("Expected a list of 1 item to unpack but got a number", result.Errors);
     }
 
     [Fact]

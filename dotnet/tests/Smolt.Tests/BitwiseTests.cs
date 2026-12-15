@@ -117,7 +117,7 @@ public class BitwiseTests
 
     [Theory]
     [InlineData("1.5 & 1", "'&' needs whole numbers, not 1.5.")]
-    [InlineData("\"a\" | 1", "'|' needs whole numbers, not string.")]
+    [InlineData("\"a\" | 1", "'|' needs whole numbers, not a string.")]
     [InlineData("1 << 64", "The result of '<<' doesn't fit in 64 bits.")]
     [InlineData("1 << -1", "'<<' can't shift by a negative count, -1.")]
     [InlineData("~nil", "'~' needs whole numbers, not nil.")]
@@ -154,7 +154,7 @@ public class BitwiseTests
     [InlineData("str(1.5, 2)", "needs a whole number, not 1.5.")]
     [InlineData("str(10, 1)", "The base must be from 2 to 36, not 1.")]
     [InlineData("num(\"1\", 37)", "The base must be from 2 to 36, not 37.")]
-    [InlineData("num(5, 16)", "num(text, base) needs a string, not number.")]
+    [InlineData("num(5, 16)", "num(text, base) needs a string, not a number.")]
     public void Base_conversions_check_their_arguments(string expression, string message)
     {
         Assert.Contains(message, Error($"print({expression})"));

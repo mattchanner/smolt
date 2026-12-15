@@ -32,3 +32,10 @@ for (let { id, total } in orders) print("order ${id}: ${total.fixed(2)}")
 
 // And over a map's entries, as [key, value] pairs.
 for (let [key, value] in { a: 1, b: 2 }.entries()) print("${key} = ${value}")
+
+// Without let, [a, b] = list assigns to names, fields and items that already
+// exist. The list is worked out first, so this swaps.
+let left = 1
+let right = 2
+[left, right] = [right, left]
+print("${left} ${right}")

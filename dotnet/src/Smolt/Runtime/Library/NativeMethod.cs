@@ -81,7 +81,10 @@ public sealed class NativeMethod
             if (arguments.Length < ArgumentCounts[0])
                 throw new RuntimeError(
                     $"Expected at least {ArgumentCounts[0]} arguments but got {arguments.Length}."
-                );
+                )
+                {
+                    Kind = ErrorKinds.Arguments,
+                };
         }
         else if (!ArgumentCounts.Contains(arguments.Length))
         {
@@ -89,7 +92,10 @@ public sealed class NativeMethod
                 ArgumentCounts.Count == 1
                     ? ArgumentCounts[0].ToString(CultureInfo.InvariantCulture)
                     : string.Join(", ", ArgumentCounts.SkipLast(1)) + " or " + ArgumentCounts[^1];
-            throw new RuntimeError($"Expected {expected} arguments but got {arguments.Length}.");
+            throw new RuntimeError($"Expected {expected} arguments but got {arguments.Length}.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
         }
 
         return body(interpreter, self, arguments);
@@ -221,6 +227,9 @@ public sealed class NativeType
 
     public NativeProperty? FindProperty(string name) => propertiesByName.GetValueOrDefault(name);
 
+    /// <summary>Whether the type has a method or a property of that name.</summary>
+    public bool Has(string name) => Find(name) != null || FindProperty(name) != null;
+
     public SmoltObject Get(SmoltObject self, Token name, Interpreter? interpreter = null)
     {
         if (Find(name.Lexeme) is { } method)
@@ -237,7 +246,10 @@ public sealed class NativeType
                         ? $"{Name} does not contain a method named '{name.Lexeme}'."
                         : $"{Name} has no '{name.Lexeme}'."
                 )
-        );
+        )
+        {
+            Kind = ErrorKinds.Member,
+        };
     }
 }
 
@@ -259,7 +271,10 @@ internal static class Native
     {
         int position = Whole(value, what);
         if (position < 0 || position > count)
-            throw new RuntimeError($"The {what} {position} is out of range (0 to {count}).");
+            throw new RuntimeError($"The {what} {position} is out of range (0 to {count}).")
+            {
+                Kind = ErrorKinds.Index,
+            };
 
         return position;
     }
@@ -291,7 +306,10 @@ internal static class Native
     )
     {
         ISmoltCallable callable = function.AsCallable()
-            ?? throw new RuntimeError($"{method} expects a function but got {function.TypeName}.");
+            ?? throw new RuntimeError($"{method} expects a function but got {function.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
         if (
             callable.Arity != ISmoltCallable.Variadic
@@ -312,5 +330,8 @@ internal static class Native
     public static IEnumerable<SmoltObject> Items(SmoltObject value, string method) =>
         value.AsList()?.Items as IEnumerable<SmoltObject>
         ?? value.AsSet()?.Items
-        ?? throw new RuntimeError($"{method} expects a list or a set but got {value.TypeName}.");
+        ?? throw new RuntimeError($"{method} expects a list or a set but got {value.Described}.")
+        {
+            Kind = ErrorKinds.Type,
+        };
 }

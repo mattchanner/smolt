@@ -65,6 +65,9 @@ public sealed class ScriptEnum : ISmoltCallable
             Library.ScriptEnumType.Find(name.Lexeme) != null
                 ? Library.ScriptEnumType.Get(self, name)
                 : throw new RuntimeError(name, $"{Name} has no member '{name.Lexeme}'.")
+                {
+                    Kind = ErrorKinds.Member,
+                }
         );
 
     /// <summary>Whether a value is one of this enum's members.</summary>

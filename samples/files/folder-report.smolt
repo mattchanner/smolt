@@ -24,7 +24,7 @@ fun padLeft(value, width) {
 fun size(bytes) {
     let units = ["bytes", "KB", "MB", "GB", "TB"]
     let unit = 0
-    while (bytes >= 1024 and unit < units.count() - 1) {
+    while (bytes >= 1024 and unit < units.count - 1) {
         bytes /= 1024
         unit++
     }
@@ -45,7 +45,7 @@ fun ago(seconds) {
 
 // The path below the folder, which is shorter to read.
 fun relative(path) {
-    return path.startsWith(folder) ? path.substring(folder.length() + 1) : path
+    return path.startsWith(folder) ? path.substring(folder.length + 1) : path
 }
 
 class Entry {
@@ -64,7 +64,7 @@ if (!Dir.exists(folder)) {
     let started = clock()
     let entries = Dir.files(folder, "*", true).map((path) => Entry(path))
     let total = entries.reduce((sum, e) => sum + e.bytes, 0)
-    print("${folder}: ${entries.count()} files, ${size(total)}")
+    print("${folder}: ${entries.count} files, ${size(total)}")
 
     // ---- By kind ----
     let byKind = Map()
@@ -81,7 +81,7 @@ if (!Dir.exists(folder)) {
         let bar = largestKind == 0 ? "" : "#".repeat(Math.round(bytes / largestKind * 24))
         print("  ${padRight(kind, 14)} ${padLeft(count, 5)} ${count == 1 ? "file " : "files"} ${padLeft(size(bytes), 11)}  ${bar}")
     }
-    if (kinds.count() > 10) print("  and ${kinds.count() - 10} more kinds")
+    if (kinds.count > 10) print("  and ${kinds.count - 10} more kinds")
 
     // ---- Largest ----
     print("")
@@ -105,23 +105,23 @@ if (!Dir.exists(folder)) {
     }
 
     let copies = []
-    for (let same in bySize.values().filter((group) => group.count() > 1)) {
+    for (let same in bySize.values().filter((group) => group.count > 1)) {
         let byText = Map()
         for (let e in same) {
             let text = File.read(e.path)
             if (!byText.has(text)) byText[text] = []
             byText[text].add(e)
         }
-        for (let group in byText.values()) if (group.count() > 1) copies.add(group)
+        for (let group in byText.values()) if (group.count > 1) copies.add(group)
     }
 
     print("")
     if (copies.isEmpty()) {
         print("No files are copies of each other.")
     } else {
-        let wasted = copies.reduce((sum, group) => sum + group[0].bytes * (group.count() - 1), 0)
+        let wasted = copies.reduce((sum, group) => sum + group[0].bytes * (group.count - 1), 0)
         print("Copies (${size(wasted)} could be saved)")
-        for (let group in copies.sort((a, b) => b[0].bytes * b.count() - a[0].bytes * a.count())) {
+        for (let group in copies.sort((a, b) => b[0].bytes * b.count - a[0].bytes * a.count)) {
             print("  ${size(group[0].bytes)} each:")
             for (let e in group) print("    ${relative(e.path)}")
         }

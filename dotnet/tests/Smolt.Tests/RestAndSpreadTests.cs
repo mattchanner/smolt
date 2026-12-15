@@ -73,13 +73,13 @@ public class RestAndSpreadTests
             ["3", "6", "[1, 1]"],
             Run(
                 """
-                let count = (...xs) => xs.count()
+                let count = (...xs) => xs.count
                 print(count(1, 2, 3))
                 class Sum {
                     total(...xs) { return xs.reduce((a, b) => a + b, 0) }
                 }
                 print(Sum().total(1, 2, 3))
-                print([1, 2].map((...xs) => xs.count()))
+                print([1, 2].map((...xs) => xs.count))
                 """
             )
         );
@@ -155,7 +155,7 @@ public class RestAndSpreadTests
     public void Spreading_something_else_is_an_error()
     {
         Assert.Contains(
-            "Only a list or a set can be spread here, not number.",
+            "Only a list or a set can be spread here, not a number.",
             Fails("print([...5])")
         );
         Assert.Contains("Only a map can be spread into a map", Fails("print({ ...[1] })"));

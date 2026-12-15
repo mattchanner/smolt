@@ -1462,10 +1462,65 @@ public class Parser
             if (expr is SuperExpr super)
                 return new SuperSetExpr(super, value);
 
+            if (expr is ListExpr targets)
+                return Destructure(targets, value);
+
             Error(equals, "Invalid assignment target.");
         }
 
         return expr;
+    }
+
+    /// <summary>
+    /// "[a, obj.b, xs[0], [c, d], ...rest] = value": an assignment for each target, of the item
+    /// at its place in the value. "_" takes an item without assigning it.
+    /// </summary>
+    private DestructureAssignExpr Destructure(ListExpr targets, Expr value)
+    {
+        List<Expr> assignments = [];
+        bool hasRest = false;
+        for (int i = 0; i < targets.Items.Count; i++)
+        {
+            Expr target = targets.Items[i];
+            bool rest = false;
+            if (target is SpreadExpr spread)
+            {
+                if (i != targets.Items.Count - 1)
+                    Error(spread.Dots, "A '...' target must be the last one.");
+                rest = hasRest = true;
+                target = spread.Value;
+            }
+
+            DestructuredItemExpr item = new(targets.Token, i, rest);
+            Expr? assignment = target switch
+            {
+                VariableExpr { Name.Lexeme: "_" } => null,
+                VariableExpr variable => new AssignmentExpr(variable.Name, item),
+                GetExpr get => new SetExpr(get.Object, get.Name, item),
+                IndexExpr index => new IndexSetExpr(index.Object, index.Bracket, index.Index, item),
+                ListExpr nested when !rest => Destructure(nested, item),
+                _ => InvalidTarget(targets.Token),
+            };
+            if (assignment != null)
+                assignments.Add(assignment);
+        }
+
+        return new DestructureAssignExpr(
+            targets.Token,
+            targets.Items.Count,
+            hasRest,
+            assignments,
+            value
+        );
+    }
+
+    private Expr? InvalidTarget(Token bracket)
+    {
+        Error(
+            bracket,
+            "Each target in [...] = must be a name, a field, an index or a [...] of targets."
+        );
+        return null;
     }
 
     /// <summary>"condition ? a : b". Right-associative, so "a ? b : c ? d : e" needs no parentheses.</summary>

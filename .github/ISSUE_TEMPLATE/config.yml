@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/mattchanner/smolt/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue. See SECURITY.md.
+  - name: Documentation
+    url: https://smolt-lang.org/docs/
+    about: The language reference, the standard library and how to embed Smolt.
+  - name: Try it in the playground
+    url: https://smolt-lang.org/play/
+    about: Run a script in your browser, to check what Smolt does before reporting.

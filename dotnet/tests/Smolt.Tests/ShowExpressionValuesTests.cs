@@ -25,7 +25,7 @@ public sealed class ShowExpressionValuesTests : IDisposable
         SmoltRunner repl = Repl();
         repl.Run("let names = [\"ada\", \"grace\"]");
 
-        Assert.Equal(["2"], repl.Run("names.count()").Output);
+        Assert.Equal(["2"], repl.Run("names.count").Output);
         Assert.Equal(["\"hi ada\""], repl.Run("\"hi \" + names[0]").Output);
         Assert.Equal(["[\"ada\", \"grace\"]"], repl.Run("names").Output);
         Assert.Equal(["3", "true"], repl.Run("1 + 2\nnames.contains(\"ada\")").Output);

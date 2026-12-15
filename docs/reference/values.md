@@ -4,8 +4,8 @@
 
 | Type | Examples | Notes |
 |---|---|---|
-| number | `42`, `3.75` | Exact decimals, so `0.1 + 0.2` is `0.3`. See [Numbers](#numbers). |
-| string | `"text"`, `"total: ${n}"` | Escapes: `\n \t \r \" \\ \$`. Strings can't be changed. |
+| number | `42`, `3.75`, `6.02e23` | Exact decimals, so `0.1 + 0.2` is `0.3`. See [Numbers](#numbers). |
+| string | `"text"`, `"total: ${n}"`, `r"\d+"` | Escapes: `\n \t \r \" \\ \$`. Strings can't be changed. See [Strings](#strings). |
 | boolean | `true`, `false` | |
 | nil | `nil` | The absence of a value. |
 | list | `[1, "two", nil]` | Ordered, indexed from 0. |
@@ -16,7 +16,7 @@
 | enum | `Status.Shipped` | A member of an enum the script declares, `enum Status { Pending, Shipped }`, or of a .NET enum a host gives it. See [Enums](enums.md). |
 | object | `order` | A .NET object, given by a host application. See [Embedding](../embedding.md). |
 
-`type(value)` names a value's type as a string: `"number"`, `"string"`, `"boolean"`, `"nil"`, `"list"`, `"set"`, `"map"`, `"function"`, `"class"`, `"instance"`, `"module"`, `"object"` or `"enum"`. To test for a class, use [`is`](classes.md): `shape is Circle`.
+`type(value)` names a value's type as a string: `"number"`, `"string"`, `"boolean"`, `"nil"`, `"list"`, `"set"`, `"map"`, `"function"`, `"class"`, `"instance"`, `"module"`, `"object"`, `"enum"` or `"error"` (an [Error](errors.md#the-error-a-catch-receives)). Error messages use the same names: "Cannot apply operator '*' to a string and a number". To test for a class, use [`is`](classes.md): `shape is Circle`.
 
 **Truthiness.** Only `nil` and `false` are false. `0`, `""` and `[]` are all true. `and` and `or` stop early and return one of their operands, so `name or "anonymous"` gives a default.
 
@@ -39,7 +39,8 @@ Dividing by zero gives `Infinity` or `NaN`, as a double does. `Math.abs`, `floor
 `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact.
 
 Both forms are the same type, `number`, and print the same way: `2.50` prints `2.5`, and very
-small numbers print in exponent form (`1E-05`). An exact number and a double are compared as
+small numbers print in exponent form (`1E-05`), which reads back as the same number: a number
+may be written with an exponent, `6.02e23`, `2.5e-3` or `1E-05`. An exact number and a double are compared as
 doubles, and a set or map finds either form of an equal value, so `Set([2, Math.sqrt(4)])` holds
 one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both.
 
@@ -51,13 +52,17 @@ that base. The [bitwise operators](operators.md#bits) work on whole numbers.
 
 ## Strings
 
-Strings have `length`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `split`, `chars`, `replace`, `repeat`, `reverse`, `matches(pattern)` for a [regular expression](standard-library.md#regular-expressions), and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
+A string's `length` is a property, `"hello".length` is `5`, with no brackets. Strings have the methods `upper`, `lower`, `trim`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring` and `slice` (the same), `split`, `chars`, `replace`, `repeat`, `reverse`, `format` (below), `matches(pattern)` for a [regular expression](standard-library.md#regular-expressions), and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring`, `slice` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
+
+`format` fills in values: `{}` takes the next value, `{0}` the first, and `{name}` a key of a map given as the only value, so `"{} has {} items".format(name, n)` and `"{name}: {total}".format(order)` both work; write `{{` and `}}` for braces. After a colon comes a [.NET format](https://learn.microsoft.com/dotnet/standard/base-types/formatting-types) for a number or date: `{0:N2}` is `1,234.50`, `{0:0.000}` three decimals, `{0:X}` hexadecimal and `{0:yyyy-MM-dd}` a date. A width after a comma pads the value, `{0,8}` on the left and `{0,-8}` on the right, which lines up columns.
+
+A raw string, `r"..."`, takes its text exactly as written: no escapes and no `${}`, so a backslash is a backslash. Use one for [regular expressions](standard-library.md#regular-expressions), `r"\d+\.\d+"`, and Windows paths, `r"C:\data\new"`. It may span lines, and can't hold a `"`.
 
 `s.code()` gives the Unicode code point of the first character, or of the one at an index with `s.code(i)`, and `char(code)` turns a code point back into a string: `"A".code()` is `65` and `char(97)` is `"a"`. For turning many characters into bytes and back, see [`Bytes`](standard-library.md#binary-data).
 
 ## String interpolation
 
-`${...}` puts the value of any expression into a string, in its printed form: `"${name} has ${items.count()} items"`. Write `\$` for a dollar sign that doesn't start one.
+`${...}` puts the value of any expression into a string, in its printed form: `"${name} has ${items.count} items"`. Write `\$` for a dollar sign that doesn't start one.
 
 ## Numbers
 

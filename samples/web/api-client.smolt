@@ -26,7 +26,7 @@ let apiUrl = Env.get("API_URL", demo ? "https://demo.duendesoftware.com/api/test
 
 fun padRight(value, width) {
     let text = str(value)
-    return text + " ".repeat(Math.max(0, width - text.length()))
+    return text + " ".repeat(Math.max(0, width - text.length))
 }
 
 if (clientId == nil or secret == nil or apiUrl == nil) {
