@@ -305,7 +305,7 @@ public sealed partial class LanguageService
             return owner.TypeOfSymbol(symbol);
 
         if (
-            symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable
+            symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable or SymbolKind.Field
             && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted
         )
             return hinted;
@@ -391,6 +391,12 @@ public sealed partial class LanguageService
     {
         if (hint == null)
             return InferredType.Unknown;
+
+        // A union is one type only when, nil aside, it names one.
+        if (hint.IsUnion)
+            return hint.Options.Where(o => !o.IsNil).ToList() is [var only]
+                ? TypeOfHint(only)
+                : InferredType.Unknown;
 
         if (hint.IsBuiltin)
         {

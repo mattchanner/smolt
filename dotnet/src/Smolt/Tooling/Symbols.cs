@@ -180,6 +180,13 @@ public sealed class SymbolTable
 
     internal void AddSetKeyword(Token token) => setKeywords.Add(token);
 
+    private readonly HashSet<Token> dataKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the 'data' starting a data class, which the scanner sees as a plain name.</summary>
+    public bool IsDataKeyword(Token token) => dataKeywords.Contains(token);
+
+    internal void AddDataKeyword(Token token) => dataKeywords.Add(token);
+
     private readonly HashSet<Token> enumKeywords = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>True for the 'enum' starting an enum, which the scanner sees as a plain name.</summary>

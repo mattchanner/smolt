@@ -93,6 +93,13 @@
           }
         },
         {
+          "comment": "'data' is a keyword only before 'class', so a variable called data stays plain.",
+          "match": "\\b(data)(?=\\s+class\\b)",
+          "captures": {
+            "1": { "name": "storage.modifier.data.smolt" }
+          }
+        },
+        {
           "comment": "'enum' starts an enum only before a name and '{', so a variable called enum stays plain.",
           "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\{)",
           "captures": {

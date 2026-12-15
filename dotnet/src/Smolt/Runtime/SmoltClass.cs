@@ -65,6 +65,15 @@ public class SmoltClass : IScriptCallable
 
     public SmoltClass? Superclass => superclass;
 
+    /// <summary>
+    /// For a data class: its fields, in order, which its init takes; null for any other class.
+    /// A data class's instances can't change once made, are equal when their fields are, and
+    /// print their fields.
+    /// </summary>
+    public string[]? DataFields { get; init; }
+
+    public bool IsData => DataFields != null;
+
     /// <summary>The class statement that made it, which private names are checked against; null for one made otherwise.</summary>
     public ClassStmt? Declaration { get; init; }
 
@@ -111,6 +120,8 @@ public class SmoltClass : IScriptCallable
     {
         SmoltInstance instance = New(interpreter);
         initializer?.Bind(instance).Call(interpreter, arguments);
+        if (IsData)
+            instance.Freeze();
         return new SmoltObject(instance);
     }
 
@@ -126,9 +137,13 @@ public class SmoltClass : IScriptCallable
         if (initializer == null)
             return new SmoltObject(New(interpreter));
 
+        SmoltInstance instance = env.Enclosing!.Values[0].AsSmoltInstance()!;
         if (HasFields)
-            InitializeFields(interpreter, env.Enclosing!.Values[0].AsSmoltInstance()!);
-        return ((IScriptCallable)initializer).Run(interpreter, env, given);
+            InitializeFields(interpreter, instance);
+        SmoltObject made = ((IScriptCallable)initializer).Run(interpreter, env, given);
+        if (IsData)
+            instance.Freeze();
+        return made;
     }
 
     public override string ToString() => Name;

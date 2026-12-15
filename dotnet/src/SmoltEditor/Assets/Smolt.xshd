@@ -114,6 +114,9 @@
     <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->
     <Rule color="Declaration">\bset(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\()</Rule>
 
+    <!-- 'data' before 'class', as in 'data class Line(...)'; a variable called data stays plain. -->
+    <Rule color="Declaration">\bdata(?=\s+class\b)</Rule>
+
     <!-- 'enum' starting an enum, 'enum Name {'; a variable called enum stays plain. -->
     <Rule color="Declaration">\benum(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\{)</Rule>
 

@@ -170,6 +170,12 @@ public class Parser
         {
             if (Match(TokenType.CLASS))
                 return ClassDeclaration();
+            if (IsDataClassAhead())
+            {
+                Token data = Advance();
+                Advance(); // class
+                return ClassDeclaration(data);
+            }
             if (IsEnumAhead())
                 return EnumDeclaration(Advance());
             if (Match(TokenType.IMPORT))
@@ -177,7 +183,10 @@ public class Parser
             if (Match(TokenType.FUN))
                 return Function("function");
             if (Match(TokenType.VAR))
-                return Check(TokenType.LEFT_SQUARE) || Check(TokenType.LEFT_BRACE)
+                return
+                    Check(TokenType.LEFT_SQUARE)
+                    || Check(TokenType.LEFT_BRACE)
+                    || IsFieldsPatternAhead(0)
                     ? LetPattern()
                     : VarDeclaration();
 
@@ -223,11 +232,18 @@ public class Parser
         return new ImportStmt(keyword, path, alias, dotNet);
     }
 
-    private Stmt ClassDeclaration()
+    /// <param name="data">For "data class Name(fields) { ... }": the word 'data'.</param>
+    private Stmt ClassDeclaration(Token? data = null)
     {
         Token name = Consume(TokenType.IDENTIFIER, "Expect class name.");
 
+        FunctionStmt? dataInit = null;
+        if (data != null)
+            dataInit = DataInitializer(name);
+
         VariableExpr? superclass = null;
+        if (data != null && Check(TokenType.LESS))
+            Error(Peek(), "A data class can't inherit from another class.");
         if (Match(TokenType.LESS))
         {
             if (Check(TokenType.IDENTIFIER))
@@ -240,9 +256,25 @@ public class Parser
         List<FieldStmt> fields = [];
         if (!Check(TokenType.LEFT_BRACE))
         {
-            // A header on its own ("class Circle" mid-edit): keep the class so its name resolves.
-            Error(Peek(), "Expect '{' before class body.");
-            return new ClassStmt(name, superclass, methods) { Span = SpanFrom(name) };
+            // A data class needs no body: "data class Point(x, y)". Any other header on its own
+            // ("class Circle" mid-edit) is kept so its name resolves.
+            bool headerEnds =
+                IsAtEnd()
+                || Peek().Line != Previous().Line
+                || Check(TokenType.SEMICOLON)
+                || Check(TokenType.RIGHT_BRACE);
+            if (dataInit != null && headerEnds)
+                Match(TokenType.SEMICOLON);
+            else
+                Error(Peek(), "Expect '{' before class body.");
+            if (dataInit != null)
+                methods.Add(dataInit);
+            return new ClassStmt(name, superclass, methods)
+            {
+                Span = SpanFrom(name),
+                DataKeyword = data,
+                DataFields = dataInit?.DataFields ?? [],
+            };
         }
 
         Token open = Advance();
@@ -281,9 +313,33 @@ public class Parser
         }
 
         CloseBrace(open, "class body");
+        if (dataInit != null)
+        {
+            foreach (FunctionStmt method in methods)
+            {
+                if (method.Name.Lexeme == "init" && !method.IsStatic)
+                    Error(
+                        method.Name,
+                        "A data class's init is made from its fields; it can't have one of its own."
+                    );
+                else if (method.IsSetter && !method.IsStatic)
+                    Error(method.Name, "A data class can't have setters: its fields can't change.");
+            }
+
+            foreach (FieldStmt field in fields)
+                Error(
+                    field.Name,
+                    "A data class's fields go in the brackets after its name, as data class Line(product, qty)."
+                );
+
+            methods.Insert(0, dataInit);
+        }
+
         return new ClassStmt(name, superclass, methods)
         {
             Span = SpanFrom(name),
+            DataKeyword = data,
+            DataFields = dataInit?.DataFields ?? [],
             Fields = fields,
             FieldInitializer =
                 fields.Count == 0
@@ -300,6 +356,57 @@ public class Parser
                         // Only the class's name, so the scope it gets never holds the caret.
                         Span = SourceSpan.From(name, name),
                     },
+        };
+    }
+
+    /// <summary>
+    /// "(product, qty: number, price = 0)" after a data class's name: an 'init' with those
+    /// parameters, whose body sets each one on 'self', so arity, defaults and hints work as for
+    /// any init. "...rest" isn't allowed.
+    /// </summary>
+    private FunctionStmt DataInitializer(Token name)
+    {
+        Token open = Consume(
+            TokenType.LEFT_PAREN,
+            "Expect '(' and the fields after a data class's name, as data class Line(product, qty)."
+        );
+        (
+            List<Token> parameters,
+            List<ParameterDefault?> defaults,
+            bool hasRest,
+            List<TypeHint?> hints
+        ) = Parameters();
+        if (hasRest)
+            Error(parameters[^1], "A data class's field can't be a '...' parameter.");
+
+        // The written names are the fields (what tooling finds at them); init's parameters are
+        // copies, each set on the new instance by a field statement, as a class body's fields are.
+        HashSet<string> seen = [];
+        List<Token> copies = [];
+        List<Stmt> body = [];
+        foreach (Token field in parameters)
+        {
+            if (!seen.Add(field.Lexeme))
+                Error(field, $"The data class already has a field '{field.Lexeme}'.");
+            Token copy = field with { };
+            copies.Add(copy);
+            body.Add(new FieldStmt(copy, new VariableExpr(copy)));
+        }
+
+        return new FunctionStmt(
+            name with
+            {
+                Type = TokenType.IDENTIFIER,
+                Lexeme = "init",
+            },
+            copies,
+            body,
+            defaults
+        )
+        {
+            Span = SourceSpan.From(open, Previous()),
+            ParameterHints = hints,
+            DataFields = parameters,
         };
     }
 
@@ -323,6 +430,10 @@ public class Parser
             }
         );
     }
+
+    /// <summary>'data' is a plain identifier: it starts a data class only before 'class'.</summary>
+    private bool IsDataClassAhead() =>
+        Check(TokenType.IDENTIFIER) && Peek().Lexeme == "data" && PeekAt(1).Type == TokenType.CLASS;
 
     /// <summary>
     /// 'enum' is a plain identifier: it starts an enum only before a name and '{', so a variable
@@ -593,10 +704,26 @@ public class Parser
         return (parameters, defaults, hasRest, hints);
     }
 
-    /// <summary>A type hint after its ':': a name, or a module's class as in "shapes.Circle".</summary>
+    /// <summary>A type after ':': one type, or several separated by '|', as "number | string | nil".</summary>
     private TypeHint Hint()
     {
         int from = current;
+        TypeHint first = HintPart();
+        if (!Check(TokenType.BAR))
+            return first;
+
+        List<TypeHint> options = [first];
+        while (Match(TokenType.BAR))
+            options.Add(HintPart());
+        return new TypeHint(first.Type, TextOf(from, current)) { Options = options };
+    }
+
+    private TypeHint HintPart()
+    {
+        int from = current;
+        if (Match(TokenType.NIL))
+            return new TypeHint(new LiteralExpr(SmoltObject.Nil), "nil");
+
         Token name = Consume(
             TokenType.IDENTIFIER,
             "Expect a type after ':', such as number, string or a class name."
@@ -687,6 +814,17 @@ public class Parser
     }
 
     /// <summary>"let [a, b] = value;" or "let { a, b } = value;", after the 'let'.</summary>
+    /// <summary>"Pair(k, v)" (or "m.Pair(k, v)") a number of tokens ahead: a data class's fields pattern after 'let'.</summary>
+    private bool IsFieldsPatternAhead(int offset)
+    {
+        int at = offset;
+        if (PeekAt(at).Type != TokenType.IDENTIFIER)
+            return false;
+        while (PeekAt(at + 1).Type == TokenType.DOT && PeekAt(at + 2).Type == TokenType.IDENTIFIER)
+            at += 2;
+        return PeekAt(at + 1).Type == TokenType.LEFT_PAREN;
+    }
+
     private Stmt LetPattern()
     {
         Token keyword = Previous();
@@ -1002,6 +1140,10 @@ public class Parser
         {
             Token name = Previous();
 
+            // "Line(p, 2, _)": a data class's fields, in order, then perhaps a name for the instance.
+            if (Check(TokenType.LEFT_PAREN))
+                return FieldsPattern(new VariableExpr(name), name);
+
             // "Circle c": a class, then the name for the matched instance.
             if (Match(TokenType.IDENTIFIER))
                 return new ClassPattern(new VariableExpr(name), name, NameOrWildcard(Previous()));
@@ -1018,6 +1160,9 @@ public class Parser
                     type = new GetExpr(type, last);
                 }
 
+                if (Check(TokenType.LEFT_PAREN))
+                    return FieldsPattern(type, last);
+
                 if (!Check(TokenType.IDENTIFIER))
                     return new ValuePattern((GetExpr)type);
 
@@ -1028,6 +1173,26 @@ public class Parser
         }
 
         throw Error(Peek(), "Expect a pattern: a value, a name, '_' or a list of patterns.");
+    }
+
+    /// <summary>"Line(p, 2, _)" or "Line(p, q) line", at the '(': a pattern per field of a data class.</summary>
+    private ClassPattern FieldsPattern(Expr type, Token name)
+    {
+        Advance();
+        List<Pattern> fields = [];
+        if (!Check(TokenType.RIGHT_PAREN))
+        {
+            do
+            {
+                fields.Add(Nested(Pattern));
+            } while (Match(TokenType.COMMA));
+        }
+
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the fields' patterns.");
+        Pattern inner = Match(TokenType.IDENTIFIER)
+            ? NameOrWildcard(Previous())
+            : new WildcardPattern(Previous());
+        return new ClassPattern(type, name, inner) { Fields = fields };
     }
 
     /// <summary>"{ name, email: address, "a b": c }", after the '{'.</summary>
@@ -1120,6 +1285,7 @@ public class Parser
             Check(TokenType.VAR)
             && (
                 PeekAt(1).Type is TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE
+                || IsFieldsPatternAhead(1)
                 || PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.IN
             );
         if (forIn)
@@ -1939,11 +2105,7 @@ public class Parser
         {
             do
             {
-                items.Add(
-                    Match(TokenType.ELLIPSIS)
-                        ? new SpreadExpr(Previous(), Nested(Expression))
-                        : Nested(Expression)
-                );
+                items.Add(ListItem());
             } while (Match(TokenType.COMMA));
         }
 
@@ -1964,47 +2126,101 @@ public class Parser
         {
             do
             {
-                if (Match(TokenType.ELLIPSIS))
+                if (Check(TokenType.FOR) || Check(TokenType.IF))
                 {
-                    SpreadExpr spread = new(Previous(), Nested(Expression));
-                    entries.Add(new MapEntry(spread, spread, null));
+                    Expr element = ControlElement(MapItem);
+                    entries.Add(new MapEntry(element, element, null));
                     continue;
                 }
 
-                Token? name = null,
-                    keyToken = null;
-                Expr key;
-                if (Match(TokenType.IDENTIFIER))
-                {
-                    name = keyToken = Previous();
-                    key = new LiteralExpr(new SmoltObject(name.Lexeme));
-                }
-                else if (Match(TokenType.STRING, TokenType.NUMBER))
-                {
-                    keyToken = Previous();
-                    key = new LiteralExpr(keyToken.Literal!.Value);
-                }
-                else if (Match(TokenType.LEFT_SQUARE))
-                {
-                    key = Nested(Expression);
-                    ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after a computed map key.");
-                }
-                else
-                {
-                    throw Error(
-                        Peek(),
-                        "Expect a map key: a name, a string, a number or [expression]."
-                    );
-                }
-
-                Consume(TokenType.COLON, "Expect ':' after a map key.");
-                entries.Add(new MapEntry(key, Nested(Expression), name, keyToken));
+                entries.Add(MapEntryItem());
             } while (Match(TokenType.COMMA));
         }
 
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after map.");
 
         return new MapExpr(opening, entries);
+    }
+
+    /// <summary>A list literal's item: an expression, "...list", or a for or if element.</summary>
+    private Expr ListItem() =>
+        Check(TokenType.FOR) || Check(TokenType.IF) ? ControlElement(ListItem)
+        : Match(TokenType.ELLIPSIS) ? new SpreadExpr(Previous(), Nested(Expression))
+        : Nested(Expression);
+
+    /// <summary>The element of a for or if in a map literal: an entry, or another for or if.</summary>
+    private Expr MapItem() =>
+        Check(TokenType.FOR) || Check(TokenType.IF)
+            ? ControlElement(MapItem)
+            : new MapEntryElement(MapEntryItem());
+
+    /// <summary>
+    /// "for (let x in xs) element" or "if (cond) element else element" in a list or map literal,
+    /// at the 'for' or 'if'; element reads what follows, an item or a map entry.
+    /// </summary>
+    private Expr ControlElement(Func<Expr> element)
+    {
+        Token keyword = Advance();
+        Consume(TokenType.LEFT_PAREN, $"Expect '(' after '{keyword.Lexeme}'.");
+        if (keyword.Type == TokenType.FOR)
+        {
+            Token let = Consume(
+                TokenType.VAR,
+                "Expect 'let' after 'for (' in a list or map, as in [for (let x in xs) x * 2]."
+            );
+            Pattern target = Nested(Pattern);
+            Consume(TokenType.IN, "Expect 'in' after the loop variable.");
+            Expr collection = Nested(Expression);
+            ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the collection to loop over.");
+            Expr body = element();
+            return new ForElement(keyword, target, collection, body)
+            {
+                Span = SpanFrom(keyword),
+                IsConst = let.Lexeme == "const",
+            };
+        }
+
+        Expr condition = Nested(Expression);
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after if condition.");
+        Expr then = element();
+        Expr? otherwise = Match(TokenType.ELSE) ? element() : null;
+        return new IfElement(keyword, condition, then, otherwise);
+    }
+
+    /// <summary>One "key: value" or "...map" of a map literal.</summary>
+    private MapEntry MapEntryItem()
+    {
+        if (Match(TokenType.ELLIPSIS))
+        {
+            SpreadExpr spread = new(Previous(), Nested(Expression));
+            return new MapEntry(spread, spread, null);
+        }
+
+        Token? name = null,
+            keyToken = null;
+        Expr key;
+        if (Match(TokenType.IDENTIFIER))
+        {
+            name = keyToken = Previous();
+            key = new LiteralExpr(new SmoltObject(name.Lexeme));
+        }
+        else if (Match(TokenType.STRING, TokenType.NUMBER))
+        {
+            keyToken = Previous();
+            key = new LiteralExpr(keyToken.Literal!.Value);
+        }
+        else if (Match(TokenType.LEFT_SQUARE))
+        {
+            key = Nested(Expression);
+            ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after a computed map key.");
+        }
+        else
+        {
+            throw Error(Peek(), "Expect a map key: a name, a string, a number or [expression].");
+        }
+
+        Consume(TokenType.COLON, "Expect ':' after a map key.");
+        return new MapEntry(key, Nested(Expression), name, keyToken);
     }
 
     /// <summary>

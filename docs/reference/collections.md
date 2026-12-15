@@ -55,6 +55,35 @@ A list's `count` is a property, `[1, 2].count` is `2`, as is a set's and a map's
 
 `sum()` adds up numbers (`0` for an empty list). `min()` and `max()` give the smallest and largest item, or `nil` for an empty list, and take a key to compare by: `words.max(w => w.length)` is the longest word. `unique()` drops repeated items, keeping the first of each. `chunk(size)` splits a list into lists of that size, the last perhaps shorter. `xs.zip(ys)` pairs items up as `[x, y]` lists, as far as the shorter goes. `repeat(count)` repeats the items, so `[0].repeat(8)` is eight zeros; it doesn't copy them, so `[[]].repeat(3)` holds one list three times. Make a grid with `range(rows).map(_ => [0].repeat(columns))`.
 
+### Building with `for` and `if`
+
+`for` and `if` can go inside a list or map literal, to build it from another collection. `[for (let x in xs) x * 2]` has an item for each item of `xs`, and an `if` adds its item only when its condition holds, with an optional `else`:
+
+```js
+let prices = [4, 12, 7, 30]
+// [12, 30]
+print([for (let p in prices) if (p > 10) p])
+// ["cheap", "dear", "cheap", "dear"]
+print([
+    for (let p in prices)
+        if (p > 10) "dear" else "cheap"
+])
+// mixed with other items, and nested
+print([
+    0,
+    for (let a in range(1, 3))
+        for (let b in range(1, 3)) a * b
+])
+// a map: each pass adds an entry
+print({
+    for (let u in users) [u.id]: u.name
+})
+// an if on its own
+print(["post", if (express) "courier"])
+```
+
+The `for` loops as a `for` statement does, over a list, set, map's keys, string or an instance with `iterate()`, and takes the same patterns: `[for (let [k, v] in m.entries()) ...]`. Its variables are seen only inside it, and each pass has its own, so a function made inside keeps that pass's value. What follows the `)` is an item (or `...xs`) in a list, and an entry (`key: value`, `[key]: value` or `...map`) in a map. Make a set with `Set([for ...])`.
+
 ### Keys with `.`
 
 `map.name` is `map["name"]` for any key that is a name, so maps from `Json.parse` read as they do in JavaScript: `data.user.address?.city`. Setting (`user.email = ...`), compound assignment (`user.visits += 1`), `++` and `--`, and `?.` work the same way.
