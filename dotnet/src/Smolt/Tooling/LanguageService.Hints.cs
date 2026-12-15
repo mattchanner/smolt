@@ -24,7 +24,8 @@ public sealed partial class LanguageService
         string Text,
         string? Builtin = null,
         Symbol? Class = null,
-        NativeType? Host = null
+        NativeType? Host = null,
+        IReadOnlyList<Expected>? Options = null
     );
 
     private HashSet<Symbol>? reassigned;
@@ -224,6 +225,20 @@ public sealed partial class LanguageService
         if (hint == null || hint.Text == "any")
             return null;
 
+        // A union expects any of its parts, so one part that accepts anything (or names nothing known) makes it accept anything.
+        if (hint.IsUnion)
+        {
+            List<Expected> options = [];
+            foreach (TypeHint option in hint.Options.Where(o => !o.IsNil))
+            {
+                if (ExpectedOf(option) is not { } expected)
+                    return null;
+                options.Add(expected);
+            }
+
+            return new Expected(hint.Text, Options: options);
+        }
+
         if (hint.IsBuiltin)
             return new Expected(hint.Text, Builtin: hint.Text);
 
@@ -240,6 +255,21 @@ public sealed partial class LanguageService
     {
         if (type.Kind == TypeKind.Unknown)
             return null;
+
+        if (expected.Options is { } options)
+        {
+            bool? fits = false;
+            foreach (Expected option in options)
+            {
+                bool? one = Fits(type, option);
+                if (one == true)
+                    return true;
+                if (one == null)
+                    fits = null;
+            }
+
+            return fits;
+        }
 
         if (expected.Builtin is { } builtin)
         {

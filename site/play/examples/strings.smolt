@@ -1,5 +1,5 @@
 let item = "kettle"
-print(item.length())         // 6
+print(item.length)           // 6
 print(item.upper())          // KETTLE
 print(item[0], item[-1])     // k e
 print(item.substring(0, 3))  // ket
@@ -21,4 +21,4 @@ print("Two\nlines")
 
 // num and str convert between text and numbers
 print(num("41") + 1)         // 42
-print(str(42).length())      // 2
+print(str(42).length)        // 2

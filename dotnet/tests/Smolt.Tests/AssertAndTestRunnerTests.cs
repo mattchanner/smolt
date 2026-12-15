@@ -107,8 +107,8 @@ public class AssertAndTestRunnerTests
         (int code, string output, _) = Test(
             """
             let items = []
-            fun testFirst() { items.add(1); assert(items.count() == 1) }
-            fun testSecond() { items.add(2); assert(items.count() == 1) }
+            fun testFirst() { items.add(1); assert(items.count == 1) }
+            fun testSecond() { items.add(2); assert(items.count == 1) }
             """
         );
 

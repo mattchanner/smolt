@@ -543,10 +543,13 @@ public static class NativeModules
         {
             throw e switch
             {
-                ScriptError => new RuntimeError(e.Message),
+                ScriptError => new RuntimeError(e.Message) { Kind = ErrorKinds.Module },
                 // Module code that gives up because the script was stopped.
                 OperationCanceledException => new RuntimeError("Execution cancelled."),
-                _ => new RuntimeError($"{function} failed: {e.Message}"),
+                _ => new RuntimeError($"{function} failed: {e.Message}")
+                {
+                    Kind = ErrorKinds.Module,
+                },
             };
         }
 

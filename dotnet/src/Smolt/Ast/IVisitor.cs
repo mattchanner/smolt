@@ -26,6 +26,11 @@ public interface IExprVisitor<R>
     R VisitMatch(MatchExpr match);
     R VisitOptionalChain(OptionalChainExpr chain);
     R VisitSpread(SpreadExpr spread);
+    R VisitDestructureAssign(DestructureAssignExpr destructure);
+    R VisitDestructuredItem(DestructuredItemExpr item);
+    R VisitForElement(ForElement element);
+    R VisitIfElement(IfElement element);
+    R VisitMapEntryElement(MapEntryElement element);
 }
 
 public interface IStmtVisitor<R>

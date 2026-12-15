@@ -1234,6 +1234,32 @@ public partial class MainWindowViewModel : ObservableObject
             Status = "No declaration found at the caret";
     }
 
+    /// <summary>
+    /// The name at a position of the script, or just before it (a position sits between
+    /// characters), for Ctrl+click and the editor's menu; null when there is none.
+    /// </summary>
+    public string? NameAt(int line, int column) =>
+        At(line, column, (s, l, c) =>
+            s.TokenAt(l, c) is { Type: Smolt.Parser.TokenType.IDENTIFIER } t ? t.Lexeme : null
+        );
+
+    /// <summary>Where the name at a position is declared, or null.</summary>
+    public SourceLocation? DefinitionAt(int line, int column) =>
+        At(line, column, (s, l, c) => s.GetDefinition(l, c));
+
+    private T? At<T>(int line, int column, Func<LanguageService, int, int, T?> query)
+        where T : class
+    {
+        LanguageService? service = SelectedDocument is { IsScript: true }
+            ? CurrentLanguage()
+            : null;
+        if (service == null)
+            return null;
+
+        return query(service, line, column)
+            ?? (column > 1 ? query(service, line, column - 1) : null);
+    }
+
     public SignatureHelp? GetSignatureHelp(int line, int column) =>
         CurrentLanguage()?.GetSignatureHelp(line, column);
 

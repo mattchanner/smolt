@@ -92,7 +92,7 @@ public class CheckedHintTests
                 let read = input()
                 twice(anything("a"))
                 twice(changed)
-                twice(read.count())
+                twice(read.count)
                 twice(Json.parse("1"))
                 twice(true ? 1 : "a")
                 twice([1, "a"][0])

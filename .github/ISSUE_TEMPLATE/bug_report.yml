@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Smolt, its tools or its documentation doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - The language or the interpreter
+        - The standard library
+        - Embedding (the .NET hosting API)
+        - The smolt command (run, test, fmt)
+        - VS Code extension or language server
+        - Debugger
+        - The Smolt editor
+        - The website or playground
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: script
+    attributes:
+      label: A script that shows it
+      description: As short as you can make it. For a hosting problem, the C# that sets it up too.
+      render: js
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: The output or error, as printed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`smolt --version`, the NuGet package's version, or the extension's."
+      placeholder: smolt 0.8.0
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and .NET version
+      placeholder: Windows 11, .NET 10.0.1

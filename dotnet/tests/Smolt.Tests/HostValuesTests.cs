@@ -144,7 +144,7 @@ public class HostValuesTests
         Assert.Equal(["started"], logged);
 
         smolt.Run("log(5)");
-        Assert.Contains("log expects a string for text but got number.", errors.ToString());
+        Assert.Contains("log expects a string for text but got a number.", errors.ToString());
     }
 
     [Fact]

@@ -36,7 +36,7 @@ This one counts the words in a file and lists the most common:
 ```js
 // words.smolt: the five most common words
 // in a file.
-let path = Env.args.count() > 0
+let path = Env.args.count > 0
     ? Env.args[0]
     : "words.smolt"
 

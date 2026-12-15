@@ -113,6 +113,17 @@ public sealed record TypeHint(Expr Type, string Text)
     ];
 
     public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
+
+    /// <summary>
+    /// For "number | string | nil": each part, a hint of its own; empty for a single type. A
+    /// value fits a union when it fits any part. <see cref="Type"/> is then the first part's.
+    /// </summary>
+    public IReadOnlyList<TypeHint> Options { get; init; } = [];
+
+    public bool IsUnion => Options.Count > 0;
+
+    /// <summary>The "nil" part of a union, which says nil is expected (nil fits every hint anyway).</summary>
+    public bool IsNil => Type is LiteralExpr && Text == "nil";
 }
 
 /// <summary>What a function, method or lambda declares about its parameters.</summary>
@@ -167,6 +178,12 @@ public class FunctionStmt(
     public int[] HintedParameters { get; set; } = [];
 
     public int RequiredCount { get; set; }
+
+    /// <summary>
+    /// For the init the parser makes for a data class: the field names as written, of which
+    /// <see cref="Parameters"/> are copies; empty for any other function.
+    /// </summary>
+    public List<Token> DataFields { get; init; } = [];
 
     /// <summary>For methods: declared 'static', so called on the class rather than an instance.</summary>
     public bool IsStatic { get; init; }
@@ -338,6 +355,19 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
 
     /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
     public string? Documentation { get; set; }
+
+    /// <summary>
+    /// For "data class Line(product, qty) { ... }": the word 'data', which the scanner sees as a
+    /// plain name. A data class's fields are its parameters, set by an 'init' the parser makes
+    /// (the first of <see cref="Methods"/>), and can't be changed after; instances are equal when
+    /// their fields are, print as "Line(product: "tea", qty: 2)" and have with(changes).
+    /// </summary>
+    public Token? DataKeyword { get; init; }
+
+    public bool IsData => DataKeyword != null;
+
+    /// <summary>For a data class: its fields, the parameters after its name, in order.</summary>
+    public List<Token> DataFields { get; init; } = [];
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitClass(this);
 
@@ -634,13 +664,76 @@ public class SpreadExpr(Token dots, Expr value) : Expr
         interpreter.VisitSpread(this);
 }
 
+/// <summary>
+/// A loop that may keep a pass's variables in closures, so each pass needs a scope of its own
+/// when the body makes a function; set by the resolver.
+/// </summary>
+public interface IPassScope
+{
+    bool HasClosures { get; set; }
+}
+
+/// <summary>
+/// "for (let x in xs) element" inside a list or map literal: the element (an item, a "...", a
+/// map entry or another for or if) once for each item, as in [for (let x in xs) if (x > 0) x * 2].
+/// Only a list or map literal evaluates it; on its own it is an error.
+/// </summary>
+public class ForElement(Token keyword, Pattern target, Expr collection, Expr body)
+    : Expr,
+        IScopeNode,
+        IPassScope
+{
+    public SourceSpan Span { get; internal set; }
+    public Token Keyword { get; } = keyword;
+    public Pattern Target { get; } = target;
+    public Expr Collection { get; } = collection;
+    public Expr Body { get; } = body;
+    public bool IsConst { get; init; }
+    public int SlotCount { get; set; }
+    public string[] SlotNames { get; set; } = [];
+    public bool HasClosures { get; set; }
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitForElement(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitForElement(this);
+}
+
+/// <summary>"if (cond) element else element" inside a list or map literal: an element only when the condition holds.</summary>
+public class IfElement(Token keyword, Expr condition, Expr then, Expr? otherwise) : Expr
+{
+    public Token Keyword { get; } = keyword;
+    public Expr Condition { get; } = condition;
+    public Expr Then { get; } = then;
+    public Expr? Otherwise { get; } = otherwise;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitIfElement(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitIfElement(this);
+}
+
+/// <summary>A "key: value" (or "...map") as the element of a for or if inside a map literal.</summary>
+public class MapEntryElement(MapEntry entry) : Expr
+{
+    public MapEntry Entry { get; } = entry;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitMapEntryElement(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitMapEntryElement(this);
+}
+
 /// <summary>One "key: value" of a map literal.</summary>
 /// <param name="Name">For a key written as a bare name, as in { name: "Ada" }: that name, whose text is the key.</param>
 /// <param name="Key">The key; for "...map", the <see cref="SpreadExpr"/> itself, as is the value.</param>
 /// <param name="KeyToken">The name, string or number the key was written as; null for a computed key or a spread.</param>
+/// <remarks>A for or if in a map literal is an entry whose key and value are the <see cref="ForElement"/> or <see cref="IfElement"/>.</remarks>
 public sealed record MapEntry(Expr Key, Expr Value, Token? Name, Token? KeyToken = null)
 {
     public bool IsSpread => Key is SpreadExpr;
+
+    public bool IsElement => Key is ForElement or IfElement;
 }
 
 /// <summary>{ key: value, ... }: a map with its entries in the order written.</summary>
@@ -658,6 +751,52 @@ public class MapExpr(Token token, List<MapEntry> entries) : Expr
 /// Stands in for an expression that is missing or couldn't be parsed, so the code around it
 /// can still be analysed. Only produced alongside a syntax error, so it is never run.
 /// </summary>
+/// <summary>
+/// "[a, b] = value": the value must be a list with an item for each target (or at least as many,
+/// before a last "...rest"), and each target is assigned its item. The parser makes an ordinary
+/// assignment for each target (a variable, field, index or nested list of targets), whose value
+/// is a <see cref="DestructuredItemExpr"/>; "_" targets are left out. The value is worked out in
+/// full first, so "[a, b] = [b, a]" swaps.
+/// </summary>
+public class DestructureAssignExpr(
+    Token bracket,
+    int targets,
+    bool hasRest,
+    List<Expr> assignments,
+    Expr value
+) : Expr
+{
+    /// <summary>The '[' of the targets, where an error unpacking the value is reported.</summary>
+    public Token Bracket { get; } = bracket;
+
+    /// <summary>How many targets there are, a rest target included.</summary>
+    public int Targets { get; } = targets;
+
+    /// <summary>Whether the last target is "...rest".</summary>
+    public bool HasRest { get; } = hasRest;
+
+    public List<Expr> Assignments { get; } = assignments;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructureAssign(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitDestructureAssign(this);
+}
+
+/// <summary>The item at Index of the list a <see cref="DestructureAssignExpr"/> is unpacking, or the items from it on for a rest target.</summary>
+public class DestructuredItemExpr(Token token, int index, bool rest) : Expr
+{
+    public Token Token { get; } = token;
+    public int Index { get; } = index;
+    public bool Rest { get; } = rest;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructuredItem(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitDestructuredItem(this);
+}
+
 public class ErrorExpr(Token token) : Expr
 {
     /// <summary>The token where the expression was expected.</summary>
@@ -704,7 +843,10 @@ public class ConditionalExpr(Expr condition, Token question, Expr thenValue, Exp
 /// "for (let pattern in collection) body". Each pass gets a fresh environment holding the
 /// pattern's names, so closures made in the body keep that pass's values.
 /// </summary>
-public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body) : Stmt, IScopeNode
+public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body)
+    : Stmt,
+        IScopeNode,
+        IPassScope
 {
     public SourceSpan Span { get; internal set; }
     public Token Keyword { get; } = keyword;
@@ -957,6 +1099,11 @@ public sealed class ClassPattern(Expr type, Token name, Pattern inner) : Pattern
 
     /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
     public Pattern Inner { get; } = inner;
+
+    /// <summary>
+    /// For "Line(p, 2, _)": a pattern per field of the data class, in order; null for "Circle c".
+    /// </summary>
+    public List<Pattern>? Fields { get; init; }
 }
 
 /// <summary>

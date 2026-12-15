@@ -244,7 +244,7 @@ public sealed class HttpTests : IDisposable
                 print(responses.map((r) => r.text).join(" "))
                 let sent = Http.all([{ url: url + "/echo", method: "post", query: { x: 1 } }])[0].json()
                 print("${sent["method"]} ${sent["query"]}")
-                print(Http.all([]).count())
+                print(Http.all([]).count)
                 """
             )
         );
@@ -301,7 +301,7 @@ public sealed class HttpTests : IDisposable
     {
         Assert.Equal(
             ["[0, 1, 127, 255]", "4"],
-            Output("let r = Http.get(url + \"/bytes\")\nprint(r.bytes)\nprint(r.bytes.count())")
+            Output("let r = Http.get(url + \"/bytes\")\nprint(r.bytes)\nprint(r.bytes.count)")
         );
     }
 

@@ -26,7 +26,7 @@ public sealed partial class LanguageService
         "^(?<enum>[A-Za-z_][A-Za-z0-9_]*) has no member '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$"
     );
     private static readonly Regex MethodNamedKey = new(
-        "^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map method; set the key with "
+        "^'(?<name>[A-Za-z_][A-Za-z0-9_]*)' is a Map member; set the key with "
     );
 
     // ---- Names that aren't declared ----
@@ -61,6 +61,7 @@ public sealed partial class LanguageService
                 || IsImportAs(i)
                 || symbols.IsSetKeyword(token)
                 || symbols.IsEnumKeyword(token)
+                || symbols.IsDataKeyword(token)
                 || symbols.IsUsingKeyword(token)
                 || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token)
@@ -159,7 +160,7 @@ public sealed partial class LanguageService
                 if (
                     entry
                         is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } }
-                    && Library.Map.Find(key.GetString()) != null
+                    && Library.Map.Has(key.GetString())
                 )
                     yield return new Diagnostic(
                         DiagnosticKind.Semantic,
@@ -178,7 +179,7 @@ public sealed partial class LanguageService
         {
             if (
                 write.Index is not LiteralExpr { Value: { IsStr: true } key }
-                || Library.Map.Find(key.GetString()) == null
+                || !Library.Map.Has(key.GetString())
                 || TypeOf(write.Object).Kind != TypeKind.Map
             )
                 continue;
@@ -202,7 +203,7 @@ public sealed partial class LanguageService
             string name = access.Name.Lexeme;
             if (
                 access.IsWrite
-                && Library.Map.Find(name) != null
+                && Library.Map.Has(name)
                 && TypeOf(access.Object).Kind == TypeKind.Map
             )
                 yield return new Diagnostic(
@@ -210,7 +211,7 @@ public sealed partial class LanguageService
                     access.Name.Line,
                     access.Name.Column,
                     name.Length,
-                    $"'{name}' is a Map method; set the key with [\"{name}\"]."
+                    $"'{name}' is a Map member; set the key with [\"{name}\"]."
                 );
         }
     }
@@ -361,7 +362,7 @@ public sealed partial class LanguageService
     }
 
     private static string MethodNamedKeyMessage(string key) =>
-        $"The key \"{key}\" is named like a Map method, so m.{key} is the method: read the key with m[\"{key}\"].";
+        $"The key \"{key}\" is named like a Map member, so m.{key} is the member: read the key with m[\"{key}\"].";
 
     /// <summary>
     /// The 'as' in 'import "file" as name', and the 'dotnet' and 'as' in 'import dotnet "Namespace" as name',

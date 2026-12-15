@@ -254,7 +254,7 @@ public sealed partial class LanguageService
 
     /// <summary>True when 'receiver.name' reads a map's key: the receiver is a map and no Map method has the name.</summary>
     private static bool IsMapKeyAccess(InferredType receiver, string name) =>
-        receiver.Kind == TypeKind.Map && Library.Map.Find(name) == null;
+        receiver.Kind == TypeKind.Map && !Library.Map.Has(name);
 
     /// <summary>
     /// The entry a map literal gives a key written as a name or a string, or null. The last one
@@ -305,7 +305,7 @@ public sealed partial class LanguageService
             return owner.TypeOfSymbol(symbol);
 
         if (
-            symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable
+            symbol.Kind is SymbolKind.Parameter or SymbolKind.Variable or SymbolKind.Field
             && TypeOfHint(symbol.Hint) is { Kind: not TypeKind.Unknown } hinted
         )
             return hinted;
@@ -324,6 +324,12 @@ public sealed partial class LanguageService
                 return new InferredType(TypeKind.Class, symbol);
             case SymbolKind.EnumMember:
                 return new InferredType(TypeKind.EnumValue, symbol.Owner);
+            // A guess, for completion: a thrown value could be anything, but most catches see an Error.
+            case SymbolKind.Variable when symbol.IsCaughtError:
+                return new InferredType(
+                    TypeKind.Module,
+                    Module: NativeModules.TypeOfObject(typeof(StandardLibrary.ErrorValue))
+                );
             case SymbolKind.Method when symbol.IsGetter:
                 return ResultOf(new InferredType(TypeKind.Function, symbol));
             case SymbolKind.Method when symbol.IsSetter:
@@ -385,6 +391,12 @@ public sealed partial class LanguageService
     {
         if (hint == null)
             return InferredType.Unknown;
+
+        // A union is one type only when, nil aside, it names one.
+        if (hint.IsUnion)
+            return hint.Options.Where(o => !o.IsNil).ToList() is [var only]
+                ? TypeOfHint(only)
+                : InferredType.Unknown;
 
         if (hint.IsBuiltin)
         {

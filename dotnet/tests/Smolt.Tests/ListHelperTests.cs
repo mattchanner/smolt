@@ -27,8 +27,8 @@ public class ListHelperTests
     [InlineData("[3, 1, 2].max()", "3")]
     [InlineData("[\"pear\", \"fig\"].min()", "fig")]
     [InlineData("[].min()", "nil")]
-    [InlineData("[\"bb\", \"a\", \"cc\"].max(w => w.length())", "bb")]
-    [InlineData("[\"bb\", \"a\", \"cc\"].min(w => w.length())", "a")]
+    [InlineData("[\"bb\", \"a\", \"cc\"].max(w => w.length)", "bb")]
+    [InlineData("[\"bb\", \"a\", \"cc\"].min(w => w.length)", "a")]
     [InlineData("[1, 2, 1, 3, 2].unique()", "[1, 2, 3]")]
     [InlineData("[[1], [1], [2]].unique()", "[[1], [2]]")]
     [InlineData("range(5).chunk(2)", "[[0, 1], [2, 3], [4]]")]
@@ -55,11 +55,11 @@ public class ListHelperTests
     [Fact]
     public void Max_keeps_the_first_of_equal_items()
     {
-        Assert.Equal(["ab"], Output("print([\"ab\", \"cd\"].max(w => w.length()))"));
+        Assert.Equal(["ab"], Output("print([\"ab\", \"cd\"].max(w => w.length))"));
     }
 
     [Theory]
-    [InlineData("[1, \"a\"].sum()", "sum() needs numbers, but item 1 is string.")]
+    [InlineData("[1, \"a\"].sum()", "sum() needs numbers, but item 1 is a string.")]
     [InlineData("[1].chunk(0)", "The size must be at least 1, not 0.")]
     [InlineData("[1].repeat(-1)", "The count can't be negative.")]
     [InlineData("[1, \"a\"].max()", "")]

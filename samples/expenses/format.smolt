@@ -15,8 +15,8 @@ fun money(amount) {
     let cents = pence % 100
 
     let grouped = ""
-    for (let i = 0; i < digits.length(); i++) {
-        if (i > 0 and (digits.length() - i) % 3 == 0) grouped += ","
+    for (let i = 0; i < digits.length; i++) {
+        if (i > 0 and (digits.length - i) % 3 == 0) grouped += ","
         grouped += digits[i]
     }
 

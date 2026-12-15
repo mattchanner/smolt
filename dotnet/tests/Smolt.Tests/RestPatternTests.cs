@@ -95,7 +95,7 @@ public class RestPatternTests
                     return match (list) {
                         [] => "empty"
                         [x] => "one: ${x}"
-                        [x, ...more] => "${x} then ${more.count()} more"
+                        [x, ...more] => "${x} then ${more.count} more"
                     }
                 }
                 print(describe([]))

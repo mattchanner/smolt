@@ -12,7 +12,7 @@ fun placed(e) {
         shop.notify("roastery", "Roast ${counts.beans} bags for ${order.id}")
     }
     if (counts.equipment > 0) shop.tag(order, "setup-guide")
-    if (orders.forCustomer(order.customer.id).count() == 1) {
+    if (orders.forCustomer(order.customer.id).count == 1) {
         shop.tag(order, "first-order")
         shop.notify(order.customer.email, "Welcome to Kiln, ${order.customer.name}!")
     }

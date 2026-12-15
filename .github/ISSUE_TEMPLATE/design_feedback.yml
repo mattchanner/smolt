@@ -1,0 +1,23 @@
+name: Language design feedback
+description: A thought on how the language is designed, such as a choice you'd make differently.
+labels: ["design"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for looking closely. Some choices are written down with their reasons in
+        [docs/design.md](https://github.com/mattchanner/smolt/blob/main/docs/design.md); if yours
+        is one of them, say what the reasoning misses.
+  - type: textarea
+    id: topic
+    attributes:
+      label: What it's about
+      description: The feature or behaviour, with a short script if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What you'd suggest, and why
+    validations:
+      required: true
