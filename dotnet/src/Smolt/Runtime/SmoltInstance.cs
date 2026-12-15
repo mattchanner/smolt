@@ -9,6 +9,11 @@ public class SmoltInstance(SmoltClass @class)
 
     public SmoltClass Class => @class;
 
+    /// <summary>True once a data class's instance is made: its fields can't be set after that.</summary>
+    public bool IsFrozen { get; private set; }
+
+    internal void Freeze() => IsFrozen = true;
+
     /// <summary>The instance's fields, in the order they were first set.</summary>
     public IEnumerable<KeyValuePair<string, SmoltObject>> Fields => fields;
 
@@ -21,6 +26,9 @@ public class SmoltInstance(SmoltClass @class)
         SmoltFunction? method = @class.FindMethod(name.Lexeme);
         if (method != null)
             return interpreter.Member(method.Bind(this), name);
+
+        if (@class.IsData && name.Lexeme == "with")
+            return new SmoltObject(new DataWith(this));
 
         if (@class.HasAccessors && @class.FindSetter(name.Lexeme) != null)
             throw new RuntimeError(name, Interpreter.NoGetter(name)) { Kind = ErrorKinds.Member };
@@ -82,7 +90,17 @@ public class SmoltInstance(SmoltClass @class)
         @class.FindMethod("toString") is { IsGetter: false, MinArity: 0 } method
         && Interpreter.Running is { } interpreter
             ? interpreter.TextOf(this, method)
-            : PlainText;
+        : @class.IsData ? DataText
+        : PlainText;
+
+    /// <summary>A data class's instance as 'Line(product: "tea", qty: 2)'.</summary>
+    private string DataText =>
+        $"{@class.Name}("
+        + string.Join(
+            ", ",
+            @class.DataFields!.Select(f => $"{f}: {fields.GetValueOrDefault(f).Repr()}")
+        )
+        + ")";
 
     /// <summary>
     /// ==: the class's equals(other), when it has one and a script runs on this thread (its
@@ -96,6 +114,13 @@ public class SmoltInstance(SmoltClass @class)
             && Interpreter.Running is { } interpreter
         )
             return interpreter.CallMethod(this, method, [new SmoltObject(other)]).IsTruthy();
+
+        if (@class.IsData)
+            return ReferenceEquals(this, other)
+                || other.Class == @class
+                    && @class.DataFields!.All(f =>
+                        fields.GetValueOrDefault(f) == other.fields.GetValueOrDefault(f)
+                    );
 
         return ReferenceEquals(this, other);
     }
@@ -118,6 +143,15 @@ public class SmoltInstance(SmoltClass @class)
                 );
         }
 
+        if (@class.IsData && @class.FindMethod("equals") == null)
+        {
+            HashCode hashed = new();
+            hashed.Add(@class);
+            foreach (string field in @class.DataFields!)
+                hashed.Add(fields.GetValueOrDefault(field));
+            return hashed.ToHashCode();
+        }
+
         if (@class.FindMethod("equals") != null && Interpreter.Running != null)
             throw new RuntimeError(
                 $"{@class.Name} has equals() but no hash(), so it can't be a set item or map key."
@@ -128,4 +162,49 @@ public class SmoltInstance(SmoltClass @class)
 
     /// <summary>"Account instance": the printed form without running the script's toString().</summary>
     public string PlainText => $"{@class.Name} instance";
+}
+
+/// <summary>
+/// A data class instance's with(changes): a copy made by calling the class with each field's
+/// value, or the one the map gives, so init's hint checks run on the new values.
+/// </summary>
+internal sealed class DataWith(SmoltInstance instance) : ISmoltCallable
+{
+    public int Arity => 1;
+
+    public SmoltObject Call(Interpreter interpreter, SmoltObject[] arguments)
+    {
+        SmoltClass @class = instance.Class;
+        SmoltMap changes = arguments[0].AsMap()
+            ?? throw new RuntimeError(
+                $"with() takes a map of the fields to change, as .with({{ {@class.DataFields!.FirstOrDefault() ?? "name"}: value }}), not {arguments[0].Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+
+        foreach (SmoltObject key in changes.Keys)
+        {
+            if (!key.IsStr || !@class.DataFields!.Contains(key.AsString()!))
+                throw new RuntimeError(
+                    $"{@class.Name} has no field {key.Repr()}; its fields are {string.Join(", ", @class.DataFields!)}."
+                )
+                {
+                    Kind = ErrorKinds.Member,
+                };
+        }
+
+        Dictionary<string, SmoltObject> current = instance.Fields.ToDictionary();
+        SmoltObject[] values =
+        [
+            .. @class.DataFields!.Select(f =>
+                changes.Has(new SmoltObject(f))
+                    ? changes.Get(new SmoltObject(f))
+                    : current.GetValueOrDefault(f)
+            ),
+        ];
+        return @class.Call(interpreter, values);
+    }
+
+    public override string ToString() => "<native fn with>";
 }

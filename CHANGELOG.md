@@ -54,6 +54,30 @@ raw strings for regular expressions, `format`, sorting by a key and swapping two
 - **Destructuring assignment**: `[a, b] = [b, a]` swaps, and `[self.x, self.y] = pair`,
   `[xs[0], _] = ...`, `[first, ...rest] = ...` and nested targets assign existing variables,
   fields and items.
+- **`for` and `if` inside list and map literals** build one from another collection:
+  `[for (let x in xs) if (x > 0) x * 2]`, `{ for (let u in users) [u.id]: u }`. They mix with
+  ordinary items and `...`, nest, and take the same patterns as a `for` loop.
+
+### Classes and hints
+
+- **Data classes**: `data class Line(product: string, qty: number, price = 0) { ... }` gets an
+  init from its fields, can't be changed once made, is equal to another with equal fields (so it
+  works as a set item or map key), prints as `Line(product: "tea", qty: 2, price: 0)`, has
+  `with({ qty: 3 })` for a changed copy, and is taken apart by `match` with `Line(p, q, _)`, as
+  in `let` and `for`. `data` is still an ordinary name elsewhere.
+- **Union type hints**: `fun label(id: number | string)`, `fun find(name): Square | nil`. A value
+  fits when it fits any part, as the function starts and in the editor's warnings.
+- **A class's hinted fields type by their hints** in the editor, so `order.customer.` completes
+  from `customer: Customer`.
+
+### Smolt editor
+
+- **Ctrl+click** (Cmd+click on a Mac) a name to go to its definition; the pointer becomes a hand
+  over names it can follow while the key is held.
+- **A right-click menu in the script**: go to definition, find references and rename for the
+  name under the pointer, the fixes for a problem there, cut, copy and paste, toggle comment,
+  format document and a breakpoint on the line. A right-click outside the selection moves the
+  caret there first.
 
 ## 0.8.0
 

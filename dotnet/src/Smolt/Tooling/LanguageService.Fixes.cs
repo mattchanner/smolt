@@ -61,6 +61,7 @@ public sealed partial class LanguageService
                 || IsImportAs(i)
                 || symbols.IsSetKeyword(token)
                 || symbols.IsEnumKeyword(token)
+                || symbols.IsDataKeyword(token)
                 || symbols.IsUsingKeyword(token)
                 || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token)
