@@ -65,6 +65,9 @@ internal static class HintChecks
         if (type?.AsScriptEnum() is { } scriptEnum)
             return scriptEnum.Has(value);
 
+        if (type?.AsTrait() is { } trait)
+            return value.AsSmoltInstance() is { } instance && instance.Class.HasTrait(trait);
+
         // A type the host added (or a .NET namespace's): a .NET object of it or a derived type, or an enum value.
         if (type?.AsHostType() is { } hostType)
             return hostType.Has(value);

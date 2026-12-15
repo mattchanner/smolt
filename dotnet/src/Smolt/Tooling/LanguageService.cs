@@ -604,7 +604,7 @@ public sealed partial class LanguageService
     /// <see cref="Scanner.Keywords"/>: 'enum', 'data' and 'using' are offered with the other keywords, and 'set' only
     /// where a member of a class can start.
     /// </summary>
-    private static readonly string[] ContextualKeywords = ["enum", "data", "using"];
+    private static readonly string[] ContextualKeywords = ["enum", "data", "trait", "using"];
 
     private IReadOnlyList<CompletionItem> ScopeCompletions(
         int line,
@@ -847,6 +847,9 @@ public sealed partial class LanguageService
 
         if (symbols.IsDataKeyword(token))
             return new HoverInfo("data", KeywordDocs.For("data"));
+
+        if (symbols.IsTraitKeyword(token))
+            return new HoverInfo(token.Lexeme, KeywordDocs.For(token.Lexeme));
 
         if (symbols.IsUsingKeyword(token))
             return new HoverInfo("using", KeywordDocs.For("using"));

@@ -551,15 +551,36 @@ public sealed partial class LanguageService
         }
     }
 
+    /// <summary>The traits a class takes, as their symbols; those that can't be found are left out.</summary>
+    private IEnumerable<Symbol> TraitsOf(Symbol classSymbol)
+    {
+        if (classSymbol.Traits.Count == 0)
+            yield break;
+
+        LanguageService service = ServiceOf(classSymbol.Declaration);
+        foreach (Expr trait in classSymbol.Traits)
+        {
+            if (service.TypeOf(trait) is { Kind: TypeKind.Class, Symbol: { IsTrait: true } found })
+                yield return found;
+        }
+    }
+
+    /// <summary>Whether a class, a class it inherits from, or (for a trait) the trait itself, is or takes another class or trait.</summary>
+    private bool IsOrTakes(Symbol classSymbol, Symbol other) =>
+        ClassChain(classSymbol).Any(c => c == other || TraitsOf(c).Contains(other));
+
     private IEnumerable<Symbol> MemberCandidates(Symbol classSymbol, bool onClass)
     {
         List<Symbol> chain = ClassChain(classSymbol).ToList();
 
-        // A getter is found before a setter of the same name, wherever each is declared.
+        // A getter is found before a setter of the same name, wherever each is declared. A
+        // class's own members come before the defaults of the traits it takes, as at run time,
+        // and a trait's required methods (which have no body) after every member that has one.
         List<Symbol> methods = chain
-            .SelectMany(c => c.Members)
+            .SelectMany(c => c.Members.Concat(TraitsOf(c).SelectMany(t => t.Members)))
             .Where(m => m.IsStatic == onClass)
-            .OrderBy(m => m.IsSetter)
+            .OrderBy(m => m.IsRequired)
+            .ThenBy(m => m.IsSetter)
             .ToList();
         if (onClass)
             return methods;

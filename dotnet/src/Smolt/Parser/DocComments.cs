@@ -39,6 +39,11 @@ public static class DocComments
                     @enum.Documentation = Above(@enum.Keyword.Line, ownLine);
                     break;
 
+                case TraitStmt trait:
+                    trait.Documentation = Above(trait.Keyword.Line, ownLine);
+                    Walk(trait.Methods, ownLine);
+                    break;
+
                 case VarStmt { Initializer: LambdaExpression lambda } var:
                     lambda.Documentation = Above(var.Name.Line, ownLine);
                     break;

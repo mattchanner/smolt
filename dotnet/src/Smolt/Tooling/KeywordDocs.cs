@@ -16,6 +16,10 @@ public static class KeywordDocs
             "Declares an enum, a set of named values: enum Status { Pending, Shipped, Delivered }. Status.Shipped prints as Shipped and equals only itself; each member has a name and a whole-number value (from 0, or given as Low = 1). Status.values() lists the members and Status.parse(name) finds one.",
         ["data"] =
             "Declares a data class, whose fields are given after its name: data class Line(product, qty: number, price = 0). Line(\"tea\", 2) makes one; its fields can't change, two are equal when their fields are, it prints as Line(product: \"tea\", qty: 2, price: 0), line.with({ qty: 3 }) makes a changed copy, and match takes it apart with Line(p, q, _). A body { ... } may add methods and getters.",
+        ["trait"] =
+            "Declares a trait, methods that classes share without inheriting: trait Comparable { compare(other); lessThan(other) { return self.compare(other) < 0; } }. A method with no body is required; one with a body is given to each class taking the trait (class Money with Comparable) unless it has its own. 'x is Comparable' and the hint 'x: Comparable' accept an instance of any class that takes it.",
+        ["with"] =
+            "In a class header, the traits the class takes: class Money with Comparable, Printable { ... }. The class gets their methods and must have the ones they require.",
         ["import"] =
             "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file. import dotnet \"System.Text\" as text; names a .NET namespace's types instead, when the host allows it: text.StringBuilder().",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",

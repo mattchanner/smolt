@@ -178,6 +178,8 @@ public class Parser
             }
             if (IsEnumAhead())
                 return EnumDeclaration(Advance());
+            if (IsTraitAhead())
+                return TraitDeclaration(Advance());
             if (Match(TokenType.IMPORT))
                 return ImportDeclaration();
             if (Match(TokenType.FUN))
@@ -252,6 +254,8 @@ public class Parser
                 Error(Peek(), "Expect superclass name.");
         }
 
+        (Token? withKeyword, List<Expr> traits) = TraitList();
+
         List<FunctionStmt> methods = [];
         List<FieldStmt> fields = [];
         if (!Check(TokenType.LEFT_BRACE))
@@ -274,6 +278,8 @@ public class Parser
                 Span = SpanFrom(name),
                 DataKeyword = data,
                 DataFields = dataInit?.DataFields ?? [],
+                WithKeyword = withKeyword,
+                Traits = traits,
             };
         }
 
@@ -340,6 +346,8 @@ public class Parser
             Span = SpanFrom(name),
             DataKeyword = data,
             DataFields = dataInit?.DataFields ?? [],
+            WithKeyword = withKeyword,
+            Traits = traits,
             Fields = fields,
             FieldInitializer =
                 fields.Count == 0
@@ -429,6 +437,131 @@ public class Parser
                 File = name.File,
             }
         );
+    }
+
+    /// <summary>'trait' is a plain identifier: it starts a trait only before a name and '{'.</summary>
+    private bool IsTraitAhead() =>
+        Check(TokenType.IDENTIFIER)
+        && Peek().Lexeme == "trait"
+        && PeekAt(1).Type == TokenType.IDENTIFIER
+        && PeekAt(2).Type == TokenType.LEFT_BRACE;
+
+    /// <summary>"trait Name { ... }", after the 'trait': required methods, default methods and default getters.</summary>
+    private Stmt TraitDeclaration(Token keyword)
+    {
+        Token name = Advance();
+        Token open = Advance();
+        List<FunctionStmt> methods = [];
+        while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
+        {
+            int start = current;
+            try
+            {
+                methods.Add(TraitMember());
+            }
+            catch (ParseError)
+            {
+                SynchronizeClassBody();
+            }
+
+            if (current == start)
+                Advance();
+        }
+
+        CloseBrace(open, "trait");
+        return new TraitStmt(keyword, name, methods) { Span = SpanFrom(keyword) };
+    }
+
+    /// <summary>
+    /// A trait's member: "name(params)" alone is required, "name(params) { ... }" a default
+    /// method and "name { ... }" a default getter.
+    /// </summary>
+    private FunctionStmt TraitMember()
+    {
+        if (Check(TokenType.FUN))
+        {
+            Error(Peek(), "Methods don't start with 'fun'.");
+            Advance();
+        }
+
+        if (Check(TokenType.STATIC))
+            throw Error(
+                Peek(),
+                "A trait can't have static methods; it gives methods to instances."
+            );
+        if (
+            Check(TokenType.IDENTIFIER)
+            && Peek().Lexeme == "set"
+            && PeekAt(1).Type == TokenType.IDENTIFIER
+        )
+            throw Error(Peek(), "A trait can't have setters.");
+        if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type is TokenType.EQUAL or TokenType.COLON)
+            throw Error(Peek(), "A trait can't have fields; it gives a class methods.");
+
+        if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type == TokenType.LEFT_BRACE)
+            return Method(false);
+
+        Token name = Consume(TokenType.IDENTIFIER, "Expect a method name in the trait.");
+        Consume(TokenType.LEFT_PAREN, "Expect '(' after the method name.");
+        (
+            List<Token> parameters,
+            List<ParameterDefault?> defaults,
+            bool hasRest,
+            List<TypeHint?> hints
+        ) = Parameters();
+        TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
+
+        if (Check(TokenType.LEFT_BRACE))
+        {
+            List<Stmt> body = Block(Advance());
+            return new FunctionStmt(name, parameters, body, defaults)
+            {
+                Span = SpanFrom(name),
+                HasRest = hasRest,
+                ParameterHints = hints,
+                ReturnHint = returns,
+            };
+        }
+
+        if (name.Lexeme == "init")
+            Error(name, "A trait can't require init; a class makes its own instances.");
+        ConsumeSemicolon("Expect a new line or ';' after a required method.");
+        return new FunctionStmt(name, parameters, [], defaults)
+        {
+            Span = SpanFrom(name),
+            HasRest = hasRest,
+            ParameterHints = hints,
+            ReturnHint = returns,
+            IsRequired = true,
+        };
+    }
+
+    /// <summary>"with Comparable, shapes.Named" in a class header: the traits it takes.</summary>
+    private (Token? Keyword, List<Expr> Traits) TraitList()
+    {
+        if (
+            !(
+                Check(TokenType.IDENTIFIER)
+                && Peek().Lexeme == "with"
+                && PeekAt(1).Type == TokenType.IDENTIFIER
+            )
+        )
+            return (null, []);
+
+        Token keyword = Advance();
+        List<Expr> traits = [];
+        do
+        {
+            Expr trait = new VariableExpr(Consume(TokenType.IDENTIFIER, "Expect a trait's name."));
+            while (Match(TokenType.DOT))
+                trait = new GetExpr(
+                    trait,
+                    Consume(TokenType.IDENTIFIER, "Expect a trait's name after '.'.")
+                );
+            traits.Add(trait);
+        } while (Match(TokenType.COMMA));
+
+        return (keyword, traits);
     }
 
     /// <summary>'data' is a plain identifier: it starts a data class only before 'class'.</summary>

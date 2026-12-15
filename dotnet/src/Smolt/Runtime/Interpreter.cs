@@ -834,6 +834,9 @@ public sealed class Interpreter
             );
         }
 
+        List<ScriptTrait> traits =
+            @class.Traits.Count == 0 ? [] : TakeTraits(@class, superclass, methods);
+
         SmoltClass smoltClass = new(
             @class.Name.Lexeme,
             superclass,
@@ -849,6 +852,7 @@ public sealed class Interpreter
             Documentation = @class.Documentation,
             Declaration = @class,
             DataFields = @class.IsData ? [.. @class.DataFields.Select(f => f.Lexeme)] : null,
+            Traits = traits,
         };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
@@ -867,6 +871,105 @@ public sealed class Interpreter
     }
 
     /// <summary>Makes the enum and its members, once, and binds it as a class is bound.</summary>
+    /// <summary>Makes the trait, its defaults closing over the scope it is declared in, and binds it as a class is bound.</summary>
+    public Completion VisitTrait(TraitStmt trait)
+    {
+        Dictionary<string, SmoltFunction> defaults = new();
+        foreach (FunctionStmt method in trait.Methods.Where(m => !m.IsRequired))
+            defaults[method.Name.Lexeme] = new SmoltFunction(method, environment, false, binding);
+
+        ScriptTrait made = new(
+            trait.Name.Lexeme,
+            defaults,
+            trait.Methods.Where(m => m.IsRequired).ToList()
+        )
+        {
+            Documentation = trait.Documentation,
+        };
+        DefineVariable(trait.Slot, trait.Name, new SmoltObject(made));
+        return Completion.Normal;
+    }
+
+    /// <summary>
+    /// Adds the traits' defaults to a class's methods, where the class has none of its own, and
+    /// checks that it (or a class it inherits from, or another trait) has every required method.
+    /// </summary>
+    private List<ScriptTrait> TakeTraits(
+        ClassStmt @class,
+        SmoltClass? superclass,
+        Dictionary<string, SmoltFunction> methods
+    )
+    {
+        List<ScriptTrait> traits = [];
+        foreach (Expr expr in @class.Traits)
+        {
+            Token at = expr is GetExpr get ? get.Name : ((VariableExpr)expr).Name;
+            SmoltObject value = Evaluate(expr);
+            ScriptTrait trait = value.AsTrait()
+                ?? throw new RuntimeError(
+                    at,
+                    $"A class takes traits after 'with', and {at.Lexeme} is {value.Described}."
+                )
+                {
+                    Kind = ErrorKinds.Type,
+                };
+            if (traits.Contains(trait))
+                throw new RuntimeError(at, $"{@class.Name.Lexeme} takes {trait.Name} twice.")
+                {
+                    Kind = ErrorKinds.Type,
+                };
+            traits.Add(trait);
+        }
+
+        HashSet<string> own = methods.Keys.ToHashSet();
+        Dictionary<string, ScriptTrait> givenBy = new();
+        foreach (ScriptTrait trait in traits)
+        {
+            foreach ((string name, SmoltFunction method) in trait.Defaults)
+            {
+                if (own.Contains(name))
+                    continue;
+                if (givenBy.TryGetValue(name, out ScriptTrait? other))
+                    throw new RuntimeError(
+                        @class.Name,
+                        $"{other.Name} and {trait.Name} both give {@class.Name.Lexeme} a '{name}', so it must have its own."
+                    )
+                    {
+                        Kind = ErrorKinds.Type,
+                    };
+                givenBy[name] = trait;
+                methods[name] = method;
+            }
+        }
+
+        foreach (ScriptTrait trait in traits)
+        {
+            foreach (FunctionStmt required in trait.Required)
+            {
+                string name = required.Name.Lexeme;
+                if (methods.ContainsKey(name) || superclass?.FindMethod(name) != null)
+                    continue;
+                throw new RuntimeError(
+                    @class.Name,
+                    MissingTraitMethod(@class.Name.Lexeme, required, trait.Name)
+                )
+                {
+                    Kind = ErrorKinds.Type,
+                };
+            }
+        }
+
+        return traits;
+    }
+
+    /// <summary>The error for a class without a method a trait requires, shared with tooling.</summary>
+    internal static string MissingTraitMethod(
+        string className,
+        FunctionStmt required,
+        string trait
+    ) =>
+        $"{className} doesn't have {required.Name.Lexeme}{Resolver.ParameterList(required)}, which {trait} needs.";
+
     public Completion VisitEnum(EnumStmt @enum)
     {
         ScriptEnum scriptEnum = new(
@@ -1807,6 +1910,8 @@ public sealed class Interpreter
     private static bool IsA(SmoltObject value, SmoltObject type) =>
         type.AsHostType() is { } host ? host.Has(value)
         : type.AsScriptEnum() is { } scriptEnum ? scriptEnum.Has(value)
+        : type.AsTrait() is { } trait
+            ? value.AsSmoltInstance() is { } taker && taker.Class.HasTrait(trait)
         : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
@@ -2583,6 +2688,14 @@ public sealed class Interpreter
             SmoltType.Class => obj.AsHostType() is { } type
                 ? type.Statics.Get(SmoltObject.Nil, name, this)
             : obj.AsScriptEnum() is { } scriptEnum ? scriptEnum.Get(obj, name)
+            : obj.AsTrait() is { } trait
+                ? throw new RuntimeError(
+                    name,
+                    $"{trait.Name} is a trait: its methods are called on an instance of a class that takes it."
+                )
+                {
+                    Kind = ErrorKinds.Member,
+                }
             : StaticMember(obj.GetClass(), name),
             SmoltType.Native => obj.AsNative()!.Get(obj, name, this),
             SmoltType.List => Library.List.Get(obj, name, this),

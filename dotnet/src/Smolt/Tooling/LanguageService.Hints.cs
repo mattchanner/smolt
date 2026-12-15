@@ -292,9 +292,7 @@ public sealed partial class LanguageService
         if (expected.Class is { } classSymbol)
         {
             return type is { Kind: TypeKind.Instance, Symbol: { } instanceClass }
-                ? ServiceOf(instanceClass.Declaration)
-                    .ClassChain(instanceClass)
-                    .Contains(classSymbol)
+                ? ServiceOf(instanceClass.Declaration).IsOrTakes(instanceClass, classSymbol)
                 : false;
         }
 

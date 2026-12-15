@@ -75,6 +75,15 @@ public sealed class Symbol
     /// <summary>For subclasses: the superclass name as written.</summary>
     public Token? Superclass { get; init; }
 
+    /// <summary>For a trait's symbol (a <see cref="SymbolKind.Class"/>): it is a trait, not a class.</summary>
+    public bool IsTrait { get; init; }
+
+    /// <summary>For a class: the traits after 'with', as written (a name, or 'shapes.Named').</summary>
+    public IReadOnlyList<Expr> Traits { get; init; } = [];
+
+    /// <summary>For a trait's method: it has no body, so a class taking the trait must have it.</summary>
+    public bool IsRequired { get; init; }
+
     /// <summary>A variable's or parameter's type hint, or for a function or method, the hint for what it returns.</summary>
     public TypeHint? Hint { get; init; }
 
@@ -184,6 +193,13 @@ public sealed class SymbolTable
 
     /// <summary>True for the 'data' starting a data class, which the scanner sees as a plain name.</summary>
     public bool IsDataKeyword(Token token) => dataKeywords.Contains(token);
+
+    private readonly HashSet<Token> traitKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether a name token is the word 'trait' starting a trait, or 'with' in a class header.</summary>
+    public bool IsTraitKeyword(Token token) => traitKeywords.Contains(token);
+
+    internal void AddTraitKeyword(Token token) => traitKeywords.Add(token);
 
     internal void AddDataKeyword(Token token) => dataKeywords.Add(token);
 
