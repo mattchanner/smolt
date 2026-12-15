@@ -263,6 +263,7 @@ public sealed partial class SmoltLanguageServer
                 OutlineKind.Field => 8,
                 OutlineKind.Function => 12,
                 OutlineKind.Enum => 10,
+                OutlineKind.Trait => 11,
                 OutlineKind.EnumMember => 22,
                 _ => 13,
             },

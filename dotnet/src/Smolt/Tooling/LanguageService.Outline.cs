@@ -12,6 +12,9 @@ public enum OutlineKind
     Variable,
     Enum,
     EnumMember,
+
+    /// <summary>A trait; its children are its methods, required ones with the detail "required".</summary>
+    Trait,
 }
 
 /// <summary>A declaration in the outline: a class, method, field, function, global variable, enum or enum member.</summary>
@@ -83,6 +86,26 @@ public sealed partial class LanguageService
                         )
                     );
                     break;
+                case TraitStmt trait:
+                    items.Add(
+                        Item(
+                            trait.Name,
+                            OutlineKind.Trait,
+                            "",
+                            trait.Span,
+                            trait
+                                .Methods.Select(m =>
+                                    m.IsRequired
+                                        ? MethodItem(m) with
+                                        {
+                                            Detail = "required " + MethodItem(m).Detail,
+                                        }
+                                        : MethodItem(m)
+                                )
+                                .ToList()
+                        )
+                    );
+                    break;
                 case FunctionStmt function:
                     items.Add(FunctionItem(function, OutlineKind.Function));
                     break;
@@ -119,7 +142,22 @@ public sealed partial class LanguageService
             .Concat(SettersBesideGetters(@class.Methods).Select(MethodItem))
             .ToList();
 
-        string detail = @class.Superclass is { } superclass ? $"< {superclass.Name.Lexeme}" : "";
+        string detail = string.Join(
+            " ",
+            new[]
+            {
+                @class.Superclass is { } superclass ? $"< {superclass.Name.Lexeme}" : "",
+                @class.Traits.Count == 0
+                    ? ""
+                    : "with "
+                        + string.Join(
+                            ", ",
+                            @class.Traits.Select(t =>
+                                t is GetExpr get ? get.Name.Lexeme : ((VariableExpr)t).Name.Lexeme
+                            )
+                        ),
+            }.Where(part => part != "")
+        );
         return Item(@class.Name, OutlineKind.Class, detail, @class.Span, children);
     }
 

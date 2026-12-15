@@ -117,12 +117,17 @@
     <!-- 'data' before 'class', as in 'data class Line(...)'; a variable called data stays plain. -->
     <Rule color="Declaration">\bdata(?=\s+class\b)</Rule>
 
+    <!-- 'trait' starting a trait, 'trait Name {', and 'with' before the traits a class takes. -->
+    <Rule color="Declaration">\btrait(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\{)</Rule>
+    <Rule color="Declaration">(?&lt;!\.)\bwith(?=\s+[A-Za-z_])</Rule>
+
     <!-- 'enum' starting an enum, 'enum Name {'; a variable called enum stays plain. -->
     <Rule color="Declaration">\benum(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\{)</Rule>
 
     <!-- Name after 'fun' or 'class', or 'enum' before a '{' -->
     <Rule color="FunctionName">(?&lt;=\b(fun|class)\s+)[A-Za-z_][A-Za-z0-9_]*</Rule>
     <Rule color="FunctionName">(?&lt;=\benum\s+)[A-Za-z_][A-Za-z0-9_]*(?=\s*\{)</Rule>
+    <Rule color="FunctionName">(?&lt;=\btrait\s+)[A-Za-z_][A-Za-z0-9_]*(?=\s*\{)</Rule>
 
     <!-- 'using' starting a using statement, 'using (let'; a variable called using stays plain. -->
     <Rule color="Keyword">\busing(?=\s*\(\s*(let|const)\b)</Rule>

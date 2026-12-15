@@ -100,6 +100,21 @@
           }
         },
         {
+          "comment": "'trait' starts a trait only before a name and '{', so a variable called trait stays plain.",
+          "match": "\\b(trait)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\{)",
+          "captures": {
+            "1": { "name": "storage.type.trait.smolt" },
+            "2": { "name": "entity.name.type.trait.smolt" }
+          }
+        },
+        {
+          "comment": "'with' before the traits a class takes; the data class method .with(...) stays plain.",
+          "match": "(?<!\\.)\\b(with)(?=\\s+[A-Za-z_])",
+          "captures": {
+            "1": { "name": "storage.modifier.with.smolt" }
+          }
+        },
+        {
           "comment": "'enum' starts an enum only before a name and '{', so a variable called enum stays plain.",
           "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\{)",
           "captures": {

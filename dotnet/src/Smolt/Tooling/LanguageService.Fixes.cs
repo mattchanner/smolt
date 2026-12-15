@@ -22,6 +22,54 @@ public sealed partial class LanguageService
         "^The module '(?<module>[A-Za-z_][A-Za-z0-9_]*)' has no '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$"
     );
     private static readonly Regex MissingCloser = new("^Expect '(?<closer>[;)\\]])'");
+
+    // Interpreter.MissingTraitMethod: "Money doesn't have compare(other), which Comparable needs."
+    private static readonly Regex MissingTraitMethod = new(
+        @"^\w+ doesn't have (?<method>\w+\(.*\)(: .+)?), which \w+ needs\.$",
+        RegexOptions.Compiled
+    );
+
+    /// <summary>
+    /// Adds an empty method to the class at the diagnostic, just before its closing '}', indented
+    /// as its members are; a class with no body gets nothing.
+    /// </summary>
+    private IReadOnlyList<CodeFix> AddTraitMethod(Diagnostic diagnostic, string signature)
+    {
+        ClassStmt? @class = ClassesIn(Analysis.Statements)
+            .FirstOrDefault(c =>
+                c.Name.Line == diagnostic.Line && c.Name.Column == diagnostic.Column
+            );
+        if (@class == null || @class.Span.EndLine > lines.Length)
+            return [];
+
+        string last = lines[@class.Span.EndLine - 1];
+        int brace = @class.Span.EndColumn - 1;
+        if (brace < 0 || brace >= last.Length || last[brace] != '}')
+            return [];
+
+        string classIndent = new(
+            lines[@class.Name.Line - 1].TakeWhile(char.IsWhiteSpace).ToArray()
+        );
+        string indent = classIndent + new string(' ', Formatter.IndentSize);
+        string name = signature[..signature.IndexOf('(')];
+        string method = $"{indent}{signature} {{\n{indent}}}\n";
+
+        // "class A with T { }" on one line: the body opens on lines of its own.
+        bool oneLine = @class.Span.EndLine == @class.Name.Line;
+        string text = oneLine ? $"\n{method}{classIndent}" : method;
+        return
+        [
+            new CodeFix(
+                $"Add {name} to {@class.Name.Lexeme}",
+                [
+                    oneLine
+                        ? new TextEdit(@class.Span.EndLine, brace + 1, 0, text)
+                        : new TextEdit(@class.Span.EndLine, 1, 0, text),
+                ]
+            ),
+        ];
+    }
+
     private static readonly Regex MissingEnumMember = new(
         "^(?<enum>[A-Za-z_][A-Za-z0-9_]*) has no member '(?<name>[A-Za-z_][A-Za-z0-9_]*)'\\.$"
     );
@@ -62,6 +110,7 @@ public sealed partial class LanguageService
                 || symbols.IsSetKeyword(token)
                 || symbols.IsEnumKeyword(token)
                 || symbols.IsDataKeyword(token)
+                || symbols.IsTraitKeyword(token)
                 || symbols.IsUsingKeyword(token)
                 || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token)
@@ -114,6 +163,7 @@ public sealed partial class LanguageService
         }
 
         found.AddRange(MissingEnumMembers());
+        found.AddRange(MissingTraitMethods());
 
         // A hint that names something declared, but not a class. One that names nothing is reported above.
         foreach (TypeHint hint in symbols.ClassHints)
@@ -282,6 +332,62 @@ public sealed partial class LanguageService
     }
 
     /// <summary>'Status.Shiped': a member the enum doesn't have, which fails every time it runs.</summary>
+    /// <summary>
+    /// Each class without a method that a trait it takes requires, reported at the class's name
+    /// with the runtime's message, which <see cref="GetFixes"/> recognises to add the method.
+    /// </summary>
+    private IEnumerable<Diagnostic> MissingTraitMethods()
+    {
+        foreach (ClassStmt @class in ClassesIn(Analysis.Statements))
+        {
+            if (@class.Traits.Count == 0 || symbols.SymbolAt(@class.Name) is not { } classSymbol)
+                continue;
+
+            HashSet<string> has = MembersOf(classSymbol)
+                .Where(m => m.Kind == SymbolKind.Method && !m.IsRequired)
+                .Select(m => m.Name)
+                .ToHashSet();
+            foreach (Symbol trait in TraitsOf(classSymbol))
+            {
+                foreach (Symbol required in trait.Members.Where(m => m.IsRequired))
+                {
+                    if (has.Contains(required.Name) || required.Function is not FunctionStmt method)
+                        continue;
+
+                    yield return new Diagnostic(
+                        DiagnosticKind.Semantic,
+                        @class.Name.Line,
+                        @class.Name.Column,
+                        @class.Name.Lexeme.Length,
+                        Interpreter.MissingTraitMethod(@class.Name.Lexeme, method, trait.Name)
+                    );
+                }
+            }
+        }
+    }
+
+    /// <summary>The classes declared in statements, including those inside blocks and functions.</summary>
+    private static IEnumerable<ClassStmt> ClassesIn(IEnumerable<Stmt> statements)
+    {
+        foreach (Stmt statement in statements)
+        {
+            switch (statement)
+            {
+                case ClassStmt @class:
+                    yield return @class;
+                    break;
+                case BlockStmt block:
+                    foreach (ClassStmt inner in ClassesIn(block.Statements))
+                        yield return inner;
+                    break;
+                case FunctionStmt function:
+                    foreach (ClassStmt inner in ClassesIn(function.Body))
+                        yield return inner;
+                    break;
+            }
+        }
+    }
+
     private IEnumerable<Diagnostic> MissingEnumMembers()
     {
         foreach (MemberAccess access in symbols.MemberAccesses)
@@ -392,6 +498,9 @@ public sealed partial class LanguageService
                 .Concat(natives.Select(b => b.Name));
             return Renames(diagnostic, undeclared.Groups["name"].Value, candidates);
         }
+
+        if (MissingTraitMethod.Match(message) is { Success: true } missing)
+            return AddTraitMethod(diagnostic, missing.Groups["method"].Value);
 
         if (
             MissingMember.Match(message) is { Success: true } member

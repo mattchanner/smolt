@@ -64,6 +64,9 @@ public static class HelpText
             case SmoltType.Class when value.AsScriptEnum() is { } scriptEnum:
                 DescribeEnum(scriptEnum, lines);
                 break;
+            case SmoltType.Class when value.AsTrait() is { } trait:
+                DescribeTrait(trait, lines);
+                break;
             case SmoltType.Class:
                 DescribeClass(value.GetClass(), lines);
                 break;
@@ -129,6 +132,11 @@ public static class HelpText
                 ? scriptEnum
                     .Members.Select(m => m.AsScriptEnumMember()!.Name)
                     .Concat(NamesOf(Library.ScriptEnumType))
+            : value.AsTrait() is { } trait
+                ? trait
+                    .Required.Select(m => m.Name.Lexeme)
+                    .Concat(trait.Defaults.Keys)
+                    .Where(name => !Interpreter.IsPrivateName(name))
             : Chain(value.GetClass())
                 .SelectMany(c => c.Statics.Keys.Concat(c.StaticSetters.Keys))
                 .Where(name => !Interpreter.IsPrivateName(name)),
@@ -209,6 +217,13 @@ public static class HelpText
             lines
         );
         Section(
+            "Traits",
+            members.Where(m => m.Value.AsTrait() != null),
+            m => $"trait {m.Value.AsTrait()!.Name}",
+            m => m.Value.AsTrait()!.Documentation,
+            lines
+        );
+        Section(
             "Enums",
             members.Where(m => m.Value.AsScriptEnum() != null),
             m => EnumHeading(m.Value.AsScriptEnum()!),
@@ -236,6 +251,29 @@ public static class HelpText
     /// <summary>"enum Status { Pending, Shipped }"</summary>
     private static string EnumHeading(ScriptEnum scriptEnum) =>
         $"enum {scriptEnum.Name} {{ {string.Join(", ", scriptEnum.Members.Select(m => m.AsScriptEnumMember()!.Name))} }}";
+
+    /// <summary>A trait: what a class taking it must have, and what it gives.</summary>
+    private static void DescribeTrait(ScriptTrait trait, List<string> lines)
+    {
+        lines.Add($"trait {trait.Name}");
+        Documentation(trait.Documentation, Indent, lines);
+        Section(
+            "Required methods",
+            trait.Required,
+            m => m.Name.Lexeme + Resolver.ParameterList(m),
+            m => m.Documentation,
+            lines
+        );
+        Section(
+            "Methods",
+            trait
+                .Defaults.Where(d => !Interpreter.IsPrivateName(d.Key))
+                .OrderBy(d => d.Key, StringComparer.OrdinalIgnoreCase),
+            d => Accessor(d.Value, d.Key, null),
+            d => d.Value.Declaration.Documentation,
+            lines
+        );
+    }
 
     private static void DescribeEnum(ScriptEnum scriptEnum, List<string> lines)
     {
@@ -362,9 +400,17 @@ public static class HelpText
     }
 
     private static string ClassHeading(SmoltClass @class) =>
-        @class.Superclass == null
-            ? $"class {@class.Name}"
-            : $"class {@class.Name} < {@class.Superclass.Name}";
+        (@class.IsData ? "data " : "")
+        + (
+            @class.Superclass == null
+                ? $"class {@class.Name}"
+                : $"class {@class.Name} < {@class.Superclass.Name}"
+        )
+        + (
+            @class.Traits.Count == 0
+                ? ""
+                : " with " + string.Join(", ", @class.Traits.Select(t => t.Name))
+        );
 
     /// <summary>
     /// Methods, getters, setters and static methods, with those inherited marked by the class
