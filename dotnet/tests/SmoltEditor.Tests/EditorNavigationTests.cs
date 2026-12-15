@@ -40,6 +40,10 @@ public class EditorNavigationTests
         return view.TranslatePoint(inView, window)!.Value;
     }
 
+    // The key held to go to a definition: Cmd on macOS, as the editor expects there, else Ctrl.
+    private static RawInputModifiers NavigationModifier =>
+        OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
     private static void Click(MainWindow window, Point at, RawInputModifiers modifiers)
     {
         window.MouseDown(at, MouseButton.Left, modifiers);
@@ -59,7 +63,7 @@ public class EditorNavigationTests
         var (window, editor) = Open(Script);
 
         // "total" in "return total + n" on line 2, declared on line 1.
-        Click(window, PointOf(window, editor, 2, 22), RawInputModifiers.Control);
+        Click(window, PointOf(window, editor, 2, 22), NavigationModifier);
 
         Assert.Equal((1, 5), (editor.TextArea.Caret.Line, editor.TextArea.Caret.Column));
         window.Close();
