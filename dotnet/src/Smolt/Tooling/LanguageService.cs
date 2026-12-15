@@ -601,10 +601,10 @@ public sealed partial class LanguageService
 
     /// <summary>
     /// Words that are keywords only where they are matched by their lexeme, so they aren't in
-    /// <see cref="Scanner.Keywords"/>: 'enum' and 'using' are offered with the other keywords, and 'set' only
+    /// <see cref="Scanner.Keywords"/>: 'enum', 'data' and 'using' are offered with the other keywords, and 'set' only
     /// where a member of a class can start.
     /// </summary>
-    private static readonly string[] ContextualKeywords = ["enum", "using"];
+    private static readonly string[] ContextualKeywords = ["enum", "data", "using"];
 
     private IReadOnlyList<CompletionItem> ScopeCompletions(
         int line,
@@ -844,6 +844,9 @@ public sealed partial class LanguageService
 
         if (symbols.IsEnumKeyword(token))
             return new HoverInfo("enum", KeywordDocs.For("enum"));
+
+        if (symbols.IsDataKeyword(token))
+            return new HoverInfo("data", KeywordDocs.For("data"));
 
         if (symbols.IsUsingKeyword(token))
             return new HoverInfo("using", KeywordDocs.For("using"));

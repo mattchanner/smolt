@@ -791,6 +791,14 @@ public sealed class Interpreter
         {
             superclass = Evaluate(@class.Superclass).AsClass()
                 ?? throw new RuntimeError(@class.Superclass.Name, "Superclass must be a class.");
+            if (superclass.IsData)
+                throw new RuntimeError(
+                    @class.Superclass.Name,
+                    $"{superclass.Name} is a data class, so no class can inherit from it."
+                )
+                {
+                    Kind = ErrorKinds.Type,
+                };
         }
 
         Environment? methodClosure = environment;
@@ -840,6 +848,7 @@ public sealed class Interpreter
         {
             Documentation = @class.Documentation,
             Declaration = @class,
+            DataFields = @class.IsData ? [.. @class.DataFields.Select(f => f.Lexeme)] : null,
         };
         DefineVariable(@class.Slot, @class.Name, new SmoltObject(smoltClass));
         return Completion.Normal;
@@ -1245,42 +1254,7 @@ public sealed class Interpreter
 
     public Completion VisitForIn(ForInStmt forIn)
     {
-        SmoltObject collection = Evaluate(forIn.Collection);
-
-        // An instance whose class has iterate() is looped over by what that returns.
-        if (
-            collection.AsSmoltInstance() is { } instance
-            && instance.Class.FindMethod("iterate") is { } iterate
-        )
-        {
-            collection = Invoke(iterate.Bind(instance), forIn.Keyword, new List<SmoltObject>());
-            if (
-                collection.SmoltType
-                is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str)
-            )
-                throw new RuntimeError(
-                    forIn.Keyword,
-                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.Described}."
-                );
-        }
-
-        // A snapshot, so changing the collection inside the loop doesn't upset it.
-        List<SmoltObject> items = collection.SmoltType switch
-        {
-            SmoltType.List => collection.GetList().Items.ToList(),
-            SmoltType.Set => collection.GetSet().Items.ToList(),
-            SmoltType.Map => collection.GetMap().Keys.ToList(),
-            SmoltType.Str => collection
-                .GetString()
-                .Select(c => new SmoltObject(c.ToString()))
-                .ToList(),
-            // A .NET object that holds items, such as HttpClient's headers.
-            SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
-            _ => throw new RuntimeError(
-                forIn.Keyword,
-                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.Described}."
-            ),
-        };
+        List<SmoltObject> items = LoopItems(Evaluate(forIn.Collection), forIn.Keyword);
 
         Environment? previous = environment;
         // A fresh environment each pass when the body makes closures, so they keep that pass's
@@ -1312,6 +1286,151 @@ public sealed class Interpreter
             environment = previous;
         }
     }
+
+    /// <summary>
+    /// The items a for loop (or a for in a list or map) goes through: a copy, so changing the
+    /// collection inside the loop doesn't upset it.
+    /// </summary>
+    private List<SmoltObject> LoopItems(SmoltObject collection, Token keyword)
+    {
+        // An instance whose class has iterate() is looped over by what that returns.
+        if (
+            collection.AsSmoltInstance() is { } instance
+            && instance.Class.FindMethod("iterate") is { } iterate
+        )
+        {
+            collection = Invoke(iterate.Bind(instance), keyword, new List<SmoltObject>());
+            if (
+                collection.SmoltType
+                is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str)
+            )
+                throw new RuntimeError(
+                    keyword,
+                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.Described}."
+                );
+        }
+
+        return collection.SmoltType switch
+        {
+            SmoltType.List => collection.GetList().Items.ToList(),
+            SmoltType.Set => collection.GetSet().Items.ToList(),
+            SmoltType.Map => collection.GetMap().Keys.ToList(),
+            SmoltType.Str => collection
+                .GetString()
+                .Select(c => new SmoltObject(c.ToString()))
+                .ToList(),
+            // A .NET object that holds items, such as HttpClient's headers.
+            SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
+            _ => throw new RuntimeError(
+                keyword,
+                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.Described}."
+            ),
+        };
+    }
+
+    /// <summary>Runs a for element's body once per item of its collection, each in the loop's scope.</summary>
+    private void EachPass(ForElement element, Action body)
+    {
+        List<SmoltObject> items = LoopItems(Evaluate(element.Collection), element.Keyword);
+        Environment? previous = environment;
+        Environment? shared = element.HasClosures
+            ? null
+            : Environment.Scope(previous, element.SlotCount, element.SlotNames);
+        try
+        {
+            foreach (SmoltObject item in items)
+            {
+                CheckCancelled(element.Keyword);
+                environment = shared
+                    ?? Environment.Scope(previous, element.SlotCount, element.SlotNames);
+                Unpack(element.Target, item);
+                body();
+            }
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
+    /// <summary>Adds a list literal's item: a value, a spread list's items, or what a for or if element gives.</summary>
+    private void AddItems(Expr element, List<SmoltObject> into)
+    {
+        switch (element)
+        {
+            case ForElement loop:
+                EachPass(loop, () => AddItems(loop.Body, into));
+                break;
+            case IfElement choice:
+                if (Evaluate(choice.Condition).IsTruthy())
+                    AddItems(choice.Then, into);
+                else if (choice.Otherwise != null)
+                    AddItems(choice.Otherwise, into);
+                break;
+            case SpreadExpr spread:
+                AddSpread(spread, into);
+                break;
+            default:
+                into.Add(Evaluate(element));
+                break;
+        }
+    }
+
+    /// <summary>Adds a map literal's entry: a key and value, a spread map's entries, or what a for or if element gives.</summary>
+    private void AddEntries(MapEntry entry, SmoltMap map)
+    {
+        if (entry.IsElement)
+        {
+            AddEntries(entry.Key, map);
+            return;
+        }
+
+        if (entry.Key is not SpreadExpr spread)
+        {
+            map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
+            return;
+        }
+
+        // Later entries win, so { ...defaults, ...options } lets options override defaults.
+        SmoltObject value = Evaluate(spread.Value);
+        SmoltMap other = value.AsMap()
+            ?? throw new RuntimeError(
+                spread.Dots,
+                $"Only a map can be spread into a map, not {value.Described}."
+            );
+        foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
+            map.Set(pair.Key, pair.Value);
+    }
+
+    private void AddEntries(Expr element, SmoltMap map)
+    {
+        switch (element)
+        {
+            case ForElement loop:
+                EachPass(loop, () => AddEntries(loop.Body, map));
+                break;
+            case IfElement choice:
+                if (Evaluate(choice.Condition).IsTruthy())
+                    AddEntries(choice.Then, map);
+                else if (choice.Otherwise != null)
+                    AddEntries(choice.Otherwise, map);
+                break;
+            case MapEntryElement entry:
+                AddEntries(entry.Entry, map);
+                break;
+        }
+    }
+
+    public SmoltObject VisitForElement(ForElement element) =>
+        throw NotInCollection(element.Keyword);
+
+    public SmoltObject VisitIfElement(IfElement element) => throw NotInCollection(element.Keyword);
+
+    public SmoltObject VisitMapEntryElement(MapEntryElement element) =>
+        throw new RuntimeError("A map entry only goes in a map literal.");
+
+    private static RuntimeError NotInCollection(Token keyword) =>
+        new(keyword, $"A '{keyword.Lexeme}' like this only goes in a list or map literal.");
 
     public Completion VisitLetPattern(LetPatternStmt letPattern)
     {
@@ -1631,12 +1750,54 @@ public sealed class Interpreter
                 SmoltObject type = Evaluate(@class.Type);
                 if (!type.IsClass)
                     throw new RuntimeError(@class.Name, $"'{@class.Name.Lexeme}' is not a class.");
-                return IsA(value, type) && Matches(@class.Inner, value);
+                if (!IsA(value, type))
+                    return false;
+                if (@class.Fields is { } patterns && !MatchesFields(@class, patterns, type, value))
+                    return false;
+                return Matches(@class.Inner, value);
             case ValuePattern expected:
                 return Evaluate(expected.Value) == value;
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
+    }
+
+    /// <summary>"Line(p, 2, _)": each of a data class instance's fields, in order, against its pattern.</summary>
+    private bool MatchesFields(
+        ClassPattern pattern,
+        List<Pattern> patterns,
+        SmoltObject type,
+        SmoltObject value
+    )
+    {
+        if (type.AsClass() is not { DataFields: { } fields } dataClass)
+            throw new RuntimeError(
+                pattern.Name,
+                $"'{pattern.Name.Lexeme}(...)' matches the fields of a data class, and {pattern.Name.Lexeme} isn't one; use {pattern.Name.Lexeme} name, or {{ field }}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+
+        if (fields.Length != patterns.Count)
+            throw new RuntimeError(
+                pattern.Name,
+                $"{dataClass.Name} has {fields.Length} field{(fields.Length == 1 ? "" : "s")} ({string.Join(", ", fields)}), but the pattern gives {patterns.Count}."
+            )
+            {
+                Kind = ErrorKinds.Arguments,
+            };
+
+        // A subclass can't add fields to a data class, so the class's own fields are the instance's.
+        SmoltInstance instance = value.AsSmoltInstance()!;
+        for (int i = 0; i < patterns.Count; i++)
+        {
+            SmoltObject field = instance.Fields.FirstOrDefault(f => f.Key == fields[i]).Value;
+            if (!Matches(patterns[i], field))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -2307,27 +2468,25 @@ public sealed class Interpreter
     {
         List<SmoltObject> values = new(expressions.Count);
         foreach (Expr expression in expressions)
-        {
-            if (expression is not SpreadExpr spread)
-            {
-                values.Add(Evaluate(expression));
-                continue;
-            }
-
-            SmoltObject value = Evaluate(spread.Value);
-            IEnumerable<SmoltObject> items =
-                value.AsList()?.Items as IEnumerable<SmoltObject>
-                ?? value.AsSet()?.Items
-                ?? throw new RuntimeError(
-                    spread.Dots,
-                    $"Only a list or a set can be spread here, not {value.Described}."
-                );
-            if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
-                Reserve(BytesPerItem * ((long)values.Count + count), spread.Dots);
-            values.AddRange(items);
-        }
+            AddItems(expression, values);
 
         return values;
+    }
+
+    /// <summary>"...xs": a list's or set's items, added in its place.</summary>
+    private void AddSpread(SpreadExpr spread, List<SmoltObject> values)
+    {
+        SmoltObject value = Evaluate(spread.Value);
+        IEnumerable<SmoltObject> items =
+            value.AsList()?.Items as IEnumerable<SmoltObject>
+            ?? value.AsSet()?.Items
+            ?? throw new RuntimeError(
+                spread.Dots,
+                $"Only a list or a set can be spread here, not {value.Described}."
+            );
+        if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
+            Reserve(BytesPerItem * ((long)values.Count + count), spread.Dots);
+        values.AddRange(items);
     }
 
     private SmoltObject Invoke(ISmoltCallable function, Token paren, List<SmoltObject> arguments)
@@ -2494,6 +2653,15 @@ public sealed class Interpreter
             if (smoltClass.FindStatic(name.Lexeme) is { IsGetter: true })
                 throw new RuntimeError(name, NoSetter(name)) { Kind = ErrorKinds.Member };
         }
+
+        if (target.AsSmoltInstance() is { IsFrozen: true } data)
+            throw new RuntimeError(
+                name,
+                $"{data.Class.Name} is a data class, so its fields can't change; make a changed copy with .with({{ {name.Lexeme}: value }})."
+            )
+            {
+                Kind = ErrorKinds.Member,
+            };
 
         if (target.SmoltType is not (SmoltType.Instance or SmoltType.Map))
             throw new RuntimeError(
@@ -2671,7 +2839,7 @@ public sealed class Interpreter
 
     public SmoltObject VisitList(ListExpr listExpr)
     {
-        if (listExpr.Items.Exists(i => i is SpreadExpr))
+        if (listExpr.Items.Exists(i => i is SpreadExpr or ForElement or IfElement))
             return new SmoltObject(Spread(listExpr.Items));
 
         List<SmoltObject> items = new(listExpr.Items.Count);
@@ -2685,23 +2853,7 @@ public sealed class Interpreter
     {
         SmoltMap map = new();
         foreach (MapEntry entry in mapExpr.Entries)
-        {
-            if (entry.Key is not SpreadExpr spread)
-            {
-                map.Set(Evaluate(entry.Key), Evaluate(entry.Value));
-                continue;
-            }
-
-            // Later entries win, so { ...defaults, ...options } lets options override defaults.
-            SmoltObject value = Evaluate(spread.Value);
-            SmoltMap other = value.AsMap()
-                ?? throw new RuntimeError(
-                    spread.Dots,
-                    $"Only a map can be spread into a map, not {value.Described}."
-                );
-            foreach (KeyValuePair<SmoltObject, SmoltObject> pair in other.Entries.ToList())
-                map.Set(pair.Key, pair.Value);
-        }
+            AddEntries(entry, map);
 
         return new SmoltObject(map);
     }

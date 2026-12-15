@@ -14,6 +14,8 @@ public static class KeywordDocs
             "Declares a setter in a class body: set area(value) { ... } runs when c.area is assigned, alongside the getter area { return ... } that runs when it is read. A getter with no setter is read-only.",
         ["enum"] =
             "Declares an enum, a set of named values: enum Status { Pending, Shipped, Delivered }. Status.Shipped prints as Shipped and equals only itself; each member has a name and a whole-number value (from 0, or given as Low = 1). Status.values() lists the members and Status.parse(name) finds one.",
+        ["data"] =
+            "Declares a data class, whose fields are given after its name: data class Line(product, qty: number, price = 0). Line(\"tea\", 2) makes one; its fields can't change, two are equal when their fields are, it prints as Line(product: \"tea\", qty: 2, price: 0), line.with({ qty: 3 }) makes a changed copy, and match takes it apart with Line(p, q, _). A body { ... } may add methods and getters.",
         ["import"] =
             "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file. import dotnet \"System.Text\" as text; names a .NET namespace's types instead, when the host allows it: text.StringBuilder().",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",

@@ -1,0 +1,26 @@
+// for and if can go inside a list or map literal, to build it from another
+// collection: [for (let x in xs) x * 2] has an item for each x, and an if
+// keeps only the items it lets through. They mix with ordinary items and
+// "...", and nest.
+
+let prices = [4, 12, 7, 30]
+print([for (let p in prices) p * 2])                      // [8, 24, 14, 60]
+print([for (let p in prices) if (p > 10) p])              // [12, 30]
+print([for (let p in prices) if (p > 10) "dear" else "cheap"])    // ["cheap", "dear", "cheap", "dear"]
+print([0, for (let p in prices) if (p < 10) p, 100])      // [0, 4, 7, 100]
+
+// Nested, for every pair.
+print([for (let a in range(1, 3)) for (let b in range(1, 3)) a * b])    // [1, 2, 2, 4]
+
+// A map: each pass adds an entry, written as in any map literal.
+let users = [{ id: 1, name: "Ada" }, { id: 2, name: "Bo" }]
+print({ for (let u in users) [u.id]: u.name })            // Map {1: "Ada", 2: "Bo"}
+print({ for (let [k, v] in { a: 1, b: 2 }.entries()) [v]: k })    // Map {1: "a", 2: "b"}
+
+// An if on its own adds an item only when it holds.
+let express = true
+print(["post", if (express) "courier"])                   // ["post", "courier"]
+
+// A set or a string from one.
+print(Set([for (let c in "banana") c]))                   // Set {"b", "a", "n"}
+print([for (let w in "make it so".split(" ")) w.upper()].join("-"))     // MAKE-IT-SO

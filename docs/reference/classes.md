@@ -206,3 +206,40 @@ for (let item in basket) print(item)
 ```
 
 Static methods are inherited, so a subclass can call them too, with `self` meaning the subclass.
+
+## Data classes
+
+A data class is a class for a value made of a few fields. Its fields go in brackets after its name, written as parameters are, with hints and defaults:
+
+```js
+data class Line(
+    product: string,
+    qty: number,
+    price: number = 0
+) {
+    total { return self.qty * self.price }
+}
+
+let tea = Line("tea", 2, 1.5)
+// Line(product: "tea", qty: 2, price: 1.5)
+print(tea)
+// true
+print(tea == Line("tea", 2, 1.5))
+// a changed copy
+let more = tea.with({ qty: 5 })
+```
+
+- The class gets an `init` taking its fields in order, which checks the arguments and their
+  hints as any function does. The body, which may be left out (`data class Point(x, y)`), adds
+  methods, getters and statics, but not its own `init`, setters or fields.
+- Its instances can't be changed: assigning a field is an error, "Line is a data class, so its
+  fields can't change; make a changed copy with .with({ qty: value })."
+- Two instances are equal when they are of the same data class and their fields are equal, so
+  they can be set items and map keys. They print as `Line(product: "tea", qty: 2, price: 1.5)`.
+  A data class may still define its own `equals`, `hash` and `toString`.
+- `with(changes)` makes a copy with the fields a map names changed, through `init`, so hints are
+  checked again. A key that isn't a field is an error.
+- A `match` arm can take one apart by its fields: `Line(p, q, _)`, and `let Point(x, y) = p` or
+  `for (let Point(x, y) in points)` do the same. The pattern must give every field.
+- A data class can't inherit from another class, and no class can inherit from it.
+- `data` means a data class only before `class`; elsewhere it is an ordinary name.

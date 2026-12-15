@@ -86,6 +86,8 @@ const smolt = StreamLanguage.define({
       if (keywords.has(name)) return 'keyword';
       // 'using' is a keyword only starting a using statement: using (let name = value).
       if (name === 'using' && stream.match(/^\s*\(\s*(let|const)\b/, false)) return 'keyword';
+      // 'data' is a keyword only before 'class': data class Line(product, qty).
+      if (name === 'data' && stream.match(/^\s+class\b/, false)) return 'keyword';
       if (name === 'true' || name === 'false' || name === 'nil') return 'atom';
       if (name === 'self' || name === 'base') return 'self';
       if (declaring) return 'definition';

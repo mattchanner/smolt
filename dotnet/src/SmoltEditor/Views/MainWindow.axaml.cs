@@ -132,6 +132,7 @@ public partial class MainWindow : Window, IDialogService
 
         ConfigureCompletion();
         ConfigureHover();
+        ConfigureNavigation();
 
         // Ctrl+mouse wheel zooms, as in browsers and most editors.
         Editor.AddHandler(
