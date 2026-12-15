@@ -87,6 +87,14 @@ print(user.address.city)
 
 let tags = Set(["new", "sale"])
 print("sale" in tags)  // true
+
+// for and if inside [ ] or { } build one
+// [95, 88]
+print([for (let s in scores) if (s > 80) s])
+let older = {
+    for (let [p, a] in ages.entries())
+        [p]: a + 1
+}
 ```
 
 [Lists, sets and maps](reference/collections.md)
@@ -159,7 +167,7 @@ print("total:", 3 * 4)    // total: 12
 
 Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
 function checks its hinted parameters as it starts: `area("big")` stops with "area(c: Circle)
-was given a string." [Functions and lambdas](reference/functions.md) and
+was given a string." A hint can allow several types, `id: number | string`." [Functions and lambdas](reference/functions.md) and
 [Operators](reference/operators.md)
 
 ## Classes
@@ -201,6 +209,23 @@ Fields can be declared in the class body, `balance = 0`, and each instance gets 
 A `toString()` method gives an instance its printed form, for `print`, `str` and `"${c}"`.
 Members whose names start with `_` are private to the class and its subclasses.
 `equals(other)` and `hash()` make instances compare by value, in `==`, sets and maps.
+
+A data class is a value made of named fields, with its `init`, `==`, hashing and printing made
+for it. Its instances can't change: `with` makes a changed copy, and `match` takes one apart.
+
+```js
+data class Point(x: number, y: number)
+
+let p = Point(3, 4)
+print(p)               // Point(x: 3, y: 4)
+print(p == Point(3, 4)) // true
+let q = p.with({ y: 0 })
+let place = match (q) {
+    Point(0, 0) => "origin",
+    Point(x, 0) => "x axis at ${x}",
+    _ => "elsewhere"
+}
+```
 
 [Classes](reference/classes.md)
 
@@ -248,7 +273,8 @@ try {
 ```
 
 Runtime errors, such as indexing past the end of a list, are caught the same way, as an `Error`
-that prints as its message and has a `kind` and `line`.
+that prints as its message and has a `kind`, `line` and `stack`. Throw one of your own with
+`throw Error("No name given", "input")` and check `e.kind` in the catch.
 [Errors](reference/errors.md)
 
 ## Files and modules
