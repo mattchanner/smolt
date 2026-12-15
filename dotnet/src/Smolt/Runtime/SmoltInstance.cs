@@ -23,7 +23,7 @@ public class SmoltInstance(SmoltClass @class)
             return interpreter.Member(method.Bind(this), name);
 
         if (@class.HasAccessors && @class.FindSetter(name.Lexeme) != null)
-            throw new RuntimeError(name, Interpreter.NoGetter(name));
+            throw new RuntimeError(name, Interpreter.NoGetter(name)) { Kind = ErrorKinds.Member };
 
         if (@class.FindStatic(name.Lexeme) != null)
             throw new RuntimeError(
@@ -114,7 +114,7 @@ public class SmoltInstance(SmoltClass @class)
             return value.IsNumber
                 ? value.GetHashCode()
                 : throw new RuntimeError(
-                    $"{@class.Name}.hash() must return a number, not {value.TypeName}."
+                    $"{@class.Name}.hash() must return a number, not {value.Described}."
                 );
         }
 

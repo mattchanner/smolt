@@ -124,7 +124,7 @@ public class ExactNumberTests
                 """
                 let s = Set([2])
                 s.add(Math.sqrt(4))
-                print(s.count())
+                print(s.count)
                 print(Math.sqrt(0.25) in Set([0.5]))
                 let m = { [2]: "two" }
                 print(m[Math.sqrt(4)])

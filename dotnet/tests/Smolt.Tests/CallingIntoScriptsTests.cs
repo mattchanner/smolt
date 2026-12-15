@@ -106,7 +106,7 @@ public class CallingIntoScriptsTests
             Assert.Throws<ScriptException>(() => smolt.Call("check")).Message
         );
         Assert.Equal(
-            "'limit' is number, not a function.",
+            "'limit' is a number, not a function.",
             Assert.Throws<ScriptException>(() => smolt.Call("limit")).Message
         );
     }

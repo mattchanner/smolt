@@ -32,7 +32,7 @@ public sealed class EnvTests : IDisposable
         RunResult result = runner.Run(
             """
             print(Env.args);
-            print(Env.args.count());
+            print(Env.args.count);
             print(type(Env.args));
             """
         );
@@ -78,7 +78,7 @@ public sealed class EnvTests : IDisposable
             """
             print(input())
             let rest = Env.stdin()
-            print(rest.length())
+            print(rest.length)
             print(Env.stdin() == "")
             """,
             "first\nsecond\nthird\n"

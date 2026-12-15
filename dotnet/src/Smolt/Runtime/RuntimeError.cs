@@ -13,6 +13,12 @@ public class RuntimeError : Exception
         Token = token;
     }
 
+    /// <summary>
+    /// What sort of error it is, as a catch block's Error value gives it in 'kind': one of
+    /// <see cref="ErrorKinds"/>.
+    /// </summary>
+    public string Kind { get; init; } = ErrorKinds.Error;
+
     /// <summary>Where the error happened; null until the interpreter attributes it.</summary>
     public Token? Token { get; private set; }
 
@@ -50,6 +56,9 @@ public class RuntimeError : Exception
         return false;
     }
 
+    /// <summary>The functions the error has left so far, innermost first: for a catch, those between it and the error.</summary>
+    internal IReadOnlyList<ScriptStackFrame> FramesLeft => frames ?? [];
+
     /// <summary>
     /// The frames the error passed out of, innermost first, ending with the script's top level
     /// when the outermost call was made there (not when the host made it).
@@ -67,11 +76,47 @@ public class RuntimeError : Exception
     internal RuntimeError Retold(string message)
     {
         RuntimeError error =
-            Token == null ? new RuntimeError(message) : new RuntimeError(Token, message);
+            Token == null
+                ? new RuntimeError(message) { Kind = Kind }
+                : new RuntimeError(Token, message) { Kind = Kind };
         error.frames = frames;
         error.site = site;
         return error;
     }
+}
+
+/// <summary>
+/// The kinds of runtime error, which a script reads as an Error's 'kind' to tell one from
+/// another without matching its message.
+/// </summary>
+public static class ErrorKinds
+{
+    /// <summary>Anything else, and an Error a script made without a kind.</summary>
+    public const string Error = "error";
+
+    /// <summary>A value of the wrong type: an operator's operands, a call to something that isn't a function, a type hint.</summary>
+    public const string Type = "type";
+
+    /// <summary>A name that isn't defined, or isn't available to the script.</summary>
+    public const string Name = "name";
+
+    /// <summary>A property, method or field that isn't there, is private or can't be set.</summary>
+    public const string Member = "member";
+
+    /// <summary>An index outside a list or string.</summary>
+    public const string Index = "index";
+
+    /// <summary>The wrong number of arguments.</summary>
+    public const string Arguments = "arguments";
+
+    /// <summary>An assert whose condition was false.</summary>
+    public const string Assertion = "assertion";
+
+    /// <summary>A module function or a .NET method that failed.</summary>
+    public const string Module = "module";
+
+    /// <summary>A file that couldn't be imported.</summary>
+    public const string Import = "import";
 }
 
 /// <summary>An imported file that has syntax or scope errors, so it can't run.</summary>

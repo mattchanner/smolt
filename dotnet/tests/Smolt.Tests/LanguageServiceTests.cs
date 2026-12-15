@@ -210,6 +210,7 @@ public class LanguageServiceTests
 
         string[] expected = Smolt
             .Runtime.Library.List.Methods.Select(m => m.Name)
+            .Concat(Smolt.Runtime.Library.List.Properties.Select(p => p.Name))
             .Order()
             .ToArray();
         Assert.Contains("map", expected);

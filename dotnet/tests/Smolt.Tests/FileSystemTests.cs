@@ -122,11 +122,11 @@ public sealed class FileSystemTests : IDisposable
             [3.ToString(), At("data", "a.json"), At("data", "b.json"), "3"],
             Output(
                 """
-                print(Dir.files("data").count());
+                print(Dir.files("data").count);
                 let json = Dir.files("data", "*.json");
                 print(json[0]);
                 print(json[1]);
-                print(Dir.files("data", "*.json", true).count());
+                print(Dir.files("data", "*.json", true).count);
                 """
             )
         );

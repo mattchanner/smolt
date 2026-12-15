@@ -658,6 +658,52 @@ public class MapExpr(Token token, List<MapEntry> entries) : Expr
 /// Stands in for an expression that is missing or couldn't be parsed, so the code around it
 /// can still be analysed. Only produced alongside a syntax error, so it is never run.
 /// </summary>
+/// <summary>
+/// "[a, b] = value": the value must be a list with an item for each target (or at least as many,
+/// before a last "...rest"), and each target is assigned its item. The parser makes an ordinary
+/// assignment for each target (a variable, field, index or nested list of targets), whose value
+/// is a <see cref="DestructuredItemExpr"/>; "_" targets are left out. The value is worked out in
+/// full first, so "[a, b] = [b, a]" swaps.
+/// </summary>
+public class DestructureAssignExpr(
+    Token bracket,
+    int targets,
+    bool hasRest,
+    List<Expr> assignments,
+    Expr value
+) : Expr
+{
+    /// <summary>The '[' of the targets, where an error unpacking the value is reported.</summary>
+    public Token Bracket { get; } = bracket;
+
+    /// <summary>How many targets there are, a rest target included.</summary>
+    public int Targets { get; } = targets;
+
+    /// <summary>Whether the last target is "...rest".</summary>
+    public bool HasRest { get; } = hasRest;
+
+    public List<Expr> Assignments { get; } = assignments;
+    public Expr Value { get; } = value;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructureAssign(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitDestructureAssign(this);
+}
+
+/// <summary>The item at Index of the list a <see cref="DestructureAssignExpr"/> is unpacking, or the items from it on for a rest target.</summary>
+public class DestructuredItemExpr(Token token, int index, bool rest) : Expr
+{
+    public Token Token { get; } = token;
+    public int Index { get; } = index;
+    public bool Rest { get; } = rest;
+
+    public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructuredItem(this);
+
+    internal override SmoltObject Evaluate(Interpreter interpreter) =>
+        interpreter.VisitDestructuredItem(this);
+}
+
 public class ErrorExpr(Token token) : Expr
 {
     /// <summary>The token where the expression was expected.</summary>

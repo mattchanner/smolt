@@ -115,7 +115,7 @@ public class MapPatternTests
         RunResult result = SmoltRunner.RunOnce("let { a } = 5;");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Expected a map or an instance to unpack but got number.", result.Errors);
+        Assert.Contains("Expected a map or an instance to unpack but got a number.", result.Errors);
     }
 
     [Fact]

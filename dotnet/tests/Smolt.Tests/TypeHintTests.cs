@@ -51,7 +51,7 @@ public class TypeHintTests
                 fun join(sep: string, ...parts: list) { return parts.join(sep) }
                 fun same(n: number) { return n }
                 print(area(Circle(1), 2))
-                print(twice(names.count()))
+                print(twice(names.count))
                 print(label("a"))
                 print(join("-", 1, 2))
                 print(same(nil))

@@ -4,7 +4,7 @@
 
 Mistakes are reported with a line number, and the parser keeps going after one, so a single run lists every syntax error in the script. Runtime errors such as calling a function with the wrong number of arguments, adding a number to `nil` or indexing past the end of a list stop the script with a message saying what went wrong and where.
 
-`throw` raises an error with any value, and `try ... catch` handles it. Runtime errors are caught too, with their message as the value:
+`throw` raises an error with any value, and `try ... catch` handles it:
 
 ```js
 fun parse(text) {
@@ -21,6 +21,33 @@ try {
     print(problem) // not a number: abc
 }
 ```
+
+## The Error a catch receives
+
+The interpreter's own errors, such as an index past the end of a list or a call to something that isn't a function, are caught as an `Error`. It prints as its message, and joins strings as its message, so `print(e)` and `"failed: ${e}"` read naturally, and it says more:
+
+| | |
+|---|---|
+| `e.message` | What went wrong: `"List index 5 is out of range (count 1)."` |
+| `e.kind` | What sort of error: `"type"` (the wrong type of value), `"name"` (an undefined name), `"member"` (a missing, private or read-only property or method), `"index"`, `"arguments"` (the wrong number), `"assertion"`, `"module"` (a module function failed, such as reading a missing file), `"import"`, or `"error"` for anything else. |
+| `e.line`, `e.column` | Where it happened, or `nil` if that isn't known. |
+| `e.file` | The full path of the imported file it happened in, or `nil` for the script being run. |
+| `e.stack` | The calls it passed out of on its way to the `catch`, innermost first: `["parse (line 3)", "load (line 9)"]`. |
+
+`type(e)` is `"error"` and `e is Error` is true. Check `kind` rather than matching the message, as messages may be reworded:
+
+```js
+try {
+    total += prices[name]
+} catch (e) {
+    if (e.kind != "type") throw e
+    print("no price for ${name}")
+}
+```
+
+`Error(message)` makes one to throw, and `Error(message, kind)` gives it a kind of your own; `line` and `column` are those of the `throw`. A value thrown that isn't an `Error`, such as a string, reaches the `catch` as it was thrown. Rethrowing an `Error` keeps where it first happened.
+
+## finally
 
 A `finally` block, after the `catch` or in place of it, runs however the `try` ends: normally, through `return`, `break` or `continue`, or with an error, which carries on after it. Use it for clean-up that must happen either way:
 

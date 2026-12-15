@@ -87,7 +87,7 @@ class Point {
 }
 print(Point(1, 2) == Point(1, 2))  // true
 let points = [Point(1, 2), Point(1, 2)]
-print(Set(points).count())         // 1
+print(Set(points).count)           // 1
 ```
 
 A field, method, getter, setter or static method whose name starts with `_` (other than `_`

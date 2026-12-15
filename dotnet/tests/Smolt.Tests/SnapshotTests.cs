@@ -85,7 +85,7 @@ public sealed class SnapshotTests : IDisposable
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         smolt.Call("change");
-        Assert.Equal(3, smolt.Evaluate<int>("same.count()"));
+        Assert.Equal(3, smolt.Evaluate<int>("same.count"));
         Assert.True(smolt.Restore(snapshot));
 
         Assert.Equal("[1, 2]", smolt.Evaluate<string>("str(seen)"));
@@ -192,10 +192,10 @@ public sealed class SnapshotTests : IDisposable
         SmoltSnapshot snapshot = smolt.Snapshot();
 
         Assert.Throws<ScriptException>(() => smolt.Call("fill"));
-        Assert.True(smolt.Evaluate<int>("items.count()") > 0);
+        Assert.True(smolt.Evaluate<int>("items.count") > 0);
         Assert.True(smolt.Restore(snapshot));
 
-        Assert.Equal(0, smolt.Evaluate<int>("items.count()"));
+        Assert.Equal(0, smolt.Evaluate<int>("items.count"));
     }
 
     [Fact]

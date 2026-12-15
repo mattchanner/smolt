@@ -95,7 +95,7 @@ let goal = [width - 1, height - 1]
 let path = solve(grid, start, goal)
 
 // Mark the path, including the gaps between its cells.
-for (let i in range(path.count())) {
+for (let i in range(path.count)) {
     grid.set(Grid.at(path[i]), ".")
     if (i > 0) {
         let [ax, ay] = Grid.at(path[i - 1])
@@ -108,5 +108,5 @@ grid.set(Grid.at(goal), "E")
 
 print(grid.text)
 print("")
-print("${width} by ${height} cells, shortest path ${path.count()} cells, " +
+print("${width} by ${height} cells, shortest path ${path.count} cells, " +
         "made and solved in ${Math.round((clock() - started) * 1000)} ms")

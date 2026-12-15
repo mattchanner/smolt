@@ -51,8 +51,11 @@ internal static class Interop
             object? converted = Convert(value, target, what, interpreter);
             return converted
                 ?? throw new RuntimeError(
-                    $"{function} expects {Describe(type)} for {what} but got {value.TypeName}."
-                );
+                    $"{function} expects {Describe(type)} for {what} but got {value.Described}."
+                )
+                {
+                    Kind = ErrorKinds.Type,
+                };
         }
         catch (ItemMismatch mismatch)
         {
@@ -295,7 +298,7 @@ internal static class Interop
         {
             return Convert(value, target, what)
                 ?? throw new RuntimeError(
-                    $"The {what} must be {Describe(type)}, not {value.TypeName}."
+                    $"The {what} must be {Describe(type)}, not {value.Described}."
                 );
         }
         catch (ItemMismatch mismatch)

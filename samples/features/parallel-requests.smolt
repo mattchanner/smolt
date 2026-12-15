@@ -25,9 +25,9 @@ let requests = cities.map((city) => {
 
 let started = clock()
 let responses = Http.all(requests, { limit: 5 })
-print("${responses.count()} answers in ${((clock() - started) * 1000).round()} ms")
+print("${responses.count} answers in ${((clock() - started) * 1000).round()} ms")
 
-for (let i in range(cities.count())) {
+for (let i in range(cities.count)) {
     let response = responses[i]
     let name = cities[i][0]
     if (response.ok) {

@@ -9,6 +9,52 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+Errors you can inspect, and the small things people reach for first: numbers with an exponent,
+raw strings for regular expressions, `format`, sorting by a key and swapping two variables.
+
+### Breaking changes
+
+- **A catch block receives an `Error` for a runtime error**, not its message as a string. It
+  prints, and joins strings, as its message, so `print(e)` and `"failed: ${e}"` are unchanged,
+  but calling string methods on it (`e.contains(...)`), comparing it with a string or checking
+  `type(e) == "string"` no longer works: use `e.message`, or better `e.kind`. Values a script
+  throws itself still arrive as they were thrown.
+- **A string's `length` and a list's, set's or map's `count` are properties**: write
+  `s.length` and `xs.count`, not `s.length()` and `xs.count()`. Calling one says to leave out
+  the brackets.
+- **`Error` is a new built-in name.** A script's own global of that name still wins, but hides
+  it.
+- **Runtime error messages name types as `type()` does**: "Cannot apply operator '*' to a string
+  and a number" instead of "operands of type Str and Num", "Can't read 'x' of nil" instead of
+  "Only instances have properties", and "not a number" instead of "not number". A host or test
+  that matches message text may need updating.
+
+### Errors
+
+- **`Error` values** have `message`, `kind` (`"type"`, `"name"`, `"member"`, `"index"`,
+  `"arguments"`, `"assertion"`, `"module"`, `"import"` or `"error"`), `line`, `column`, `file`
+  and `stack`. `type(e)` is `"error"` and `e is Error` works. `Error(message, kind)` makes one to
+  throw, and the editor completes a caught error's members.
+
+### Strings and numbers
+
+- **Numbers can be written with an exponent**: `6.02e23`, `2.5e-3`, `1E-05`, so a number that
+  prints in exponent form can be pasted back into a script.
+- **Raw strings**, `r"\d+\.\d+"`, take their text as written, with no escapes or interpolation,
+  for regular expressions and Windows paths.
+- **`format`** fills in a string: `"{} of {}".format(a, b)`, `{0}` by position, `{name}` from a
+  map, and .NET formats and widths, `{0:N2}`, `{0,8}`.
+- **Strings have `slice`**, the same as `substring`, as lists do.
+
+### Lists and assignment
+
+- **`sort` takes a key**, a function of one item, as `min` and `max` do:
+  `people.sort(p => p.age)`, `words.sort(w => w.lower())`. A function of two is still a
+  comparison.
+- **Destructuring assignment**: `[a, b] = [b, a]` swaps, and `[self.x, self.y] = pair`,
+  `[xs[0], _] = ...`, `[first, ...rest] = ...` and nested targets assign existing variables,
+  fields and items.
+
 ## 0.8.0
 
 Bits and bytes. Scripts can work with binary data: bitwise operators and hexadecimal literals,

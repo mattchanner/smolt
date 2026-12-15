@@ -82,7 +82,7 @@ public sealed class SmoltPoolTests(ITestOutputHelper log) : IDisposable
         using (SmoltPool.Lease lease = await pool.RentAsync())
         {
             Assert.Same(first, lease.Smolt);
-            Assert.Equal(0, lease.Smolt.Evaluate<int>("seen.count()"));
+            Assert.Equal(0, lease.Smolt.Evaluate<int>("seen.count"));
         }
     }
 

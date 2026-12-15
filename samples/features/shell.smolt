@@ -24,7 +24,7 @@ print(Env.get("SMOLT_GREETING"))              // hi
 
 // Env.stdinLines reads what was piped in: smolt shell.smolt < data.txt
 let piped = Env.stdinLines()
-print("${piped.count()} lines piped in")
+print("${piped.count} lines piped in")
 
 // Env.exit ends the script with an exit code for the shell
 if (!failed.ok) Env.exit(0)

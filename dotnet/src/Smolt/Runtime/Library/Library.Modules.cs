@@ -148,7 +148,10 @@ public static partial class Library
                         a.Length > 1
                             ? $"Assertion failed: {(a[1].IsStr ? a[1].GetString() : a[1].ToString())}"
                             : "Assertion failed."
-                    ),
+                    )
+                    {
+                        Kind = ErrorKinds.Assertion,
+                    },
             "assert(condition)",
             "assert(condition, message)"
         );
@@ -201,7 +204,10 @@ public static partial class Library
     private static SmoltObject NumberArgument(SmoltObject value) =>
         value.IsNumber
             ? value
-            : throw new RuntimeError($"Expected a number but got {value.SmoltType}.");
+            : throw new RuntimeError($"Expected a number but got {value.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
 
     private static SmoltObject ToNumber(SmoltObject value)
     {
@@ -229,7 +235,7 @@ public static partial class Library
         int radix = Base(@base);
         if (!value.IsNumber)
             throw new RuntimeError(
-                $"str(number, base) needs a whole number, not {value.TypeName}."
+                $"str(number, base) needs a whole number, not {value.Described}."
             );
         if (!value.IsWhole)
             throw new RuntimeError($"str(number, base) needs a whole number, not {value}.");
@@ -257,7 +263,7 @@ public static partial class Library
     {
         int radix = Base(@base);
         if (value.AsString() is not { } written)
-            throw new RuntimeError($"num(text, base) needs a string, not {value.TypeName}.");
+            throw new RuntimeError($"num(text, base) needs a string, not {value.Described}.");
 
         ReadOnlySpan<char> text = written.AsSpan().Trim();
         bool negative = text.StartsWith("-");
@@ -306,7 +312,10 @@ public static partial class Library
             if (pair.AsList() is not { Items.Count: 2 } items)
                 throw new RuntimeError(
                     $"Map(pairs) expects [key, value] pairs but got {pair.Repr()}."
-                );
+                )
+                {
+                    Kind = ErrorKinds.Type,
+                };
 
             map.Set(items.Items[0], items.Items[1]);
         }

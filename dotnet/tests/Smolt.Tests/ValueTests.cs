@@ -91,7 +91,7 @@ public class ValueTests
         );
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Only instances have properties", result.Errors);
+        Assert.Contains("Can't read", result.Errors);
     }
 
     [Theory]
