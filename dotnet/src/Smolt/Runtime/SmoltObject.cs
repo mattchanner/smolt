@@ -67,6 +67,9 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     public SmoltObject(ScriptEnum @enum)
         : this(SmoltType.Class, 0, @enum) { }
 
+    public SmoltObject(ScriptTrait trait)
+        : this(SmoltType.Class, 0, trait) { }
+
     public SmoltObject(ScriptEnumMember member)
         : this(SmoltType.Enum, 0, member) { }
 
@@ -117,6 +120,8 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
 
     /// <summary>An enum a script declared, which is a class to scripts.</summary>
     public ScriptEnum? AsScriptEnum() => reference as ScriptEnum;
+
+    public ScriptTrait? AsTrait() => reference as ScriptTrait;
 
     /// <summary>A member of an enum a script declared.</summary>
     public ScriptEnumMember? AsScriptEnumMember() => reference as ScriptEnumMember;
@@ -180,6 +185,7 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
         {
             SmoltType.Nil => "nil",
             SmoltType.Instance => $"an instance of {GetSmoltInstance().Class.Name}",
+            SmoltType.Class when reference is ScriptTrait trait => $"the trait {trait.Name}",
             SmoltType.Class => $"the class {ToString().Trim('<', '>').Split(' ')[^1]}",
             SmoltType.Enum => $"the enum value {ToString()}",
             SmoltType.Native when TypeName == "object" => $"a {AsNative()!.Type.Name} object",
@@ -404,7 +410,7 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             SmoltType.Bool => number != 0 ? "true" : "false",
             SmoltType.Num => NumberText(),
             SmoltType.Str => (string)reference!,
-            SmoltType.Class => reference is HostType or ScriptEnum
+            SmoltType.Class => reference is HostType or ScriptEnum or ScriptTrait
                 ? reference.ToString()!
                 : $"<class {GetClass().Name}>",
             SmoltType.List or SmoltType.Set or SmoltType.Map => reference!.ToString()!,

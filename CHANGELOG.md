@@ -9,6 +9,22 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Language
+
+- Traits: `trait Comparable { compare(other); lessThan(other) { ... } }` declares methods that
+  classes share without inheriting from each other, and `class Money with Comparable` takes
+  them. A method with no body is required, and a class without it is an error when the class is
+  declared; one with a body is given to the class unless it has its own, and two traits giving
+  the same name need the class to have its own. `is`, hints and match patterns accept an
+  instance of any class taking the trait, and `help` describes it. `trait` and `with` stay
+  ordinary names outside these places.
+
+### Tools
+
+- The editors report a class missing a method a trait requires, with a quick fix that adds it,
+  complete a trait's methods on a class that takes it and on a value hinted with it, and show
+  traits in the outline. Every highlighter colours `trait` and `with`.
+
 ## 0.9.0
 
 Values and errors you can inspect. Data classes for values made of named fields, lists and maps

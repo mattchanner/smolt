@@ -227,6 +227,24 @@ let place = match (q) {
 }
 ```
 
+A trait gives methods to classes that don't inherit from each other. A method with no body is
+one each class taking the trait must have; the rest are given to it.
+
+```js
+trait Shout {
+    text()
+    shout() { return self.text().upper() }
+}
+
+class Note with Shout {
+    init(t) { self.t = t }
+    text() { return self.t }
+}
+
+print(Note("hi").shout()) // HI
+print(Note("hi") is Shout) // true
+```
+
 [Classes](reference/classes.md)
 
 ## Enums

@@ -243,3 +243,44 @@ let more = tea.with({ qty: 5 })
   `for (let Point(x, y) in points)` do the same. The pattern must give every field.
 - A data class can't inherit from another class, and no class can inherit from it.
 - `data` means a data class only before `class`; elsewhere it is an ordinary name.
+
+## Traits
+
+A trait gives methods to classes that aren't related by inheritance. A method with no body is
+required, and a method with a body is a default:
+
+```js
+trait Comparable {
+    compare(other)
+    lessThan(other) {
+        return self.compare(other) < 0
+    }
+}
+
+data class Money(pence) with Comparable {
+    compare(other) {
+        return self.pence - other.pence
+    }
+}
+
+// true
+print(Money(5).lessThan(Money(7)))
+```
+
+- A class takes traits after `with`, following its superclass if it has one:
+  `class Child < Base with Comparable, Named`. Its own methods win over a trait's defaults, and
+  a subclass inherits both.
+- A class must have each required method, its own or inherited: "Bad doesn't have
+  compare(other), which Comparable needs." The editor reports this as you type and offers to
+  add the method.
+- When two traits give a class defaults of the same name, the class must have its own: "A and B
+  both give D a 'f', so it must have its own."
+- `x is Comparable`, a hint `x: Comparable` and a match arm `Comparable c` accept an instance of
+  any class taking the trait, or a subclass of one. The editor completes a trait's methods on a
+  value hinted with it.
+- A trait has methods and getters. It can't have fields, setters, static methods or `init`, and
+  it can't be called: a class makes the instances.
+- Inside a default, `self` is the instance, but private (`_name`) members of its class aren't
+  reachable, as the trait isn't inside the class.
+- `trait` starts a trait only before a name and `{`, and `with` means traits only in a class
+  header; elsewhere both are ordinary names.

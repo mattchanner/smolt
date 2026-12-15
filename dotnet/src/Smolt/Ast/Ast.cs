@@ -191,6 +191,9 @@ public class FunctionStmt(
     /// <summary>For methods: a getter, 'name { ... }', which runs when the property is read.</summary>
     public bool IsGetter { get; init; }
 
+    /// <summary>In a trait: a method with no body, which a class taking the trait must have.</summary>
+    public bool IsRequired { get; init; }
+
     /// <summary>
     /// For methods: a setter, 'set name(value) { ... }', which runs when the property is assigned.
     /// <see cref="SetKeyword"/> is the 'set', a plain identifier to the scanner.
@@ -369,6 +372,12 @@ public class ClassStmt(Token name, VariableExpr? superclass, List<FunctionStmt> 
     /// <summary>For a data class: its fields, the parameters after its name, in order.</summary>
     public List<Token> DataFields { get; init; } = [];
 
+    /// <summary>"with Comparable, shapes.Named": the word 'with', matched by its lexeme; null without traits.</summary>
+    public Token? WithKeyword { get; init; }
+
+    /// <summary>The traits after 'with', each a <see cref="VariableExpr"/> or a <see cref="GetExpr"/> into a module.</summary>
+    public List<Expr> Traits { get; init; } = [];
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitClass(this);
 
     internal override Interpreter.Completion Run(Interpreter interpreter) =>
@@ -396,6 +405,33 @@ public class EnumStmt(Token keyword, Token name, List<EnumMemberNode> members) :
 
     internal override Interpreter.Completion Run(Interpreter interpreter) =>
         interpreter.VisitEnum(this);
+}
+
+/// <summary>
+/// "trait Comparable { compare(other); lessThan(other) { ... } }": methods a class takes with
+/// "class Money with Comparable". A method without a body is required, and the class must have
+/// it; one with a body (or a getter) is a default, copied into the class unless it has its own.
+/// 'trait' is matched by its lexeme, so it isn't a reserved word.
+/// </summary>
+public class TraitStmt(Token keyword, Token name, List<FunctionStmt> methods) : Declaration
+{
+    public SourceSpan Span { get; internal set; }
+
+    /// <summary>The word 'trait', which the scanner sees as a plain name.</summary>
+    public Token Keyword { get; } = keyword;
+
+    public Token Name { get; } = name;
+
+    /// <summary>Required methods (<see cref="FunctionStmt.IsRequired"/>) and defaults, in order.</summary>
+    public List<FunctionStmt> Methods { get; } = methods;
+
+    /// <summary>The '//' comment lines directly above it, which help() shows; set by <see cref="Parser.DocComments"/>.</summary>
+    public string? Documentation { get; set; }
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitTrait(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitTrait(this);
 }
 
 /// <summary>A member of an enum and its whole-number value, given ("Low = 1") or counted on from the one before.</summary>
