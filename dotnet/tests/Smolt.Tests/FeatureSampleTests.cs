@@ -110,6 +110,7 @@ public class FeatureSampleTests
     [InlineData("data-classes.smolt")]
     [InlineData("collection-for.smolt")]
     [InlineData("union-hints.smolt")]
+    [InlineData("traits.smolt")]
     public void A_sample_prints_what_the_comment_on_each_print_says(string name)
     {
         string source = File.ReadAllText(Path.Combine(Folder, name));

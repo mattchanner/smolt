@@ -47,6 +47,7 @@ public interface IStmtVisitor<R>
     R VisitClass(ClassStmt @class);
     R VisitField(FieldStmt field);
     R VisitEnum(EnumStmt @enum);
+    R VisitTrait(TraitStmt trait);
     R VisitFor(ForStatement forStatement);
     R VisitForIn(ForInStmt forIn);
     R VisitLetPattern(LetPatternStmt letPattern);
