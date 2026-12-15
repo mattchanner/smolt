@@ -105,7 +105,7 @@ public class ForInTests
               seen.add(sum);
             }
             for (let { name, ...rest } in [{ name: "x", n: 1 }, { name: "y" }])
-              seen.add(name + rest.count());
+              seen.add(name + rest.count);
             print(seen);
             """
         );
@@ -148,7 +148,7 @@ public class ForInTests
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains(
-            "Can only loop over a list, set, map, string or an instance with iterate(), not number",
+            "Can only loop over a list, set, map, string or an instance with iterate(), not a number",
             result.Errors
         );
     }

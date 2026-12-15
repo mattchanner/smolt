@@ -1,0 +1,17 @@
+// length is a property; slice works on strings as on lists; format fills in
+// values; r"..." takes backslashes as written; numbers can have an exponent.
+
+let word = "salmon"
+print(word.length)                              // 6
+print(word.slice(-3), word.slice(0, 3))         // mon sal
+
+print("{} has {} letters".format(word, word.length))   // salmon has 6 letters
+print("{1} before {0}".format("b", "a"))        // a before b
+print("{name}: {total:N2}".format({ name: "Ada", total: 1234.5 }))   // Ada: 1,234.50
+print("[{0,6}] [{0,-6}]".format("fin"))         // [   fin] [fin   ]
+print("{0:X}".format(255))                      // FF
+
+print(Regex.findAll(r"\d+", "3 fish, 12 eggs").map(m => m.value))   // ["3", "12"]
+print(r"C:\fish\tank")                          // C:\fish\tank
+
+print(6.02e23, 2.5e-3, 1E-05 == 0.00001)        // 602000000000000000000000 0.0025 true

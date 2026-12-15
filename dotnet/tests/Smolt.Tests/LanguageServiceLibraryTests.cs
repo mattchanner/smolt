@@ -24,11 +24,16 @@ public class LanguageServiceLibraryTests
         return result.Items.Select(i => i.Label).ToArray();
     }
 
-    private static string[] NamesOf(NativeType type) => type.Methods.Select(m => m.Name).ToArray();
+    private static string[] NamesOf(NativeType type) =>
+        type
+            .Methods.Select(m => m.Name)
+            .Concat(type.Properties.Select(p => p.Name))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
     [Theory]
     [InlineData("let n = 5;\nn.|")]
-    [InlineData("let n = \"abc\".length();\nn.|")]
+    [InlineData("let n = \"abc\".length;\nn.|")]
     [InlineData("let n = 2 * 3;\nn.|")]
     public void Number_values_offer_number_methods(string marked)
     {

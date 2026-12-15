@@ -27,6 +27,7 @@
 | `help(x)`, `help()` | Print what `x` is and what it has, with documentation: a module's functions and values, a class's methods (inherited ones marked), an instance's fields, a function's parameters. With nothing, list the built-ins. |
 | `dir(x)`, `dir()` | A list of the names you can write after `x.`; with nothing, the global variables. |
 | `assert(condition)`, `assert(condition, message)` | Stop with "Assertion failed" and the message when the condition is false or `nil`. |
+| `Error(message)`, `Error(message, kind)` | An error to `throw`, with `message`, `kind`, `line`, `column`, `file` and `stack`: what a `catch` receives for a runtime error. See [Errors](errors.md#the-error-a-catch-receives). |
 
 The `//` lines directly above a function, class, method or `let` holding a lambda are its documentation, which `help` prints and the editor shows on hover:
 
@@ -83,16 +84,16 @@ The [bitwise operators](operators.md#bits), `0x` literals and a string's `code()
 
 ## Regular expressions
 
-`Regex` matches text against a pattern written in [.NET's regular expression language](https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-language-quick-reference), given as a string. A backslash in a Smolt string is written twice, so the pattern `\d+` is `"\\d+"`.
+`Regex` matches text against a pattern written in [.NET's regular expression language](https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-language-quick-reference), given as a string. Write patterns as raw strings, `r"\d+"`, which take backslashes as written; in an ordinary string each backslash is doubled, `"\\d+"`.
 
 ```js
-let month = "^\\d{4}-\\d\\d$"
+let month = r"^\d{4}-\d\d$"
 print(Regex.test(month, "2024-05")) // true
 // true: s.matches is Regex.test
 print("Hello".matches("^hello", "i"))
 
 let date = Regex.find(
-    "(?<year>\\d{4})-(\\d\\d)",
+    r"(?<year>\d{4})-(\d\d)",
     "due 2024-05-31"
 )
 print(date.value)      // 2024-05
@@ -100,22 +101,22 @@ print(date.index)      // 4
 print(date.groups)     // ["05", "2024"]
 print(date.named.year) // 2024
 
-let found = Regex.findAll("\\d+", "a1b22")
+let found = Regex.findAll(r"\d+", "a1b22")
 // ["1", "22"]
 print(found.map(m => m.value))
 
 let swapped = Regex.replace(
-    "(\\w+)@(\\w+)", "ada@home", "$2: $1"
+    r"(\w+)@(\w+)", "ada@home", "$2: $1"
 )
 print(swapped) // home: ada
 let doubled = Regex.replace(
-    "\\d+", "3 pears",
+    r"\d+", "3 pears",
     m => str(num(m.value) * 2)
 )
 print(doubled) // 6 pears
 
 // ["a", "b", "c"]
-print(Regex.split("\\s*,\\s*", "a , b,c"))
+print(Regex.split(r"\s*,\s*", "a , b,c"))
 print(Regex.escape("1+1")) // 1\+1
 ```
 

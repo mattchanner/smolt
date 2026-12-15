@@ -106,7 +106,17 @@ public class SmoltFunction : IScriptCallable
     {
         Environment? closure = env.Enclosing;
         if (function.HintedParameters.Length > 0 && interpreter.CheckHints)
-            HintChecks.Check(interpreter, function, function.Name.Lexeme, env, closure, globals);
+            HintChecks.Check(
+                interpreter,
+                function,
+                // An init is called through its class, which the error names: "Line(qty: number)".
+                isInitializer && closure?.Values[0].AsSmoltInstance() is { } made
+                    ? made.Class.Name
+                    : function.Name.Lexeme,
+                env,
+                closure,
+                globals
+            );
 
         SmoltObject result = interpreter.ExecuteFunctionBody(
             function.Body,

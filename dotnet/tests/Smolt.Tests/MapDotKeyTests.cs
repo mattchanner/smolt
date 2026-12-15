@@ -128,7 +128,7 @@ public class MapDotKeyTests
                 """
                 let m = { keys: 1, count: 7 };
                 print(m.keys());
-                print(m.count());
+                print(m.count);
                 print(m["count"]);
                 """
             )
@@ -141,20 +141,17 @@ public class MapDotKeyTests
         RunResult result = SmoltRunner.RunOnce("let m = {}; m.count = 1;");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("'count' is a Map method; set the key with [\"count\"].", result.Errors);
+        Assert.Contains("'count' is a Map member; set the key with [\"count\"].", result.Errors);
     }
 
     [Fact]
     public void Dot_on_other_values_still_fails()
     {
         Assert.Contains(
-            "Only instances and maps have fields.",
+            "Can't set 'x' on a string: only instances and maps have fields.",
             SmoltRunner.RunOnce("let s = \"a\"; s.x = 1;").Errors
         );
-        Assert.Contains(
-            "List does not contain a method named 'nope'",
-            SmoltRunner.RunOnce("print([].nope);").Errors
-        );
+        Assert.Contains("List has no 'nope'.", SmoltRunner.RunOnce("print([].nope);").Errors);
     }
 
     [Fact]
@@ -166,7 +163,7 @@ public class MapDotKeyTests
                 """
                 let data = Json.parse("{\"user\": {\"name\": \"Ada\", \"tags\": [1, 2]}}");
                 print(data.user.name);
-                print(data.user.tags.count());
+                print(data.user.tags.count);
                 """
             )
         );
@@ -280,11 +277,11 @@ public class MapDotKeyTests
 
         Assert.Equal([(1, 11), (1, 20), (2, 3), (4, 3)], problems.Select(p => (p.Line, p.Column)));
         Assert.Equal(
-            "The key \"keys\" is named like a Map method, so m.keys is the method: read the key with m[\"keys\"].",
+            "The key \"keys\" is named like a Map member, so m.keys is the member: read the key with m[\"keys\"].",
             problems[0].Message
         );
         Assert.True(problems[0].IsWarning);
-        Assert.Equal("'get' is a Map method; set the key with [\"get\"].", problems[3].Message);
+        Assert.Equal("'get' is a Map member; set the key with [\"get\"].", problems[3].Message);
         Assert.False(problems[3].IsWarning);
     }
 

@@ -123,7 +123,7 @@ public class EnumTests
                 print(Status.values())
                 print(Status.parse("delivered"))
                 print(Status.parse("lost"))
-                print(Status.values().count())
+                print(Status.values().count)
                 """
             )
         );

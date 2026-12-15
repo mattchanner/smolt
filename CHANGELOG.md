@@ -9,6 +9,76 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+Errors you can inspect, and the small things people reach for first: numbers with an exponent,
+raw strings for regular expressions, `format`, sorting by a key and swapping two variables.
+
+### Breaking changes
+
+- **A catch block receives an `Error` for a runtime error**, not its message as a string. It
+  prints, and joins strings, as its message, so `print(e)` and `"failed: ${e}"` are unchanged,
+  but calling string methods on it (`e.contains(...)`), comparing it with a string or checking
+  `type(e) == "string"` no longer works: use `e.message`, or better `e.kind`. Values a script
+  throws itself still arrive as they were thrown.
+- **A string's `length` and a list's, set's or map's `count` are properties**: write
+  `s.length` and `xs.count`, not `s.length()` and `xs.count()`. Calling one says to leave out
+  the brackets.
+- **`Error` is a new built-in name.** A script's own global of that name still wins, but hides
+  it.
+- **Runtime error messages name types as `type()` does**: "Cannot apply operator '*' to a string
+  and a number" instead of "operands of type Str and Num", "Can't read 'x' of nil" instead of
+  "Only instances have properties", and "not a number" instead of "not number". A host or test
+  that matches message text may need updating.
+
+### Errors
+
+- **`Error` values** have `message`, `kind` (`"type"`, `"name"`, `"member"`, `"index"`,
+  `"arguments"`, `"assertion"`, `"module"`, `"import"` or `"error"`), `line`, `column`, `file`
+  and `stack`. `type(e)` is `"error"` and `e is Error` works. `Error(message, kind)` makes one to
+  throw, and the editor completes a caught error's members.
+
+### Strings and numbers
+
+- **Numbers can be written with an exponent**: `6.02e23`, `2.5e-3`, `1E-05`, so a number that
+  prints in exponent form can be pasted back into a script.
+- **Raw strings**, `r"\d+\.\d+"`, take their text as written, with no escapes or interpolation,
+  for regular expressions and Windows paths.
+- **`format`** fills in a string: `"{} of {}".format(a, b)`, `{0}` by position, `{name}` from a
+  map, and .NET formats and widths, `{0:N2}`, `{0,8}`.
+- **Strings have `slice`**, the same as `substring`, as lists do.
+
+### Lists and assignment
+
+- **`sort` takes a key**, a function of one item, as `min` and `max` do:
+  `people.sort(p => p.age)`, `words.sort(w => w.lower())`. A function of two is still a
+  comparison.
+- **Destructuring assignment**: `[a, b] = [b, a]` swaps, and `[self.x, self.y] = pair`,
+  `[xs[0], _] = ...`, `[first, ...rest] = ...` and nested targets assign existing variables,
+  fields and items.
+- **`for` and `if` inside list and map literals** build one from another collection:
+  `[for (let x in xs) if (x > 0) x * 2]`, `{ for (let u in users) [u.id]: u }`. They mix with
+  ordinary items and `...`, nest, and take the same patterns as a `for` loop.
+
+### Classes and hints
+
+- **Data classes**: `data class Line(product: string, qty: number, price = 0) { ... }` gets an
+  init from its fields, can't be changed once made, is equal to another with equal fields (so it
+  works as a set item or map key), prints as `Line(product: "tea", qty: 2, price: 0)`, has
+  `with({ qty: 3 })` for a changed copy, and is taken apart by `match` with `Line(p, q, _)`, as
+  in `let` and `for`. `data` is still an ordinary name elsewhere.
+- **Union type hints**: `fun label(id: number | string)`, `fun find(name): Square | nil`. A value
+  fits when it fits any part, as the function starts and in the editor's warnings.
+- **A class's hinted fields type by their hints** in the editor, so `order.customer.` completes
+  from `customer: Customer`.
+
+### Smolt editor
+
+- **Ctrl+click** (Cmd+click on a Mac) a name to go to its definition; the pointer becomes a hand
+  over names it can follow while the key is held.
+- **A right-click menu in the script**: go to definition, find references and rename for the
+  name under the pointer, the fixes for a problem there, cut, copy and paste, toggle comment,
+  format document and a breakpoint on the line. A right-click outside the selection moves the
+  caret there first.
+
 ## 0.8.0
 
 Bits and bytes. Scripts can work with binary data: bitwise operators and hexadecimal literals,

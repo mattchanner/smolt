@@ -182,7 +182,7 @@ fun placed(e) {
         return
     let id = order.customer.id
     let all = orders.forCustomer(id)
-    if (all.count() == 1) {
+    if (all.count == 1) {
         shop.tag(order, "first-order")
     }
 }

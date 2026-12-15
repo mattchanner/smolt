@@ -201,7 +201,7 @@ public sealed partial class LanguageService
                 .Append(map.Rest)
                 .OfType<Pattern>()
                 .SelectMany(Bindings),
-            ClassPattern @class => Bindings(@class.Inner),
+            ClassPattern @class => (@class.Fields ?? []).Append(@class.Inner).SelectMany(Bindings),
             _ => [],
         };
 

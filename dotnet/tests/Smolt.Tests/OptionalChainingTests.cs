@@ -23,9 +23,9 @@ public class OptionalChainingTests
     [InlineData("data?.[\"items\"]?.[0]", "1")]
     [InlineData("data?.[\"none\"]?.[0]", "nil")]
     [InlineData("nil?.[0]", "nil")]
-    [InlineData("data[\"missing\"]?.count()", "nil")]
-    [InlineData("data[\"missing\"]?.count() ?? 0", "0")]
-    [InlineData("data[\"items\"]?.count()", "3")]
+    [InlineData("data[\"missing\"]?.count", "nil")]
+    [InlineData("data[\"missing\"]?.count ?? 0", "0")]
+    [InlineData("data[\"items\"]?.count", "3")]
     [InlineData("(nobody?.name).length", "")]
     public void A_nil_skips_the_rest_of_the_chain(string expression, string expected)
     {

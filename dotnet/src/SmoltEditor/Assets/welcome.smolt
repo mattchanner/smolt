@@ -319,7 +319,7 @@ print(-4 |> ((x) => x * x))                  // a lambda needs parentheses
 print("--- Lists ---")
 let items = [3, "two", nil, true]
 print(items)
-print("count: ${items.count()}")
+print("count: ${items.count}")
 print("first: ${items[0]}")      // positions start at 0
 items[2] = "three"               // change an item in place
 print(items)
@@ -358,7 +358,7 @@ print(numbers.slice(0, 100))      // positions past the end stop there
 print(numbers.contains(4), numbers.indexOf(4))
 print(numbers.map((x) => x * 10).join(", "))
 print([3, 1, 2].sort())
-print(["pear", "fig", "apple"].sort((a, b) => a.length() - b.length()))
+print(["pear", "fig", "apple"].sort((a, b) => a.length - b.length))
 numbers.insert(0, 0)
 print(numbers.reverse())
 
@@ -367,7 +367,7 @@ print(numbers.reverse())
 // ---------------------------------------------------------------
 print("--- Strings ---")
 let title = "  The Smolt Tour  ".trim()
-print(title.length())
+print(title.length)
 print(title.upper() + " / " + title.lower())
 print(title[4])                  // one character, as a string
 print(title.substring(4, 7))     // from 4 up to (not including) 7
@@ -400,7 +400,7 @@ print(type(1), type("a"), type([]), type(square))
 print("--- Sets ---")
 let odd = Set([1, 3, 5, 7, 9])
 let primes = Set([2, 3, 5, 7])
-print(odd.contains(3), primes.count())
+print(odd.contains(3), primes.count)
 print(odd.union(primes))                 // or odd + primes
 print(odd.intersect(primes))
 print(odd.difference(primes))            // or odd - primes
@@ -421,7 +421,7 @@ ages["ada"]++
 print(ages["ada"])
 print(ages["nobody"])            // a missing key gives nil...
 print(ages.get("nobody", 0))     // ...or a default you choose
-print(ages.has("alan"), ages.count())
+print(ages.has("alan"), ages.count)
 print(ages.keys())
 print(ages)
 

@@ -80,7 +80,10 @@ public sealed class SmoltModule
                 ? throw new RuntimeError(name, PrivateMessage(name.Lexeme, Name))
                 : value;
 
-        throw new RuntimeError(name, $"The module '{Name}' has no '{name.Lexeme}'.");
+        throw new RuntimeError(name, $"The module '{Name}' has no '{name.Lexeme}'.")
+        {
+            Kind = ErrorKinds.Member,
+        };
     }
 
     public override string ToString() => $"<module {Name}>";

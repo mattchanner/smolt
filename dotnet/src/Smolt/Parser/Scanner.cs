@@ -278,6 +278,12 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
         string text = source.Substring(start, current - start);
 
+        if (text == "r" && Peek() == '"')
+        {
+            RawString();
+            return;
+        }
+
         TokenType type = keywords.GetValueOrDefault(text, TokenType.IDENTIFIER);
 
         AddToken(type);
@@ -306,7 +312,33 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 Advance();
         }
 
-        AddToken(TokenType.NUMBER, SmoltObject.ParseNumber(source.AsSpan(start, current - start))!);
+        // An exponent: 1e3, 2.5E-3. Only when digits follow, so "2e" stays a number then a name.
+        if (
+            Peek() is 'e' or 'E'
+            && (
+                IsDigit(PeekNext())
+                || PeekNext() is '+' or '-'
+                    && current + 2 < source.Length
+                    && IsDigit(source[current + 2])
+            )
+        )
+        {
+            Advance();
+            if (Peek() is '+' or '-')
+                Advance();
+            while (IsDigit(Peek()))
+                Advance();
+        }
+
+        if (
+            SmoltObject.ParseNumber(source.AsSpan(start, current - start)) is not { } number
+            || double.IsInfinity(number.GetNumber())
+        )
+        {
+            Error("The number is too big.");
+            number = default;
+        }
+        AddToken(TokenType.NUMBER, number);
     }
 
     /// <summary>"0xff" or "0b1010": a whole number in hexadecimal or binary, up to 64 bits.</summary>
@@ -456,6 +488,50 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 TokenType.STRING,
                 text,
                 new SmoltObject(value.ToString()),
+                startLine,
+                startColumn
+            )
+        );
+    }
+
+    /// <summary>
+    /// r"..." after the r: text taken as written, with no escapes and no interpolation, so a
+    /// backslash is a backslash (for regular expressions and Windows paths). It may span lines
+    /// and can't hold a '"'.
+    /// </summary>
+    private void RawString()
+    {
+        int startLine = line;
+        int startColumn = start - lineStart + 1;
+        Advance(); // the opening quote
+        int textStart = current;
+        while (Peek() != '"' && !IsAtEnd())
+        {
+            if (Advance() == '\n')
+                NewLine();
+        }
+
+        if (IsAtEnd())
+        {
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Syntax,
+                    startLine,
+                    startColumn,
+                    1,
+                    "Unterminated string."
+                )
+            );
+            return;
+        }
+
+        string value = source[textStart..current];
+        Advance();
+        tokens.Add(
+            new Token(
+                TokenType.STRING,
+                source[start..current],
+                new SmoltObject(value),
                 startLine,
                 startColumn
             )

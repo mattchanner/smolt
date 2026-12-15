@@ -18,5 +18,5 @@ let nobody = nil
 print(nobody?.address?.city)                 // nil
 
 let stats = Json.parse("{\"count\": 3}")
-print(stats.count())                         // 1: the method
+print(stats.count)                           // 1: the method
 print(stats["count"])                        // 3: the key

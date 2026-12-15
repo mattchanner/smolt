@@ -107,7 +107,7 @@ public class ErrorTests
         RunResult result = SmoltRunner.RunOnce("let x = 1; x();");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Can only call functions and classes.", result.Errors);
+        Assert.Contains("Only functions and classes can be called, not a number.", result.Errors);
     }
 
     [Fact]

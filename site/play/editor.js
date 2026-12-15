@@ -56,6 +56,8 @@ const smolt = StreamLanguage.define({
       stream.skipToEnd();
       return 'comment';
     }
+    // r"...": no escapes and no interpolation.
+    if (stream.match(/^r"[^"]*"?/)) return 'string';
     if (stream.match('"')) {
       state.stack.push('string');
       return 'string';
@@ -74,7 +76,7 @@ const smolt = StreamLanguage.define({
         return 'punctuation';
       }
     }
-    if (stream.match(/^(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+(\.\d+)?)/)) return 'number';
+    if (stream.match(/^(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+(\.\d+)?([eE][+-]?\d+)?)/)) return 'number';
 
     const word = stream.match(/^[A-Za-z_][A-Za-z0-9_]*/);
     if (word) {
@@ -84,6 +86,8 @@ const smolt = StreamLanguage.define({
       if (keywords.has(name)) return 'keyword';
       // 'using' is a keyword only starting a using statement: using (let name = value).
       if (name === 'using' && stream.match(/^\s*\(\s*(let|const)\b/, false)) return 'keyword';
+      // 'data' is a keyword only before 'class': data class Line(product, qty).
+      if (name === 'data' && stream.match(/^\s+class\b/, false)) return 'keyword';
       if (name === 'true' || name === 'false' || name === 'nil') return 'atom';
       if (name === 'self' || name === 'base') return 'self';
       if (declaring) return 'definition';

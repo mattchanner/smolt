@@ -22,6 +22,11 @@
     <Span color="Comment" begin="//" />
     <!-- A "#!" first line; elsewhere it is an error anyway. -->
     <Span color="Comment" begin="^\#!" />
+    <!-- r"..." takes no escapes and no interpolation. -->
+    <Span color="String" multiline="true">
+      <Begin>\br"</Begin>
+      <End>"</End>
+    </Span>
     <Span color="String" multiline="true">
       <Begin>"</Begin>
       <End>"</End>
@@ -109,6 +114,9 @@
     <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->
     <Rule color="Declaration">\bset(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\()</Rule>
 
+    <!-- 'data' before 'class', as in 'data class Line(...)'; a variable called data stays plain. -->
+    <Rule color="Declaration">\bdata(?=\s+class\b)</Rule>
+
     <!-- 'enum' starting an enum, 'enum Name {'; a variable called enum stays plain. -->
     <Rule color="Declaration">\benum(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\{)</Rule>
 
@@ -122,6 +130,6 @@
     <!-- 'dotnet' is a keyword only right after 'import', so it stays an ordinary name elsewhere. -->
     <Rule color="Declaration">(?&lt;=\bimport\s+)dotnet\b</Rule>
 
-    <Rule color="Number">\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+(\.[0-9]+)?)\b</Rule>
+    <Rule color="Number">\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?)\b</Rule>
   </RuleSet>
 </SyntaxDefinition>

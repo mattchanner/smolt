@@ -60,6 +60,9 @@ public sealed class Symbol
     /// <summary>For methods: declared 'static', so reached through the class.</summary>
     public bool IsStatic { get; init; }
 
+    /// <summary>For a catch block's variable: what was caught, most often an Error.</summary>
+    public bool IsCaughtError { get; internal set; }
+
     /// <summary>For methods: a getter, read as a property rather than called.</summary>
     public bool IsGetter { get; init; }
 
@@ -176,6 +179,13 @@ public sealed class SymbolTable
     public bool IsSetKeyword(Token token) => setKeywords.Contains(token);
 
     internal void AddSetKeyword(Token token) => setKeywords.Add(token);
+
+    private readonly HashSet<Token> dataKeywords = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the 'data' starting a data class, which the scanner sees as a plain name.</summary>
+    public bool IsDataKeyword(Token token) => dataKeywords.Contains(token);
+
+    internal void AddDataKeyword(Token token) => dataKeywords.Add(token);
 
     private readonly HashSet<Token> enumKeywords = new(ReferenceEqualityComparer.Instance);
 

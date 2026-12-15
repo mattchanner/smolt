@@ -1,0 +1,27 @@
+// A catch block receives an Error for the interpreter's own errors. It prints
+// as its message, and says what kind of error it was and where.
+
+fun third(items) { return items[2] }
+
+fun failure(action) {
+    try {
+        action()
+    } catch (e) {
+        return e
+    }
+}
+
+let e = failure(() => third([1]))
+print(e)                                        // List index 2 is out of range (count 1).
+print(e.kind, e.line)                           // index 4
+print(e.stack)                                  // ["third (line 4)", "<lambda> (line 14)"]
+print(type(e), e is Error)                      // error true
+
+// Tell errors apart by kind, not by matching their messages.
+print(failure(() => [1][5]).kind)               // index
+print(failure(() => [].first()).kind)           // member
+print(failure(() => "a" * 2).kind)              // type
+
+// Make an Error of your own, with a kind of your choosing.
+let mine = failure(() => { throw Error("The name is too long.", "validation") })
+print("${mine.kind}: ${mine.message}")          // validation: The name is too long.

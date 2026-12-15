@@ -221,7 +221,7 @@ public class SetterTests
 
         // An instance setter doesn't apply to the class, nor a static one to an instance.
         Assert.False(onInstance.HasError, onInstance.Errors);
-        Assert.Contains("Only instances and maps have fields.", onClass.Errors);
+        Assert.Contains("only instances and maps have fields.", onClass.Errors);
         Assert.Contains("'x' has a getter but no setter.", staticGetter.Errors);
     }
 

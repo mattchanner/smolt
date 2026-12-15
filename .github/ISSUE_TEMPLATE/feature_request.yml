@@ -1,0 +1,22 @@
+name: Feature request
+description: Something Smolt, its library or its tools could do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The task, and how you write it in Smolt today (or why you can't).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like to write
+      description: How it would look in a script, or in the hosting API.
+      render: js
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: Elsewhere
+      description: How other languages or tools do it, if that helps.

@@ -397,7 +397,7 @@ public sealed partial class SmoltLang
                     0,
                     0,
                     0,
-                    $"'{name}' is {function.TypeName}, not a function."
+                    $"'{name}' is {function.Described}, not a function."
                 )
             );
     }

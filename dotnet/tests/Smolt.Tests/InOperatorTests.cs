@@ -29,8 +29,8 @@ public class InOperatorTests
     }
 
     [Theory]
-    [InlineData("1 in 5", "'in' needs a list, set, map or string on the right, not number.")]
-    [InlineData("1 in \"123\"", "'in' a string needs a string on the left, not number.")]
+    [InlineData("1 in 5", "'in' needs a list, set, map or string on the right, not a number.")]
+    [InlineData("1 in \"123\"", "'in' a string needs a string on the left, not a number.")]
     public void In_on_something_else_is_an_error(string expression, string message)
     {
         RunResult result = SmoltRunner.RunOnce($"print({expression});");

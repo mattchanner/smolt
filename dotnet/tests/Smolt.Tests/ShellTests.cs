@@ -141,7 +141,7 @@ public sealed class ShellTests : IDisposable
         RunResult result = Run(
             """
             let result = Shell.sh("echo one&& echo two", { echo: true })
-            print(result.lines().count())
+            print(result.lines().count)
             """
         );
 

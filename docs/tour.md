@@ -247,7 +247,8 @@ try {
 }
 ```
 
-Runtime errors, such as indexing past the end of a list, are caught the same way.
+Runtime errors, such as indexing past the end of a list, are caught the same way, as an `Error`
+that prints as its message and has a `kind` and `line`.
 [Errors](reference/errors.md)
 
 ## Files and modules
@@ -281,14 +282,14 @@ print(str(sb))  // Hello, world
 ```js
 let json = File.read("orders.json")
 let data = Json.parse(json)
-print(data.count())
+print(data.count)
 
 let response = Http.get(
     "https://api.example.com/tickets",
     { query: { status: "open" } }
 )
 if (response.ok) {
-    print(response.json().count())
+    print(response.json().count)
 }
 
 let week = Date.today().addDays(7)
@@ -309,7 +310,7 @@ for access tokens. [The standard library](reference/standard-library.md)
 let git = ["status", "--short"]
 let status = Shell.run("git", git)
 if (!status.ok) Env.exit(1)
-print("${status.lines().count()} changed")
+print("${status.lines().count} changed")
 
 // read what was piped in
 let rows = Env.stdinLines()

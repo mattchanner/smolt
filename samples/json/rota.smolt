@@ -17,7 +17,7 @@ let holders = Map()
 for (let skill in needs) holders[skill] = people.filter((p) => skill in p.skills).map((p) => p.name)
 
 for (let [skill, names] in holders.entries()) {
-    let note = match (names.count()) {
+    let note = match (names.count) {
         0 => "nobody: a gap"
         1 => "only ${names[0]}: a single point of failure"
         _ => names.join(", ")
@@ -49,7 +49,7 @@ fun choosePair(week) {
         for (let b in free) {
             if (a == b) continue
             let pair = Pair(a, b)
-            let score = pair.covered.count() * 10 - (shifts[a.name] * 2 + shifts[b.name]) * 4
+            let score = pair.covered.count * 10 - (shifts[a.name] * 2 + shifts[b.name]) * 4
             if (score > bestScore) {
                 best = pair
                 bestScore = score
