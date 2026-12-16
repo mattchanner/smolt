@@ -50,7 +50,7 @@ Both forms are the same type, `number`, and print the same way: `2.50` prints `2
 small numbers print in exponent form (`1E-05`), which reads back as the same number: a number
 may be written with an exponent, `6.02e23`, `2.5e-3` or `1E-05`. An exact number and a double are compared as
 doubles, and a set or map finds either form of an equal value, so `Set([2, Math.sqrt(4)])` holds
-one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both.
+one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both, and `isExact()` tells them apart: `(0.1 + 0.2).isExact()` is true, `Math.sqrt(2).isExact()` false. Nothing warns when a number becomes a double, so where exactness matters, as for money, `assert(total.isExact())` catches a double that has crept in.
 
 Whole numbers can also be written in hexadecimal, `0xff`, or binary, `0b1010`, up to 64 bits;
 both are exact. `str(n, base)` writes a whole number in a base from 2 to 36 (`str(255, 16)` is
@@ -74,4 +74,4 @@ A raw string, `r"..."`, takes its text exactly as written: no escapes and no `${
 
 ## Numbers
 
-Numbers have `fixed(digits)`, which gives a string with exactly that many decimals (`3.14159.fixed(2)` is `"3.14"`, `2.fixed(1)` is `"2.0"`), `round()` and `round(digits)`, `floor`, `ceiling`, `abs` and `isWhole`. Halves round away from zero.
+Numbers have `fixed(digits)`, which gives a string with exactly that many decimals (`3.14159.fixed(2)` is `"3.14"`, `2.fixed(1)` is `"2.0"`), `round()` and `round(digits)`, `floor`, `ceiling`, `abs`, `isWhole` and `isExact`. Halves round away from zero.
