@@ -1,0 +1,42 @@
+// Level 8: "Where is the missing link?" The bee in the picture is a link
+// to ../return/good.html, which asks for a login. The page source holds
+// "un" and "pw" as Python byte strings starting "BZh": bzip2 data.
+import "../lib/web.smolt" as web
+import "../lib/bzip2.smolt" as bzip2
+
+const escapes = { n: 10, r: 13, t: 9, "\\": 92, "'": 39, "\"": 34 }
+
+// The byte values a Python string literal's text stands for.
+fun unescape(literal) {
+    let out = []
+    let i = 0
+    while (i < literal.length) {
+        let c = literal[i]
+        if (c != "\\") {
+            out.add(c.code())
+            i++
+        } else if (literal[i + 1] == "x") {
+            out.add(num(literal.substring(i + 2, i + 4), 16))
+            i += 4
+        } else {
+            out.add(escapes[literal[i + 1]])
+            i += 2
+        }
+    }
+    return out
+}
+
+let page = web.page("def/integrity.html")
+fun field(name) {
+    let literal = Regex.find("${name}: '(.*)'", page).groups[0]
+    return Bytes.toText(bzip2.decompress(unescape(literal)), "latin1")
+}
+
+let user = field("un")
+let password = field("pw")
+print("username:", user)
+print("password:", password)
+
+// The link in the picture.
+let link = Regex.find("<area[^>]*href=\"\\.\\./(.*?)\"", page, "s").groups[0]
+print("answer:", link)

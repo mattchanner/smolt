@@ -1,0 +1,37 @@
+/*
+ * Level 27: "between the tables", with zigzag.jpg, "did you say gif?" and
+ * "this is NOT a repeat of 14". zigzag.gif is greyscale with its palette
+ * shuffled: looking each pixel's colour index up in the palette (the
+ * table) gives the next pixel's index, except at a few places. The bytes
+ * at those places are a bzip2 stream of words, mostly Python's keywords;
+ * the words that aren't are the next level's user name and password.
+ */
+import "../lib/web.smolt" as web
+import "../lib/gif.smolt" as gif
+import "../lib/bzip2.smolt" as bzip2
+
+web.useLogin("butter", "fly")
+let start = clock()
+let frame = gif.frames(web.bytes("hex/zigzag.gif"), 1)[0]
+let indexes = frame.indexes
+print("zigzag.gif: ${frame.w} x ${frame.h}, read in ${Math.round(clock() - start)}s")
+
+// The palette is grey, so one value of each entry is the table.
+let table = range(256).map(k => frame.palette[k * 3])
+
+let hidden = [for (let i in range(1, indexes.count))
+    if (table[indexes[i - 1]] != indexes[i]) indexes[i]]
+print("${hidden.count} bytes off the table, starting \"${Bytes.toText(hidden.slice(0, 3))}\"")
+
+let text = Bytes.toText(bzip2.decompress(hidden))
+let words = Set(text.split(" ").map(w => w.trim()).filter(w => w != ""))
+
+const keywords = Set([
+    "False", "None", "True", "and", "as", "assert", "async", "await", "break",
+    "class", "continue", "def", "del", "elif", "else", "except", "exec",
+    "finally", "for", "from", "global", "if", "import", "in", "is", "lambda",
+    "nonlocal", "not", "or", "pass", "print", "raise", "return", "try",
+    "while", "with", "yield"
+])
+print("words that aren't keywords:", words - keywords)
+print("answer: ../ring/bell.html, as user \"repeat\" with password \"switch\"")

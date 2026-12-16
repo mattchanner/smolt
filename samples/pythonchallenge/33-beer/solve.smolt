@@ -1,0 +1,48 @@
+/*
+ * Level 33: "33 bottles of beer on the wall", with beer1.jpg and a rhyme:
+ * "If you are blinded by the light, remove its power, with its might. Then
+ * from the ashes, fair and square, another truth at you will glare."
+ * beer2.png is a square of grey levels. Take away its brightest pixels
+ * again and again; each time what's left is a square number of pixels,
+ * laid out as a square it shows a letter.
+ */
+import "../lib/png.smolt" as png
+import "../lib/bmp.smolt" as bmp
+
+let response = Http.get("https://www.pythonchallenge.com/pc/rock/beer2.png",
+    { auth: ["kohsamui", "thailand"] })
+let image = png.read(response.bytes)
+let n = image.channels
+let pixels = range(image.width * image.height).map(i => image.pixels[i * n])
+print("beer2.png: ${image.width} x ${image.height}, ${n} channel(s)")
+
+let levels = Set(pixels).toList().sort()
+print("${levels.count} grey levels, from ${levels[0]} to ${levels[-1]}")
+
+// Each square left after taking the brightest away, as [side, pixels].
+let squares = []
+let left = pixels
+for (let level in levels.reverse()) {
+    left = left.filter(p => p < level)
+    let side = Math.round(Math.sqrt(left.count))
+    if (left.count > 0 and side * side == left.count) squares.add([side, left])
+}
+print("${squares.count} squares:", squares.map(s => s[0]))
+
+// One sheet of them all, six to a row, each stretched to its own brightest.
+const cell = 140
+const across = 6
+let downs = Math.ceiling(squares.count / across)
+bmp.write("squares.bmp", cell * across, cell * downs, (x, y) => {
+    let k = Math.floor(y / cell) * across + Math.floor(x / cell)
+    if (k >= squares.count) return [40, 40, 40]
+    let [side, square] = squares[k]
+    let sx = x % cell
+    let sy = y % cell
+    if (sx >= side or sy >= side) return [40, 40, 40]
+    let top = square.max()
+    let v = Math.round(square[sy * side + sx] * 255 / top)
+    return [v, v, v]
+})
+print("wrote squares.bmp")
+print("answer: the letters in frames spell gremlins")

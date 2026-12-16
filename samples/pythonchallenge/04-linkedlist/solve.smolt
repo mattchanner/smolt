@@ -1,0 +1,23 @@
+// Level 4: follow the chain of "nothing"s from linkedlist.php?nothing=12345.
+// Some pages say something other than "the next nothing is N": one says to
+// divide by two, and the last gives the answer.
+const url = "http://www.pythonchallenge.com/pc/def/linkedlist.php"
+
+fun follow(nothing) {
+    for (let step in range(400)) {
+        let text = Http.get(url, { query: { nothing: nothing } }).text
+        let next = Regex.find("next nothing is (\\d+)", text)
+        if (next != nil) {
+            nothing = next.groups[0]
+        } else if (text.contains("Divide by two")) {
+            print(text)
+            nothing = str(num(nothing) / 2)
+        } else {
+            print("after ${step} steps:", text)
+            return text
+        }
+    }
+}
+
+let answer = follow("12345")
+print("answer:", answer)

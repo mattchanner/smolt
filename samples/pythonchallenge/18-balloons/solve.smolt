@@ -1,0 +1,41 @@
+// Level 18: "can you tell the difference?" The two balloon pictures differ
+// in brightness, and brightness.html's comment says "maybe consider
+// deltas.gz". It holds two columns of hex bytes, nearly the same: diffing
+// them, the lines only on the left, only on the right and in both make
+// three PNG files.
+import "../lib/web.smolt" as web
+import "../lib/diff.smolt" as differ
+import "../lib/png.smolt" as png
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("huge", "file")
+print(Regex.find("<!--(.*?)-->", web.page("return/brightness.html")).groups[0].trim())
+
+let deltas = Bytes.toText(Compress.decompress(web.bytes("return/deltas.gz")))
+let lines = deltas.split("\n").filter(l => l != "")
+
+// The left column is the first 53 characters of each line.
+let left = lines.map(l => l.substring(0, 53).trim()).filter(l => l != "")
+let right = lines.map(l => l.substring(56).trim()).filter(l => l != "")
+print("${left.count} lines on the left, ${right.count} on the right")
+
+let start = clock()
+let edits = differ.diff(left, right)
+print("diffed in ${Math.round(clock() - start, 1)}s")
+
+for (let [kind, name] in [["-", "left"], ["+", "right"], [" ", "both"]]) {
+    let data = Bytes.fromHex(edits.filter(e => e[0] == kind).map(e => e[1]).join(" "))
+    File.writeBytes("${name}.png", data)
+    let image = png.read(data)
+    print("--- ${name}.png (${image.width} x ${image.height})")
+    fun bright(x, y) {
+        return image.at(x, y).slice(0, 3).max()
+    }
+    let art = bmp.ascii(image.width, image.height, bright,
+        Math.ceiling(image.width / 80), Math.ceiling(image.height / 12))
+    for (let line in art.split("\n")) if (line.trim() != "") print(line)
+}
+
+// The pictures say "fly", "butter" and "../hex/bin.html": the next level's
+// address, and its new username and password.
+print("answer: ../hex/bin.html (username butter, password fly)")

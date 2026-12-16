@@ -1,0 +1,162 @@
+// A GIF reader for the first frame: colour tables, LZW decoding and
+// interlacing. Pixels come out as RGB, like the JPEG reader's.
+
+class Image {
+    init(width, height, pixels) {
+        self.width = width
+        self.height = height
+        self.channels = 3
+        self.pixels = pixels
+    }
+
+    at(x, y) {
+        let i = (y * self.width + x) * 3
+        return self.pixels.slice(i, i + 3)
+    }
+}
+
+fun _u16(data, i) {
+    return Bytes.uint(data, i, 2)
+}
+
+// LZW codes are packed least significant bit first.
+fun _lzw(data, minimumSize, count) {
+    let clear = 1 << minimumSize
+    let end = clear + 1
+    let size = minimumSize + 1
+    // Each table entry is a list of colour indexes.
+    let table = []
+    fun reset() {
+        table = range(clear).map(i => [i])
+        table.add([])
+        table.add([])
+        size = minimumSize + 1
+    }
+    reset()
+    let out = []
+    let previous = nil
+    let bit = 0
+    let total = data.count * 8
+    while (bit + size <= total and out.count < count) {
+        let code = 0
+        for (let k in range(size)) {
+            let b = bit + k
+            code |= ((data[b >> 3] >> (b & 7)) & 1) << k
+        }
+        bit += size
+        if (code == clear) {
+            reset()
+            previous = nil
+            continue
+        }
+        if (code == end) break
+        let entry = nil
+        if (code < table.count) {
+            entry = table[code]
+            if (previous != nil) table.add(previous + [entry[0]])
+        } else {
+            entry = previous + [previous[0]]
+            table.add(entry)
+        }
+        for (let index in entry) out.add(index)
+        previous = entry
+        if (table.count == 1 << size and size < 12) size++
+    }
+    return out
+}
+
+// Reads the first frame of a GIF from its bytes (a list of numbers).
+fun read(data) {
+    return frames(data, 1)[0].image()
+}
+
+// A frame: where it goes, its palette and its colour indexes.
+class Frame {
+    init(width, height, left, top, w, h, palette, indexes) {
+        self.width = width
+        self.height = height
+        self.left = left
+        self.top = top
+        self.w = w
+        self.h = h
+        self.palette = palette
+        // The frame's colour indexes, row by row, in display order.
+        self.indexes = indexes
+    }
+
+    // The frame drawn on its own, as an Image the size of the whole GIF.
+    image() {
+        let pixels = [0].repeat(self.width * self.height * 3)
+        for (let y in range(self.h)) {
+            for (let x in range(self.w)) {
+                let colour = self.indexes[y * self.w + x] ?? 0
+                let p = ((self.top + y) * self.width + self.left + x) * 3
+                pixels[p] = self.palette[colour * 3]
+                pixels[p + 1] = self.palette[colour * 3 + 1]
+                pixels[p + 2] = self.palette[colour * 3 + 2]
+            }
+        }
+        return Image(self.width, self.height, pixels)
+    }
+}
+
+// Reads up to limit frames of a GIF (all of them when limit is nil).
+fun frames(data, limit = nil) {
+    let found = []
+    let width = _u16(data, 6)
+    let height = _u16(data, 8)
+    let flags = data[10]
+    let palette = nil
+    let i = 13
+    if (flags & 0x80 != 0) {
+        let entries = 1 << ((flags & 7) + 1)
+        palette = data.slice(i, i + entries * 3)
+        i += entries * 3
+    }
+    while (i < data.count) {
+        let block = data[i]
+        if (block == 33) {
+            // An extension: skip its sub-blocks.
+            i += 2
+            while (data[i] != 0) i += data[i] + 1
+            i++
+        } else if (block == 44) {
+            let left = _u16(data, i + 1)
+            let top = _u16(data, i + 3)
+            let w = _u16(data, i + 5)
+            let h = _u16(data, i + 7)
+            let imageFlags = data[i + 9]
+            i += 10
+            let framePalette = palette
+            if (imageFlags & 0x80 != 0) {
+                let entries = 1 << ((imageFlags & 7) + 1)
+                framePalette = data.slice(i, i + entries * 3)
+                i += entries * 3
+            }
+            let interlaced = imageFlags & 0x40 != 0
+            let minimumSize = data[i]
+            i++
+            let compressed = []
+            while (data[i] != 0) {
+                for (let k in range(i + 1, i + 1 + data[i])) compressed.add(data[k])
+                i += data[i] + 1
+            }
+            i++ // the empty sub-block that ends the data
+            let indexes = _lzw(compressed, minimumSize, w * h)
+            if (interlaced) {
+                // Interlaced rows come in four passes.
+                let rows = range(0, h, 8) + range(4, h, 8) + range(2, h, 4) + range(1, h, 2)
+                let ordered = [0].repeat(w * h)
+                for (let r in range(h))
+                    for (let x in range(w)) ordered[rows[r] * w + x] = indexes[r * w + x] ?? 0
+                indexes = ordered
+            }
+            found.add(Frame(width, height, left, top, w, h, framePalette, indexes))
+            if (limit != nil and found.count >= limit) return found
+        } else {
+            break
+        }
+    }
+    if (found.isEmpty()) throw "No image in the GIF."
+    return found
+}

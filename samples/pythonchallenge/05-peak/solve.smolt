@@ -1,0 +1,56 @@
+// Level 5: "peak hell" sounds like "pickle". banner.p is a Python pickle
+// (protocol 0, a text format), so this is a small pickle machine for the
+// opcodes it uses: a list of lines, each a list of (character, count) pairs.
+let data = Http.get("http://www.pythonchallenge.com/pc/def/banner.p").text
+
+// A marker object, so "(" can be told from any value on the stack.
+class Mark {}
+
+fun unpickle(text) {
+    let stack = []
+    let memo = Map()
+    let i = 0
+
+    fun popToMark() {
+        let items = []
+        while (!(stack[-1] is Mark)) items.insert(0, stack.remove(-1))
+        stack.remove(-1)
+        return items
+    }
+
+    fun readLine() {
+        let end = i
+        while (text[end] != "\n") end++
+        let line = text.substring(i, end)
+        i = end + 1
+        return line
+    }
+
+    while (i < text.length) {
+        let op = text[i]
+        i++
+        match (op) {
+            "(" => stack.add(Mark())
+            "l" => { readLine(); stack.add(popToMark()) }
+            "t" => stack.add(popToMark())
+            "a" => { let item = stack.remove(-1); stack[-1].add(item) }
+            "S" => {
+                // A quoted Python string literal; these have no escapes.
+                let literal = readLine()
+                stack.add(literal.substring(1, literal.length - 1))
+            }
+            "I" => stack.add(num(readLine()))
+            "p" => memo[readLine()] = stack[-1]
+            "g" => stack.add(memo[readLine()])
+            "." => return stack[-1]
+            _ => throw "Unknown pickle opcode '${op}' at ${i - 1}"
+        }
+    }
+}
+
+let banner = unpickle(data)
+for (let line in banner)
+    print(line.map(pair => pair[0].repeat(pair[1])).join(""))
+
+// The banner spells the answer in large letters.
+print("answer: channel")

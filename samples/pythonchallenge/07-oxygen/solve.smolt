@@ -1,0 +1,30 @@
+// Level 7: oxygen.png has a band of grey blocks across its middle. Each
+// block's grey level is a character code.
+import "../lib/web.smolt" as web
+import "../lib/png.smolt" as png
+
+let image = png.read(web.bytes("def/oxygen.png"))
+print("${image.width} x ${image.height}, ${image.channels} channels")
+
+// Find the band: the first row whose left part is all grey (r == g == b);
+// the band stops short of the right edge.
+fun isGrey(p) {
+    return p[0] == p[1] and p[1] == p[2]
+}
+let y = range(image.height).find(y => range(100).all(x => isGrey(image.at(x, y))))
+print("grey row:", y)
+
+// The blocks are 7 pixels wide; read one pixel from each, until the band ends.
+let codes = []
+for (let x in range(0, image.width, 7)) {
+    let p = image.at(x, y)
+    if (!isGrey(p)) break
+    codes.add(p[0])
+}
+let message = codes.map(char).join("")
+print(message)
+
+// The message ends with a list of numbers, which are more character codes.
+let inner = Regex.find("\\[(.*)\\]", message).groups[0].split(", ").map(num)
+let answer = inner.map(char).join("")
+print("answer:", answer)

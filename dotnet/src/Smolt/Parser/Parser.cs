@@ -2616,9 +2616,11 @@ public class Parser
         if (Match(TokenType.SEMICOLON))
             return;
 
+        // An 'else' ends an 'if' body on its line: if (c) a = 1 else a = 2. Where no 'if' is
+        // waiting for it, the 'else' is reported as the next statement.
         Token next = Peek();
         if (
-            next.Type is TokenType.EOF or TokenType.RIGHT_BRACE
+            next.Type is TokenType.EOF or TokenType.RIGHT_BRACE or TokenType.ELSE
             || current > 0 && next.Line > Previous().Line
         )
             return;

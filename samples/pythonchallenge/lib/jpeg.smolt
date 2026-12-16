@@ -1,0 +1,290 @@
+// A baseline JPEG decoder (the kind cameras and most web pictures use):
+// markers, Huffman-coded coefficients, dequantising, the inverse DCT,
+// chroma upsampling and YCbCr to RGB. Progressive JPEGs aren't read.
+
+class Image {
+    init(width, height, pixels) {
+        self.width = width
+        self.height = height
+        self.channels = 3
+        // Every pixel's red, green and blue, row by row.
+        self.pixels = pixels
+    }
+
+    // The pixel at (x, y) as [r, g, b].
+    at(x, y) {
+        let i = (y * self.width + x) * 3
+        return self.pixels.slice(i, i + 3)
+    }
+}
+
+const _zigzag = [
+    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
+    12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+    35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
+    58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63
+]
+
+// _cosines[x * 8 + u] is C(u) / 2 * cos((2x + 1) u pi / 16).
+let _cosines = []
+for (let x in range(8))
+    for (let u in range(8))
+        _cosines.add((u == 0 ? Math.sqrt(0.5) : 1) / 2 * Math.cos((2 * x + 1) * u * Math.PI / 16))
+
+class _Huffman {
+    // counts[i] codes of length i + 1, then the symbols in code order.
+    init(counts, symbols) {
+        // lookup[length] maps a code of that length to its symbol.
+        self.lookup = range(17).map(_ => Map())
+        let code = 0
+        let k = 0
+        for (let length in range(1, 17)) {
+            for (let i in range(counts[length - 1])) {
+                self.lookup[length][code] = symbols[k]
+                k++
+                code++
+            }
+            code *= 2
+        }
+    }
+}
+
+class _Bits {
+    init(data, position) {
+        self.data = data
+        self.position = position
+        self.byte = 0
+        self.left = 0
+    }
+
+    bit() {
+        if (self.left == 0) {
+            let b = self.data[self.position]
+            self.position++
+            // A 0xFF in the data is followed by a stuffed 0x00.
+            if (b == 255) self.position++
+            self.byte = b
+            self.left = 8
+        }
+        self.left--
+        return (self.byte >> self.left) & 1
+    }
+
+    bits(n) {
+        let value = 0
+        for (let i in range(n)) value = value << 1 | self.bit()
+        return value
+    }
+
+    decode(table) {
+        let code = 0
+        for (let length in range(1, 17)) {
+            code = code << 1 | self.bit()
+            let symbol = table.lookup[length][code]
+            if (symbol != nil) return symbol
+        }
+        throw "Bad Huffman code at byte ${self.position}"
+    }
+
+    // A value of the given size category, with its sign.
+    receive(size) {
+        if (size == 0) return 0
+        let v = self.bits(size)
+        return v < 1 << (size - 1) ? v - (1 << size) + 1 : v
+    }
+
+    // Skips to the byte after a restart marker.
+    restart() {
+        self.left = 0
+        while (!(self.data[self.position] == 255 and self.data[self.position + 1] >= 208 and self.data[self.position + 1] <= 215))
+            self.position++
+        self.position += 2
+    }
+}
+
+// The inverse DCT of 64 dequantised coefficients in natural order, giving
+// 64 samples (rows of 8), level-shifted and clamped to 0..255.
+fun _idct(block) {
+    let temp = [0].repeat(64)
+    // Rows: temp[v * 8 + x] = sum over u of block[v * 8 + u] * c(x, u).
+    for (let v in range(8)) {
+        let row = v * 8
+        let any = false
+        for (let u in range(8)) if (block[row + u] != 0) any = true
+        if (!any) continue
+        for (let x in range(8)) {
+            let sum = 0
+            let c = x * 8
+            for (let u in range(8)) sum += block[row + u] * _cosines[c + u]
+            temp[row + x] = sum
+        }
+    }
+    let out = [0].repeat(64)
+    for (let x in range(8)) {
+        for (let y in range(8)) {
+            let sum = 0
+            let c = y * 8
+            for (let v in range(8)) sum += temp[v * 8 + x] * _cosines[c + v]
+            out[y * 8 + x] = Math.clamp(Math.round(sum + 128), 0, 255)
+        }
+    }
+    return out
+}
+
+fun _u16(data, i) {
+    return Bytes.uint(data, i, 2, "big")
+}
+
+// Reads a JPEG from its bytes (a list of numbers).
+fun read(data) {
+    let quant = Map()
+    let dcTables = Map()
+    let acTables = Map()
+    let components = []
+    let width = 0
+    let height = 0
+    let restartInterval = 0
+    let i = 2
+    while (i < data.count) {
+        assert(data[i] == 255, "expected a marker at ${i}")
+        let marker = data[i + 1]
+        let length = _u16(data, i + 2)
+        let body = i + 4
+        match (marker) {
+            // DQT: quantisation tables.
+            219 => {
+                let p = body
+                while (p < i + 2 + length) {
+                    assert(data[p] >> 4 == 0, "16-bit tables aren't read")
+                    quant[data[p] & 0x0f] = data.slice(p + 1, p + 65)
+                    p += 65
+                }
+            }
+            // DHT: Huffman tables.
+            196 => {
+                let p = body
+                while (p < i + 2 + length) {
+                    let kind = data[p] >> 4
+                    let id = data[p] & 0x0f
+                    let counts = data.slice(p + 1, p + 17)
+                    let total = counts.sum()
+                    let table = _Huffman(counts, data.slice(p + 17, p + 17 + total))
+                    if (kind == 0) dcTables[id] = table; else acTables[id] = table
+                    p += 17 + total
+                }
+            }
+            // SOF0: baseline frame.
+            192 => {
+                height = _u16(data, body + 1)
+                width = _u16(data, body + 3)
+                for (let c in range(data[body + 5])) {
+                    let p = body + 6 + c * 3
+                    components.add({
+                        id: data[p],
+                        h: data[p + 1] >> 4,
+                        v: data[p + 1] & 0x0f,
+                        quant: data[p + 2]
+                    })
+                }
+            }
+            194 => throw "Progressive JPEGs aren't read."
+            // DRI: restart interval.
+            221 => restartInterval = _u16(data, body)
+            // SOS: start of scan, then the coded data.
+            218 => {
+                for (let c in range(data[body])) {
+                    let p = body + 1 + c * 2
+                    let component = components.find(x => x.id == data[p])
+                    component.dc = data[p + 1] >> 4
+                    component.ac = data[p + 1] & 0x0f
+                }
+                let pixels = _decodeScan(data, i + 2 + length, width, height, components,
+                    quant, dcTables, acTables, restartInterval)
+                return Image(width, height, pixels)
+            }
+            _ => {}
+        }
+        i += 2 + length
+    }
+    throw "No image data found."
+}
+
+fun _decodeScan(data, start, width, height, components, quant, dcTables, acTables, restartInterval) {
+    let hMax = components.map(c => c.h).max()
+    let vMax = components.map(c => c.v).max()
+    let mcuWidth = 8 * hMax
+    let mcuHeight = 8 * vMax
+    let mcusAcross = Math.ceiling(width / mcuWidth)
+    let mcusDown = Math.ceiling(height / mcuHeight)
+
+    for (let c in components) {
+        // Each component's plane covers whole MCUs.
+        c.stride = mcusAcross * c.h * 8
+        c.plane = [0].repeat(c.stride * mcusDown * c.v * 8)
+        c.previous = 0
+        c.table = quant[c.quant]
+    }
+
+    let bits = _Bits(data, start)
+    let mcus = 0
+    for (let my in range(mcusDown)) {
+        for (let mx in range(mcusAcross)) {
+            if (restartInterval > 0 and mcus > 0 and mcus % restartInterval == 0) {
+                bits.restart()
+                for (let c in components) c.previous = 0
+            }
+            for (let c in components) {
+                let dc = dcTables[c.dc]
+                let ac = acTables[c.ac]
+                for (let by in range(c.v)) {
+                    for (let bx in range(c.h)) {
+                        let block = [0].repeat(64)
+                        c.previous += bits.receive(bits.decode(dc))
+                        block[0] = c.previous * c.table[0]
+                        let k = 1
+                        while (k < 64) {
+                            let rs = bits.decode(ac)
+                            let run = rs >> 4
+                            let size = rs & 0x0f
+                            if (size == 0) {
+                                if (run != 15) break // end of block
+                                k += 16
+                                continue
+                            }
+                            k += run
+                            block[_zigzag[k]] = bits.receive(size) * c.table[k]
+                            k++
+                        }
+                        let samples = _idct(block)
+                        let x0 = (mx * c.h + bx) * 8
+                        let y0 = (my * c.v + by) * 8
+                        for (let y in range(8)) {
+                            let row = (y0 + y) * c.stride + x0
+                            for (let x in range(8)) c.plane[row + x] = samples[y * 8 + x]
+                        }
+                    }
+                }
+            }
+            mcus++
+        }
+    }
+
+    // Upsample and convert to RGB.
+    let pixels = []
+    let grey = components.count == 1
+    for (let y in range(height)) {
+        for (let x in range(width)) {
+            let values = components.map(c =>
+                    c.plane[Math.floor(y * c.v / vMax) * c.stride + Math.floor(x * c.h / hMax)])
+            if (grey) {
+                for (let k in range(3)) pixels.add(values[0])
+            } else {
+                let [lum, cb, cr] = values
+                pixels.add(Math.clamp(Math.round(lum + 1.402 * (cr - 128)), 0, 255))
+                pixels.add(Math.clamp(Math.round(lum - 0.344136 * (cb - 128) - 0.714136 * (cr - 128)), 0, 255))
+                pixels.add(Math.clamp(Math.round(lum + 1.772 * (cb - 128)), 0, 255))
+            }
+        }
+    }
+    return pixels
+}

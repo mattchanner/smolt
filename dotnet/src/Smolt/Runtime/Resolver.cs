@@ -70,6 +70,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public void Resolve(List<Stmt> statements)
     {
         bool topLevel = scopes.Count == 0;
+        if (!topLevel)
+            DeclareFunctionsAhead(statements);
         foreach (Stmt statement in statements)
             Resolve(statement);
 
@@ -406,11 +408,31 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         return null;
     }
 
-    public object? VisitFunction(FunctionStmt function)
+    // Local functions declared ahead of the statements of their block (DeclareFunctionsAhead),
+    // with their symbols, until their own statement is resolved.
+    private readonly Dictionary<FunctionStmt, Symbol?> declaredAhead = new(
+        ReferenceEqualityComparer.Instance
+    );
+
+    /// <summary>
+    /// Declares the functions directly in a block before any of its statements is resolved, so
+    /// local functions may call each other whichever comes first, as global ones may. Each is
+    /// still only set when its statement runs.
+    /// </summary>
+    private void DeclareFunctionsAhead(List<Stmt> statements)
+    {
+        foreach (Stmt statement in statements)
+        {
+            if (statement is FunctionStmt function)
+                declaredAhead[function] = DeclareFunction(function);
+        }
+    }
+
+    private Symbol? DeclareFunction(FunctionStmt function)
     {
         function.Slot = Declare(function.Name);
         Define(function.Name);
-        Symbol? symbol = Record(
+        return Record(
             function.Name,
             SymbolKind.Function,
             $"fun {function.Name.Lexeme}{ParameterList(function)}",
@@ -418,6 +440,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             hint: function.ReturnHint,
             function: function
         );
+    }
+
+    public object? VisitFunction(FunctionStmt function)
+    {
+        if (!declaredAhead.Remove(function, out Symbol? symbol))
+            symbol = DeclareFunction(function);
 
         function.SlotCount = ResolveFunctionBody(
             function,

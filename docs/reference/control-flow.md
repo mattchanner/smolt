@@ -5,6 +5,9 @@
 ```js
 if (score > 90) print("great")
 else print("ok")
+// or on one line
+let grade = 0
+if (score > 50) grade = 1 else grade = 2
 
 while (n < 100) n = n * 2
 

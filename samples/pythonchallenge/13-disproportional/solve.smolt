@@ -1,0 +1,21 @@
+// Level 13: "phone that <remote /> evil". The phone's button links to
+// ../phonebook.php, an XML-RPC service. Who is evil? evil4.jpg from level
+// 12 isn't a picture at all: it says so.
+import "../lib/web.smolt" as web
+import "../lib/xmlrpc.smolt" as xmlrpc
+
+web.useLogin("huge", "file")
+print("evil4.jpg:", web.page("return/evil4.jpg").trim())
+
+const phonebook = "${web.site}/phonebook.php"
+fun call(method, ...args) {
+    return xmlrpc.call(phonebook, method, ...args)
+}
+
+print("methods:", call("system.listMethods"))
+print("phone:", call("system.methodHelp", "phone")[0], call("system.methodSignature", "phone"))
+
+let number = call("phone", "Bert")[0]
+print("Bert:", number)
+let answer = number.split("-")[1].lower()
+print("answer:", answer)

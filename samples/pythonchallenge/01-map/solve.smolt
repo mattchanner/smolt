@@ -1,0 +1,17 @@
+// Level 1: the picture shows K -> M, O -> Q, E -> G: every letter moves two on.
+const a = "a".code()
+
+fun shift(text, by) {
+    return text.chars().map(c => {
+        let i = c.code() - a
+        return i >= 0 and i < 26 ? char(a + (i + by) % 26) : c
+    }).join("")
+}
+
+let page = Http.get("http://www.pythonchallenge.com/pc/def/map.html").text
+let puzzle = Regex.find("<font color=\"#f000f0\">\\s*(.*?)\\s*</tr>", page, "s").groups[0]
+print(shift(puzzle, 2))
+
+// The decoded text says to apply the same shift to the URL.
+let answer = shift("map", 2)
+print("answer:", answer)

@@ -1,0 +1,28 @@
+// Level 23: "what is this module?", with "it can't find it. this is an
+// undocumented module." Python's undocumented module is "this": importing
+// it prints the Zen of Python, which this.py keeps ROT13-encoded. The
+// page's last comment is ROT13 too.
+import "../lib/web.smolt" as web
+
+fun rot13(text) {
+    return text.chars().map(c => {
+        let first = c == c.lower() ? "a".code() : "A".code()
+        let i = c.code() - first
+        return i >= 0 and i < 26 ? char(first + (i + 13) % 26) : c
+    }).join("")
+}
+
+web.useLogin("butter", "fly")
+let page = web.page("hex/bonus.html")
+let question = rot13(Regex.find("'(.*?)'", page).groups[0])
+print("the comment:", question)
+
+// Smolt can't import a Python module, but it can read one: this.py's
+// string, from CPython's source.
+let source = Http.get("https://raw.githubusercontent.com/python/cpython/main/Lib/this.py").text
+let zen = rot13(Regex.find("s = \"\"\"(.*?)\"\"\"", source, "s").groups[0])
+let line = zen.split("\n").find(l => l.lower().startsWith("in the face of"))
+print("the Zen of Python:", line)
+
+let answer = Regex.find("in the face of (\\w+)", line, "i").groups[0]
+print("answer:", answer)

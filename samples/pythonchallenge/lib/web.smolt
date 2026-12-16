@@ -1,0 +1,27 @@
+// Helpers shared by the levels: fetching pages and binary files.
+
+// https, as http redirects there and a redirect drops the login.
+const site = "https://www.pythonchallenge.com/pc"
+
+// The user name and password, which the levels from 8 onwards need.
+let _login = nil
+
+fun useLogin(user, password) {
+    _login = [user, password]
+}
+
+fun _get(path) {
+    let response = Http.get("${site}/${path}", _login == nil ? {} : { auth: _login })
+    if (!response.ok) throw "${path}: ${response.status}"
+    return response
+}
+
+// The text of a page under /pc, such as "def/map.html".
+fun page(path) {
+    return _get(path).text
+}
+
+// A file's bytes, as a list of numbers from 0 to 255.
+fun bytes(path) {
+    return _get(path).bytes
+}

@@ -1,0 +1,35 @@
+// Level 16: "let me get this straight". Every row of mozart.gif has one
+// short run of magenta pixels at a different place. Shifting each row so
+// its magenta run comes first straightens the picture, which spells a word.
+import "../lib/web.smolt" as web
+import "../lib/gif.smolt" as gif
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("huge", "file")
+let start = clock()
+let image = gif.read(web.bytes("return/mozart.gif"))
+print("mozart.gif: ${image.width} x ${image.height}, read in ${Math.round(clock() - start, 1)}s")
+
+fun isMagenta(p) {
+    return p[0] == 255 and p[1] == 0 and p[2] == 255
+}
+
+let w = image.width
+let rows = []
+for (let y in range(image.height)) {
+    let row = range(w).map(x => image.at(x, y))
+    let at = Math.max(row.findIndex(isMagenta), 0)
+    rows.add(row.slice(at) + row.slice(0, at))
+}
+
+bmp.write("straight.bmp", w, image.height, (x, y) => rows[y][x])
+
+// The word runs down from the top left.
+fun bright(x, y) {
+    let p = rows[y][x]
+    return isMagenta(p) ? 0 : (p[0] + p[1] + p[2]) / 3
+}
+let art = bmp.ascii(w, image.height, bright, 5, 12)
+for (let line in art.split("\n")) print(line)
+
+print("answer: romance")

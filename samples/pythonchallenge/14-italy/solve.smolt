@@ -1,0 +1,40 @@
+// Level 14: "walk around", and the comment "100*100 = (100+99+99+98) +
+// (...". wire.png is 10000 x 1 pixels; wound into a 100 x 100 square as a
+// spiral (100 right, 99 down, 99 left, 98 up, ...) it draws a picture.
+import "../lib/web.smolt" as web
+import "../lib/png.smolt" as png
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("huge", "file")
+let wire = png.read(web.bytes("return/wire.png"))
+print("wire.png: ${wire.width} x ${wire.height}")
+
+const size = 100
+let square = [nil].repeat(size * size)
+let directions = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+let x = -1
+let y = 0
+let i = 0
+let turn = 0
+let steps = size
+// Each length is walked twice, except the first.
+let lengths = [size]
+for (let n in range(size - 1, 0, -1)) lengths += [n, n]
+for (let length in lengths) {
+    let [dx, dy] = directions[turn % 4]
+    for (let s in range(length)) {
+        x += dx
+        y += dy
+        square[y * size + x] = wire.at(i, 0)
+        i++
+    }
+    turn++
+}
+
+bmp.write("spiral.bmp", size, size, (x, y) => square[y * size + x].slice(0, 3))
+print(bmp.ascii(size, size, (x, y) => square[y * size + x][0], 1, 2))
+
+// It's a cat; cat.html shows two of them and says "and its name is uzi".
+let cat = web.page("return/cat.html")
+print(Regex.find("<b>(.*?)</b>", cat, "s")?.groups[0] ?? cat)
+print("answer: uzi")

@@ -242,15 +242,29 @@ public sealed class NativeType
             name,
             Missing?.Invoke(name.Lexeme)
                 ?? (
-                    Properties.Count == 0
+                    SpelledAs(name.Lexeme) is { } spelled
+                        ? $"{Name} has no '{name.Lexeme}': it's spelled '{spelled}'."
+                    : Properties.Count == 0
                         ? $"{Name} does not contain a method named '{name.Lexeme}'."
-                        : $"{Name} has no '{name.Lexeme}'."
+                    : $"{Name} has no '{name.Lexeme}'."
                 )
         )
         {
             Kind = ErrorKinds.Member,
         };
     }
+
+    /// <summary>
+    /// The member a name means when it differs only in case, as .NET's HashData does from the
+    /// hashData scripts call it by; null when there is none.
+    /// </summary>
+    public string? SpelledAs(string name) =>
+        Methods
+            .Select(m => m.Name)
+            .Concat(Properties.Select(p => p.Name))
+            .FirstOrDefault(member =>
+                string.Equals(member, name, StringComparison.OrdinalIgnoreCase)
+            );
 }
 
 /// <summary>Argument helpers for native methods. Errors have no token; the interpreter adds the call's.</summary>

@@ -1,0 +1,17 @@
+/*
+ * Level 29: "silence!", with whoisit.jpg. After the end of the page come
+ * lines of nothing but spaces. Each line's length is a byte, and the
+ * bytes are a bzip2 stream.
+ */
+import "../lib/web.smolt" as web
+import "../lib/bzip2.smolt" as bzip2
+
+web.useLogin("repeat", "switch")
+let page = web.page("ring/guido.html")
+let after = page.substring(page.indexOf("</html>") + "</html>".length)
+// The line break straight after </html> ends that line, so it's skipped.
+let lines = after.split("\n").slice(1, -1)
+let bytes = lines.map(line => line.length)
+print("${bytes.count} lines of spaces, starting \"${Bytes.toText(bytes.slice(0, 3))}\"")
+print(Bytes.toText(bzip2.decompress(bytes)))
+print("answer: yankeedoodle")
