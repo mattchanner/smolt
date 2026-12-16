@@ -403,6 +403,8 @@ public sealed partial class Interpreter
         Environment? shared = forIn.HasClosures
             ? null
             : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
+        SmoltMap? map = forIn.Position != null ? collection.AsMap() : null;
+        int position = 0;
         try
         {
             foreach (SmoltObject item in items)
@@ -410,7 +412,7 @@ public sealed partial class Interpreter
                 CheckCancelled(forIn.Keyword);
                 environment = shared
                     ?? Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
-                Unpack(forIn.Target, item);
+                UnpackPass(forIn, item, position++, map);
 
                 foreach (SmoltObject value in Steps(forIn.Body, outcome))
                     yield return value;

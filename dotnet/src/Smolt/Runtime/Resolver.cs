@@ -542,6 +542,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         BeginScope(ScopeKind.Block, forIn.Span);
         declaringConst = forIn.IsConst;
+        if (forIn.Position != null)
+        {
+            DeclarePattern(forIn.Position);
+            DefinePattern(forIn.Position);
+        }
         DeclarePattern(forIn.Target);
         DefinePattern(forIn.Target);
         declaringConst = false;

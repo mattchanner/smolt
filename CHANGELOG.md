@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `for (let i, x in xs)` gives each item's position as well, and `for (let key, value in m)` each key of a map with its value.
+
 - Labelled loops: `search: for (...)` or `outer: while (...)`, and `break search` or `continue outer` inside them, to leave or go on with an outer loop from an inner one.
 
 - `{ name, email: e, ...rest } = user` assigns a map's keys, or an instance's fields, to variables, fields or items that already exist, as `[a, b] = pair` does for a list.
