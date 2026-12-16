@@ -223,7 +223,7 @@ public class StandardLibraryTests
     [InlineData("1.fixed(16)", "from 0 to 15")]
     [InlineData("1.fixed(1.5)", "must be a whole number")]
     [InlineData("\"a\".padStart(3, \"\")", "The fill can't be empty.")]
-    [InlineData("1.nope()", "Number does not contain a method named 'nope'.")]
+    [InlineData("1.nope()", "Number has no 'nope'.")]
     public void Bad_number_and_padding_arguments_are_errors(string expression, string message)
     {
         Assert.Contains(message, Error($"print({expression});"));

@@ -59,7 +59,7 @@ public class OptionalChainingTests
         RunResult result = SmoltRunner.RunOnce("let n = 5; print(n?.nope);");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Number does not contain a method named 'nope'", result.Errors);
+        Assert.Contains("Number has no 'nope'", result.Errors);
     }
 
     [Fact]

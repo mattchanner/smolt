@@ -102,7 +102,7 @@ public class CallingIntoScriptsTests
         Assert.Equal(2, error.Diagnostics.Single().Line);
 
         Assert.Equal(
-            "Expected 1 arguments but got 0.",
+            "Expected 1 argument but got 0.",
             Assert.Throws<ScriptException>(() => smolt.Call("check")).Message
         );
         Assert.Equal(

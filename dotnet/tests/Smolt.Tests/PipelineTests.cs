@@ -108,7 +108,7 @@ public class PipelineTests
         RunResult result = SmoltRunner.RunOnce(Helpers + "print(5 |> double(1));");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Expected 1 arguments but got 2.", result.Errors);
+        Assert.Contains("Expected 1 argument but got 2.", result.Errors);
     }
 
     [Fact]

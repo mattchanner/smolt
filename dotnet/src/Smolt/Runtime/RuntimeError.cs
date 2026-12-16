@@ -14,6 +14,12 @@ public class RuntimeError : Exception
     }
 
     /// <summary>
+    /// "Expected 2 arguments but got 3.", with "argument" when exactly one is expected.
+    /// </summary>
+    internal static string WrongArgumentCount(string expected, int count) =>
+        $"Expected {expected} {(expected is "1" or "at least 1" ? "argument" : "arguments")} but got {count}.";
+
+    /// <summary>
     /// What sort of error it is, as a catch block's Error value gives it in 'kind': one of
     /// <see cref="ErrorKinds"/>.
     /// </summary>

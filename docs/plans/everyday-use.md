@@ -1,0 +1,123 @@
+# Everyday use
+
+Status: in progress on `feature/usable-everyday`, one commit per step. Each step ends with a
+"Done:" note of what it decided.
+
+A review after 0.15.0 looked for what still stops Smolt being used for the two jobs it is for:
+rules and extensions inside a .NET application, and small scripts on their own. The language
+itself is in good shape; the gaps are where a script's results meet the host, what a host can
+safely hand an untrusted script, and the everyday library a scripter expects to find. Every gap
+below was checked against the CLI or the source, not assumed.
+
+Order: small bugs first, then the embedding gaps (most valuable first), then the library and
+language. Every step adds tests, documents itself (`docs/embedding.md`, `docs/reference/`,
+`standard-library.md`), CLAUDE.md and the changelog, and keeps the editor tooling in step with
+the runtime.
+
+## 0. Rough edges
+
+- "Expected 1 arguments but got 2." should be "1 argument".
+- A missing module member reads "Bytes does not contain a method named 'sha256'." while every
+  other missing member reads "String has no 'trimStart'.": one wording.
+- `m.map(f)` on a map reads the key `"map"`, gets nil, and fails with "Only functions and
+  classes can be called, not nil." Calling a missing key read with `.` should say so: "Map has
+  no method 'map', and the key 'map' isn't set."
+
+Done: `RuntimeError.WrongArgumentCount` words every argument-count error; the "does not contain a
+method named" wording is gone. A call through `.` on a map whose key is missing or nil reads "Map
+has no method 'nope', and the map has no key 'nope'." (kind `member`).
+
+## 1. Results in the host's own types
+
+A rule naturally returns a map or a data class instance, and the host wants its own record:
+
+```csharp
+record Decision(decimal Percent, string Reason);
+var d = smolt.Call<Decision>("discount", order);
+```
+
+Today `Interop.Convert` gives a map only to dictionaries and `ScriptMap`, so this throws.
+
+- A map, or an instance (its fields; a data class's in order), converts to a .NET class or
+  record: through the public constructor whose parameters all match keys by name (ignoring
+  case; missing ones take their default or fail), then any public settable or `init` property
+  left over that has a key. Each value converts as an argument does, so nested records, lists of
+  records and enums work. An unknown key is ignored, a missing required one is an error naming
+  it ("the result has no 'reason' for Decision.").
+- The same conversion serves `GetGlobal<T>`, `Evaluate<T>`, `Call<T>` and host method
+  parameters typed as such a class.
+- Not for types `Interop` already treats specially (collections, delegates, dates, `object`).
+
+## 2. Standard modules a host can confine
+
+`File`/`Dir` and `Http` are all or nothing: a host can't give a script one folder, or only some
+web hosts, and `Http` sends through one static `HttpClient` the host can't replace (proxies,
+auth handlers, `IHttpClientFactory`, mocks in tests).
+
+- `SmoltLang.Files`: a `FileAccess`-like policy object, `ScriptFiles.Within(root, readOnly)`;
+  `File`, `Dir` and `Path.full` refuse a path outside the root (the same `..` and link checks
+  as `ModuleLocator.Allows`) and refuse writes when read-only, with an error saying so.
+- `SmoltLang.Http`: `ScriptHttp(HttpClient client, Func<Uri, bool>? allow)`; `Http` sends
+  through the given client and refuses a URL `allow` rejects (and a redirect to one).
+- `Builtins.Safe` stays as it is; a host adds `File` or `Http` back by name with a policy set.
+
+## 3. Time and chance the host controls
+
+- `SmoltLang.Time` (a `TimeProvider`, `TimeProvider.System` by default) drives `Date.now`,
+  `local`, `today`, `clock()` and `sleep`.
+- `SmoltLang.Seed` (null for none) seeds `Random` at each run, so a host's tests and replays
+  repeat.
+
+## 4. Logging
+
+`print` goes to one writer. A service wants levels and fields in its own log.
+
+- Built-in `log` module: `log.debug/info/warn/error(message, fields?)`.
+- `SmoltLang.Log` (an `Action<LogEntry>`: level, message, fields as a .NET dictionary, file,
+  line); with none set, entries go to the error writer as `warn: message {fields}`. The CLI
+  writes them to stderr, which also gives scripts a way to write there.
+- In `Builtins.Safe`.
+
+## 5. Script modules the host names
+
+`Sources` overlays text by full path, so a host that keeps rules in a database invents paths.
+
+- `SmoltLang.AddScript(name, source)`: `import "common/tax" as tax` finds it before looking on
+  disk. Tooling sees it through `LanguageServiceFor`.
+
+## 6. Everyday helpers
+
+- Strings: `trimStart`, `trimEnd`, `lastIndexOf`, `lines()`, `at(i)`, `isEmpty()`, `dedent()`.
+- Lists: `first()`, `last()`, `take(n)`, `skip(n)`, `flatten()`, `flatMap(f)`, `groupBy(f)`,
+  `countBy(f)`, `partition(f)`.
+- Maps: `map(f)`, `filter(f)` (given key and value), `mapValues(f)`, and `Map.fromEntries`.
+- Generators: lazy `map`, `filter`, `take`, and `toList()`.
+
+## 7. CSV
+
+`Csv.parse(text, options)` (header row to maps by default, `header: false` for lists, a
+`separator`, quoted fields with commas and line breaks) and `Csv.stringify(rows, options)`.
+
+## 8. Hashes and ids
+
+`Hash.sha256/sha1/md5(textOrBytes)` as hex, `Hash.hmac(algorithm, key, data)`, `Random.uuid()`
+and `Random.bytes(n)` (secure).
+
+## 9. Durations
+
+`date - date` is the seconds between them; `Date.duration(seconds)` formatting is left to
+`format`. Decision recorded when done.
+
+## 10. Where the script runs
+
+`Env.os` ("windows", "linux", "macos"), `Env.home`, `Env.temp`, and `File.temp()`.
+
+## 11. Defaults in destructuring
+
+`let { retries = 3, timeout = 30 } = options` and `let [a, b = 0] = pair`, for options maps.
+
+## Not in this plan
+
+- A source generator for modules and host types, so NativeAOT and trimmed hosts work, and
+  targets older than .NET 10 (Unity, Godot). Worth deciding before 1.0.
+- `do ... while`.

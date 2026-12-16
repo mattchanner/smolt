@@ -2661,6 +2661,14 @@ public sealed partial class Interpreter
                 && (obj.IsMap ? Library.Map : LibraryOf(obj))?.FindProperty(get.Name.Lexeme) != null
             )
                 calledProperty = get.Name.Lexeme;
+            else if (obj.IsMap && callee.IsNil)
+                throw new RuntimeError(
+                    get.Name,
+                    $"Map has no method '{get.Name.Lexeme}', and the map has no key '{get.Name.Lexeme}'."
+                )
+                {
+                    Kind = ErrorKinds.Member,
+                };
         }
         else
             callee = Evaluate(call.Callee);
@@ -2720,7 +2728,7 @@ public sealed partial class Interpreter
         )
             throw new RuntimeError(
                 call.Paren,
-                $"Expected {method.ArgumentCounts[0]} arguments but got {count}."
+                RuntimeError.WrongArgumentCount($"{method.ArgumentCounts[0]}", count)
             )
             {
                 Kind = ErrorKinds.Arguments,
@@ -2761,7 +2769,7 @@ public sealed partial class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.")
+            throw new RuntimeError(call.Paren, RuntimeError.WrongArgumentCount(expected, count))
             {
                 Kind = ErrorKinds.Arguments,
             };
@@ -2927,7 +2935,7 @@ public sealed partial class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.")
+            throw new RuntimeError(paren, RuntimeError.WrongArgumentCount(expected, count))
             {
                 Kind = ErrorKinds.Arguments,
             };
