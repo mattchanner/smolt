@@ -1,5 +1,5 @@
 // Level 0: the picture shows 2^38; the hint says to change the URL.
-let answer = str(2 ^ 38)
+let answer = str(2 ** 38)
 print(answer)
 let next = Http.get("http://www.pythonchallenge.com/pc/def/${answer}.html")
 print(next.text)

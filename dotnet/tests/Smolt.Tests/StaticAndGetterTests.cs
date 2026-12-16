@@ -98,7 +98,7 @@ public class StaticAndGetterTests
             """
             class Circle {
               init(r) { self.radius = r; }
-              area { return 3 * self.radius ^ 2; }
+              area { return 3 * self.radius ** 2; }
               diameter { return self.radius * 2; }
             }
             let c = Circle(2);

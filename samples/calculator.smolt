@@ -188,7 +188,7 @@ fun arithmetic(op, a, b) {
     if (op == "/" and b == 0 or op == "%" and b == 0) throw "Division by zero"
     return match (op) {
         "+" => a + b, "-" => a - b, "*" => a * b
-        "/" => a / b, "%" => a % b, "^" => a ^ b
+        "/" => a / b, "%" => a % b, "^" => a ** b
     }
 }
 
