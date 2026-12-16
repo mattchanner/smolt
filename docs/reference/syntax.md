@@ -21,6 +21,8 @@ A line that starts with `(`, `[`, `-`, `++` or `--` starts a new statement, beca
 
 A `return` takes a value only if it starts on the same line, so `return` on a line of its own returns `nil`.
 
+An `else` ends the statement before it too, so a short `if` and its `else` fit on one line: `if (n < 0) sign = -1 else sign = 1`.
+
 ## Comments
 
 `//` starts a comment that runs to the end of the line. `/*` starts one that runs to the next

@@ -56,6 +56,11 @@ public static class MathModule
 
     public static int Sign(decimal x) => Math.Sign(x);
 
+    [Doc(
+        "Returns the number as a double (64-bit floating point), which arithmetic then rounds as most languages do: Math.double(0.1) + 0.2 is 0.30000000000000004. For matching another program's floating-point results."
+    )]
+    public static double Double(double x) => x;
+
     [Doc("Returns the square root.")]
     public static double Sqrt(double x) => Math.Sqrt(x);
 
