@@ -222,6 +222,9 @@ public sealed partial class Interpreter
     /// </summary>
     public Func<string, string?>? Sources { get; set; }
 
+    /// <summary>Scripts the host gave by name, which imports find before the disk.</summary>
+    public HostScripts Scripts { get; } = new();
+
     /// <summary>Where File and Dir may reach; null for anywhere.</summary>
     public ScriptFiles? Files { get; set; }
 
@@ -1210,21 +1213,7 @@ public sealed partial class Interpreter
         if (Imports == ImportPolicy.None)
             throw new RuntimeError(import.Path, ImportRefusal.AnyFile) { Kind = ErrorKinds.Import };
 
-        string directory = currentDirectory ?? Directory.GetCurrentDirectory();
-        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
-            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory))
-            {
-                Kind = ErrorKinds.Import,
-            };
-
-        if (!Locator.Allows(path))
-            throw new RuntimeError(import.Path, ModuleLocator.Outside(written))
-            {
-                Kind = ErrorKinds.Import,
-            };
-
-        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
-            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
+        string path = Scripts.PathOf(written) ?? LocateImport(import, written);
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -1251,6 +1240,28 @@ public sealed partial class Interpreter
 
         DefineVariable(import.Slot, import.Alias, new SmoltObject(module));
         return Completion.Normal;
+    }
+
+    /// <summary>The full path of a file an import names, found on disk (or through <see cref="Sources"/>) and allowed.</summary>
+    private string LocateImport(ImportStmt import, string written)
+    {
+        string directory = currentDirectory ?? Directory.GetCurrentDirectory();
+        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
+            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory))
+            {
+                Kind = ErrorKinds.Import,
+            };
+
+        if (!Locator.Allows(path))
+            throw new RuntimeError(import.Path, ModuleLocator.Outside(written))
+            {
+                Kind = ErrorKinds.Import,
+            };
+
+        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
+            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
+
+        return path;
     }
 
     /// <summary>'import dotnet "System.Text" as text;': the namespace's public types, when the host allows it.</summary>
@@ -1287,7 +1298,7 @@ public sealed partial class Interpreter
     {
         try
         {
-            return Sources == null ? File.ReadAllText(path) : Sources(path);
+            return Scripts.Read(path) ?? (Sources == null ? File.ReadAllText(path) : Sources(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

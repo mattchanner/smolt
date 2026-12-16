@@ -118,6 +118,14 @@ sends entries to its `ILogger`. `LogTests`.
 - `SmoltLang.AddScript(name, source)`: `import "common/tax" as tax` finds it before looking on
   disk. Tooling sees it through `LanguageServiceFor`.
 
+Done: `HostScripts` (`Runtime/Modules/HostScripts.cs`, `Interpreter.Scripts`, `ImportedFiles.Scripts`)
+gives each name a path under `HostScripts.Root`, a folder named `<host scripts>` at the root of the
+drive, which can't exist on Windows, so module caching, cycles, `Token.File`, error file names and
+breakpoints work unchanged. `VisitImport` asks it before `LocateImport`; a host's script skips the
+locator's root and the policy's file checks, but not `ImportPolicy.None`. Not in a
+`smolt-host.json`: an editor outside the host reports such an import as not found.
+`HostScriptsTests`.
+
 ## 6. Everyday helpers
 
 - Strings: `trimStart`, `trimEnd`, `lastIndexOf`, `lines()`, `at(i)`, `isEmpty()`, `dedent()`.

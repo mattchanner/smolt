@@ -204,7 +204,7 @@ public sealed partial class LanguageService
     /// </summary>
     private string? ImportedPath(string written) =>
         imports.Find(written, Path.GetDirectoryName(filePath)) is { } path
-        && imports.Locator.Allows(path)
+        && (imports.Scripts?.Read(path) != null || imports.Locator.Allows(path))
             ? path
             : null;
 
@@ -279,10 +279,11 @@ public sealed partial class LanguageService
     {
         if (import.DotNet != null)
             return imports.Namespace(written).Problem;
-        if (filePath == null)
+        if (filePath == null && imports.Scripts?.PathOf(written) == null)
             return null;
         if (
-            imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside
+            imports.Scripts?.PathOf(written) == null
+            && imports.Find(written, Path.GetDirectoryName(filePath)) is { } outside
             && !imports.Locator.Allows(outside)
         )
             return ModuleLocator.Outside(written);

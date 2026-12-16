@@ -1108,6 +1108,20 @@ its text changes. A few texts are kept for each path, so checking a draft doesn'
 the saved file compile it again, or the other way round, and checks of different drafts can run
 at the same time.
 
+## Scripts the host keeps
+
+Shared code a host keeps somewhere other than files, such as rules in a database, can be given
+to scripts by name:
+
+```csharp
+smolt.AddScript("common/tax", taxSource);
+```
+
+`import "common/tax" as tax` (or `"common/tax.smolt"`) then finds it before looking on disk,
+from the script or any file it imports, and even when `Locator` confines imports to a folder,
+since the host gave it; `ImportPolicy.None` still refuses it. Adding a name again replaces the
+script for the next run. Its errors name it as `[tax.smolt line 3]`, and `LanguageServiceFor`
+completes and checks its members as for a file.
 
 ## The sample host
 
