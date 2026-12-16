@@ -346,7 +346,7 @@ A class can run code when a property is assigned, to pair with getters:
 class Circle {
   init(radius) { self.radius = radius }
 
-  area { return Math.PI * self.radius ^ 2 }
+  area { return Math.PI * self.radius ** 2 }
   set area(value) { self.radius = Math.sqrt(value / Math.PI) }
 }
 

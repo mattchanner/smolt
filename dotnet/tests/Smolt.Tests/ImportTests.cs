@@ -87,7 +87,7 @@ public sealed class ImportTests : IDisposable
             fun square(n) { return n * n; }
             class Circle {
               init(r) { self.r = r; }
-              area { return 3 * self.r ^ 2; }
+              area { return 3 * self.r ** 2; }
             }
             """
         );

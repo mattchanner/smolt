@@ -114,7 +114,7 @@ const smolt = StreamLanguage.define({
       return 'name';
     }
 
-    if (stream.match(/^(\|>|=>|\?\.|\?\?=|\?\?|\.\.\.|<<=|>>=|<<|>>|==|!=|<=|>=|\+\+|--|[-+*/%^&|]=|[-+*/%^!?:<>=&|~])/)) return 'operator';
+    if (stream.match(/^(\|>|=>|\?\.|\?\?=|\?\?|\.\.\.|<<=|>>=|<<|>>|==|!=|<=|>=|\+\+|--|[-+*/%&|]=|[-+*/%!?:<>=&|~])/)) return 'operator';
     const bracket = stream.next();
     if ('([{'.includes(bracket)) state.depth++;
     else if (')]}'.includes(bracket)) state.depth = Math.max(0, state.depth - 1);

@@ -67,7 +67,7 @@ public static class MathModule
     [Doc("Returns the cube root.")]
     public static double Cbrt(double x) => Math.Cbrt(x);
 
-    [Doc("Returns x raised to the power y, the same as x ^ y.")]
+    [Doc("Returns x raised to the power y, the same as x ** y.")]
     public static double Pow(double x, double y) => Math.Pow(x, y);
 
     [Doc("Returns E raised to the power x.")]

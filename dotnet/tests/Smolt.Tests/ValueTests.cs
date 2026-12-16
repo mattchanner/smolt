@@ -97,14 +97,10 @@ public class ValueTests
     [Theory]
     [InlineData("10 % 3 * 2", "2")]
     [InlineData("2 * 10 % 3", "2")]
-    [InlineData("2 ^ 3 ^ 2", "512")]
-    [InlineData("-2 ^ 2", "-4")]
-    [InlineData("2 ^ -1", "0.5")]
-    [InlineData("2 * 3 ^ 2", "18")]
+    [InlineData("2 ** -1", "0.5")]
     [InlineData("2 ** 3 ** 2", "512")]
     [InlineData("-2 ** 2", "-4")]
     [InlineData("2 * 3 ** 2", "18")]
-    [InlineData("2 ** 3 ^ 2", "512")]
     [InlineData("1 + 2 * 3", "7")]
     public void Operator_precedence_and_associativity(string expression, string expected)
     {
