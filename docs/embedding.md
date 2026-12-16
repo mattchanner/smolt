@@ -552,6 +552,35 @@ leads out) with "'../other/rules.smolt' is outside the folder scripts may import
 import, whichever file it is in. The tooling `LanguageServiceFor` gives finds imports with the
 same `Locator`, so the editor reports it too.
 
+### Files and web requests, within limits
+
+Rather than leave `File`, `Dir` or `Http` out, a host can give them back with limits:
+
+```csharp
+smolt.UseBuiltins(
+    [.. Builtins.Safe, "File", "Dir", "Http"]);
+smolt.Files = ScriptFiles.Within(
+    dir, readOnly: true);
+smolt.Http = new ScriptHttp(
+    httpClient,
+    allow: uri => uri.Host == "api.example.com");
+```
+
+`ScriptFiles.Within(root, readOnly)` refuses any path outside `root`, after `..`, a full path or
+a link that leads out ("'../secret.txt' is outside the folder this script may use."), and with
+`readOnly` anything that writes, moves, copies to or deletes ("Can't change 'in.txt': this
+script may only read files."). It doesn't confine `Shell`, which runs other programs, so leave
+that out.
+
+`ScriptHttp(client, allow)` sends `Http` and `OAuth` requests through the host's own
+`HttpClient`, with its handlers, proxy and policies (or a stand-in in tests), and refuses a URL
+`allow` rejects: "This script may not send requests to 'http://...'". Either may be null. With
+`allow` and no client, Smolt's own client doesn't follow redirects: the script gets the 3xx
+response and its `location`, and a request there is checked like any other. A client of the
+host's follows redirects as its handler is set to, so the URL a response finally came from is
+checked as well and the response refused if it isn't allowed; set `AllowAutoRedirect = false`
+on its handler so no request is ever sent where it may not go.
+
 ### .NET namespaces
 
 `ImportPolicy.DotNet` lets scripts import a .NET namespace and use its public types as if each

@@ -171,6 +171,28 @@ public sealed partial class SmoltLang
         set => interpreter.Arguments = value;
     }
 
+    /// <summary>
+    /// Where the script's File and Dir may reach: <c>ScriptFiles.Within(folder, readOnly)</c>
+    /// keeps them in one folder, and may forbid writing. Null (the default) is anywhere. It
+    /// doesn't confine Shell, which runs other programs: leave Shell out of a confined script's
+    /// built-ins.
+    /// </summary>
+    public ScriptFiles? Files
+    {
+        get => interpreter.Files;
+        set => interpreter.Files = value;
+    }
+
+    /// <summary>
+    /// The client Http and OAuth send through, and the URLs they may reach. Null (the default)
+    /// is Smolt's own client and any http or https URL.
+    /// </summary>
+    public ScriptHttp? Http
+    {
+        get => interpreter.Http;
+        set => interpreter.Http = value;
+    }
+
     /// <summary>Finds the files imports name: by default in the user's modules folder and on SMOLT_PATH as well.</summary>
     public ModuleLocator Locator
     {

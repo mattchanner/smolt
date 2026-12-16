@@ -57,5 +57,5 @@ public static class DirModule
 
     [Doc("Returns true if the folder exists.")]
     public static bool Exists(IScriptContext script, string path) =>
-        Directory.Exists(script.ResolvePath(path));
+        Directory.Exists(FileModule.Allowed(script, path, write: false));
 }

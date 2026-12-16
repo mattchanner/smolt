@@ -213,6 +213,12 @@ public sealed partial class Interpreter
     /// </summary>
     public Func<string, string?>? Sources { get; set; }
 
+    /// <summary>Where File and Dir may reach; null for anywhere.</summary>
+    public ScriptFiles? Files { get; set; }
+
+    /// <summary>The client and the URLs Http may use; null for Smolt's own client and any URL.</summary>
+    public ScriptHttp? Http { get; set; }
+
     /// <summary>Set when the script is stopped.</summary>
     public CancellationToken Cancellation => cancellation;
 

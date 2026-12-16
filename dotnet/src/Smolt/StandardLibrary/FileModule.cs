@@ -62,7 +62,7 @@ public static class FileModule
 
     [Doc("Returns true if the file exists.")]
     public static bool Exists(IScriptContext script, string path) =>
-        File.Exists(script.ResolvePath(path));
+        File.Exists(Allowed(script, path, write: false));
 
     [Doc("Copies a file. It is an error if the copy is there already, unless overwrite is true.")]
     public static void Copy(
@@ -72,7 +72,7 @@ public static class FileModule
         bool overwrite = false
     ) => Io(script, from, "copy", full =>
         {
-            File.Copy(full, script.ResolvePath(to), overwrite);
+            File.Copy(full, Allowed(script, to, write: true), overwrite);
             return 0;
         });
 
@@ -86,7 +86,7 @@ public static class FileModule
         bool overwrite = false
     ) => Io(script, from, "move", full =>
         {
-            File.Move(full, script.ResolvePath(to), overwrite);
+            File.Move(full, Allowed(script, to, write: true), overwrite);
             return 0;
         });
 
@@ -135,12 +135,24 @@ public static class FileModule
         return read(full);
     }
 
+    /// <summary>
+    /// A path written in the script as a full path, refused when the host's
+    /// <see cref="ScriptFiles"/> doesn't let the script reach it (or change it, for a write).
+    /// </summary>
+    internal static string Allowed(IScriptContext script, string path, bool write)
+    {
+        string full = script.ResolvePath(path);
+        if (script is Interpreter { Files: { } files })
+            files.Check(full, path, write);
+        return full;
+    }
+
     /// <summary>Runs a file operation, reporting a failure as "Can't read 'name': why".</summary>
     internal static T Io<T>(IScriptContext script, string path, string verb, Func<string, T> action)
     {
         try
         {
-            return action(script.ResolvePath(path));
+            return action(Allowed(script, path, write: verb is not ("read" or "list" or "copy")));
         }
         catch (Exception e)
             when (e
