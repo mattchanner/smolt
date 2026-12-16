@@ -55,6 +55,13 @@ public static partial class Library
                     "remove(index)"
                 ),
                 Method(
+                    "pop",
+                    "Removes the last item and returns it, so a list works as a stack with add; an error on an empty list.",
+                    ResultKind.Unknown,
+                    (_, l, _) => L(l).Pop(),
+                    "pop()"
+                ),
+                Method(
                     "insert",
                     "Inserts an item before a zero-based index; an index equal to count() appends.",
                     ResultKind.Nil,

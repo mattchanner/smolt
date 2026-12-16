@@ -54,6 +54,16 @@ public class SmoltList
         return value;
     }
 
+    /// <summary>Removes and returns the last item.</summary>
+    public SmoltObject Pop()
+    {
+        if (Items.Count == 0)
+            throw new RuntimeError("Can't pop from an empty list.") { Kind = ErrorKinds.Index };
+        SmoltObject value = Items[^1];
+        Items.RemoveAt(Items.Count - 1);
+        return value;
+    }
+
     public void Add(SmoltObject item) => Items.Add(item);
 
     /// <summary>A whole index into the items; a negative one counts from the end, so -1 is the last.</summary>
