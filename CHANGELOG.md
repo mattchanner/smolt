@@ -9,6 +9,14 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Fixes
+
+- An error for a call with the wrong number of arguments says "Expected 1 argument" when one
+  is expected, not "1 arguments".
+- A missing member of a module such as `Bytes` reads "Bytes has no 'x'.", as for other modules.
+- Calling a method a map doesn't have, such as `m.nope()`, says the map has neither that method
+  nor that key, rather than that `nil` can't be called.
+
 ## 0.15.0
 
 `**` is now the only power operator: `^` is gone. The tour, tools pages and samples catch up
