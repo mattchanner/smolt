@@ -1,0 +1,164 @@
+using System.Collections;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace Smolt.Runtime;
+
+// A script's map, or an instance's fields, made into an object of the host's own class or record,
+// so a host can take a rule's result as its own type: Call<Decision>("discount", order).
+internal static partial class Interop
+{
+    /// <summary>
+    /// Whether a map or instance may become a new object of the type: a concrete class or struct
+    /// of the host's, not a collection, delegate, date, or a type of .NET's or Smolt's own.
+    /// </summary>
+    private static bool IsBuildable(Type type) =>
+        !type.IsAbstract
+        && !type.IsInterface
+        && !type.IsPrimitive
+        && !type.IsEnum
+        && !type.IsArray
+        && !type.IsPointer
+        && !type.IsByRefLike
+        && !type.ContainsGenericParameters
+        && !typeof(Delegate).IsAssignableFrom(type)
+        && !typeof(IEnumerable).IsAssignableFrom(type)
+        && !Dates.Is(type)
+        && type.Assembly != typeof(object).Assembly
+        && type.Assembly != typeof(Interop).Assembly
+        && type.Assembly != typeof(Smolt.Modules.SmoltModuleAttribute).Assembly;
+
+    /// <summary>A map's string keys with their values, matched without regard to case.</summary>
+    private static Dictionary<string, SmoltObject> ValuesOf(SmoltMap map)
+    {
+        Dictionary<string, SmoltObject> values = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((SmoltObject key, SmoltObject item) in map.Entries)
+            if (key.AsString() is { } name)
+                values.TryAdd(name, item);
+        return values;
+    }
+
+    /// <summary>An instance's fields, leaving out private ones.</summary>
+    private static Dictionary<string, SmoltObject> ValuesOf(SmoltInstance instance)
+    {
+        Dictionary<string, SmoltObject> values = new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string name, SmoltObject item) in instance.Fields)
+            if (!Interpreter.IsPrivateName(name))
+                values.TryAdd(name, item);
+        return values;
+    }
+
+    /// <summary>
+    /// A new object of the type from the values: through the public constructor with the most
+    /// parameters that the values can fill (a parameter with a default may be left out), then any
+    /// public settable or init property a value is left for. A value converts as an argument
+    /// does, so records nest. Values the type has no place for are ignored.
+    /// </summary>
+    private static object Build(
+        Dictionary<string, SmoltObject> values,
+        Type target,
+        string what,
+        Interpreter? interpreter
+    )
+    {
+        what = what.Trim('\'');
+        ConstructorInfo? chosen = null;
+        string? lacking = null;
+        foreach (
+            ConstructorInfo constructor in target
+                .GetConstructors()
+                .OrderByDescending(c => c.GetParameters().Length)
+        )
+        {
+            ParameterInfo? missing = constructor
+                .GetParameters()
+                .FirstOrDefault(p =>
+                    p.Name == null || !values.ContainsKey(p.Name) && !p.HasDefaultValue
+                );
+            if (missing == null)
+            {
+                chosen = constructor;
+                break;
+            }
+
+            lacking ??= missing.Name;
+        }
+
+        if (chosen == null && !target.IsValueType)
+            throw new ItemMismatch($"no '{lacking}' was given for {target.Name}.");
+
+        HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
+        object instance;
+        if (chosen == null)
+            instance = Activator.CreateInstance(target)!;
+        else
+        {
+            ParameterInfo[] parameters = chosen.GetParameters();
+            object?[] arguments = new object?[parameters.Length];
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                ParameterInfo parameter = parameters[i];
+                if (values.TryGetValue(parameter.Name!, out SmoltObject value))
+                {
+                    arguments[i] = ItemOf(
+                        value,
+                        parameter.ParameterType,
+                        $"{what}.{parameter.Name}",
+                        interpreter
+                    );
+                    used.Add(parameter.Name!);
+                }
+                else
+                    arguments[i] = parameter.DefaultValue
+                        ?? (
+                            parameter.ParameterType.IsValueType
+                                ? Activator.CreateInstance(parameter.ParameterType)
+                                : null
+                        );
+            }
+
+            instance = Construct(chosen, arguments, target, what);
+        }
+
+        foreach (
+            PropertyInfo property in target.GetProperties(
+                BindingFlags.Public | BindingFlags.Instance
+            )
+        )
+        {
+            if (
+                property.SetMethod is not { IsPublic: true }
+                || property.GetIndexParameters().Length > 0
+                || used.Contains(property.Name)
+            )
+                continue;
+
+            if (values.TryGetValue(property.Name, out SmoltObject value))
+                property.SetValue(
+                    instance,
+                    ItemOf(value, property.PropertyType, $"{what}.{property.Name}", interpreter)
+                );
+            else if (property.IsDefined(typeof(RequiredMemberAttribute), inherit: false))
+                throw new ItemMismatch($"no '{property.Name}' was given for {target.Name}.");
+        }
+
+        return instance;
+    }
+
+    private static object Construct(
+        ConstructorInfo constructor,
+        object?[] arguments,
+        Type target,
+        string what
+    )
+    {
+        try
+        {
+            return constructor.Invoke(BindingFlags.DoNotWrapExceptions, null, arguments, null);
+        }
+        catch (Exception e) when (e is not RuntimeError)
+        {
+            throw new ItemMismatch($"{target.Name} refused {what}: {e.Message}");
+        }
+    }
+}
