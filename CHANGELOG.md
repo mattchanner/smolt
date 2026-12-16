@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.13.1
+
+The VS Code extension stops raising a security alert each time it starts on machines that block `smolt.exe`.
+
+- VS Code: once `smolt` has had to run through `dotnet`, later starts go straight to `dotnet`, so a policy that blocks `smolt.exe` no longer raises a security alert each time VS Code opens.
+
 ## 0.13.0
 
 Local functions that call each other in either order, `else` on its `if`'s line, a list's
