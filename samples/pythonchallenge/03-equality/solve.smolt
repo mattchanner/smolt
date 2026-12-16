@@ -1,0 +1,9 @@
+// Level 3: "One small letter, surrounded by EXACTLY three big bodyguards on
+// each of its sides." The letters are in the comment in the page source.
+let page = Http.get("http://www.pythonchallenge.com/pc/def/equality.html").text
+let text = Regex.find("<!--(.*?)-->", page, "s").groups[0].replace("\n", "")
+
+// Exactly three: the bodyguards must not have a fourth capital beside them.
+let guarded = Regex.findAll("[^A-Z][A-Z]{3}([a-z])[A-Z]{3}[^A-Z]", text)
+let answer = guarded.map(m => m.groups[0]).join("")
+print("answer:", answer)

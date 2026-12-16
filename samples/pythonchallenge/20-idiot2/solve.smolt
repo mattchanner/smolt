@@ -1,0 +1,63 @@
+// Level 20: "go away!" / "but inspecting it carefully is allowed." The
+// picture unreal.jpg is served with "Content-Range: bytes 0-30202/
+// 2123456789": far more than the picture. Asking for the bytes after it
+// with Range headers gives messages; asking from the end walks backwards
+// to more, ending with where something is hidden: a zip file.
+import "../lib/web.smolt" as web
+import "../lib/zip.smolt" as zip
+
+const url = "${web.site}/hex/unreal.jpg"
+const login = ["butter", "fly"]
+
+// Gives [first, last, total, text] for the range starting at start, or nil
+// past the end of what there is.
+fun part(start) {
+    let r = Http.get(url, { auth: login, headers: { Range: "bytes=${start}-" } })
+    let range = r.headers["content-range"]
+    if (range == nil) return nil
+    let [from, to, total] = Regex.find("bytes (\\d+)-(\\d+)/(\\d+)", range).groups.map(num)
+    return [from, to, total, r.text.trim()]
+}
+
+let first = part(0)
+let total = first[2]
+print("the picture is bytes ${first[0]}-${first[1]} of ${total}")
+
+// Forwards from the end of the picture.
+let next = first[1] + 1
+while (true) {
+    let p = part(next)
+    if (p == nil) break
+    print("${p[0]}: ${p[3]}")
+    next = p[1] + 1
+}
+
+// Backwards from the end.
+let hiding = nil
+let before = total
+while (hiding == nil) {
+    let p = part(before)
+    print("${p[0]}: ${p[3]}")
+    let at = Regex.find("hiding at (\\d+)", p[3])
+    if (at != nil) hiding = num(at.groups[0])
+    before = p[0] - 1
+}
+
+// One message read backwards is "the password is your new nickname in
+// reverse"; the forward ones called us "invader".
+let password = "invader".reverse()
+print("password:", password)
+
+// The hidden part is binary: the response's bytes.
+let data = Http.get(url, { auth: login, headers: { Range: "bytes=${hiding}-" } }).bytes
+print("${data.count} bytes at ${hiding}, starting \"${Bytes.toText(data.slice(0, 2))}\": a zip file")
+
+for (let entry in zip.entries(data)) {
+    let contents = zip.read(data, entry, password)
+    File.writeBytes(entry.name, contents)
+    print("${entry.name}: ${contents.count} bytes")
+    if (entry.name.endsWith(".txt")) print(Bytes.toText(contents, "latin1"))
+}
+
+// readme.txt says level 21 is inside: package.pack, solved in 21-package.
+print("answer: package.pack (level 21 is in the zip)")
