@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- The syntax reference lists the keywords, and the words (`enum`, `trait`, `data`, `using`, `set`, `with`, `as`, `dotnet`) that are keywords only where they appear.
+
 - Hints can say what a collection holds: `list<Order>`, `set<string>`, `map<string, number>`. The editor types items, indexes and loop variables from them (`for (let o in orders) o.` completes `Order`'s members); a run checks only the outer type. Loop variables over list and map literals are typed too.
 
 - Named arguments: `fetch(url, retries: 5)` gives an argument by its parameter's name, after any given by position, so a call can skip the defaults before it. They work for functions, methods, lambdas and classes written in Smolt; the editor checks the names and their hints.
