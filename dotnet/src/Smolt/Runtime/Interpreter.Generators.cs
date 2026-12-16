@@ -334,10 +334,16 @@ public sealed partial class Interpreter
 
             foreach (SmoltObject value in Steps(whileStmt.Body, outcome))
                 yield return value;
-            if (outcome.Value == Completion.Break)
-                break;
-            if (outcome.Value == Completion.Return)
+            if (
+                outcome.Value != Completion.Normal
+                && LoopExit(outcome.Value, whileStmt.Label) is { } exit
+            )
+            {
+                if (exit == Completion.Normal)
+                    break;
+                outcome.Value = exit;
                 yield break;
+            }
         }
 
         outcome.Value = Completion.Normal;
@@ -360,10 +366,16 @@ public sealed partial class Interpreter
 
                 foreach (SmoltObject value in Steps(forStmt.Body, outcome))
                     yield return value;
-                if (outcome.Value == Completion.Break)
-                    break;
-                if (outcome.Value == Completion.Return)
+                if (
+                    outcome.Value != Completion.Normal
+                    && LoopExit(outcome.Value, forStmt.Label) is { } exit
+                )
+                {
+                    if (exit == Completion.Normal)
+                        break;
+                    outcome.Value = exit;
                     yield break;
+                }
 
                 if (forStmt.Increment != null)
                     Execute(forStmt.Increment);
@@ -402,10 +414,16 @@ public sealed partial class Interpreter
 
                 foreach (SmoltObject value in Steps(forIn.Body, outcome))
                     yield return value;
-                if (outcome.Value == Completion.Break)
-                    break;
-                if (outcome.Value == Completion.Return)
+                if (
+                    outcome.Value != Completion.Normal
+                    && LoopExit(outcome.Value, forIn.Label) is { } exit
+                )
+                {
+                    if (exit == Completion.Normal)
+                        break;
+                    outcome.Value = exit;
                     yield break;
+                }
             }
 
             outcome.Value = Completion.Normal;

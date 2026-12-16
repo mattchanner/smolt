@@ -114,6 +114,7 @@ public sealed partial class LanguageService
                 || symbols.IsDataKeyword(token)
                 || symbols.IsTraitKeyword(token)
                 || symbols.IsUsingKeyword(token)
+                || symbols.IsLabel(token)
                 || Analysis.OldFormLambdas.Any(l => l.Lambda == token)
                 || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token)

@@ -1350,10 +1350,11 @@ public sealed partial class Interpreter
                 return Completion.Normal;
 
             Completion completion = Execute(whileStatement.Body);
-            if (completion == Completion.Break)
-                return Completion.Normal;
-            if (completion == Completion.Return)
-                return completion;
+            if (
+                completion != Completion.Normal
+                && LoopExit(completion, whileStatement.Label) is { } exit
+            )
+                return exit;
         }
     }
 
@@ -1377,10 +1378,11 @@ public sealed partial class Interpreter
                     return Completion.Normal;
 
                 Completion completion = Execute(forStatement.Body);
-                if (completion == Completion.Break)
-                    return Completion.Normal;
-                if (completion == Completion.Return)
-                    return completion;
+                if (
+                    completion != Completion.Normal
+                    && LoopExit(completion, forStatement.Label) is { } exit
+                )
+                    return exit;
 
                 if (forStatement.Increment != null)
                     Execute(forStatement.Increment);
@@ -1422,10 +1424,11 @@ public sealed partial class Interpreter
                 Unpack(forIn.Target, item);
 
                 Completion completion = Execute(forIn.Body);
-                if (completion == Completion.Break)
-                    return Completion.Normal;
-                if (completion == Completion.Return)
-                    return completion;
+                if (
+                    completion != Completion.Normal
+                    && LoopExit(completion, forIn.Label) is { } exit
+                )
+                    return exit;
             }
 
             return Completion.Normal;
@@ -1459,10 +1462,11 @@ public sealed partial class Interpreter
                 Unpack(forIn.Target, item);
 
                 Completion completion = Execute(forIn.Body);
-                if (completion == Completion.Break)
-                    return Completion.Normal;
-                if (completion == Completion.Return)
-                    return completion;
+                if (
+                    completion != Completion.Normal
+                    && LoopExit(completion, forIn.Label) is { } exit
+                )
+                    return exit;
             }
         }
         finally
@@ -2121,9 +2125,36 @@ public sealed partial class Interpreter
         return Completion.Return;
     }
 
-    public Completion VisitBreak(BreakStmt breakStmt) => Completion.Break;
+    public Completion VisitBreak(BreakStmt breakStmt)
+    {
+        pendingLabel = breakStmt.Label?.Lexeme;
+        return Completion.Break;
+    }
 
-    public Completion VisitContinue(ContinueStmt continueStmt) => Completion.Continue;
+    public Completion VisitContinue(ContinueStmt continueStmt)
+    {
+        pendingLabel = continueStmt.Label?.Lexeme;
+        return Completion.Continue;
+    }
+
+    /// <summary>The label of the loop a `break` or `continue` going out names; null for the innermost.</summary>
+    private string? pendingLabel;
+
+    /// <summary>
+    /// After a loop's body ended other than normally: null to carry on (a continue for this
+    /// loop), or what the loop gives, Normal for a break of this loop, or the break, continue
+    /// or return going on out to an enclosing loop or function.
+    /// </summary>
+    private Completion? LoopExit(Completion completion, Token? label)
+    {
+        if (completion == Completion.Return)
+            return completion;
+        if (pendingLabel != null && pendingLabel != label?.Lexeme)
+            return completion;
+
+        pendingLabel = null;
+        return completion == Completion.Continue ? null : Completion.Normal;
+    }
 
     // ---- Expressions ----
 
