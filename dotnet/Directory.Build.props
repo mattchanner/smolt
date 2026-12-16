@@ -13,7 +13,7 @@
   <!-- For the packages dotnet pack makes of Smolt and Smolt.Modules; other projects aren't packable. -->
   <PropertyGroup>
     <!-- The one version of everything released: keep editors/vscode/package.json the same (CI checks). -->
-    <Version>0.12.0</Version>
+    <Version>0.13.0</Version>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/mattchanner/smolt</RepositoryUrl>
     <PackageProjectUrl>https://smolt-lang.org/</PackageProjectUrl>
