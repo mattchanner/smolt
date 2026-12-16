@@ -18,7 +18,7 @@ public class OutlineTests
 
         class Circle < Shape {
           init(r) { base.init("circle"); self.radius = r; }
-          area() { return 3.14 * self.radius ^ 2; }
+          area() { return 3.14 * self.radius ** 2; }
         }
 
         fun outer(a, b) {

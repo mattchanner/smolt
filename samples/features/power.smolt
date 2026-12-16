@@ -1,7 +1,7 @@
 /*
  * Power: ** raises to a power, as in Python and JavaScript. It groups right
- * to left and binds tighter than a minus sign in front of it. ^ is the same
- * operator, kept for scripts that use it; exclusive or is ~.
+ * to left and binds tighter than a minus sign in front of it. Exclusive or
+ * is ~.
  */
 
 print(2 ** 10)            // 1024
