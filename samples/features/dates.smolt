@@ -1,13 +1,15 @@
-// The Date module makes, reads, shifts and compares dates.
-//
-//   Date.now()          now, in UTC
-//   Date.local()        now, in this computer's time zone
-//   Date.today()        midnight at the start of today, locally
-//   Date.of(y, m, d)    a date, with an optional hour, minute and second (UTC)
-//   Date.parse(text)    "2026-03-14" or "2026-03-14T09:30:00+01:00"
-//   Date.fromTimestamp(seconds since 1970)
-//
-// Dates never change: addDays and the like return a new one.
+/*
+ * The Date module makes, reads, shifts and compares dates.
+ *
+ *   Date.now()          now, in UTC
+ *   Date.local()        now, in this computer's time zone
+ *   Date.today()        midnight at the start of today, locally
+ *   Date.of(y, m, d)    a date, with an optional hour, minute and second (UTC)
+ *   Date.parse(text)    "2026-03-14" or "2026-03-14T09:30:00+01:00"
+ *   Date.fromTimestamp(seconds since 1970)
+ *
+ * Dates never change: addDays and the like return a new one.
+ */
 
 let release = Date.of(2026, 3, 14, 9, 30)
 print(release.format("dddd d MMMM yyyy 'at' HH:mm"))

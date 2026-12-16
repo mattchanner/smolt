@@ -1,6 +1,8 @@
-// Kiln Coffee Roasters' approval rules: approve(order) returns an Approval.
-// Large equipment orders on a Standard account are held, and wholesale quantities are
-// turned away.
+/*
+ * Kiln Coffee Roasters' approval rules: approve(order) returns an Approval.
+ * Large equipment orders on a Standard account are held, and wholesale quantities are
+ * turned away.
+ */
 
 let wholesale = 50
 let equipmentLimit = 100

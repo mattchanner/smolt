@@ -218,4 +218,22 @@ public class LanguageAdditionsTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
         Assert.True(smolt.HasRuntimeError);
     }
+
+    [Fact]
+    public void A_match_guard_may_end_in_a_name_before_the_arrow()
+    {
+        string[] output = Run(
+            """
+            data class Rect(w, h)
+            for (let r in [Rect(2, 2), Rect(1, 2)]) {
+                print(match (r) {
+                    Rect(w, h) if w == h => "square"
+                    _ if [1].any(x => x > 0) => "oblong"
+                })
+            }
+            """
+        );
+
+        Assert.Equal(["square", "oblong"], output);
+    }
 }

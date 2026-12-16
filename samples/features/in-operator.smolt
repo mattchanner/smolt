@@ -1,6 +1,8 @@
-// x in xs asks whether xs holds x: an item of a list or set, a key of a
-// map, or some text within a string. It reads more plainly than calling
-// contains or has.
+/*
+ * x in xs asks whether xs holds x: an item of a list or set, a key of a
+ * map, or some text within a string. It reads more plainly than calling
+ * contains or has.
+ */
 
 let vowels = Set(["a", "e", "i", "o", "u"])
 let word = "education"

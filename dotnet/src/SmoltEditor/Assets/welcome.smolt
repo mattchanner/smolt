@@ -302,7 +302,9 @@ print("--- Pipelines ---")
 // x |> f is f(x), and x |> f(a) is f(x, a): the value on the left
 // becomes the first argument. Steps run left to right, so a chain
 // reads in the order things happen.
-fun clamp(n, low, high) { return Math.min(Math.max(n, low), high) }
+fun clamp(n, low, high) {
+    return Math.min(Math.max(n, low), high)
+}
 
 print(3 |> square)                           // 9
 print(250 |> clamp(0, 100))                  // 100
@@ -515,11 +517,21 @@ print(box.grow(1).grow(2).describe())
 // without parentheses is a getter: it runs when the property is read.
 // 'set name(value)' is its setter, which runs when the property is assigned.
 class Temperature {
-    init(celsius) { self.celsius = celsius }
+    init(celsius) {
+        self.celsius = celsius
+    }
 
-    static freezing() { return self(0) }    // 'self' here is the class
-    fahrenheit { return self.celsius * 9 / 5 + 32 }
-    set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
+    static freezing() {  // 'self' here is the class
+        return self(0)
+    }
+
+    fahrenheit {
+        return self.celsius * 9 / 5 + 32
+    }
+
+    set fahrenheit(f) {
+        self.celsius = (f - 32) * 5 / 9
+    }
 }
 print(Temperature.freezing().fahrenheit)   // 32
 let kettle = Temperature(20)
@@ -529,9 +541,18 @@ print(kettle.celsius)                      // 100
 // A class with an iterate() method can be looped over: the loop runs
 // over the list, set, map or string that iterate() returns.
 class Playlist {
-    init() { self.songs = [] }
-    add(song) { self.songs.add(song); return self }
-    iterate() { return self.songs }
+    init() {
+        self.songs = []
+    }
+
+    add(song) {
+        self.songs.add(song)
+        return self
+    }
+
+    iterate() {
+        return self.songs
+    }
 }
 for (let song in Playlist().add("Blue").add("Yellow")) print("playing ${song}")
 

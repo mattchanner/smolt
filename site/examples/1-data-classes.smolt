@@ -1,0 +1,36 @@
+// init, ==, hashing and printing come free
+data class Money(pence: number) {
+    // compare drives <, sort, min and max
+    compare(other) {
+        return self.pence - other.pence
+    }
+
+    toString() {
+        let pounds = self.pence / 100
+        return "£${pounds.fixed(2)}"
+    }
+}
+
+// A trait lends methods to any class
+trait Priced {
+    price()       // each class must have it
+    times(n) {
+        return Money(self.price().pence * n)
+    }
+}
+
+data class Item(name, cost) with Priced {
+    price() {
+        return self.cost
+    }
+}
+
+let tea = Item("Tea", Money(250))
+let cake = tea.with({ name: "Cake" })
+print(cake.cost == tea.cost)      // true
+print(cake.times(3))              // £7.50
+
+let prices = [Money(450), Money(99)]
+print(prices.sort(), prices.max())
+// [£0.99, £4.50] £4.50
+print(Money(99) < Money(100))     // true

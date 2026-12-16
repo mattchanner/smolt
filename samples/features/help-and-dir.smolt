@@ -1,10 +1,12 @@
-// help(x) prints what x is and what it has, with documentation: a module's
-// functions, a class's methods, an instance's fields, a function's
-// parameters. help() with nothing lists the built-ins. dir(x) returns the
-// names you can write after 'x.', as a list; dir() gives the globals.
-//
-// The // lines right above a function, class or method are its
-// documentation, which help prints and the editor shows on hover.
+/*
+ * help(x) prints what x is and what it has, with documentation: a module's
+ * functions, a class's methods, an instance's fields, a function's
+ * parameters. help() with nothing lists the built-ins. dir(x) returns the
+ * names you can write after 'x.', as a list; dir() gives the globals.
+ *
+ * The // lines right above a function, class or method are its
+ * documentation, which help prints and the editor shows on hover.
+ */
 
 // A bank account that can't go below zero.
 class Account {

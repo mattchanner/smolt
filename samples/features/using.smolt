@@ -1,8 +1,10 @@
-// using (let name = value) { ... } runs the block, then disposes of the value
-// however the block ends: normally, by return, break or continue, or with an
-// error. The value is a .NET object that can be disposed, such as a stream
-// from import dotnet "System.IO", an instance whose class has dispose(), or
-// nil. 'using' is only a keyword there, so a variable may still be called it.
+/*
+ * using (let name = value) { ... } runs the block, then disposes of the value
+ * however the block ends: normally, by return, break or continue, or with an
+ * error. The value is a .NET object that can be disposed, such as a stream
+ * from import dotnet "System.IO", an instance whose class has dispose(), or
+ * nil. 'using' is only a keyword there, so a variable may still be called it.
+ */
 
 class Connection {
     init(name) {
@@ -10,9 +12,13 @@ class Connection {
         print("open " + name)
     }
 
-    send(message) { print(self.name + " <- " + message) }
+    send(message) {
+        print(self.name + " <- " + message)
+    }
 
-    dispose() { print("closed " + self.name) }
+    dispose() {
+        print("closed " + self.name)
+    }
 }
 
 using (let db = Connection("db")) {

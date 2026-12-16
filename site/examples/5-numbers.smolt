@@ -1,0 +1,21 @@
+// Decimals are exact, so money adds up
+print(0.1 + 0.2 == 0.3)        // true
+let bill = [19.99, 5.01, 0.1].sum()
+print(bill, bill * 3)          // 25.1 75.3
+
+// Whole numbers never overflow
+fun factorial(n) {
+    return n <= 1 ? 1 : n * factorial(n - 1)
+}
+print(factorial(25))
+// 15511210043330985984000000
+print(2 ^ 100)
+// 1267650600228229401496703205376
+
+// Hex, binary, bits and bases
+let mask = 0b1010
+print(0xff & mask, str(255, 2))
+// 10 11111111
+
+// Only what can't be exact becomes a double
+print(Math.sqrt(2))    // 1.4142135623730951
