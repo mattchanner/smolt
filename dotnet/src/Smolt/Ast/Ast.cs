@@ -264,6 +264,9 @@ public class ForStatement(
     public Expr? Condition { get; } = condition;
     public Stmt? Increment { get; } = increment;
     public Stmt Body { get; } = body;
+
+    /// <summary>For `outer: while (...)`: the label `break outer` and `continue outer` name; null when unlabelled.</summary>
+    public Token? Label { get; internal set; }
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
 
@@ -279,6 +282,9 @@ public class WhileStmt(Token keyword, Expr condition, Stmt body) : Stmt
     public Token Keyword { get; } = keyword;
     public Expr Condition { get; } = condition;
     public Stmt Body { get; } = body;
+
+    /// <summary>For `outer: while (...)`: the label `break outer` and `continue outer` name; null when unlabelled.</summary>
+    public Token? Label { get; internal set; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitWhile(this);
 
@@ -314,6 +320,9 @@ public class BreakStmt(Token keyword) : Stmt
 {
     public Token Keyword { get; } = keyword;
 
+    /// <summary>For `break outer`: the loop's label; null for the innermost loop.</summary>
+    public Token? Label { get; init; }
+
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitBreak(this);
 
     internal override Interpreter.Completion Run(Interpreter interpreter) =>
@@ -323,6 +332,9 @@ public class BreakStmt(Token keyword) : Stmt
 public class ContinueStmt(Token keyword) : Stmt
 {
     public Token Keyword { get; } = keyword;
+
+    /// <summary>For `continue outer`: the loop's label; null for the innermost loop.</summary>
+    public Token? Label { get; init; }
 
     public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitContinue(this);
 
@@ -932,6 +944,9 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
     public Pattern Target { get; } = target;
     public Expr Collection { get; } = collection;
     public Stmt Body { get; } = body;
+
+    /// <summary>For `outer: while (...)`: the label `break outer` and `continue outer` name; null when unlabelled.</summary>
+    public Token? Label { get; internal set; }
 
     /// <summary>"for (const x in xs)": the loop variables can't be assigned in the body.</summary>
     public bool IsConst { get; init; }

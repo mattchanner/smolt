@@ -17,6 +17,13 @@ for (let i = 0; i < 10; i++) {
     print(i)
 }
 
+// labels name an outer loop
+search: for (let row in grid) {
+    for (let cell in row) {
+        if (cell == target) break search
+    }
+}
+
 let names = ["ada", "grace"]
 // lists, sets, strings, and a map's keys
 for (let name in names) print(name)
@@ -48,4 +55,4 @@ let sign = match (n) {
 }
 ```
 
-A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. Over a [generator](functions.md#generators) it takes one value at a time instead, so `break` can leave one that never ends. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` (with `[p, ...rest]` for a list of at least one item), `{ key, other: p, ...rest }`, `ClassName name` (`shapes.Circle c` for a class from an imported module, the name of a .NET type the host added, as `Discount d`, or a built-in type, as `number n` or `list xs`; it fits as `is` does), or a dotted name with nothing after it, such as `Status.Shipped` or `orders.Status.Shipped`, which fits a value equal to it (see [Enums](enums.md#matching-members)), or `Point(x, 0)`, which fits an instance of the [data class](classes.md#data-classes) `Point` whose fields fit the patterns in order (it may be followed by a name for the whole instance, `Point(_, y) p`), and patterns nest: `[Circle c, _]`.
+`break` and `continue` act on the innermost loop. A loop written with a label, `search: for (...)` or `outer: while (...)`, can be named by one inside it, in the same function: `break search` leaves that loop, and `continue outer` goes on with its next pass. A `for ... in` loop walks a copy of the collection, so changing it inside the loop doesn't change the passes. Over a [generator](functions.md#generators) it takes one value at a time instead, so `break` can leave one that never ends. A `match` at the start of a statement runs the first arm that fits, and nothing if none do. Anywhere else, such as after `=` or `return` or as an argument, it is an expression: each arm gives a value, and the match is the value of the first arm that fits. Arms end at the end of their line or at a `,`. When no arm fits a match expression it is an error, so end with `_ =>` to give a default. A pattern is a literal, `_` (anything), a name (anything, kept under that name), `[p, q]` (with `[p, ...rest]` for a list of at least one item), `{ key, other: p, ...rest }`, `ClassName name` (`shapes.Circle c` for a class from an imported module, the name of a .NET type the host added, as `Discount d`, or a built-in type, as `number n` or `list xs`; it fits as `is` does), or a dotted name with nothing after it, such as `Status.Shipped` or `orders.Status.Shipped`, which fits a value equal to it (see [Enums](enums.md#matching-members)), or `Point(x, 0)`, which fits an instance of the [data class](classes.md#data-classes) `Point` whose fields fit the patterns in order (it may be followed by a name for the whole instance, `Point(_, y) p`), and patterns nest: `[Circle c, _]`.
