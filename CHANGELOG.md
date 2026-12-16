@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.11.0
+
+Whole numbers of any size, instances that order themselves with `compare`, block comments, `^=`
+and `??=`, and `sleep`.
+
 ### Language
 
 - **Whole numbers of any size stay exact.** `2 ^ 100` is `1267650600228229401496703205376`
