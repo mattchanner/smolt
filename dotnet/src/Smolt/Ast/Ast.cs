@@ -485,6 +485,12 @@ public class CallExpr(Expr callee, Token paren, List<Expr> arguments) : Expr
     /// <summary>Some argument is "...list", so the count is known only once they are evaluated.</summary>
     public bool HasSpread { get; } = arguments.Exists(a => a is SpreadExpr);
 
+    /// <summary>
+    /// For `f(x, timeout: 5)`: per argument, the parameter it names, or null for one given by
+    /// position; null when no argument is named. Named arguments follow the others.
+    /// </summary>
+    public List<Token?>? Names { get; init; }
+
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitCall(this);
 
     internal override SmoltObject Evaluate(Interpreter interpreter) => interpreter.VisitCall(this);

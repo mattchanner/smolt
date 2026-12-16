@@ -1063,7 +1063,8 @@ public sealed partial class Interpreter
         List<ParameterDefault?> defaults,
         int given,
         Environment env,
-        GlobalBinding? functionGlobals
+        GlobalBinding? functionGlobals,
+        bool[]? named = null
     )
     {
         Environment? previous = environment;
@@ -1074,7 +1075,7 @@ public sealed partial class Interpreter
             // A "..." parameter has no default: its list is filled in by the caller.
             for (int i = given; i < defaults.Count; i++)
             {
-                if (defaults[i] is { } value)
+                if (defaults[i] is { } value && named?[i] != true)
                     env.Values[i] = Evaluate(value.Value);
             }
         }
@@ -2636,6 +2637,7 @@ public sealed partial class Interpreter
             CheckPrivate(obj, get.Name, get.InsideClass);
             if (
                 !call.HasSpread
+                && call.Names == null
                 && obj.AsSmoltInstance() is { } instance
                 && instance.PlainMethod(get.Name.Lexeme) is { } method
                 && method.ScopeFor(obj) is { } methodScope
@@ -2646,7 +2648,11 @@ public sealed partial class Interpreter
             }
 
             // A list, string, number or set method, called with no bound copy of it either.
-            if (!call.HasSpread && LibraryOf(obj)?.Find(get.Name.Lexeme) is { } native)
+            if (
+                !call.HasSpread
+                && call.Names == null
+                && LibraryOf(obj)?.Find(get.Name.Lexeme) is { } native
+            )
                 return CallNative(native, obj, call);
 
             callee = GetMember(obj, get.Name);
@@ -2675,6 +2681,8 @@ public sealed partial class Interpreter
 
         if (call.HasSpread)
             return Invoke(function, call.Paren, Spread(call.Arguments));
+        if (call.Names != null)
+            return CallNamed(function, call);
 
         CheckArity(function, call);
 
@@ -2770,8 +2778,96 @@ public sealed partial class Interpreter
         return Invoke(function, call.Paren, scope, arguments.Count);
     }
 
+    /// <summary>
+    /// "f(x, timeout: 5)": the arguments given by position go into the first parameters, and each
+    /// named one into the parameter of its name; those left out take their defaults.
+    /// </summary>
+    private SmoltObject CallNamed(ISmoltCallable function, CallExpr call)
+    {
+        string called = call.Callee switch
+        {
+            VariableExpr variable => variable.Name.Lexeme,
+            GetExpr get => get.Name.Lexeme,
+            _ => "The function",
+        };
+        if (
+            function is not IScriptCallable script
+            || script.Declaration is not { HasRest: false } declaration
+            || script.NewScope() is not { } scope
+        )
+            throw new RuntimeError(
+                call.Names!.First(n => n != null)!,
+                function is IScriptCallable { Declaration: null }
+                    ? $"{called} takes no arguments."
+                    : $"{called} can't take named arguments: only functions written in Smolt without a '...' parameter can."
+            )
+            {
+                Kind = ErrorKinds.Arguments,
+            };
+
+        List<Token> parameters = declaration.Parameters;
+        bool[] named = new bool[parameters.Count];
+        int positional = 0;
+        for (int i = 0; i < call.Arguments.Count; i++)
+        {
+            int slot;
+            if (call.Names![i] is not { } name)
+            {
+                slot = positional++;
+                if (slot >= parameters.Count)
+                    throw new RuntimeError(
+                        call.Paren,
+                        $"Expected at most {parameters.Count} arguments before the named ones but got {positional}."
+                    )
+                    {
+                        Kind = ErrorKinds.Arguments,
+                    };
+            }
+            else
+            {
+                slot = parameters.FindIndex(p => p.Lexeme == name.Lexeme);
+                if (slot < 0)
+                    throw new RuntimeError(
+                        name,
+                        $"{called} has no parameter named '{name.Lexeme}'."
+                    )
+                    {
+                        Kind = ErrorKinds.Arguments,
+                    };
+                if (slot < positional || named[slot])
+                    throw new RuntimeError(name, $"'{name.Lexeme}' is given more than once.")
+                    {
+                        Kind = ErrorKinds.Arguments,
+                    };
+                named[slot] = true;
+            }
+
+            scope.Values[slot] = Evaluate(call.Arguments[i]);
+        }
+
+        for (int i = positional; i < parameters.Count; i++)
+        {
+            if (!named[i] && declaration.Defaults[i] == null)
+                throw new RuntimeError(
+                    call.Paren,
+                    $"{called} was given no argument for '{parameters[i].Lexeme}'."
+                )
+                {
+                    Kind = ErrorKinds.Arguments,
+                };
+        }
+
+        return Invoke(script, call.Paren, scope, positional, named);
+    }
+
     /// <summary>As <see cref="Invoke(ISmoltCallable, Token, SmoltObject[])"/>, for a Smolt function whose arguments are already in its scope.</summary>
-    private SmoltObject Invoke(IScriptCallable function, Token paren, Environment scope, int given)
+    private SmoltObject Invoke(
+        IScriptCallable function,
+        Token paren,
+        Environment scope,
+        int given,
+        bool[]? named = null
+    )
     {
         CheckCancelled(paren);
         if (callDepth >= MaxCallDepth)
@@ -2780,7 +2876,7 @@ public sealed partial class Interpreter
         callDepth++;
         try
         {
-            return function.Run(this, scope, given);
+            return function.Run(this, scope, given, named);
         }
         catch (RuntimeError error) when (error.LeftCall(paren))
         {

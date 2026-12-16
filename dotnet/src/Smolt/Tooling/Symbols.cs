@@ -267,6 +267,13 @@ public sealed class SymbolTable
             builtinHints.Add(name.Name);
     }
 
+    private readonly HashSet<Token> argumentNames = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for the name of a named argument, `timeout` in `f(timeout: 5)`, which names a parameter, not a variable.</summary>
+    public bool IsArgumentName(Token token) => argumentNames.Contains(token);
+
+    internal void AddArgumentName(Token name) => argumentNames.Add(name);
+
     private readonly HashSet<Token> labels = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>True for a loop's label, in `outer: for` or `break outer`, which names no variable.</summary>

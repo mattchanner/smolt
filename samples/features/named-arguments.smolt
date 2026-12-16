@@ -1,0 +1,16 @@
+/*
+ * Named arguments: an argument can name its parameter, after any given by
+ * position, so a call can skip the defaults before it.
+ */
+
+fun fetch(url, timeout = 30, retries = 3) {
+    return "${url} (timeout ${timeout}, retries ${retries})"
+}
+
+print(fetch("https://a.dev"))                       // timeout 30, retries 3
+print(fetch("https://a.dev", retries: 5))           // timeout 30, retries 5
+print("https://b.dev" |> fetch(timeout: 2))         // the piped value comes first
+
+data class Line(product: string, qty = 1, price = 0)
+
+print(Line("tea", price: 3))                        // Line(product: "tea", qty: 1, price: 3)

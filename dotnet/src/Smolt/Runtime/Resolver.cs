@@ -206,6 +206,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         foreach (Expr argument in call.Arguments)
             Resolve(argument);
+        foreach (Token? name in call.Names ?? [])
+        {
+            if (name != null)
+                symbols?.AddArgumentName(name);
+        }
 
         symbols?.AddCall(call);
         return null;

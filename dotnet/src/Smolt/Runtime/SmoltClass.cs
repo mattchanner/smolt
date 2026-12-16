@@ -139,7 +139,14 @@ public class SmoltClass : IScriptCallable
             ? Environment.Scope(null, 0)
             : initializer.ScopeFor(new SmoltObject(new SmoltInstance(this)));
 
-    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    IFunctionNode? IScriptCallable.Declaration => initializer?.Declaration;
+
+    SmoltObject IScriptCallable.Run(
+        Interpreter interpreter,
+        Environment env,
+        int given,
+        bool[]? named
+    )
     {
         if (initializer == null)
             return new SmoltObject(New(interpreter));
@@ -147,7 +154,7 @@ public class SmoltClass : IScriptCallable
         SmoltInstance instance = env.Enclosing!.Values[0].AsSmoltInstance()!;
         if (HasFields)
             InitializeFields(interpreter, instance);
-        SmoltObject made = ((IScriptCallable)initializer).Run(interpreter, env, given);
+        SmoltObject made = ((IScriptCallable)initializer).Run(interpreter, env, given, named);
         if (IsData)
             instance.Freeze();
         return made;

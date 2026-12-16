@@ -61,6 +61,38 @@ public sealed partial class LanguageService
     // ---- Signature help ----
 
     /// <summary>The signature of the call the caret is inside, or null when it isn't in a call's arguments.</summary>
+    /// <summary>
+    /// The parameter the argument ending at <paramref name="last"/> names, as "timeout" in
+    /// "f(x, timeout: 5": the argument after the last ',' outside brackets since the '('.
+    /// </summary>
+    private string? NamedArgumentAt(int paren, int last)
+    {
+        int start = paren + 1,
+            depth = 0;
+        for (int i = paren + 1; i <= last; i++)
+        {
+            switch (tokens[i].Type)
+            {
+                case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
+                    depth++;
+                    break;
+                case TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE or TokenType.RIGHT_BRACE:
+                    depth--;
+                    break;
+                case TokenType.COMMA when depth == 0:
+                    start = i + 1;
+                    break;
+            }
+        }
+
+        return
+            start + 1 <= last
+            && tokens[start].Type == TokenType.IDENTIFIER
+            && tokens[start + 1].Type == TokenType.COLON
+            ? tokens[start].Lexeme
+            : null;
+    }
+
     public SignatureHelp? GetSignatureHelp(int line, int column)
     {
         int last = -1;
@@ -96,6 +128,21 @@ public sealed partial class LanguageService
         int chainStart = ChainStart(paren - 1);
         if (chainStart > 0 && tokens[chainStart - 1].Type == TokenType.PIPE)
             argument++;
+
+        // In "f(x, timeout: |", the argument is for the parameter it names.
+        if (NamedArgumentAt(paren, last) is { } named)
+        {
+            int withName = IndexOfFirst(signatures, s =>
+                s.Parameters.Any(p => ParameterName(p) == named)
+            );
+            if (withName >= 0)
+            {
+                int position = signatures[withName]
+                    .Parameters.ToList()
+                    .FindIndex(p => ParameterName(p) == named);
+                return new SignatureHelp(signatures, withName, position);
+            }
+        }
 
         int active = IndexOfFirst(signatures, s => s.Parameters.Count > argument);
         if (active < 0)
