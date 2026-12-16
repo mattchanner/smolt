@@ -9,6 +9,13 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Hosting
+
+- A script's map, or an instance's fields, converts to the host's own class, record or struct:
+  `smolt.Call<Decision>("discount", order)` builds a `Decision` from the map the rule returns,
+  through its constructor and settable properties, nesting as deep as the type does. The same
+  works for `GetGlobal<T>`, `Evaluate<T>` and host function parameters.
+
 ### Fixes
 
 - An error for a call with the wrong number of arguments says "Expected 1 argument" when one

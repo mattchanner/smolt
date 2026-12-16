@@ -342,6 +342,35 @@ convert to a number type, `string`, `bool`, those interfaces, a typed collection
 (`GetGlobal<List<string>>`), a date type or the host's own type, and throw
 `InvalidCastException` saying what the value was: "'name' is a string, not a number."
 
+### Results as the host's own records
+
+A rule often answers with a map or a data class, and the host wants its own type. Ask for it:
+
+```csharp
+record Decision(decimal Percent,
+    string Reason, Level Level = Level.Low);
+
+smolt.Run("""
+    fun discount(order) {
+        return { percent: 10,
+            reason: "big order" }
+    }
+    """);
+Decision d = smolt.Call<Decision>(
+    "discount", order);
+```
+
+A map, or an instance's fields (not private ones; a data class's are its fields), becomes a new
+object of a class, record or struct of the host's: through the public constructor with the most
+parameters its keys can fill, matched by name without regard to case (a parameter with a
+default may be left out), then any public settable or `init` property a key is left for. Each
+value converts as an argument does, so records nest, `list<...>` becomes `IReadOnlyList<Line>`
+of records and a string becomes an enum. A key the type has no place for is ignored. A missing
+constructor parameter or `required` property throws `InvalidCastException`: "What discount
+returned isn't a Decision: no 'Reason' was given for Decision." The same goes for `GetGlobal<T>`,
+`Evaluate<T>`, and a host function's parameter of such a type, which a script can then call with
+a map: `apply({ percent: 3, reason: "r" })`.
+
 ### Numbers and money
 
 A script's numbers are exact decimals, so use `decimal` for money and other figures that must

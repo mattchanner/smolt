@@ -48,6 +48,16 @@ Today `Interop.Convert` gives a map only to dictionaries and `ScriptMap`, so thi
   parameters typed as such a class.
 - Not for types `Interop` already treats specially (collections, delegates, dates, `object`).
 
+Done: `Interop.Build` (`Runtime/Modules/Interop.HostObjects.cs`) from `Convert`'s map branch
+(after the typed collections) and for instances (before the `ScriptValue` fallback), for any
+`IsBuildable` type: concrete, not a collection, delegate, enum, date, or a type of the core
+library's, Smolt's or Smolt.Modules'. Decisions: the constructor with the most parameters the
+keys can fill wins; a struct with no such constructor starts from `default`; `required`
+properties are checked; a constructor's own exception becomes "Checked refused c: ...". Messages
+follow the typed collections' ("'d' isn't a Decision: d.Percent is a string."). Only fields of
+an instance are read, not getters, as running script code during a conversion could re-enter
+the script. `HostObjectTests`.
+
 ## 2. Standard modules a host can confine
 
 `File`/`Dir` and `Http` are all or nothing: a host can't give a script one folder, or only some

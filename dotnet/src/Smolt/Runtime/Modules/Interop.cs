@@ -14,7 +14,7 @@ namespace Smolt.Runtime;
 /// A writable .NET list or string-keyed dictionary comes in used in place (<see cref="HostCollections"/>),
 /// and goes back to a parameter of its own type as itself.
 /// </summary>
-internal static class Interop
+internal static partial class Interop
 {
     private static readonly ConcurrentDictionary<Type, Func<object, SmoltObject>> Converters =
         new();
@@ -176,9 +176,9 @@ internal static class Interop
                 return map.Host;
             if (target.IsAssignableFrom(typeof(ScriptMap)))
                 return new ScriptMap(value, map);
-            return HostCollections.ValueTypeOfMap(target) is { } valueType
-                ? CopyMap(map, valueType, what, interpreter)
-                : null;
+            if (HostCollections.ValueTypeOfMap(target) is { } valueType)
+                return CopyMap(map, valueType, what, interpreter);
+            return IsBuildable(target) ? Build(ValuesOf(map), target, what, interpreter) : null;
         }
 
         if (value.AsNative() is { } native)
@@ -187,6 +187,9 @@ internal static class Interop
                 return moment;
             return target.IsInstanceOfType(native.Value) ? native.Value : null;
         }
+
+        if (value.AsSmoltInstance() is { } instance && IsBuildable(target))
+            return Build(ValuesOf(instance), target, what, interpreter);
 
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
     }
