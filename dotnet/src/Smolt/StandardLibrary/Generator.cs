@@ -56,8 +56,14 @@ public sealed class Generator
     /// <summary>Whether the body is running now, so it can't be asked for a value of its own.</summary>
     internal bool Running { get; set; }
 
-    /// <summary>Whether the body has ended, by running out, a return or an error.</summary>
+    /// <summary>Whether the body has ended, by running out, a return, an error or being closed.</summary>
     internal bool Finished { get; set; }
+
+    /// <summary>Whether the body has started, so closing it has a yield to leave from.</summary>
+    internal bool Started { get; set; }
+
+    /// <summary>Set while <see cref="Interpreter.Close"/> runs the body on from its yield to its end.</summary>
+    internal bool Closing { get; set; }
 
     /// <summary>The next value, running the body on to its next yield; false when it has ended.</summary>
     internal bool TryNext(out SmoltObject value)
@@ -120,6 +126,16 @@ public sealed class Generator
 
     [Doc("Every value left, as a list. It never finishes for a generator that never ends.")]
     public object ToList() => new SmoltObject(new SmoltList(Rest().ToList()));
+
+    [Doc(
+        "Ends the generator where it stopped: its finally blocks run and what it opened with using is disposed, but nothing more of it. A for loop over a generator it made itself does this when it ends early."
+    )]
+    public void Close()
+    {
+        hasAhead = false;
+        ahead = default;
+        interpreter.Close(this);
+    }
 
     public override string ToString() => $"<generator {Name}>";
 }
