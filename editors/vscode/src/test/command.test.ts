@@ -59,6 +59,22 @@ test("when smolt can't start, the installed tool runs through dotnet", async () 
     }
 });
 
+test("after a fallback, the tool runs through dotnet without trying smolt", async () => {
+    const tools = toolsWith("0.1.0");
+    const tried: string[] = [];
+    const probe = async (command: string) => {
+        tried.push(command);
+        return undefined;
+    };
+    assert.deepStrictEqual(await resolveSmolt(configured, probe, tools, true), { command: "dotnet", args: [newestToolDll(tools)!, "lsp"] });
+    assert.deepStrictEqual(tried, ["dotnet"]);
+});
+
+test("preferring dotnet with no tool installed tries smolt", async () => {
+    assert.deepStrictEqual(await resolveSmolt(configured, failing({}), toolsWith(), true), configured);
+    assert.strictEqual(await resolveSmolt(configured, failing({ smolt: "EPERM" }), toolsWith(), true), "blocked");
+});
+
 test("with no tool to fall back on, it says why", async () => {
     assert.strictEqual(await resolveSmolt(configured, failing({ smolt: "EPERM" }), toolsWith()), "blocked");
     assert.strictEqual(await resolveSmolt(configured, failing({ smolt: "ENOENT" }), toolsWith()), "not-installed");
