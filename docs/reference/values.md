@@ -4,7 +4,7 @@
 
 | Type | Examples | Notes |
 |---|---|---|
-| number | `42`, `3.75`, `6.02e23` | Exact decimals, so `0.1 + 0.2` is `0.3`. See [Numbers](#numbers). |
+| number | `42`, `3.75`, `6.02e23` | Exact decimals, so `0.1 + 0.2` is `0.3`, and whole numbers of any size. See [Numbers](#numbers). |
 | string | `"text"`, `"total: ${n}"`, `r"\d+"` | Escapes: `\n \t \r \" \\ \$`. Strings can't be changed. See [Strings](#strings). |
 | boolean | `true`, `false` | |
 | nil | `nil` | The absence of a value. |
@@ -31,9 +31,15 @@ and arithmetic on exact numbers stays exact, so money adds up to the cent. `19.9
 `59.97`, and adding `0.1` ten times gives exactly `1`. Division keeps 28 significant digits
 (`1 / 3` is `0.3333333333333333333333333333`), and `^` with a whole exponent stays exact.
 
+Whole numbers have no limit: `2 ^ 100` is `1267650600228229401496703205376`, a factorial of 30
+is exact, and a long run of digits in a script, `num` or JSON is read exactly. Adding,
+subtracting, multiplying, `%`, and dividing when the division comes out whole keep them exact;
+a power too big to work out quickly (more than 4,194,304 bits) is an error.
+
 A number becomes a double (64-bit floating point, as in most languages) only when something
 inexact touches it: a `Math` function such as `Math.sqrt` or `Math.sin`, `Math.PI`, a `double`
-from .NET, or a result too large or too small for a decimal, such as `10 ^ 30`. Arithmetic
+from .NET, or a result that isn't whole and is too large or too small for a decimal, such as
+`2 ^ 100 / 3` or `1 / 10 ^ 30`. Arithmetic
 with a double gives a double, so `Math.sqrt(2) * Math.sqrt(2)` is `2.0000000000000004`.
 Dividing by zero gives `Infinity` or `NaN`, as a double does. `Math.abs`, `floor`, `ceiling`,
 `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact.

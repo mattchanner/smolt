@@ -87,9 +87,8 @@ public class ExactNumberTests
         Assert.Equal(expected, Print(expression));
 
     [Theory]
-    [InlineData("10 ^ 30", "1E+30")]
-    [InlineData("79228162514264337593543950335 + 1", "7.922816251426434E+28")]
-    [InlineData("10 ^ 300 * 10 ^ 300", "Infinity")]
+    [InlineData("1.5 * 79228162514264337593543950335", "1.188422437713965E+29")]
+    [InlineData("1.5 ^ 300", "6.720130653014567E+52")]
     [InlineData("0.00000000000001 * 0.00000000000001 * 0.0000001", "1E-35")]
     [InlineData("1 / 10 ^ 20 / 10 ^ 10 > 0", "true")]
     [InlineData("1 / 10 ^ 20", "1E-20")]

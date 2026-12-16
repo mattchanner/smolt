@@ -14,7 +14,12 @@ public static class DocComments
         if (comments.Count == 0)
             return;
 
-        Dictionary<int, Comment> ownLine = comments.Where(c => c.OwnLine).ToDictionary(c => c.Line);
+        Dictionary<int, Comment> ownLine = [];
+        foreach (Comment comment in comments)
+        {
+            if (comment.OwnLine)
+                ownLine[comment.EndLine] = comment;
+        }
         if (ownLine.Count > 0)
             Walk(statements, ownLine);
     }
@@ -55,16 +60,7 @@ public static class DocComments
         }
     }
 
-    /// <summary>The comment lines just above a line, without their slashes, or null if there are none.</summary>
-    private static string? Above(int line, Dictionary<int, Comment> ownLine)
-    {
-        List<string> lines = [];
-        for (int above = line - 1; ownLine.TryGetValue(above, out Comment? comment); above--)
-        {
-            string text = comment.Text[2..];
-            lines.Insert(0, (text.StartsWith(' ') ? text[1..] : text).TrimEnd());
-        }
-
-        return lines.Count == 0 ? null : string.Join("\n", lines);
-    }
+    /// <summary>The comments just above a line, without their slashes, or null if there are none.</summary>
+    private static string? Above(int line, Dictionary<int, Comment> ownLine) =>
+        Comment.DocAbove(line, ownLine);
 }

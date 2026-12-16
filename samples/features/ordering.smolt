@@ -1,0 +1,18 @@
+// A class with compare(other) can use <, <=, > and >=, and its instances sort without a key.
+class Version {
+    init(major, minor) {
+        self.major = major
+        self.minor = minor
+    }
+    compare(other) {
+        return self.major != other.major
+            ? self.major - other.major
+            : self.minor - other.minor
+    }
+    toString() { return "${self.major}.${self.minor}" }
+}
+
+let versions = [Version(2, 0), Version(1, 10), Version(1, 9)]
+print(Version(1, 10) > Version(1, 9))
+print(versions.sort())
+print("newest ${versions.max()}, oldest ${versions.min()}")
