@@ -16,7 +16,7 @@
 | enum | `Status.Shipped` | A member of an enum the script declares, `enum Status { Pending, Shipped }`, or of a .NET enum a host gives it. See [Enums](enums.md). |
 | object | `order` | A .NET object, given by a host application. See [Embedding](../embedding.md). |
 
-`type(value)` names a value's type as a string: `"number"`, `"string"`, `"boolean"`, `"nil"`, `"list"`, `"set"`, `"map"`, `"function"`, `"class"`, `"instance"`, `"module"`, `"object"`, `"enum"` or `"error"` (an [Error](errors.md#the-error-a-catch-receives)). Error messages use the same names: "Cannot apply operator '*' to a string and a number". To test for a class, use [`is`](classes.md): `shape is Circle`.
+`type(value)` names a value's type as a string: `"number"`, `"string"`, `"boolean"`, `"nil"`, `"list"`, `"set"`, `"map"`, `"function"`, `"class"`, `"instance"`, `"module"`, `"object"`, `"enum"`, `"error"` (an [Error](errors.md#the-error-a-catch-receives)) or `"generator"` (see [Generators](functions.md#generators)). Error messages use the same names: "Cannot apply operator '*' to a string and a number". To test for a class, use [`is`](classes.md): `shape is Circle`.
 
 **Truthiness.** Only `nil` and `false` are false. `0`, `""` and `[]` are all true. `and` and `or` stop early and return one of their operands, so `name or "anonymous"` gives a default.
 

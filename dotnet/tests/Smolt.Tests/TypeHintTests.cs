@@ -121,7 +121,7 @@ public class TypeHintTests
         Assert.Equal(["'Sqare' isn't declared anywhere."], Problems("fun f(s: Sqare) {}"));
         Assert.Equal(
             [
-                "'size' isn't a type: use number, string, boolean, list, set, map, function, any or a class.",
+                "'size' isn't a type: use number, string, boolean, list, set, map, function, generator, any or a class.",
             ],
             Problems("let size = 1\nlet x: size = 2")
         );

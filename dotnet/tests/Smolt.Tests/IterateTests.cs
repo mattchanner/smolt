@@ -49,7 +49,7 @@ public class IterateTests
         );
         Assert.True(result.HasRuntimeError);
         Assert.Contains(
-            "Odd.iterate() must return a list, set, map or string, not a number.",
+            "Odd.iterate() must return a list, set, map, string or generator, not a number.",
             result.Errors
         );
         Assert.Contains("[line 2]", result.Errors);
@@ -66,7 +66,7 @@ public class IterateTests
         );
         Assert.True(result.HasRuntimeError);
         Assert.Contains(
-            "Can only loop over a list, set, map, string or an instance with iterate(), not an instance of Plain.",
+            "Can only loop over a list, set, map, string, generator or an instance with iterate(), not an instance of Plain.",
             result.Errors
         );
     }
