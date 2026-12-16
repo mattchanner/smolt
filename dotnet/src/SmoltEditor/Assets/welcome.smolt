@@ -74,9 +74,9 @@ print(7 + 3 * 2)       // 13: '*' binds tighter than '+'
 print((7 + 3) * 2)     // 20
 print(10 / 4)          // 2.5
 print(7 % 3)           // 1: remainder
-print(2 ^ 10)          // 1024: power
-print(2 ^ 3 ^ 2)       // 512: '^' groups right to left, so 2 ^ 9
-print(-2 ^ 2)          // -4: the power applies before the minus
+print(2 ** 10)         // 1024: power
+print(2 ** 3 ** 2)     // 512: '**' groups right to left, so 2 ** 9
+print(-2 ** 2)         // -4: the power applies before the minus
 print(3 < 5 and 5 <= 5)
 print(1 != 2)
 print(0.1 + 0.2 == 0.3) // true: numbers are exact
@@ -192,7 +192,7 @@ print("--- Functions ---")
 // Comments right above a declaration become its documentation:
 // hover 'hypotenuse' below to see this text.
 fun hypotenuse(a, b) {
-    return Math.sqrt(a ^ 2 + b ^ 2)
+    return Math.sqrt(a ** 2 + b ** 2)
 }
 print(hypotenuse(3, 4))
 
@@ -230,7 +230,7 @@ print(logLine("info", ...parts))
 
 // The area of a circle, rounded to a number of decimal places.
 fun circleArea(r: number, places: number = 2): number {
-    return (Math.PI * r ^ 2).round(places)
+    return (Math.PI * r ** 2).round(places)
 }
 print(circleArea(1.5))
 
@@ -474,7 +474,7 @@ class Circle < Shape {
     }
 
     area() {
-        return Math.round(Math.PI * self.radius ^ 2, 2)
+        return Math.round(Math.PI * self.radius ** 2, 2)
     }
 }
 
@@ -485,7 +485,7 @@ class Square < Shape {
     }
 
     area() {
-        return self.side ^ 2
+        return self.side ** 2
     }
 
     // Methods can return self, so calls chain.

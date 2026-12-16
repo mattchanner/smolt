@@ -174,7 +174,11 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 AddToken(TokenType.SEMICOLON);
                 break;
             case '*':
-                AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR);
+                // "**" is power, as "^" is: the same token types, with the lexeme kept for messages.
+                if (Match('*'))
+                    AddToken(Match('=') ? TokenType.HAT_EQUAL : TokenType.HAT);
+                else
+                    AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR);
                 break;
             case '?':
                 // A number never starts with '.', so "?." is always optional chaining.

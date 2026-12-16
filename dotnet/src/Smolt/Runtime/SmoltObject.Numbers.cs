@@ -359,7 +359,7 @@ public readonly partial struct SmoltObject
             if (exponent.Order(Zero) < 0)
                 return new SmoltObject(Math.Pow(@base.DoubleValue, exponent.DoubleValue));
             throw new RuntimeError(
-                $"The result of '^' would be too big: more than {MaxPowerBits} bits."
+                $"The result of the power would be too big: more than {MaxPowerBits} bits."
             );
         }
 
