@@ -273,7 +273,8 @@ public class MapDotKeyTests
             """
         );
 
-        Diagnostic[] problems = service.GetNameDiagnostics().ToArray();
+        // A literal's keys are the analysis's own warnings, as a run reports them too.
+        Diagnostic[] problems = [.. service.Analysis.Diagnostics, .. service.GetNameDiagnostics()];
 
         Assert.Equal([(1, 11), (1, 20), (2, 3), (4, 3)], problems.Select(p => (p.Line, p.Column)));
         Assert.Equal(
@@ -283,6 +284,19 @@ public class MapDotKeyTests
         Assert.True(problems[0].IsWarning);
         Assert.Equal("'get' is a Map member; set the key with [\"get\"].", problems[3].Message);
         Assert.False(problems[3].IsWarning);
+    }
+
+    [Fact]
+    public void A_run_reports_a_literals_method_named_key_and_goes_on()
+    {
+        RunResult result = SmoltRunner.RunOnce("let stock = { count: 3 }\nprint(stock[\"count\"])");
+
+        Assert.Equal(["3"], result.Output);
+        Assert.Contains(
+            "[line 1] Warning at 'count': The key \"count\" is named like a Map member",
+            result.Errors
+        );
+        Assert.False(result.HasError);
     }
 
     [Fact]
