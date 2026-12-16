@@ -119,13 +119,22 @@ public static class EditorCommands
     {
         bool[] code = new bool[text.Length];
         bool inString = false,
-            inComment = false;
+            inComment = false,
+            inBlock = false;
         for (int i = 0; i < text.Length; i++)
         {
             char c = text[i];
             if (inComment)
             {
                 inComment = c != '\n';
+            }
+            else if (inBlock)
+            {
+                if (c == '*' && i + 1 < text.Length && text[i + 1] == '/')
+                {
+                    inBlock = false;
+                    i++;
+                }
             }
             else if (inString)
             {
@@ -141,6 +150,11 @@ public static class EditorCommands
             else if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
             {
                 inComment = true;
+            }
+            else if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
+            {
+                inBlock = true;
+                i++;
             }
             else
             {
@@ -234,6 +248,13 @@ public static class EditorCommands
                 inString = !inString;
             else if (!inString && text[i] == '/' && i + 1 < position && text[i + 1] == '/')
                 return LineState.Comment;
+            else if (!inString && text[i] == '/' && i + 1 < position && text[i + 1] == '*')
+            {
+                int end = text.IndexOf("*/", i + 2, position - i - 2, StringComparison.Ordinal);
+                if (end < 0)
+                    return LineState.Comment;
+                i = end + 1;
+            }
         }
 
         return inString ? LineState.String : LineState.Code;

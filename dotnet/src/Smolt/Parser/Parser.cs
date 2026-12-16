@@ -1713,6 +1713,8 @@ public class Parser
                 TokenType.STAR_EQUAL,
                 TokenType.SLASH_EQUAL,
                 TokenType.PERCENT_EQUAL,
+                TokenType.HAT_EQUAL,
+                TokenType.QUESTION_QUESTION_EQUAL,
                 TokenType.AMPERSAND_EQUAL,
                 TokenType.BAR_EQUAL,
                 TokenType.LESS_LESS_EQUAL,
@@ -1731,6 +1733,9 @@ public class Parser
                     TokenType.MINUS_EQUAL => TokenType.MINUS,
                     TokenType.STAR_EQUAL => TokenType.STAR,
                     TokenType.SLASH_EQUAL => TokenType.SLASH,
+                    TokenType.HAT_EQUAL => TokenType.HAT,
+                    // "a ??= b" sets a to b only when a is nil.
+                    TokenType.QUESTION_QUESTION_EQUAL => TokenType.QUESTION_QUESTION,
                     TokenType.AMPERSAND_EQUAL => TokenType.AMPERSAND,
                     TokenType.BAR_EQUAL => TokenType.BAR,
                     TokenType.LESS_LESS_EQUAL => TokenType.LESS_LESS,

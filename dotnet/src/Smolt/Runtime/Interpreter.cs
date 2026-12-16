@@ -231,6 +231,43 @@ public sealed class Interpreter
         return line == null ? SmoltObject.Nil : new SmoltObject(line);
     }
 
+    /// <summary>
+    /// For sleep(): waits that many seconds, ending early, with the usual error, when the script
+    /// is stopped or runs out of time.
+    /// </summary>
+    public void Sleep(SmoltObject seconds)
+    {
+        double wanted = seconds.IsNumber
+            ? seconds.GetNumber()
+            : throw new RuntimeError($"sleep needs a number of seconds, not {seconds.Described}.")
+            {
+                Kind = ErrorKinds.Type,
+            };
+        if (!(wanted >= 0) || double.IsInfinity(wanted))
+            throw new RuntimeError($"sleep needs a number of seconds from 0 up, not {seconds}.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
+
+        output.Flush();
+        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+        TimeSpan wait = TimeSpan.FromMilliseconds(
+            Math.Min(wanted * 1000, TimeSpan.MaxValue.TotalMilliseconds / 2)
+        );
+        while (waited.Elapsed < wait && !cancellation.IsCancellationRequested)
+        {
+            // A browser has one thread and can't block it, so it waits by checking the clock.
+            if (OperatingSystem.IsBrowser())
+                continue;
+            TimeSpan left = wait - waited.Elapsed;
+            cancellation.WaitHandle.WaitOne(left > OneWait ? OneWait : left);
+        }
+
+        CheckCancelled(null);
+    }
+
+    private static readonly TimeSpan OneWait = TimeSpan.FromDays(1);
+
     public void Reset()
     {
         rootGlobals.Clear();
@@ -2050,12 +2087,16 @@ public sealed class Interpreter
     public SmoltObject VisitCompoundAssign(CompoundAssignExpr compound)
     {
         Token op = compound.Operator;
+        // "a ??= b" leaves a that isn't nil as it is, without evaluating b.
+        bool coalesce = op.Type == TokenType.QUESTION_QUESTION;
         switch (compound.Target)
         {
             case VariableExpr variable:
             {
                 SmoltObject current = Read(variable, variable.Name);
-                SmoltObject updated = Apply(op, current, Evaluate(compound.Value));
+                if (coalesce && !current.IsNil)
+                    return current;
+                SmoltObject updated = Updated(op, current, compound.Value);
                 Write(variable, variable.Name, updated);
                 return updated;
             }
@@ -2063,11 +2104,10 @@ public sealed class Interpreter
             {
                 SmoltObject target = Fields(Evaluate(get.Object), get.Name);
                 CheckPrivate(target, get.Name, get.InsideClass);
-                SmoltObject updated = Apply(
-                    op,
-                    GetMember(target, get.Name),
-                    Evaluate(compound.Value)
-                );
+                SmoltObject current = GetMember(target, get.Name);
+                if (coalesce && !current.IsNil)
+                    return current;
+                SmoltObject updated = Updated(op, current, compound.Value);
                 SetMember(target, get.Name, updated);
                 return updated;
             }
@@ -2076,13 +2116,18 @@ public sealed class Interpreter
                 SmoltObject target = Evaluate(item.Object);
                 SmoltObject index = Evaluate(item.Index);
                 SmoltObject current = ReadItem(target, index, item.Bracket);
-                SmoltObject updated = Apply(op, current, Evaluate(compound.Value));
+                if (coalesce && !current.IsNil)
+                    return current;
+                SmoltObject updated = Updated(op, current, compound.Value);
                 WriteItem(target, index, updated, item.Bracket);
                 return updated;
             }
             case SuperExpr super:
             {
-                SmoltObject updated = Apply(op, VisitSuper(super), Evaluate(compound.Value));
+                SmoltObject current = VisitSuper(super);
+                if (coalesce && !current.IsNil)
+                    return current;
+                SmoltObject updated = Updated(op, current, compound.Value);
                 SetSuper(super, updated);
                 return updated;
             }
@@ -2090,6 +2135,12 @@ public sealed class Interpreter
                 throw new RuntimeError(op, "Invalid assignment target.");
         }
     }
+
+    /// <summary>A compound assignment's new value: the operator applied, or for ??= the value itself.</summary>
+    private SmoltObject Updated(Token op, SmoltObject current, Expr value) =>
+        op.Type == TokenType.QUESTION_QUESTION
+            ? Evaluate(value)
+            : Apply(op, current, Evaluate(value));
 
     public SmoltObject VisitConditional(ConditionalExpr conditional) =>
         Evaluate(conditional.Condition).IsTruthy()
@@ -2133,8 +2184,7 @@ public sealed class Interpreter
                     return SmoltObject.Divide(left, right);
                 case TokenType.PERCENT:
                     return SmoltObject.Remainder(left, right);
-                case TokenType.HAT:
-                    return SmoltObject.Pow(left, right);
+                // Not ^, which can throw (a power too big to work out), so it goes below for the token.
                 // Order is null for NaN, and a null compares false, as NaN does.
                 case TokenType.GREATER:
                     return SmoltObject.FromBool(SmoltObject.Order(left, right) > 0);

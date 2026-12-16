@@ -137,9 +137,15 @@ public sealed partial class LanguageService
             GroupingExpr grouping => TypeOf(grouping.Expression),
             OptionalChainExpr chain => TypeOf(chain.Expression),
             AssignmentExpr assignment => TypeOf(assignment.Value),
-            CompoundAssignExpr compound => compound.Operator.Type == TokenType.PLUS
-                ? TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value))
-                : new InferredType(TypeKind.Number),
+            CompoundAssignExpr compound => compound.Operator.Type switch
+            {
+                TokenType.PLUS => TypeOfSum(TypeOf(compound.Target), TypeOf(compound.Value)),
+                TokenType.QUESTION_QUESTION => TypeOf(compound.Target)
+                    is { Kind: not TypeKind.Unknown } target
+                    ? target
+                    : TypeOf(compound.Value),
+                _ => new InferredType(TypeKind.Number),
+            },
             ConditionalExpr conditional => Agreed(
                 TypeOf(conditional.ThenValue),
                 TypeOf(conditional.ElseValue)
