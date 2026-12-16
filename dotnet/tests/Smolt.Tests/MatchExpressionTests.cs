@@ -65,8 +65,8 @@ public class MatchExpressionTests
             class Square { init(s) { self.s = s } }
             fun area(shape) {
               return Math.round(match (shape) {
-                Circle c => Math.PI * c.r ^ 2
-                Square s => s.s ^ 2
+                Circle c => Math.PI * c.r ** 2
+                Square s => s.s ** 2
               }, 2)
             }
             print(area(Circle(1)))

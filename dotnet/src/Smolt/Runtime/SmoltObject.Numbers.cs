@@ -32,7 +32,7 @@ public readonly partial struct SmoltObject
     private static readonly BigInteger DecimalLimit = new(decimal.MaxValue);
 
     /// <summary>
-    /// The most bits a whole power may have: past it '^' is an error rather than a wait of
+    /// The most bits a whole power may have: past it '**' is an error rather than a wait of
     /// minutes. About 1.26 million digits.
     /// </summary>
     internal const long MaxPowerBits = 1 << 22;

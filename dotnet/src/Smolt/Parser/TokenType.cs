@@ -16,7 +16,7 @@ public enum TokenType
     STAR,
     LEFT_SQUARE,
     RIGHT_SQUARE,
-    HAT,
+    STAR_STAR,
     PERCENT,
 
     // One or two character tokens.
@@ -37,7 +37,7 @@ public enum TokenType
     STAR_EQUAL,
     SLASH_EQUAL,
     PERCENT_EQUAL,
-    HAT_EQUAL,
+    STAR_STAR_EQUAL,
     QUESTION,
     QUESTION_QUESTION,
     QUESTION_QUESTION_EQUAL,

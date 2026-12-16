@@ -20,7 +20,7 @@ public class ImportToolingTests
 
         class Circle {
           init(r) { self.r = r; }
-          area() { return 3 * self.r ^ 2; }
+          area() { return 3 * self.r ** 2; }
           static unit() { return Circle(1); }
         }
 

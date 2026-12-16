@@ -2384,7 +2384,7 @@ public sealed partial class Interpreter
                 TokenType.STAR => left * right,
                 TokenType.SLASH => left / right,
                 TokenType.PERCENT => left.Modulus(right),
-                TokenType.HAT => left.Power(right, @operator.Lexeme.StartsWith('*') ? "**" : "^"),
+                TokenType.STAR_STAR => left.Power(right),
                 TokenType.AMPERSAND => SmoltObject.BitAnd(left, right),
                 TokenType.BAR => SmoltObject.BitOr(left, right),
                 TokenType.TILDE => SmoltObject.BitXor(left, right),

@@ -6,7 +6,7 @@ From loosest to tightest:
 
 | Operators | |
 |---|---|
-| `=` `+=` `-=` `*=` `/=` `%=` `**=` `^=` `??=` `&=` `\|=` `<<=` `>>=` | assignment (right to left); `a ??= b` sets `a` to `b` only when `a` is `nil` |
+| `=` `+=` `-=` `*=` `/=` `%=` `**=` `??=` `&=` `\|=` `<<=` `>>=` | assignment (right to left); `a ??= b` sets `a` to `b` only when `a` is `nil` |
 | `? :` | `cond ? a : b`, right to left |
 | `??` | `a ?? b` is `b` only when `a` is `nil` |
 | `\|>` | pipeline (left to right) |
@@ -20,11 +20,11 @@ From loosest to tightest:
 | `+` `-` | |
 | `*` `/` `%` | `%` is the remainder |
 | `-x` `!x` `~x` `++x` `--x` | prefix; `~x` is bitwise not |
-| `**` `^` | power, right to left: `2 ** 3 ** 2` is `2 ** 9` |
+| `**` | power, right to left: `2 ** 3 ** 2` is `2 ** 9` |
 | `x++` `x--` | postfix |
 | `f()` `a.b` `a[i]` `a?.b` `a?.[i]` | calls, properties, indexing; `?.` gives `nil` when `a` is `nil`, skipping the rest of the chain |
 
-`**` and `^` are the same operator: `**` is the spelling to prefer, as in Python and JavaScript, and `^` is kept for the scripts that use it. Either binds tighter than a minus sign in front of it, so `-2 ** 2` is `-4`, as in maths. In C#, Java and JavaScript `^` is exclusive or; in Smolt that is `~` (below).
+`**` is power, as in Python and JavaScript. It binds tighter than a minus sign in front of it, so `-2 ** 2` is `-4`, as in maths. `^` isn't an operator: some languages use it for power and others for exclusive or, so Smolt leaves it out and says to write `**`. Exclusive or is `~` (below).
 
 `??` differs from `or` in treating `false`, `0` and `""` as values: `settings.volume ?? 5` keeps a volume of `0`. `?.` goes with it for values that may be missing: `response.json()?.user?.name ?? "anonymous"` gives the name, or "anonymous" if the user or the name is missing. When the value left of a `?.` is `nil`, nothing more of the chain runs, not even the arguments of a call in it. A compound assignment works out its target once, so `counts[next()] += 1` calls `next` once. `??=` fills in what is missing: `options.retries ??= 3` leaves a retries already set alone, and doesn't even work out the value on the right then.
 
@@ -32,7 +32,7 @@ From loosest to tightest:
 
 `&`, `|`, `~`, `<<` and `>>` work on whole numbers as 64-bit two's complement integers, as
 binary formats, checksums and flags need. `~` between two values is exclusive or, and before one
-it is not, as in Lua: `^` was already the power operator before `**` was added. They bind looser than arithmetic and
+it is not, as in Lua. They bind looser than arithmetic and
 tighter than comparisons, as in Python, so `x & 1 == 1` is `(x & 1) == 1` and `n >> 8 & 0xff`
 is the second byte of `n`.
 

@@ -19,7 +19,7 @@ namespace Smolt.Parser;
 /// term       → factor ( ( "-" | "+" ) factor )*
 /// factor     → unary ( ( "/" | "*" | "%" ) unary )*
 /// unary      → ( "!" | "-" | "++" | "--" ) unary | exponent
-/// exponent   → postfix ( "^" unary )?            // right-associative
+/// exponent   → postfix ( "**" unary )?            // right-associative
 /// postfix    → call ( "++" | "--" )?
 /// call       → primary ( "(" arguments? ")" | "." IDENTIFIER )*
 /// primary    → … | arrow | interpolated string | match
@@ -1795,7 +1795,7 @@ public class Parser
                 or TokenType.STAR
                 or TokenType.SLASH
                 or TokenType.PERCENT
-                or TokenType.HAT
+                or TokenType.STAR_STAR
                 or TokenType.AMPERSAND
                 or TokenType.BAR
                 or TokenType.TILDE
@@ -1862,7 +1862,7 @@ public class Parser
                 TokenType.STAR_EQUAL,
                 TokenType.SLASH_EQUAL,
                 TokenType.PERCENT_EQUAL,
-                TokenType.HAT_EQUAL,
+                TokenType.STAR_STAR_EQUAL,
                 TokenType.QUESTION_QUESTION_EQUAL,
                 TokenType.AMPERSAND_EQUAL,
                 TokenType.BAR_EQUAL,
@@ -1882,7 +1882,7 @@ public class Parser
                     TokenType.MINUS_EQUAL => TokenType.MINUS,
                     TokenType.STAR_EQUAL => TokenType.STAR,
                     TokenType.SLASH_EQUAL => TokenType.SLASH,
-                    TokenType.HAT_EQUAL => TokenType.HAT,
+                    TokenType.STAR_STAR_EQUAL => TokenType.STAR_STAR,
                     // "a ??= b" sets a to b only when a is nil.
                     TokenType.QUESTION_QUESTION_EQUAL => TokenType.QUESTION_QUESTION,
                     TokenType.AMPERSAND_EQUAL => TokenType.AMPERSAND,
@@ -2245,7 +2245,7 @@ public class Parser
     {
         Expr expr = Postfix();
 
-        if (Match(TokenType.HAT))
+        if (Match(TokenType.STAR_STAR))
         {
             Token op = Previous();
             Expr right = Unary();

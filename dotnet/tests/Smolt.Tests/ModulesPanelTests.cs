@@ -18,7 +18,7 @@ public class ModulesPanelTests
 
         class Circle {
           init(r) { self.r = r; }
-          area() { return 3 * self.r ^ 2; }
+          area() { return 3 * self.r ** 2; }
         }
 
         // Private to the file, so left out of the panel.

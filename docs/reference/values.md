@@ -29,7 +29,7 @@
 Numbers are exact: a number written in a script is a decimal with up to 28 significant digits,
 and arithmetic on exact numbers stays exact, so money adds up to the cent. `19.99 * 3` is
 `59.97`, and adding `0.1` ten times gives exactly `1`. Division keeps 28 significant digits
-(`1 / 3` is `0.3333333333333333333333333333`), and `^` with a whole exponent stays exact.
+(`1 / 3` is `0.3333333333333333333333333333`), and `**` with a whole exponent stays exact.
 
 Whole numbers have no limit: `2 ** 100` is `1267650600228229401496703205376`, a factorial of 30
 is exact, and a long run of digits in a script, `num` or JSON is read exactly. Adding,

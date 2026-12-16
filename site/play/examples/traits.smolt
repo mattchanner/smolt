@@ -19,13 +19,13 @@ trait Shape {
 
 data class Circle(r: number) with Shape {
     area() {
-        return Math.PI * self.r ^ 2
+        return Math.PI * self.r ** 2
     }
 }
 
 data class Square(side: number) with Shape {
     area() {
-        return self.side ^ 2
+        return self.side ** 2
     }
 }
 

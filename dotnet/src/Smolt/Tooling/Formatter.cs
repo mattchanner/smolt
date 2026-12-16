@@ -537,7 +537,7 @@ public static class Formatter
                     or TokenType.STAR
                     or TokenType.SLASH
                     or TokenType.PERCENT
-                    or TokenType.HAT
+                    or TokenType.STAR_STAR
                     or TokenType.AMPERSAND
                     or TokenType.BAR
                     or TokenType.TILDE
@@ -557,7 +557,7 @@ public static class Formatter
                     or TokenType.STAR_EQUAL
                     or TokenType.SLASH_EQUAL
                     or TokenType.PERCENT_EQUAL
-                    or TokenType.HAT_EQUAL
+                    or TokenType.STAR_STAR_EQUAL
                     or TokenType.QUESTION_QUESTION_EQUAL
                     or TokenType.AMPERSAND_EQUAL
                     or TokenType.BAR_EQUAL
