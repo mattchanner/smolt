@@ -28,6 +28,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - `SmoltLang.Time` (a `TimeProvider`) is the clock `Date`, `clock()` and `sleep` read, so a
   host's tests can set the time; .NET modules read it as `IScriptContext.Time`. `SmoltLang.Seed`
   starts `Random` from a seed at each run.
+- `SmoltLang.AddScript(name, source)` gives scripts a script of the host's by name, such as
+  shared rules kept in a database, which `import "name"` finds before looking on disk.
 
 ### Fixes
 

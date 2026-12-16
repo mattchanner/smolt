@@ -17,7 +17,12 @@ public sealed class ImportedFiles(
     IReadOnlyList<Builtin>? natives = null
 )
 {
-    private readonly Func<string, string?> read = readFile ?? ScriptSources.FromDisk;
+    private readonly Func<string, string?> readFile = readFile ?? ScriptSources.FromDisk;
+
+    /// <summary>Scripts the host gives by name, which imports find first; null for none.</summary>
+    public HostScripts? Scripts { get; init; }
+
+    private string? read(string path) => Scripts?.Read(path) ?? readFile(path);
 
     /// <summary>The built-ins the files can use, such as those a host adds; the standard ones by default.</summary>
     public IReadOnlyList<Builtin> Natives { get; } = natives ?? Builtins.All;
@@ -35,7 +40,8 @@ public sealed class ImportedFiles(
     /// but seeing scripts as this reads them, so one open in the editor and not yet saved counts.
     /// </summary>
     public string? Find(string written, string? scriptFolder) =>
-        Locator.Find(written, scriptFolder, path =>
+        Scripts?.PathOf(written)
+        ?? Locator.Find(written, scriptFolder, path =>
             ModuleLocator.IsAssembly(path) ? File.Exists(path) : read(path) != null
         );
 
