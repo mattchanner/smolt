@@ -347,8 +347,18 @@ public static partial class Library
         try
         {
             // Hexadecimal and binary are formats of whole numbers only, which decimal doesn't have.
+            // A whole number within 64 bits as a long, so a negative one shows its two's complement.
             if (value.IsNumber && format is ['X' or 'x' or 'B' or 'b', ..] && value.IsWhole)
-                return ((long)value.GetNumber()).ToString(format, invariant);
+                return
+                    value.AsBigInteger() is { } whole
+                    && (whole < long.MinValue || whole > long.MaxValue)
+                    ? whole.ToString(format, invariant)
+                    : (
+                        value.AsBigInteger() is { } small ? (long)small : (long)value.GetNumber()
+                    ).ToString(format, invariant);
+            // One too big for a decimal.
+            if (value.AsBigInteger() is { } big && value.AsDecimal() == null)
+                return big.ToString(format, invariant);
             if (value.IsNumber)
                 return value.IsExact
                     ? value.AsDecimal()!.Value.ToString(format, invariant)

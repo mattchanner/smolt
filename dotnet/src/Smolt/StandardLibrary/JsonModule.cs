@@ -108,6 +108,9 @@ public static class JsonModule
             case ScriptValue { Value.SmoltType: SmoltType.Enum } scriptMember:
                 writer.WriteStringValue(scriptMember.ToString());
                 return;
+            case System.Numerics.BigInteger big:
+                writer.WriteRawValue(big.ToString(CultureInfo.InvariantCulture));
+                return;
             case decimal exact:
                 // As Smolt prints it: 2.50 is written 2.5.
                 writer.WriteNumberValue(

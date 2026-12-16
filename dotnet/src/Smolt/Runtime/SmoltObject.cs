@@ -300,6 +300,12 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
         if (left.IsStr && right.IsStr)
             return string.CompareOrdinal((string)left.reference!, (string)right.reference!);
 
+        // An instance whose class has compare(other), on either side.
+        if (left.reference is SmoltInstance first && first.CompareTo(right) is { } order)
+            return order;
+        if (right.reference is SmoltInstance second && second.CompareTo(left) is { } reversed)
+            return -reversed;
+
         throw OperandError(op, left, right);
     }
 

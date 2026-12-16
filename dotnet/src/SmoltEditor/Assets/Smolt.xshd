@@ -20,6 +20,7 @@
 
   <RuleSet name="Code" ignoreCase="false">
     <Span color="Comment" begin="//" />
+    <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
     <!-- A "#!" first line; elsewhere it is an error anyway. -->
     <Span color="Comment" begin="^\#!" />
     <!-- r"..." takes no escapes and no interpolation. -->

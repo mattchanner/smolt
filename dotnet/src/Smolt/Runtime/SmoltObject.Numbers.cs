@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 
 namespace Smolt.Runtime;
 
@@ -8,11 +9,12 @@ namespace Smolt.Runtime;
 /// two exact numbers stays exact; anything involving a double is done in doubles.
 /// </summary>
 /// <remarks>
-/// Three forms, told apart by <c>reference</c>: null for an exact whole number below 2^53, held
+/// Four forms, told apart by <c>reference</c>: null for an exact whole number below 2^53, held
 /// in <c>number</c> (so loops and counters run on double arithmetic, which is exact for them);
-/// a boxed decimal for any other exact number; <see cref="DoubleForm"/> for a double in
-/// <c>number</c>. An exact whole number below 2^53 is always in the first form, never a decimal,
-/// and never -0.
+/// a boxed decimal for any other exact number a decimal holds; a boxed <see cref="BigInteger"/>
+/// for an exact whole number too big for a decimal; <see cref="DoubleForm"/> for a double in
+/// <c>number</c>. Each exact number has one form: a whole number below 2^53 is always in the
+/// first (never -0), and a BigInteger is always beyond a decimal's range.
 /// </remarks>
 public readonly partial struct SmoltObject
 {
@@ -26,6 +28,14 @@ public readonly partial struct SmoltObject
     private const decimal Tiny = 0.000000000001m;
 
     private const decimal WholeLimitDecimal = 9007199254740992m;
+
+    private static readonly BigInteger DecimalLimit = new(decimal.MaxValue);
+
+    /// <summary>
+    /// The most bits a whole power may have: past it '^' is an error rather than a wait of
+    /// minutes. About 1.26 million digits.
+    /// </summary>
+    internal const long MaxPowerBits = 1 << 22;
 
     private static readonly SmoltObject One = new(1);
 
@@ -57,6 +67,20 @@ public readonly partial struct SmoltObject
             reference = (decimal)value;
     }
 
+    /// <summary>An exact whole number of any size.</summary>
+    public SmoltObject(BigInteger value)
+    {
+        SmoltType = SmoltType.Num;
+        if (value > -WholeLimitBig && value < WholeLimitBig)
+            number = (long)value;
+        else if (BigInteger.Abs(value) <= DecimalLimit)
+            reference = (decimal)value;
+        else
+            reference = value;
+    }
+
+    private static readonly BigInteger WholeLimitBig = new(WholeLimit);
+
     /// <summary>An exact whole number.</summary>
     public SmoltObject(int value)
         : this(SmoltType.Num, value, null) { }
@@ -69,12 +93,40 @@ public readonly partial struct SmoltObject
 
     private bool IsSmallWhole => reference == null;
 
-    /// <summary>The number as a double, rounding an exact one if it must.</summary>
-    private double DoubleValue => reference is decimal value ? (double)value : number;
+    /// <summary>An exact whole number too big for a decimal.</summary>
+    private bool IsBig => reference is BigInteger;
 
-    /// <summary>An exact number's value.</summary>
+    /// <summary>The number as a double, rounding an exact one if it must (a huge one to an infinity).</summary>
+    private double DoubleValue =>
+        reference switch
+        {
+            decimal value => (double)value,
+            BigInteger big => (double)big,
+            _ => number,
+        };
+
+    /// <summary>An exact number's value; an OverflowException for one too big for a decimal.</summary>
     /// <remarks>Whole numbers go through long: a double converts to decimal with only 15 significant digits.</remarks>
-    private decimal ExactValue => reference is decimal value ? value : (long)number;
+    private decimal ExactValue =>
+        reference switch
+        {
+            decimal value => value,
+            BigInteger => throw new OverflowException(),
+            _ => (long)number,
+        };
+
+    /// <summary>An exact whole number's value (a decimal is truncated).</summary>
+    private BigInteger BigValue =>
+        reference switch
+        {
+            BigInteger big => big,
+            decimal value => new BigInteger(value),
+            _ => new BigInteger((long)number),
+        };
+
+    /// <summary>Whether both are exact whole numbers, which arithmetic can do as BigIntegers.</summary>
+    private static bool BothWhole(SmoltObject left, SmoltObject right) =>
+        left.IsExact && right.IsExact && left.IsWhole && right.IsWhole;
 
     /// <summary>The number as a double (an exact one rounded if it must be), or null if it isn't a number.</summary>
     public double? AsNumber() => IsNumber ? DoubleValue : null;
@@ -83,14 +135,23 @@ public readonly partial struct SmoltObject
     public double GetNumber() => IsNumber ? DoubleValue : throw TypeError("a number");
 
     /// <summary>An exact number's value, or null for a double or anything that isn't a number.</summary>
-    public decimal? AsDecimal() => IsExact ? ExactValue : null;
+    public decimal? AsDecimal() => IsExact && !IsBig ? ExactValue : null;
+
+    /// <summary>An exact whole number's value, of any size; null for anything else.</summary>
+    public BigInteger? AsBigInteger() => IsExact && IsWhole ? BigValue : null;
 
     /// <summary>
     /// A number from text such as "19.99" or "1e3": exact when a decimal holds it as well as a
-    /// double would, otherwise a double. Null if the text isn't a number.
+    /// double would, otherwise a double. Digits alone, with an optional sign, are always exact,
+    /// however many. Null if the text isn't a number.
     /// </summary>
     public static SmoltObject? ParseNumber(ReadOnlySpan<char> text)
     {
+        if (IsWholeText(text))
+            return new SmoltObject(
+                BigInteger.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture)
+            );
+
         if (
             !double.TryParse(
                 text,
@@ -113,11 +174,24 @@ public readonly partial struct SmoltObject
             : new SmoltObject(asDouble);
     }
 
+    private static bool IsWholeText(ReadOnlySpan<char> text)
+    {
+        if (text is ['-' or '+', .. var rest])
+            text = rest;
+        if (text.IsEmpty)
+            return false;
+        foreach (char c in text)
+            if (c is < '0' or > '9')
+                return false;
+        return true;
+    }
+
     private string NumberText() =>
         reference switch
         {
             null => ((long)number).ToString(CultureInfo.InvariantCulture),
             decimal value => value.ToString("G29", CultureInfo.InvariantCulture),
+            BigInteger big => big.ToString(CultureInfo.InvariantCulture),
             _ => number.ToString(CultureInfo.InvariantCulture),
         };
 
@@ -140,6 +214,9 @@ public readonly partial struct SmoltObject
                 return new SmoltObject(left.ExactValue + right.ExactValue);
             }
             catch (OverflowException) { }
+
+            if (left.IsWhole && right.IsWhole)
+                return new SmoltObject(left.BigValue + right.BigValue);
         }
 
         return new SmoltObject(left.DoubleValue + right.DoubleValue);
@@ -162,6 +239,9 @@ public readonly partial struct SmoltObject
                 return new SmoltObject(left.ExactValue - right.ExactValue);
             }
             catch (OverflowException) { }
+
+            if (left.IsWhole && right.IsWhole)
+                return new SmoltObject(left.BigValue - right.BigValue);
         }
 
         return new SmoltObject(left.DoubleValue - right.DoubleValue);
@@ -179,10 +259,10 @@ public readonly partial struct SmoltObject
 
         if (left.IsExact && right.IsExact)
         {
-            decimal a = left.ExactValue,
-                b = right.ExactValue;
             try
             {
+                decimal a = left.ExactValue,
+                    b = right.ExactValue;
                 decimal product = a * b;
                 // A decimal keeps 28 decimal places: a product of numbers with more between them is
                 // rounded, which loses most of its digits when it is tiny.
@@ -196,6 +276,9 @@ public readonly partial struct SmoltObject
                     return new SmoltObject(product);
             }
             catch (OverflowException) { }
+
+            if (BothWhole(left, right))
+                return new SmoltObject(left.BigValue * right.BigValue);
         }
 
         return new SmoltObject(left.DoubleValue * right.DoubleValue);
@@ -208,15 +291,26 @@ public readonly partial struct SmoltObject
             if (left.IsSmallWhole && right.IsSmallWhole && left.number % right.number == 0)
                 return Whole(left.number / right.number);
 
-            decimal a = left.ExactValue,
-                b = right.ExactValue;
             try
             {
+                decimal a = left.ExactValue,
+                    b = right.ExactValue;
                 decimal quotient = a / b;
                 if (Math.Abs(quotient) >= Tiny || a == 0 || quotient * b == a)
                     return new SmoltObject(quotient);
             }
             catch (OverflowException) { }
+
+            if (BothWhole(left, right))
+            {
+                BigInteger whole = BigInteger.DivRem(
+                    left.BigValue,
+                    right.BigValue,
+                    out BigInteger remainder
+                );
+                if (remainder.IsZero)
+                    return new SmoltObject(whole);
+            }
         }
 
         // Including division by zero, which gives an infinity or NaN as it always has.
@@ -235,14 +329,40 @@ public readonly partial struct SmoltObject
                 return new SmoltObject(left.ExactValue % right.ExactValue);
             }
             catch (OverflowException) { }
+
+            if (BothWhole(left, right))
+                return new SmoltObject(BigInteger.Remainder(left.BigValue, right.BigValue));
         }
 
         return new SmoltObject(left.DoubleValue % right.DoubleValue);
     }
 
-    /// <summary>An exact number to a whole power stays exact, as long as a decimal holds it.</summary>
+    /// <summary>
+    /// An exact number to a whole power stays exact: a whole one however big it gets (up to
+    /// <see cref="MaxPowerBits"/>), any other as long as a decimal holds it.
+    /// </summary>
     internal static SmoltObject Pow(SmoltObject @base, SmoltObject exponent)
     {
+        if (
+            @base.IsExact
+            && @base.IsWhole
+            && exponent.IsExact
+            && exponent.IsWhole
+            && BigInteger.Abs(@base.BigValue) is { IsZero: false, IsOne: false } magnitude
+            && (
+                exponent.IsBig
+                || (double)magnitude.GetBitLength() * Math.Abs(exponent.DoubleValue) > MaxPowerBits
+            )
+        )
+        {
+            // A tiny result is near enough as a double; a huge one would take too long to work out.
+            if (exponent.Order(Zero) < 0)
+                return new SmoltObject(Math.Pow(@base.DoubleValue, exponent.DoubleValue));
+            throw new RuntimeError(
+                $"The result of '^' would be too big: more than {MaxPowerBits} bits."
+            );
+        }
+
         if (
             @base.IsExact
             && exponent.IsSmallWhole
@@ -276,11 +396,16 @@ public readonly partial struct SmoltObject
         return new SmoltObject(Math.Pow(@base.DoubleValue, exponent.DoubleValue));
     }
 
+    private static readonly SmoltObject Zero = new(0);
+
+    private int? Order(SmoltObject other) => Order(this, other);
+
     internal static SmoltObject Negate(SmoltObject value) =>
         value.reference switch
         {
             null => Whole(-value.number),
             decimal exact => new SmoltObject(-exact),
+            BigInteger big => new SmoltObject(-big),
             _ => new SmoltObject(-value.number),
         };
 
@@ -294,7 +419,14 @@ public readonly partial struct SmoltObject
             return left.number.CompareTo(right.number);
 
         if (left.IsExact && right.IsExact)
+        {
+            // A BigInteger is further from 0 than any decimal.
+            if (left.reference is BigInteger big)
+                return right.reference is BigInteger other ? big.CompareTo(other) : big.Sign;
+            if (right.reference is BigInteger rightBig)
+                return -rightBig.Sign;
             return left.ExactValue.CompareTo(right.ExactValue);
+        }
 
         double a = left.DoubleValue,
             b = right.DoubleValue;
@@ -310,6 +442,13 @@ public readonly partial struct SmoltObject
         if (left.IsSmallWhole && right.IsSmallWhole)
             return left.number == right.number;
 
+        if (!left.IsExact || !right.IsExact)
+            return left.DoubleValue == right.DoubleValue;
+
+        // Each exact number has one form, so a BigInteger only equals a BigInteger.
+        if (left.IsBig || right.IsBig)
+            return left.reference is BigInteger x && right.reference is BigInteger y && x == y;
+
         return left.IsExact && right.IsExact
             ? left.ExactValue == right.ExactValue
             : left.DoubleValue == right.DoubleValue;
@@ -320,6 +459,8 @@ public readonly partial struct SmoltObject
     /// <summary>Rounded to that many decimal places, halves away from zero.</summary>
     internal SmoltObject Round(int digits)
     {
+        if (IsBig)
+            return this;
         if (IsExact)
             return new SmoltObject(Math.Round(ExactValue, digits, MidpointRounding.AwayFromZero));
 
@@ -328,17 +469,21 @@ public readonly partial struct SmoltObject
 
     /// <summary>The number with exactly that many decimal places, as text.</summary>
     internal string Fixed(int digits) =>
-        IsExact
+        reference is BigInteger big
+            ? big.ToString(CultureInfo.InvariantCulture)
+                + (digits > 0 ? "." + new string('0', digits) : "")
+        : IsExact
             ? Math.Round(ExactValue, digits, MidpointRounding.AwayFromZero)
                 .ToString("F" + digits, CultureInfo.InvariantCulture)
-            : Math.Round(number, digits, MidpointRounding.AwayFromZero)
-                .ToString("F" + digits, CultureInfo.InvariantCulture);
+        : Math.Round(number, digits, MidpointRounding.AwayFromZero)
+            .ToString("F" + digits, CultureInfo.InvariantCulture);
 
     internal SmoltObject Floor() =>
         reference switch
         {
             null => this,
             decimal exact => new SmoltObject(decimal.Floor(exact)),
+            BigInteger => this,
             _ => new SmoltObject(Math.Floor(number)),
         };
 
@@ -347,6 +492,7 @@ public readonly partial struct SmoltObject
         {
             null => this,
             decimal exact => new SmoltObject(decimal.Ceiling(exact)),
+            BigInteger => this,
             _ => new SmoltObject(Math.Ceiling(number)),
         };
 
@@ -355,6 +501,7 @@ public readonly partial struct SmoltObject
         {
             null => this,
             decimal exact => new SmoltObject(decimal.Truncate(exact)),
+            BigInteger => this,
             _ => new SmoltObject(Math.Truncate(number)),
         };
 
@@ -363,6 +510,7 @@ public readonly partial struct SmoltObject
         {
             null => number < 0 ? Whole(-number) : this,
             decimal exact => new SmoltObject(Math.Abs(exact)),
+            BigInteger big => new SmoltObject(BigInteger.Abs(big)),
             _ => new SmoltObject(Math.Abs(number)),
         };
 
@@ -371,6 +519,7 @@ public readonly partial struct SmoltObject
         {
             null => true,
             decimal exact => exact == decimal.Truncate(exact),
+            BigInteger => true,
             _ => number == Math.Floor(number) && double.IsFinite(number),
         };
 
@@ -399,6 +548,7 @@ public readonly partial struct SmoltObject
             if (exact == decimal.Truncate(exact) && exact > 0 && exact <= ulong.MaxValue)
                 return unchecked((long)(ulong)exact);
         }
+        else if (IsBig) { }
         // 2^63 is exactly a double, so this keeps every whole double that fits.
         else if (IsWhole && number >= -9223372036854775808.0 && number < 9223372036854775808.0)
             return (long)number;

@@ -494,6 +494,8 @@ public static class Formatter
                     or TokenType.STAR_EQUAL
                     or TokenType.SLASH_EQUAL
                     or TokenType.PERCENT_EQUAL
+                    or TokenType.HAT_EQUAL
+                    or TokenType.QUESTION_QUESTION_EQUAL
                     or TokenType.AMPERSAND_EQUAL
                     or TokenType.BAR_EQUAL
                     or TokenType.LESS_LESS_EQUAL
