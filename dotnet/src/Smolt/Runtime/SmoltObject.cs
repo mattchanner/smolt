@@ -164,9 +164,12 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             SmoltType.Class => "class",
             SmoltType.Callable => "function",
             SmoltType.Module => "module",
-            SmoltType.Native => reference is NativeObject { Value: StandardLibrary.ErrorValue }
-                ? "error"
-                : "object",
+            SmoltType.Native => reference switch
+            {
+                NativeObject { Value: StandardLibrary.ErrorValue } => "error",
+                NativeObject { Value: StandardLibrary.Generator } => "generator",
+                _ => "object",
+            },
             SmoltType.Enum => "enum",
             _ => SmoltType.ToString().ToLowerInvariant(),
         };

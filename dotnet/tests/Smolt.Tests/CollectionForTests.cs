@@ -112,7 +112,7 @@ public class CollectionForTests
     public void Looping_over_something_that_isnt_a_collection_is_an_error()
     {
         Assert.Contains(
-            "Can only loop over a list, set, map, string or an instance with iterate(), not a number.",
+            "Can only loop over a list, set, map, string, generator or an instance with iterate(), not a number.",
             Error("print([for (let x in 5) x])")
         );
     }

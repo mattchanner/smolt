@@ -39,13 +39,35 @@ The interpreter's own errors, such as an index past the end of a list or a call 
 ```js
 try {
     total += prices[name]
-} catch (e) {
-    if (e.kind != "type") throw e
+} catch (e: Error if e.kind == "type") {
     print("no price for ${name}")
 }
 ```
 
 `Error(message)` makes one to throw, and `Error(message, kind)` gives it a kind of your own; `line` and `column` are those of the `throw`. A value thrown that isn't an `Error`, such as a string, reaches the `catch` as it was thrown. Rethrowing an `Error` keeps where it first happened.
+
+## Choosing what to catch
+
+A catch may name the type of error it takes after a `:`, as a [type hint](functions.md) does, and add a condition after `if`. A `try` may have several catches: the first whose type and condition fit the error runs, and when none does, the error carries on as if there were no catch, after any `finally`.
+
+```js
+class NetworkError {
+    init(message) { self.message = message }
+}
+class Timeout < NetworkError {}
+
+try {
+    fetchAll()
+} catch (e: Timeout) {
+    print("too slow, trying again")
+} catch (e: NetworkError) {
+    print("offline: ${e.message}")
+} catch (e: Error if e.kind == "index") {
+    print("a list was too short")
+}
+```
+
+The type may be a class (its subclasses fit too), a trait, an enum, `Error` or another host type, a built-in type such as `string` or `number`, or several joined with `|`. Unlike a parameter's hint, `nil` fits only a type that says `nil`, and a type that names nothing takes nothing, so a misspelt name lets the error through rather than hiding it; the editor underlines it. Use `_` as the name when only the type matters: `catch (_: Timeout) { ... }`. A catch with neither type nor condition takes every error, so it must come last.
 
 ## finally
 

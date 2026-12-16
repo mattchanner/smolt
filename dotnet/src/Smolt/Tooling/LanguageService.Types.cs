@@ -359,6 +359,13 @@ public sealed partial class LanguageService
     }
 
     /// <summary>What calling a value returns.</summary>
+    /// <summary>What calling a generator function gives: a generator, whose members complete.</summary>
+    private static InferredType GeneratorType =>
+        new(TypeKind.Module, Module: NativeModules.TypeOfObject(typeof(StandardLibrary.Generator)));
+
+    private static bool IsGenerator(InferredType callee) =>
+        callee.Kind == TypeKind.Function && callee.Symbol?.Function is { IsGenerator: true };
+
     private InferredType ResultOf(InferredType callee)
     {
         if (callee.Kind == TypeKind.Class)
@@ -372,6 +379,9 @@ public sealed partial class LanguageService
             && owner != this
         )
             return owner.ResultOf(callee);
+
+        if (IsGenerator(callee))
+            return GeneratorType;
 
         if (
             callee.Kind == TypeKind.Function
@@ -414,6 +424,7 @@ public sealed partial class LanguageService
                 "list" => new InferredType(TypeKind.List),
                 "set" => new InferredType(TypeKind.Set),
                 "map" => new InferredType(TypeKind.Map),
+                "generator" => GeneratorType,
                 _ => InferredType.Unknown,
             };
         }

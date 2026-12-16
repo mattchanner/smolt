@@ -14,7 +14,7 @@ namespace Smolt.Runtime;
 /// Resolver gave the name. Nothing is written to the syntax tree, so a compiled
 /// <see cref="SmoltScript"/> can be run by several interpreters at once.
 /// </summary>
-public sealed class Interpreter
+public sealed partial class Interpreter
     : IExprVisitor<SmoltObject>,
         IStmtVisitor<Interpreter.Completion>,
         IScriptContext
@@ -1394,7 +1394,11 @@ public sealed class Interpreter
 
     public Completion VisitForIn(ForInStmt forIn)
     {
-        List<SmoltObject> items = LoopItems(Evaluate(forIn.Collection), forIn.Keyword);
+        SmoltObject collection = Iterated(Evaluate(forIn.Collection), forIn.Keyword);
+        if (GeneratorOf(collection) is { } generator)
+            return ForInGenerator(forIn, generator);
+
+        List<SmoltObject> items = ItemsOf(collection, forIn.Keyword);
 
         Environment? previous = environment;
         // A fresh environment each pass when the body makes closures, so they keep that pass's
@@ -1427,28 +1431,72 @@ public sealed class Interpreter
         }
     }
 
+    /// <summary>A for loop over a generator: each pass takes its next value, so the loop may end before it does.</summary>
+    private Completion ForInGenerator(ForInStmt forIn, Generator generator)
+    {
+        Environment? previous = environment;
+        Environment? shared = forIn.HasClosures
+            ? null
+            : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
+        try
+        {
+            while (true)
+            {
+                CheckCancelled(forIn.Keyword);
+                if (!generator.TryNext(out SmoltObject item))
+                    return Completion.Normal;
+
+                environment = shared
+                    ?? Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
+                Unpack(forIn.Target, item);
+
+                Completion completion = Execute(forIn.Body);
+                if (completion == Completion.Break)
+                    return Completion.Normal;
+                if (completion == Completion.Return)
+                    return completion;
+            }
+        }
+        finally
+        {
+            environment = previous;
+        }
+    }
+
     /// <summary>
     /// The items a for loop (or a for in a list or map) goes through: a copy, so changing the
-    /// collection inside the loop doesn't upset it.
+    /// collection inside the loop doesn't upset it. A generator is run to its end.
     /// </summary>
-    private List<SmoltObject> LoopItems(SmoltObject collection, Token keyword)
+    private List<SmoltObject> LoopItems(SmoltObject collection, Token keyword) =>
+        ItemsOf(Iterated(collection, keyword), keyword);
+
+    /// <summary>What a for loop goes through: the value itself, or for an instance whose class has iterate(), what that returns.</summary>
+    private SmoltObject Iterated(SmoltObject collection, Token keyword)
     {
-        // An instance whose class has iterate() is looped over by what that returns.
         if (
-            collection.AsSmoltInstance() is { } instance
-            && instance.Class.FindMethod("iterate") is { } iterate
+            collection.AsSmoltInstance() is not { } instance
+            || instance.Class.FindMethod("iterate") is not { } iterate
         )
-        {
-            collection = Invoke(iterate.Bind(instance), keyword, new List<SmoltObject>());
-            if (
-                collection.SmoltType
+            return collection;
+
+        collection = Invoke(iterate.Bind(instance), keyword, new List<SmoltObject>());
+        if (
+            collection.SmoltType
                 is not (SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Str)
-            )
-                throw new RuntimeError(
-                    keyword,
-                    $"{instance.Class.Name}.iterate() must return a list, set, map or string, not {collection.Described}."
-                );
-        }
+            && GeneratorOf(collection) == null
+        )
+            throw new RuntimeError(
+                keyword,
+                $"{instance.Class.Name}.iterate() must return a list, set, map, string or generator, not {collection.Described}."
+            );
+        return collection;
+    }
+
+    /// <summary>A copy of the items of a list, set, map (its keys), string (its characters), generator or .NET collection.</summary>
+    private static List<SmoltObject> ItemsOf(SmoltObject collection, Token keyword)
+    {
+        if (GeneratorOf(collection) is { } generator)
+            return generator.Rest().ToList();
 
         return collection.SmoltType switch
         {
@@ -1463,7 +1511,7 @@ public sealed class Interpreter
             SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
             _ => throw new RuntimeError(
                 keyword,
-                $"Can only loop over a list, set, map, string or an instance with iterate(), not {collection.Described}."
+                $"Can only loop over a list, set, map, string, generator or an instance with iterate(), not {collection.Described}."
             ),
         };
     }
@@ -1744,45 +1792,47 @@ public sealed class Interpreter
         }
     }
 
-    /// <summary>The try block, and the catch block if it fails and there is one.</summary>
+    /// <summary>
+    /// The try block, and if it fails, the first catch block whose type and guard fit the error.
+    /// When none does, the error goes on as it was.
+    /// </summary>
     private Completion TryCatch(TryStmt tryStmt)
     {
+        if (tryStmt.Catches.Count == 0)
+            return Execute(tryStmt.Body);
+
+        RuntimeError error;
+
+        // Counted so the debugger can tell an error a catch will take from one that ends the run.
+        // A typed catch counts too: telling would mean running its guard before the error unwinds.
+        catching++;
         try
         {
-            // Counted so the debugger can tell an error a catch will take from one that ends the run.
-            if (tryStmt.CatchBody == null)
-                return Execute(tryStmt.Body);
-
-            catching++;
-            try
-            {
-                return Execute(tryStmt.Body);
-            }
-            finally
-            {
-                catching--;
-            }
+            return Execute(tryStmt.Body);
         }
-        catch (RuntimeError error) when (tryStmt.CatchBody != null && !Stopping)
+        catch (RuntimeError caught) when (!Stopping)
         {
-            // A thrown value arrives as it was thrown; the interpreter's own errors as an Error.
-            SmoltObject value = error is ThrownError thrown
-                ? thrown.Value
-                : Interop.FromClr(new ErrorValue(error));
-            if (tryStmt.CatchName == null)
-                return Execute(tryStmt.CatchBody);
+            error = caught;
+        }
+        finally
+        {
+            catching--;
+        }
 
-            Environment? previous = environment;
-            environment = new Environment(environment, 1, [tryStmt.CatchName.Lexeme]);
-            environment.Values[0] = value;
-            try
-            {
-                return Execute(tryStmt.CatchBody);
-            }
-            finally
-            {
-                environment = previous;
-            }
+        Environment? previous = environment;
+        if (ChooseCatch(tryStmt, error, previous) is not { } chosen)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+            return Completion.Normal;
+        }
+
+        try
+        {
+            return Execute(chosen.Body);
+        }
+        finally
+        {
+            environment = previous;
         }
     }
 
@@ -2635,9 +2685,10 @@ public sealed class Interpreter
         IEnumerable<SmoltObject> items =
             value.AsList()?.Items as IEnumerable<SmoltObject>
             ?? value.AsSet()?.Items
+            ?? GeneratorOf(value)?.Rest()
             ?? throw new RuntimeError(
                 spread.Dots,
-                $"Only a list or a set can be spread here, not {value.Described}."
+                $"Only a list, a set or a generator can be spread here, not {value.Described}."
             );
         if (MaxMemory != null && items.TryGetNonEnumeratedCount(out int count))
             Reserve(BytesPerItem * ((long)values.Count + count), spread.Dots);

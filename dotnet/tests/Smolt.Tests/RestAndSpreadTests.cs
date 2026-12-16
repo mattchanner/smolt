@@ -155,7 +155,7 @@ public class RestAndSpreadTests
     public void Spreading_something_else_is_an_error()
     {
         Assert.Contains(
-            "Only a list or a set can be spread here, not a number.",
+            "Only a list, a set or a generator can be spread here, not a number.",
             Fails("print([...5])")
         );
         Assert.Contains("Only a map can be spread into a map", Fails("print({ ...[1] })"));
