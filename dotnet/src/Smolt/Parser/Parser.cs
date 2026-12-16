@@ -1000,6 +1000,8 @@ public class Parser
 
     private Stmt StatementAt()
     {
+        if (IsMapDestructureAhead())
+            return MapDestructureStatement();
         if (Match(TokenType.FOR))
             return ForStatement();
         if (Match(TokenType.IF))
@@ -1867,6 +1869,118 @@ public class Parser
             hasRest,
             assignments,
             value
+        );
+    }
+
+    /// <summary>
+    /// "{ name, email: e } = user" at the start of a statement, where a '{' would start a block:
+    /// names (each perhaps followed by ': target') or a "...rest", then '}' and '=' on its line,
+    /// which no block can be followed by.
+    /// </summary>
+    private bool IsMapDestructureAhead()
+    {
+        if (
+            !Check(TokenType.LEFT_BRACE)
+            || PeekAt(1).Type is not (TokenType.IDENTIFIER or TokenType.ELLIPSIS)
+            || (
+                PeekAt(1).Type == TokenType.IDENTIFIER
+                && PeekAt(2).Type
+                    is not (TokenType.COMMA or TokenType.COLON or TokenType.RIGHT_BRACE)
+            )
+        )
+            return false;
+
+        int depth = 0;
+        for (int i = current; tokens[i].Type != TokenType.EOF; i++)
+        {
+            switch (tokens[i].Type)
+            {
+                case TokenType.LEFT_BRACE or TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE:
+                    depth++;
+                    break;
+                case TokenType.RIGHT_BRACE or TokenType.RIGHT_PAREN or TokenType.RIGHT_SQUARE:
+                    if (--depth == 0)
+                        return tokens[i].Type == TokenType.RIGHT_BRACE
+                            && tokens[i + 1].Type == TokenType.EQUAL
+                            && tokens[i + 1].Line == tokens[i].Line;
+                    break;
+                case TokenType.SEMICOLON when depth == 1:
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// "{ name, email: e, ...rest } = user": assigns each named key's value (from a map, or an
+    /// instance's fields) to the name, or to the target after its ':', and the rest as a map.
+    /// </summary>
+    private Stmt MapDestructureStatement()
+    {
+        Token brace = Advance();
+        List<string> keys = [];
+        List<Token> renamed = [];
+        List<Expr> assignments = [];
+        bool hasRest = false;
+        do
+        {
+            if (Check(TokenType.RIGHT_BRACE))
+                break;
+
+            if (hasRest)
+                Error(Previous(), "A '...' target must be the last one.");
+
+            Expr target;
+            if (Match(TokenType.ELLIPSIS))
+            {
+                hasRest = true;
+                target = new VariableExpr(
+                    Consume(TokenType.IDENTIFIER, "Expect a name after '...'.")
+                );
+            }
+            else
+            {
+                Token key = Consume(TokenType.IDENTIFIER, "Expect a key's name.");
+                keys.Add(key.Lexeme);
+                if (Match(TokenType.COLON))
+                {
+                    renamed.Add(key);
+                    target = Nested(Expression);
+                }
+                else
+                    target = new VariableExpr(key);
+            }
+
+            DestructuredItemExpr item = new(brace, hasRest ? keys.Count : keys.Count - 1, false);
+            Expr? assignment = target switch
+            {
+                VariableExpr { Name.Lexeme: "_" } => null,
+                VariableExpr variable => new AssignmentExpr(variable.Name, item),
+                GetExpr get => new SetExpr(get.Object, get.Name, item),
+                IndexExpr index => new IndexSetExpr(index.Object, index.Bracket, index.Index, item),
+                _ => InvalidTarget(brace),
+            };
+            if (assignment != null)
+                assignments.Add(assignment);
+        } while (Match(TokenType.COMMA));
+
+        ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the keys.");
+        Consume(TokenType.EQUAL, "Expect '=' after the keys.");
+        Expr value = Expression();
+        ConsumeSemicolon("Expect ';' after the value.");
+        return new ExpressionStmt(
+            new DestructureAssignExpr(
+                brace,
+                keys.Count + (hasRest ? 1 : 0),
+                hasRest,
+                assignments,
+                value
+            )
+            {
+                Keys = keys,
+                RenamedKeys = renamed,
+            }
         );
     }
 
