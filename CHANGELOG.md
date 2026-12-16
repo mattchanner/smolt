@@ -9,6 +9,22 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Language
+
+- **Generators.** A function with `yield` in it gives a generator when called, whose body runs a
+  little at a time as values are wanted, so it can go on for ever. A `for` loop takes its values
+  one at a time; it has `next()`, `done`, `take(n)` and `toList()`, spreads with `...`, and
+  `yield ...items` hands on everything a list, set or other generator gives. Methods, lambdas and
+  `iterate()` can yield, and `generator` is a type hint and what `type()` gives.
+- **Typed catches.** `catch (e: Timeout)` takes only what fits the type (a class and its
+  subclasses, a trait, an enum, `Error`, a built-in type, or a union such as `string | number`),
+  and `catch (e: Error if e.kind == "index")` adds a condition. A `try` may have several catches;
+  the first that fits runs, and an error none takes carries on unchanged, after any `finally`.
+
+### Breaking changes
+
+- `yield` is a keyword, so it can no longer be a variable's or function's name.
+
 ## 0.11.0
 
 Whole numbers of any size, instances that order themselves with `compare`, block comments, `^=`

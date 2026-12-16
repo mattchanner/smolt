@@ -282,6 +282,8 @@ public sealed partial class LanguageService
                 "set" => type.Kind == TypeKind.Set,
                 "map" => type.Kind == TypeKind.Map,
                 "function" => type.Kind is TypeKind.Function or TypeKind.Lambda or TypeKind.Class,
+                "generator" => type.Kind == TypeKind.Module
+                    && type.Module?.ClrType == typeof(StandardLibrary.Generator),
                 _ => null,
             };
         }
@@ -570,6 +572,9 @@ public sealed partial class LanguageService
 
         if (ServiceOf(function.Declaration) is var owner && owner != this)
             return owner.KnownResultOf(callee);
+
+        if (IsGenerator(callee))
+            return GeneratorType;
 
         if (function.Hint != null)
             return TypeOfHint(function.Hint);

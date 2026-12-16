@@ -66,6 +66,7 @@
       <Word>try</Word>
       <Word>catch</Word>
       <Word>finally</Word>
+      <Word>yield</Word>
       <Word>throw</Word>
       <Word>match</Word>
       <Word>and</Word>

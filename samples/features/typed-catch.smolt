@@ -1,0 +1,33 @@
+// A catch can name the type it takes, add a condition, and come several to a try.
+
+class NetworkError {
+    init(message) { self.message = message }
+}
+
+class Timeout < NetworkError {}
+
+fun attempt(what) {
+    try {
+        what()
+    } catch (e: Timeout) {
+        print("too slow: ${e.message}")
+    } catch (e: NetworkError) {
+        print("offline: ${e.message}")
+    } catch (e: Error if e.kind == "index") {
+        print("a list was too short")
+    } catch (e: string | number) {
+        print("thrown as it was: ${e}")
+    }
+}
+
+attempt(() => { throw Timeout("no reply in 5 s") })
+attempt(() => { throw NetworkError("no route") })
+attempt(() => [1, 2][9])
+attempt(() => { throw "plain text" })
+
+// An error no catch takes carries on to the next try out.
+try {
+    attempt(() => num("x") + 1)
+} catch (e) {
+    print("outer catch: ${e.kind} error")
+}

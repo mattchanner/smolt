@@ -58,7 +58,37 @@ internal static class HintChecks
         if (hint.IsBuiltin)
             return FitsBuiltin(value, hint.Text);
 
-        SmoltObject? type = interpreter.HintValue(hint.Type, closure, globals);
+        return OfType(value, interpreter.HintValue(hint.Type, closure, globals)) ?? true;
+    }
+
+    /// <summary>
+    /// Whether a catch typed with this hint takes what was thrown. Unlike a parameter's check, nil
+    /// fits only a hint that says "nil", and a hint that names nothing, or something that isn't a
+    /// type, takes nothing, so a misspelt type lets the error go on rather than hiding it.
+    /// </summary>
+    /// <param name="scope">The environment the try statement runs in, where the hint was resolved.</param>
+    public static bool Takes(
+        Interpreter interpreter,
+        SmoltObject value,
+        TypeHint hint,
+        Environment? scope
+    )
+    {
+        if (hint.IsUnion)
+            return hint.Options.Any(option => Takes(interpreter, value, option, scope));
+
+        if (hint.IsNil || value.IsNil)
+            return hint.IsNil && value.IsNil;
+
+        if (hint.IsBuiltin)
+            return FitsBuiltin(value, hint.Text);
+
+        return OfType(value, interpreter.HintValue(hint.Type, scope, null)) ?? false;
+    }
+
+    /// <summary>Whether a value is of a class, trait, enum or host type; null when <paramref name="type"/> isn't one.</summary>
+    private static bool? OfType(SmoltObject value, SmoltObject? type)
+    {
         if (type?.AsClass() is { } @class)
             return value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(@class);
 
@@ -72,7 +102,7 @@ internal static class HintChecks
         if (type?.AsHostType() is { } hostType)
             return hostType.Has(value);
 
-        return true;
+        return null;
     }
 
     /// <summary>Whether a value is of a built-in hint's type, named as type() names it. "function" is anything callable.</summary>
@@ -86,6 +116,7 @@ internal static class HintChecks
             "set" => value.IsSet,
             "map" => value.IsMap,
             "function" => value.IsCallable,
+            "generator" => Interpreter.GeneratorOf(value) != null,
             _ => true,
         };
 

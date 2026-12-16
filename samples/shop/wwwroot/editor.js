@@ -20,7 +20,7 @@ import { tags } from '@lezer/highlight';
 
 const keywords = new Set([
   'let', 'const', 'fun', 'lambda', 'static', 'class', 'enum', 'if', 'else', 'for', 'while', 'match', 'break',
-  'continue', 'return', 'throw', 'try', 'catch', 'finally', 'import', 'as', 'and', 'or', 'in', 'is',
+  'continue', 'return', 'throw', 'yield', 'try', 'catch', 'finally', 'import', 'as', 'and', 'or', 'in', 'is',
 ]);
 
 // A small tokenizer, enough to colour a rules file: comments, strings with ${...} inside them,

@@ -47,7 +47,7 @@ let settings = { ...defaults, ...options }
 
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
-Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `any` or a class, such as `Circle` or `shapes.Circle`. A host's object type can be named too, such as `Order` for the orders a host gives its scripts. The built-in names are those `type()` gives, except that `function` takes anything that can be called, a class included, and `any` takes everything.
+Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `generator`, `any` or a class, such as `Circle` or `shapes.Circle`. A host's object type can be named too, such as `Order` for the orders a host gives its scripts. The built-in names are those `type()` gives, except that `function` takes anything that can be called, a class included, and `any` takes everything.
 
 ```js
 fun area(
@@ -68,3 +68,42 @@ Hints are checked:
 A hint can name several types with `|`, and a value fits when it fits any of them: `fun label(id: number | string)`, `fun area(shape: Circle | Square)`. `| nil` says that nil is expected: `fun find(name: string): Square | nil`. A union whose only other part is one type, as `string | nil`, completes and types as that type in the editor.
 
 A subclass fits its superclass's hint, and `nil` fits every hint whether or not it says so: `fun find(name: string)` can be given `nil`. A `...rest` parameter's hint isn't checked, as it is always a list. A hint that names nothing, or something that isn't a type, is listed under Problems and isn't checked when the script runs. A host can turn the run-time check off with `CheckHints` (see [Embedding](../embedding.md#type-hints)).
+
+## Generators
+
+A function with `yield` in it is a generator. Calling it runs none of its body: it gives a generator, which runs the body a little at a time, up to each `yield`, as values are wanted. So a generator can go on for ever, and only the values used are worked out.
+
+```js
+fun naturals() {
+    let n = 1
+    while (true) {
+        yield n
+        n++
+    }
+}
+
+for (let n in naturals()) {
+    if (n > 3) break
+    print(n) // 1, 2, 3
+}
+
+fun walk(tree) {
+    if (tree == nil) return
+    yield ...walk(tree.left)
+    yield tree.value
+    yield ...walk(tree.right)
+}
+```
+
+A `for` loop takes a generator's values one at a time, and a generator has:
+
+| | |
+|---|---|
+| `g.next()` | The next value, or `nil` when there are no more. |
+| `g.done` | Whether there are no more values. To tell, it runs the body on to its next `yield` and keeps that value for `next()`. |
+| `g.take(n)` | Up to `n` more values, as a list. |
+| `g.toList()` | Every value left, as a list; `[...g]` does the same. |
+
+`yield ...items` hands on each item of a list, set or another generator, in turn. A bare `yield` hands on `nil`, and `return` on its own ends the generator; a generator can't return a value. Methods and lambdas with a body can yield too, and an [`iterate()`](classes.md) method that yields makes a class's instances loop lazily. `yield` is a statement, not part of an expression, and only a function can use it, not top-level code or an `init`.
+
+Each generator keeps its own place, so two made by one function go through their values separately. An error in the body comes out of the `next()` or loop that asked for the value, with the generator's function in its stack trace, and ends the generator. A generator that's left before its end doesn't run the rest of its body, `finally` blocks included. Its hint name is `generator`, which is also what `type()` gives.

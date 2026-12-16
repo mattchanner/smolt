@@ -29,6 +29,7 @@ public class HighlightingTests
     [InlineData("try")]
     [InlineData("catch")]
     [InlineData("throw")]
+    [InlineData("yield")]
     [InlineData("match")]
     public void New_keywords_are_highlighted(string keyword)
     {

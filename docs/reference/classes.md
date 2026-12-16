@@ -217,7 +217,7 @@ print(a.balance) // 75
 - `set` means a setter only before a name and `(` in a class body. Elsewhere it is an ordinary
   name, so a method called `set(key, value)` still works.
 
-A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map or string that `basket.iterate()` returns.
+A class with an `iterate()` method can be looped over: `for (let item in basket)` runs over the list, set, map, string or [generator](functions.md#generators) that `basket.iterate()` returns, so an `iterate()` that yields hands out its items one at a time.
 
 ```js
 class Basket {

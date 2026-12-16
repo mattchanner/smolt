@@ -167,8 +167,24 @@ print("total:", 3 * 4)    // total: 12
 
 Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
 function checks its hinted parameters as it starts: `area("big")` stops with "area(c: Circle)
-was given a string." A hint can allow several types, `id: number | string`." [Functions and lambdas](reference/functions.md) and
-[Operators](reference/operators.md)
+was given a string." A hint can allow several types, `id: number | string`.
+
+A function with `yield` in it is a generator: it hands out values one at a time, as a `for` loop
+or `next()` asks for them, so it can go on for ever.
+
+```js
+fun fibonacci() {
+    let [a, b] = [0, 1]
+    while (true) {
+        yield a
+        [a, b] = [b, a + b]
+    }
+}
+// [0, 1, 1, 2, 3, 5, 8, 13]
+print(fibonacci().take(8))
+```
+
+[Functions and lambdas](reference/functions.md) and [Operators](reference/operators.md)
 
 ## Classes
 
@@ -292,7 +308,9 @@ try {
 
 Runtime errors, such as indexing past the end of a list, are caught the same way, as an `Error`
 that prints as its message and has a `kind`, `line` and `stack`. Throw one of your own with
-`throw Error("No name given", "input")` and check `e.kind` in the catch.
+`throw Error("No name given", "input")` and check `e.kind` in the catch. A catch can choose
+what it takes, and a `try` can have several: `catch (e: Timeout)`, then
+`catch (e: Error if e.kind == "index")`; an error none of them takes carries on.
 [Errors](reference/errors.md)
 
 ## Files and modules

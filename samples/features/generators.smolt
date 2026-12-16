@@ -1,0 +1,54 @@
+// A function with yield in it is a generator: its body runs a little at a time, as values are
+// wanted, so it can go on for ever.
+
+fun fibonacci() {
+    let [a, b] = [0, 1]
+    while (true) {
+        yield a
+        [a, b] = [b, a + b]
+    }
+}
+
+print(fibonacci().take(10))
+
+// A for loop takes one value at a time, so break can leave a generator that never ends.
+for (let n in fibonacci()) {
+    if (n > 100) break
+    if (n % 2 == 0) print("even:", n)
+}
+
+// Generators can feed each other, and yield ... hands on everything another one gives.
+fun where(source, keep) {
+    for (let item in source) if (keep(item)) yield item
+}
+
+fun walk(tree) {
+    if (tree == nil) return
+    yield ...walk(tree.left)
+    yield tree.value
+    yield ...walk(tree.right)
+}
+
+let tree = { value: 5, left: { value: 2, right: { value: 3 } }, right: { value: 8 } }
+print(walk(tree).toList())
+print(where(walk(tree), n => n > 2).toList())
+
+// An iterate() method that yields makes a class's instances loop lazily.
+class Countdown {
+    init(from) { self.from = from }
+
+    iterate() {
+        for (let i = self.from; i > 0; i--) yield i
+        yield "liftoff"
+    }
+}
+
+for (let step in Countdown(3)) print(step)
+
+// next() and done step through by hand.
+let g = fibonacci()
+while (!g.done) {
+    let n = g.next()
+    if (n > 10) break
+    print("next:", n)
+}

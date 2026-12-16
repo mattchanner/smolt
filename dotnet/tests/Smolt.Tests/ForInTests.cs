@@ -148,7 +148,7 @@ public class ForInTests
 
         Assert.True(result.HasRuntimeError);
         Assert.Contains(
-            "Can only loop over a list, set, map, string or an instance with iterate(), not a number",
+            "Can only loop over a list, set, map, string, generator or an instance with iterate(), not a number",
             result.Errors
         );
     }

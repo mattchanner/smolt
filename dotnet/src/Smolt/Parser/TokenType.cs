@@ -93,6 +93,7 @@ public enum TokenType
     CATCH,
     FINALLY,
     THROW,
+    YIELD,
     MATCH,
     STATIC,
     IMPORT,

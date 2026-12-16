@@ -1008,6 +1008,8 @@ public class Parser
             return ContinueStatement();
         if (Match(TokenType.THROW))
             return ThrowStatement();
+        if (Match(TokenType.YIELD))
+            return YieldStatement();
         if (Match(TokenType.TRY))
             return TryStatement();
         if (Match(TokenType.MATCH))
@@ -1039,6 +1041,29 @@ public class Parser
         return new ContinueStmt(keyword);
     }
 
+    /// <summary>"yield value", "yield ...items" or a bare "yield" (nil), after the 'yield'.</summary>
+    private Stmt YieldStatement()
+    {
+        Token keyword = Previous();
+        Expr? value = null;
+        bool spread = false;
+
+        // As with return, a value must start on the same line.
+        if (
+            !Check(TokenType.SEMICOLON)
+            && !Check(TokenType.RIGHT_BRACE)
+            && !IsAtEnd()
+            && Peek().Line == keyword.Line
+        )
+        {
+            spread = Match(TokenType.ELLIPSIS);
+            value = Expression();
+        }
+
+        ConsumeSemicolon("Expect ';' after the value to yield.");
+        return new YieldStmt(keyword, value, spread);
+    }
+
     private Stmt ThrowStatement()
     {
         Token keyword = Previous();
@@ -1047,7 +1072,10 @@ public class Parser
         return new ThrowStmt(keyword, value);
     }
 
-    /// <summary>"try { ... } catch (name) { ... }", after the 'try'; "(name)" is optional.</summary>
+    /// <summary>
+    /// "try { ... } catch (name: Type if guard) { ... } finally { ... }", after the 'try': any
+    /// number of catches, each with an optional "(name)", type and guard, then an optional finally.
+    /// </summary>
     private Stmt TryStatement()
     {
         Token keyword = Previous();
@@ -1056,15 +1084,26 @@ public class Parser
         if (!Check(TokenType.CATCH) && !Check(TokenType.FINALLY))
             throw Error(Peek(), "Expect 'catch' or 'finally' after the try block.");
 
-        Token? catchKeyword = null,
-            name = null;
-        BlockStmt? catchBody = null;
-        if (Match(TokenType.CATCH))
+        List<CatchClause> catches = [];
+        while (Match(TokenType.CATCH))
         {
-            catchKeyword = Previous();
+            Token catchKeyword = Previous();
+            if (catches.Count > 0 && catches[^1].TakesAll)
+                Error(
+                    catchKeyword,
+                    "The catch before this one takes every error, so this one would never run."
+                );
+
+            Token? name = null;
+            TypeHint? type = null;
+            Expr? guard = null;
             if (Match(TokenType.LEFT_PAREN))
             {
                 name = Consume(TokenType.IDENTIFIER, "Expect a name for the error.");
+                if (Match(TokenType.COLON))
+                    type = Hint();
+                if (Match(TokenType.IF))
+                    guard = Nested(Expression);
                 ConsumeClosing(
                     TokenType.RIGHT_PAREN,
                     "Expect ')' after the error's name.",
@@ -1072,11 +1111,11 @@ public class Parser
                 );
             }
 
-            catchBody = BlockStatement("catch");
+            catches.Add(new CatchClause(catchKeyword, name, type, guard, BlockStatement("catch")));
         }
 
         BlockStmt? finallyBody = Match(TokenType.FINALLY) ? BlockStatement("finally") : null;
-        return new TryStmt(keyword, body, catchKeyword, name, catchBody, finallyBody);
+        return new TryStmt(keyword, body, catches, finallyBody);
     }
 
     /// <summary>
@@ -2231,6 +2270,7 @@ public class Parser
                 or TokenType.BREAK
                 or TokenType.CONTINUE
                 or TokenType.THROW
+                or TokenType.YIELD
                 or TokenType.TRY
                 or TokenType.MATCH
                 or TokenType.IMPORT;
@@ -2499,6 +2539,7 @@ public class Parser
                 case TokenType.BREAK:
                 case TokenType.CONTINUE:
                 case TokenType.THROW:
+                case TokenType.YIELD:
                 case TokenType.TRY:
                 case TokenType.MATCH:
                 case TokenType.IMPORT:
