@@ -159,7 +159,7 @@
           "name": "keyword.control.smolt"
         },
         {
-          "match": "\\b(if|else|for|while|match|break|continue|return|throw|try|catch|finally|import)\\b",
+          "match": "\\b(if|else|for|while|match|break|continue|return|throw|yield|try|catch|finally|import)\\b",
           "name": "keyword.control.smolt"
         },
         {
