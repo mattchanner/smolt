@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Breaking
+
+- `^` is no longer the power operator: write `**` (and `**=` for `^=`). `^` and `^=` are now
+  syntax errors that say what to write instead.
+
 ### Documentation
 
 - The tour shows labelled loops and collection hints such as `list<Order>`; the VS Code and

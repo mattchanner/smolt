@@ -2,7 +2,7 @@ using Smolt.Tooling;
 
 namespace Smolt.Tests;
 
-/// <summary>compare(other) ordering, block comments, ^= and ??=, and sleep.</summary>
+/// <summary>compare(other) ordering, block comments, **= and ??=, and sleep.</summary>
 public class LanguageAdditionsTests
 {
     private static string[] Run(string source)
@@ -143,11 +143,22 @@ public class LanguageAdditionsTests
     }
 
     [Fact]
-    public void Hat_equals_raises_to_a_power()
+    public void Caret_is_not_an_operator_and_says_to_write_star_star()
     {
-        string[] output = Run("let a = 2\na ^= 10\nprint(a)\nlet xs = [3]\nxs[0] ^= 2\nprint(xs)");
+        RunResult power = SmoltRunner.RunOnce("print(2 ^ 3)");
+        RunResult assign = SmoltRunner.RunOnce("let a = 2\na ^= 3");
 
-        Assert.Equal(["1024", "[9]"], output);
+        Assert.Contains("'^' isn't an operator; write '**' for a power.", power.Errors);
+        Assert.Contains("'^=' isn't an operator; write '**=' for a power.", assign.Errors);
+        Assert.DoesNotContain("Expect", power.Errors);
+    }
+
+    [Fact]
+    public void Star_star_equals_raises_an_item_to_a_power()
+    {
+        string[] output = Run("let xs = [3]\nxs[0] **= 2\nprint(xs)");
+
+        Assert.Equal(["[9]"], output);
     }
 
     [Fact]

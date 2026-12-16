@@ -8,7 +8,7 @@ public class TypeHintTests
     private const string Shapes = """
         class Circle {
           init(r) { self.r = r }
-          area() { return 3 * self.r ^ 2 }
+          area() { return 3 * self.r ** 2 }
         }
 
         """;

@@ -6,8 +6,8 @@ public class SetterTests
     private const string Circle = """
         class Circle {
           init(radius) { self.radius = radius; }
-          area { return 3 * self.radius ^ 2; }
-          set area(value) { self.radius = (value / 3) ^ 0.5; }
+          area { return 3 * self.radius ** 2; }
+          set area(value) { self.radius = (value / 3) ** 0.5; }
         }
 
         """;
