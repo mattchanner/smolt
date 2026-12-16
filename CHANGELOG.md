@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- A map literal with a key named like a map member, such as `{ count: 3 }`, is warned about when the script runs, not only in the editor, since `m.count` gives the map's count rather than the key. The script still runs.
+
 - **Breaking:** the old `lambda (x) { ... }` form is gone; write an arrow function, `(x) => { ... }`, which can now hint what it returns too. A script that still uses `lambda` gets an error saying so, and the editor's quick fix rewrites it. `lambda` is an ordinary name now.
 
 - Arrow functions can hint what they return: `(id): string => ...`. The editor types a call of one by its hint.

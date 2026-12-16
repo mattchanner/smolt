@@ -201,32 +201,13 @@ public sealed partial class LanguageService
     }
 
     /// <summary>
-    /// Map keys named like a Map method, which '.' can't read because the method wins: keys a map
-    /// literal writes, and keys set on a map with '[...]' (a warning), or with '.' (an error when it runs).
+    /// Map keys named like a Map method, which '.' can't read because the method wins: keys set
+    /// on a map with '[...]' (a warning), or with '.' (an error when it runs). Keys a map literal
+    /// writes are warned about by the Resolver.
     /// </summary>
     private IEnumerable<Diagnostic> MethodNamedKeys()
     {
-        foreach (MapExpr map in symbols.MapLiterals)
-        {
-            foreach (MapEntry entry in map.Entries)
-            {
-                if (
-                    entry
-                        is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } }
-                    && Library.Map.Has(key.GetString())
-                )
-                    yield return new Diagnostic(
-                        DiagnosticKind.Semantic,
-                        token.Line,
-                        token.Column,
-                        token.Lexeme.Length,
-                        MethodNamedKeyMessage(key.GetString())
-                    )
-                    {
-                        IsWarning = true,
-                    };
-            }
-        }
+        // Keys a map literal writes are the Resolver's to report, so a run says so too.
 
         foreach (IndexSetExpr write in symbols.IndexWrites)
         {
@@ -470,8 +451,7 @@ public sealed partial class LanguageService
         }
     }
 
-    private static string MethodNamedKeyMessage(string key) =>
-        $"The key \"{key}\" is named like a Map member, so m.{key} is the member: read the key with m[\"{key}\"].";
+    private static string MethodNamedKeyMessage(string key) => Resolver.MethodNamedKeyMessage(key);
 
     /// <summary>
     /// The 'as' in 'import "file" as name', and the 'dotnet' and 'as' in 'import dotnet "Namespace" as name',
