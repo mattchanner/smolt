@@ -88,7 +88,7 @@ The `for` loops as a `for` statement does, over a list, set, map's keys, string 
 
 `map.name` is `map["name"]` for any key that is a name, so maps from `Json.parse` read as they do in JavaScript: `data.user.address?.city`. Setting (`user.email = ...`), compound assignment (`user.visits += 1`), `++` and `--`, and `?.` work the same way.
 
-A map's own members come first: `m.keys` is always the `keys` method, and so are `get`, `set`, `has`, `remove`, `count` (the property), `isEmpty`, `clear`, `values`, `entries` and `forEach`. A key with one of those names is read and set with square brackets, `m["count"]`; setting it with `.` (`m.count = 1`) is an error, and the editor warns about a map literal or `m["count"] = ...` that gives a map such a key. Keys that aren't names, such as `"content-type"` or `3`, also need square brackets.
+A map's own members come first: `m.keys` is always the `keys` method, and so are `get`, `set`, `has`, `remove`, `count` (the property), `isEmpty`, `clear`, `values`, `entries` and `forEach`. A key with one of those names is read and set with square brackets, `m["count"]`; setting it with `.` (`m.count = 1`) is an error, a map literal that gives a map such a key, `{ count: 3 }`, is warned about when the script runs as well as in the editor, and the editor also warns about `m["count"] = ...`. Keys that aren't names, such as `"content-type"` or `3`, also need square brackets.
 
 `{}` is an empty map. A `{` at the start of a statement begins a block, as in JavaScript, so a map can't start a statement; `Map()` and `Map(pairs)` make maps too.
 

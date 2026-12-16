@@ -351,6 +351,25 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         if (entry.Name != null)
             symbols?.AddMapKey(entry.Name);
+
+        // { count: 1 }: m.count is then the map's count, not the key, so say so when it runs too.
+        if (
+            entry is { KeyToken: { } token, Key: LiteralExpr { Value: { IsStr: true } key } }
+            && Library.Map.Has(key.GetString())
+        )
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    token.Line,
+                    token.Column,
+                    token.Lexeme.Length,
+                    MethodNamedKeyMessage(key.GetString()),
+                    $" at '{token.Lexeme}'"
+                )
+                {
+                    IsWarning = true,
+                }
+            );
         Resolve(entry.Key);
         if (!entry.IsSpread && !entry.IsElement)
             Resolve(entry.Value);
@@ -1441,6 +1460,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Scope scope = scopes[^1];
         scope.Names[name.Lexeme] = (scope.Names[name.Lexeme].Slot, true);
     }
+
+    /// <summary>The warning for a map key named like a Map member, which '.' can't read.</summary>
+    internal static string MethodNamedKeyMessage(string key) =>
+        $"The key \"{key}\" is named like a Map member, so m.{key} is the member: read the key with m[\"{key}\"].";
 
     private void Error(Token token, string message)
     {
