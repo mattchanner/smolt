@@ -90,6 +90,37 @@ let points = [Point(1, 2), Point(1, 2)]
 print(Set(points).count)           // 1
 ```
 
+### Ordering
+
+Instances can't be compared with `<` unless their class has a `compare(other)` method, returning
+a negative number when `self` comes first, `0` when neither does and a positive number when
+`other` does. Then `<`, `<=`, `>` and `>=` use it, and so do a list's `sort()`, `min()` and
+`max()`. It is found on either side, so `5 < Money(7)` calls `Money(7).compare(5)` and turns
+the answer round. `==` still uses `equals`.
+
+```js
+class Version {
+    init(major, minor) {
+        self.major = major
+        self.minor = minor
+    }
+    compare(other) {
+        return self.major != other.major
+            ? self.major - other.major
+            : self.minor - other.minor
+    }
+    toString() {
+        return "${self.major}.${self.minor}"
+    }
+}
+// true
+print(Version(1, 10) > Version(1, 9))
+let old = Version(1, 9)
+let versions = [Version(2, 0), old]
+// [1.9, 2.0]
+print(versions.sort())
+```
+
 A field, method, getter, setter or static method whose name starts with `_` (other than `_`
 itself) is private: only code written inside the class, or a class that inherits from it, may
 use it, on any instance of that class. Anywhere else it is an error ("'_balance' is private to
@@ -252,8 +283,8 @@ required, and a method with a body is a default:
 ```js
 trait Comparable {
     compare(other)
-    lessThan(other) {
-        return self.compare(other) < 0
+    between(low, high) {
+        return low <= self and self <= high
     }
 }
 
@@ -264,7 +295,7 @@ data class Money(pence) with Comparable {
 }
 
 // true
-print(Money(5).lessThan(Money(7)))
+print(Money(6).between(Money(5), Money(7)))
 ```
 
 - A class takes traits after `with`, following its superclass if it has one:

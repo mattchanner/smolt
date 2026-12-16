@@ -314,6 +314,8 @@ internal static class Interop
             return null;
         if (value.AsDecimal() is { } exact)
             return exact;
+        if (value.AsBigInteger() is { } big)
+            return big;
         if (value.AsNumber() is { } number)
             return number;
         if (value.AsString() is { } text)
@@ -348,6 +350,7 @@ internal static class Interop
             double number => new SmoltObject(number),
             float number => new SmoltObject((double)number),
             decimal number => new SmoltObject(number),
+            System.Numerics.BigInteger number => new SmoltObject(number),
             int number => new SmoltObject(number),
             long number => new SmoltObject(number),
             short or byte or sbyte or ushort or uint or ulong => new SmoltObject(
@@ -489,6 +492,13 @@ internal static class Interop
                 );
         }
 
+        if (target == typeof(System.Numerics.BigInteger))
+            return value.AsBigInteger()
+                ?? (
+                    value.IsWhole && double.IsFinite(value.GetNumber())
+                        ? new System.Numerics.BigInteger(value.GetNumber())
+                        : throw new RuntimeError($"The {what} must be a whole number, not {value}.")
+                );
         if (target == typeof(int))
             return (int)Whole(value, int.MinValue, int.MaxValue, what);
         if (target == typeof(long))
@@ -577,7 +587,11 @@ internal static class Interop
             return ResultKind.Unknown;
         if (type == typeof(bool))
             return ResultKind.Bool;
-        if (type.IsPrimitive || type == typeof(decimal))
+        if (
+            type.IsPrimitive
+            || type == typeof(decimal)
+            || type == typeof(System.Numerics.BigInteger)
+        )
             return ResultKind.Number;
         if (type == typeof(object))
             return ResultKind.Unknown;

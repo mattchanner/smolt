@@ -23,8 +23,15 @@
       "name": "comment.line.number-sign.shebang.smolt"
     },
     "comment": {
-      "match": "//.*$",
-      "name": "comment.line.double-slash.smolt"
+      "patterns": [
+        { "match": "//.*$", "name": "comment.line.double-slash.smolt" },
+        {
+          "comment": "/* ... */, which may span lines and doesn't nest.",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "name": "comment.block.smolt"
+        }
+      ]
     },
     "raw-string": {
       "comment": "r\"...\": no escapes and no interpolation.",
@@ -181,6 +188,7 @@
     },
     "operator": {
       "patterns": [
+        { "match": "\\?\\?=|\\^=", "name": "keyword.operator.assignment.smolt" },
         { "match": "\\|>|=>|\\?\\.|\\?\\?|\\.\\.\\.", "name": "keyword.operator.smolt" },
         { "match": "<<=|>>=|&=|\\|=", "name": "keyword.operator.assignment.smolt" },
         { "match": "<<|>>|[&|~]", "name": "keyword.operator.bitwise.smolt" },

@@ -23,10 +23,12 @@ A `return` takes a value only if it starts on the same line, so `return` on a li
 
 ## Comments
 
-`//` starts a comment that runs to the end of the line. There are no block comments.
+`//` starts a comment that runs to the end of the line. `/*` starts one that runs to the next
+`*/`, over several lines if need be; block comments don't nest, and one left open is an error.
 
-The `//` lines directly above a function, class, method or `let` holding a lambda are its
-documentation: `help(name)` prints them, and VS Code and the Smolt editor show them on hover and
+The `//` lines, or a `/* ... */` comment, directly above a function, class, method or `let`
+holding a lambda are its documentation (a `*` starting each line of a block comment is left
+out): `help(name)` prints them, and VS Code and the Smolt editor show them on hover and
 in completion. See [help and dir](standard-library.md#built-ins).
 
 ```js

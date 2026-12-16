@@ -9,6 +9,31 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Language
+
+- **Whole numbers of any size stay exact.** `2 ^ 100` is `1267650600228229401496703205376`
+  rather than `1.2676506002282294E+30`, a factorial is exact, and long runs of digits in a
+  script, `num` and JSON read exactly. A result that isn't whole and is too big for a decimal is
+  still a double, and a power of more than 4,194,304 bits is an error. A host gets a
+  `BigInteger` for such a number and can pass one in.
+- **`compare(other)` orders instances**: a class with it can use `<`, `<=`, `>` and `>=`, and its
+  instances sort, and give `min` and `max`, without a key.
+- **Block comments**, `/* ... */`, which may span lines and document what follows like `//`
+  lines.
+- **`^=` and `??=`**: `a ??= b` sets `a` to `b` only when `a` is `nil`, and only then works out
+  `b`.
+- **`sleep(seconds)`** waits, and is ended by stopping the script or its time limit.
+
+### Breaking changes
+
+- A whole number too big for a decimal (from about 7.9e28) used to become a double; it is now
+  exact, so it prints all its digits, and comparing it with a double compares it as a double.
+
+### Tools
+
+- Every highlighter colours block comments and the new operators, and VS Code's comment command
+  knows block comments.
+
 ## 0.10.0
 
 Traits: methods that classes share without inheriting from each other, with the editor checking

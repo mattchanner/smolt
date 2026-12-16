@@ -127,7 +127,7 @@ public sealed partial class LanguageService
         foreach (Comment comment in analysis.Comments)
         {
             if (comment.OwnLine)
-                ownLineComments[comment.Line] = comment;
+                ownLineComments[comment.EndLine] = comment;
         }
     }
 
@@ -404,6 +404,13 @@ public sealed partial class LanguageService
                 inString = true;
             else if (c == '/' && i + 1 < text.Length && text[i + 1] == '/' && i + 1 < caret)
                 return true;
+            else if (c == '/' && i + 1 < caret && text[i + 1] == '*')
+            {
+                int end = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                if (end < 0 || end + 2 > caret)
+                    return true;
+                i = end + 1;
+            }
             else if (c == '{' && interpolations.Count > 0)
                 interpolations.Push(interpolations.Pop() + 1);
             else if (c == '}' && interpolations.Count > 0)
@@ -973,18 +980,7 @@ public sealed partial class LanguageService
         if (ServiceOf(declaration) is var owner && owner != this)
             return owner.DocFor(declaration);
 
-        List<string> docLines = [];
-        for (
-            int line = declaration.Line - 1;
-            ownLineComments.TryGetValue(line, out Comment? comment);
-            line--
-        )
-        {
-            string text = comment.Text[2..];
-            docLines.Insert(0, (text.StartsWith(' ') ? text[1..] : text).TrimEnd());
-        }
-
-        return docLines.Count == 0 ? null : string.Join("\n", docLines);
+        return Comment.DocAbove(declaration.Line, ownLineComments);
     }
 
     // ---- Definition ----

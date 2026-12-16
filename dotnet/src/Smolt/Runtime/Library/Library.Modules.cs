@@ -136,6 +136,19 @@ public static partial class Library
             "dir(value)"
         );
 
+    public static NativeMethod Sleep { get; } =
+        Method(
+            "sleep",
+            "Waits that many seconds (0.5 is half a second) before going on. Stopping the script, or its time limit, ends the wait.",
+            ResultKind.Nil,
+            (i, _, a) =>
+            {
+                i.Sleep(a[0]);
+                return SmoltObject.Nil;
+            },
+            "sleep(seconds)"
+        );
+
     public static NativeMethod Assert { get; } =
         Method(
             "assert",
@@ -240,9 +253,8 @@ public static partial class Library
         if (!value.IsWhole)
             throw new RuntimeError($"str(number, base) needs a whole number, not {value}.");
 
-        System.Numerics.BigInteger n = value.AsDecimal() is { } d
-            ? new System.Numerics.BigInteger(d)
-            : new System.Numerics.BigInteger(value.GetNumber());
+        System.Numerics.BigInteger n = value.AsBigInteger()
+            ?? new System.Numerics.BigInteger(value.GetNumber());
         if (n.IsZero)
             return "0";
 
@@ -289,11 +301,7 @@ public static partial class Library
 
         if (negative)
             n = -n;
-        return
-            n >= (System.Numerics.BigInteger)decimal.MinValue
-            && n <= (System.Numerics.BigInteger)decimal.MaxValue
-            ? new SmoltObject((decimal)n)
-            : new SmoltObject((double)n);
+        return new SmoltObject(n);
     }
 
     private static string CharOf(SmoltObject value)

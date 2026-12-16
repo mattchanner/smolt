@@ -29,13 +29,22 @@ const keywords = new Set([
 // braces for each ${ being read; depth counts the brackets open, for indenting a new line.
 const smolt = StreamLanguage.define({
   name: 'smolt',
-  startState: () => ({ stack: [], declaring: false, depth: 0 }),
+  startState: () => ({ stack: [], declaring: false, depth: 0, comment: false }),
   copyState: state => ({
     stack: state.stack.map(s => (typeof s === 'object' ? { ...s } : s)),
     declaring: state.declaring,
     depth: state.depth,
+    comment: state.comment,
   }),
   token(stream, state) {
+    // Inside a /* ... */ comment, which may run over several lines.
+    if (state.comment) {
+      if (stream.skipTo('*/')) {
+        stream.match('*/');
+        state.comment = false;
+      } else stream.skipToEnd();
+      return 'comment';
+    }
     const top = state.stack[state.stack.length - 1];
     if (top === 'string') {
       if (stream.match('${')) {
@@ -54,6 +63,10 @@ const smolt = StreamLanguage.define({
     if (stream.eatSpace()) return null;
     if (stream.match('//')) {
       stream.skipToEnd();
+      return 'comment';
+    }
+    if (stream.match('/*')) {
+      state.comment = true;
       return 'comment';
     }
     // r"...": no escapes and no interpolation.
@@ -101,7 +114,7 @@ const smolt = StreamLanguage.define({
       return 'name';
     }
 
-    if (stream.match(/^(\|>|=>|\?\.|\?\?|\.\.\.|<<=|>>=|<<|>>|==|!=|<=|>=|\+\+|--|[-+*/%^&|]=|[-+*/%^!?:<>=&|~])/)) return 'operator';
+    if (stream.match(/^(\|>|=>|\?\.|\?\?=|\?\?|\.\.\.|<<=|>>=|<<|>>|==|!=|<=|>=|\+\+|--|[-+*/%^&|]=|[-+*/%^!?:<>=&|~])/)) return 'operator';
     const bracket = stream.next();
     if ('([{'.includes(bracket)) state.depth++;
     else if (')]}'.includes(bracket)) state.depth = Math.max(0, state.depth - 1);
@@ -111,7 +124,7 @@ const smolt = StreamLanguage.define({
     return Math.max(0, state.depth - (/^[\])}]/.test(textAfter) ? 1 : 0)) * context.unit;
   },
   languageData: {
-    commentTokens: { line: '//' },
+    commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
     closeBrackets: { brackets: ['(', '[', '{', '"'] },
     indentOnInput: /^\s*[\])}]$/,
   },
