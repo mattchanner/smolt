@@ -8,6 +8,8 @@ let client: LanguageClient | undefined;
 /** How smolt is started, found from the settings each time the server starts. */
 let smolt: Command | undefined;
 let watcher: vscode.FileSystemWatcher | undefined;
+/** Global state: true once smolt had to be run through dotnet, so it's run that way first. */
+const preferDotnetKey = "smolt.preferDotnet";
 
 /** Starts the Smolt language server, `smolt lsp` unless the settings name another command. */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -35,11 +37,18 @@ export async function deactivate(): Promise<void> {
 }
 
 async function start(context: vscode.ExtensionContext): Promise<void> {
-    const resolved = await resolveSmolt(configuredCommand());
+    const configured = configuredCommand();
+    const resolved = await resolveSmolt(configured, undefined, undefined, context.globalState.get<boolean>(preferDotnetKey, false));
     if (resolved === "not-installed" || resolved === "blocked") {
         smolt = undefined;
         void reportMissing(resolved);
         return;
+    }
+
+    // Remember whether smolt had to run through dotnet, so the next start doesn't try smolt (and
+    // raise a security alert where policy blocks it) before falling back again.
+    if (!configured.command.trim() || configured.command === "smolt") {
+        await context.globalState.update(preferDotnetKey, resolved.command === "dotnet");
     }
 
     smolt = resolved;
