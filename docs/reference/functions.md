@@ -32,6 +32,17 @@ let area = (w, h = w) => w * h
 print(area(3))  // 9
 ```
 
+An argument can name its parameter, `name: value`, after any given by position. Parameters left out take their defaults, so a call can skip some of them. Named arguments work for functions, methods, lambdas and classes written in Smolt (not built-in functions, nor one with a `...` parameter); naming a parameter that isn't there, giving one twice or leaving out one without a default is an error:
+
+```js
+fun fetch(url, timeout = 30, tries = 3) {
+    print("${url} ${timeout} ${tries}")
+}
+// a.dev 30 5
+fetch("a.dev", tries: 5)
+let box = Box(width: 2, height: 3)
+```
+
 The last parameter can start with `...` to collect the arguments left over as a list, which is empty when there are none. `...` in a call spreads a list or a set into the arguments, in a list literal it spreads one list into another, and in a map literal it copies the entries of another map, with later entries winning:
 
 ```js

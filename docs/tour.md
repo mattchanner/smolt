@@ -133,6 +133,8 @@ fun greet(name, greeting = "Hello") {
     return "${greeting}, ${name}!"
 }
 print(greet("Ada"))    // Hello, Ada!
+// an argument can name its parameter
+print(greet(greeting: "Hi", name: "Al"))
 
 let square = x => x * x  // a lambda
 fun total(...nums) {

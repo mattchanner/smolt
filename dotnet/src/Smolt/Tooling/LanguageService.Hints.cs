@@ -92,13 +92,35 @@ public sealed partial class LanguageService
 
         (IFunctionNode function, LanguageService owner, string name) = callee;
         List<(int Start, int End)>? written = null;
-        int count = Math.Min(
-            call.Arguments.Count,
-            function.HasRest ? function.Parameters.Count - 1 : function.Parameters.Count
-        );
-        for (int i = 0; i < count; i++)
+        int fixedCount = function.HasRest
+            ? function.Parameters.Count - 1
+            : function.Parameters.Count;
+        int positional = 0;
+        for (int i = 0; i < call.Arguments.Count; i++)
         {
-            if (owner.ExpectedOf(function.ParameterHints.ElementAtOrDefault(i)) is not { } expected)
+            // A named argument goes to the parameter of its name, the others in order.
+            Token? argumentName = call.Names?[i];
+            int slot =
+                argumentName != null
+                    ? function.Parameters.FindIndex(p => p.Lexeme == argumentName.Lexeme)
+                    : positional++;
+            if (argumentName != null && slot < 0)
+            {
+                int at = IndexOf(argumentName);
+                if (at >= 0)
+                    yield return Warning(
+                        at,
+                        at,
+                        $"{name} has no parameter named '{argumentName.Lexeme}'."
+                    );
+                continue;
+            }
+
+            if (
+                slot >= fixedCount
+                || owner.ExpectedOf(function.ParameterHints.ElementAtOrDefault(slot))
+                    is not { } expected
+            )
                 continue;
 
             InferredType type = KnownTypeOf(call.Arguments[i]);
@@ -110,7 +132,7 @@ public sealed partial class LanguageService
                 yield return Warning(
                     written[i].Start,
                     written[i].End,
-                    $"{name}({function.Parameters[i].Lexeme}: {expected.Text}) is given {Describe(type)}."
+                    $"{name}({function.Parameters[slot].Lexeme}: {expected.Text}) is given {Describe(type)}."
                 );
         }
     }

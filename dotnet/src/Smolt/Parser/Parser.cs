@@ -2086,6 +2086,9 @@ public class Parser
             Expr target = Or();
             expr = target is CallExpr call
                 ? new CallExpr(call.Callee, call.Paren, [expr, .. call.Arguments])
+                {
+                    Names = call.Names is { } names ? [null, .. names] : null,
+                }
                 : new CallExpr(target, pipe, [expr]);
         }
 
@@ -2287,6 +2290,7 @@ public class Parser
     private Expr FinishCall(Expr callee)
     {
         List<Expr> arguments = [];
+        List<Token?>? names = null;
         if (!Check(TokenType.RIGHT_PAREN))
         {
             do
@@ -2294,16 +2298,36 @@ public class Parser
                 if (arguments.Count >= MaxParameters)
                     Error(Peek(), $"Can't have more than {MaxParameters} arguments.");
 
-                arguments.Add(
-                    Match(TokenType.ELLIPSIS)
-                        ? new SpreadExpr(Previous(), Nested(Expression))
-                        : Nested(Expression)
-                );
+                // "timeout: 5": an argument for the parameter of that name.
+                if (Check(TokenType.IDENTIFIER) && PeekAt(1).Type == TokenType.COLON)
+                {
+                    Token name = Advance();
+                    Advance();
+                    names ??= [.. arguments.Select(_ => (Token?)null)];
+                    names.Add(name);
+                    arguments.Add(Nested(Expression));
+                    continue;
+                }
+
+                if (names != null)
+                    Error(Peek(), "A named argument can only be followed by other named ones.");
+
+                if (Match(TokenType.ELLIPSIS))
+                {
+                    Token dots = Previous();
+                    arguments.Add(new SpreadExpr(dots, Nested(Expression)));
+                }
+                else
+                    arguments.Add(Nested(Expression));
+                names?.Add(null);
             } while (Match(TokenType.COMMA));
         }
 
         Token paren = ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after arguments.");
-        return new CallExpr(callee, paren, arguments);
+        CallExpr call = new(callee, paren, arguments) { Names = names };
+        if (names != null && call.HasSpread)
+            Error(paren, "A call can't have both '...' and named arguments.");
+        return call;
     }
 
     private Expr Primary()

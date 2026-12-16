@@ -1,3 +1,5 @@
+using Smolt.Ast;
+
 namespace Smolt.Runtime;
 
 public interface ISmoltCallable
@@ -27,6 +29,12 @@ internal interface IScriptCallable : ISmoltCallable
     /// <summary>A new scope for a call, its parameters not yet bound; null when it has a "..." parameter, which needs the array.</summary>
     Environment? NewScope();
 
-    /// <summary>Runs the body in a scope from <see cref="NewScope"/> whose first <paramref name="given"/> parameters hold the arguments.</summary>
-    SmoltObject Run(Interpreter interpreter, Environment env, int given);
+    /// <summary>What its parameters are, for a call naming them; null for a class with no init.</summary>
+    IFunctionNode? Declaration { get; }
+
+    /// <summary>
+    /// Runs the body in a scope from <see cref="NewScope"/> whose first <paramref name="given"/>
+    /// parameters hold the arguments, and those after them that <paramref name="named"/> marks.
+    /// </summary>
+    SmoltObject Run(Interpreter interpreter, Environment env, int given, bool[]? named = null);
 }
