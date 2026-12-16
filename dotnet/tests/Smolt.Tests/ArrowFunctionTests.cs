@@ -140,9 +140,14 @@ public class ArrowFunctionTests
     }
 
     [Fact]
-    public void The_lambda_keyword_still_works()
+    public void The_old_lambda_keyword_is_an_error_but_the_script_still_parses()
     {
-        Assert.Equal(["4"], Run("let f = lambda (x) { return x + 1; }; print(f(3));"));
+        RunResult result = SmoltRunner.RunOnce(
+            "let f = lambda (x) { return x + 1; }; print(f(3));"
+        );
+
+        Assert.Contains("'lambda' is gone: write an arrow function", result.Errors);
+        Assert.Empty(result.Output);
     }
 
     [Fact]

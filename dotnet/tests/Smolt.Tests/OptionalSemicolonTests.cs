@@ -213,7 +213,7 @@ public class OptionalSemicolonTests
         AssertPrints(
             """
             fun call(f) { return f() }
-            print(call(lambda () {
+            print(call(() => {
               let a = 1
               -a |> show
               return a
