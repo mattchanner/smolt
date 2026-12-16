@@ -17,11 +17,16 @@ export type Missing = "not-installed" | "blocked";
  * used as it is; an empty one means the default. The default is tried first; if it can't be started, because it isn't on the PATH
  * or because a policy stops editors starting programs they don't know (`spawn EPERM`), the newest
  * `Smolt.Cli` .NET tool installed is run through `dotnet`, which is signed.
+ *
+ * With `preferDotnet` (an earlier start fell back to `dotnet`), the tool is run through `dotnet`
+ * without trying `smolt` first, since a blocked attempt can raise a security alert each time; only
+ * when no tool can be run that way is `smolt` tried.
  */
 export async function resolveSmolt(
     configured: Command,
     probe: (command: string, args: string[]) => Promise<string | undefined> = start,
-    toolsFolder: string = globalToolsFolder()
+    toolsFolder: string = globalToolsFolder(),
+    preferDotnet = false
 ): Promise<Command | Missing> {
     if (!configured.command.trim()) {
         configured = { ...configured, command: "smolt" };
@@ -30,14 +35,26 @@ export async function resolveSmolt(
         return configured;
     }
 
+    const throughDotnet = async () => {
+        const dll = newestToolDll(toolsFolder);
+        return dll && !(await probe("dotnet", [dll, "--help"])) ? { command: "dotnet", args: [dll, ...configured.args] } : undefined;
+    };
+
+    if (preferDotnet) {
+        const viaDotnet = await throughDotnet();
+        if (viaDotnet) {
+            return viaDotnet;
+        }
+    }
+
     const failure = await probe("smolt", ["--help"]);
     if (!failure) {
         return configured;
     }
 
-    const dll = newestToolDll(toolsFolder);
-    if (dll && !(await probe("dotnet", [dll, "--help"]))) {
-        return { command: "dotnet", args: [dll, ...configured.args] };
+    const viaDotnet = preferDotnet ? undefined : await throughDotnet();
+    if (viaDotnet) {
+        return viaDotnet;
     }
 
     return failure === "EPERM" ? "blocked" : "not-installed";
