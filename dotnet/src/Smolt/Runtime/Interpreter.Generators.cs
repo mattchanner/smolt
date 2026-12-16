@@ -29,6 +29,67 @@ public sealed partial class Interpreter
     }
 
     /// <summary>
+    /// What a yield throws when its generator is being closed: it leaves the body as an error
+    /// would, so finally blocks run and using disposes, but no catch takes it, the debugger
+    /// doesn't pause on it, and <see cref="Close"/> swallows it at the end.
+    /// </summary>
+    private sealed class ClosingSignal() : RuntimeError("The generator is being closed.");
+
+    /// <summary>The generator whose body is running on this interpreter now, if any.</summary>
+    private Generator? currentGenerator;
+
+    /// <summary>
+    /// Ends a generator where it stopped: the body runs on from its yield as if that yield
+    /// had thrown, so its finally blocks run and using disposes, and nothing else of it does. A
+    /// generator that hasn't started, or has finished, just ends. An error from a finally block
+    /// goes on to the caller; a yield while closing is an error, as the body can't stop there.
+    /// </summary>
+    internal void Close(Generator generator)
+    {
+        if (generator.Finished)
+            return;
+
+        if (!generator.Started)
+        {
+            generator.Finished = true;
+            return;
+        }
+
+        generator.Closing = true;
+        try
+        {
+            if (Resume(generator, out _))
+                throw new RuntimeError(
+                    $"The generator {generator.Name} yielded a value while it was being closed; a finally block in a generator can't yield."
+                );
+        }
+        catch (ClosingSignal) { }
+        finally
+        {
+            generator.Closing = false;
+            generator.Finished = true;
+        }
+    }
+
+    /// <summary>
+    /// Whether a for loop made the generator it goes through, so nothing else can go on with it
+    /// and it should be closed when the loop ends early: the collection isn't a variable, field or
+    /// item that could still hold it, or it came from a class's iterate().
+    /// </summary>
+    private static bool OwnsGenerator(Expr collection, bool fromIterate) =>
+        fromIterate || collection is not (VariableExpr or GetExpr or IndexExpr or SuperExpr);
+
+    /// <summary>
+    /// Closes a generator a loop made when the loop ends before it does: by break, return or
+    /// an error, but not when the script is stopping, since none of its code runs then.
+    /// </summary>
+    private void CloseAbandoned(Generator generator, bool owned)
+    {
+        if (owned && !generator.Finished && !generator.Running && !Stopping)
+            Close(generator);
+    }
+
+    /// <summary>
     /// Makes a generator for a call to a function whose body yields: the arguments are bound,
     /// but none of the body runs until a value is wanted.
     /// </summary>
@@ -73,6 +134,9 @@ public sealed partial class Interpreter
 
         callDepth++;
         generator.Running = true;
+        generator.Started = true;
+        Generator? outer = currentGenerator;
+        currentGenerator = generator;
         Environment? previous = environment;
         GlobalBinding previousGlobals = Use(generator.Globals);
         SmoltObject returning = returnValue;
@@ -104,6 +168,7 @@ public sealed partial class Interpreter
             Use(previousGlobals);
             returnValue = returning;
             generator.Running = false;
+            currentGenerator = outer;
             callDepth--;
             if (tracked)
                 frames.RemoveAt(frames.Count - 1);
@@ -184,25 +249,45 @@ public sealed partial class Interpreter
     private IEnumerable<SmoltObject> YieldSteps(YieldStmt yieldStmt, Outcome outcome)
     {
         if (yieldStmt.Value == null)
+        {
             yield return SmoltObject.Nil;
+            LeaveIfClosing();
+        }
         else if (!yieldStmt.Spread)
+        {
             yield return Evaluate(yieldStmt.Value);
+            LeaveIfClosing();
+        }
         else
         {
             SmoltObject items = Evaluate(yieldStmt.Value);
-            IEnumerable<SmoltObject> each = GeneratorOf(items) is { } inner
-                ? Lazily(inner)
-                : items.AsList()?.Items.ToList()
-                    ?? items.AsSet()?.Items.ToList()
-                    ?? throw new RuntimeError(
-                        yieldStmt.Keyword,
-                        $"Only a list, a set or a generator can be spread by yield, not {items.Described}."
-                    );
+            Generator? inner = GeneratorOf(items);
+            IEnumerable<SmoltObject> each =
+                inner != null
+                    ? Lazily(inner)
+                    : items.AsList()?.Items.ToList()
+                        ?? items.AsSet()?.Items.ToList()
+                        ?? throw new RuntimeError(
+                            yieldStmt.Keyword,
+                            $"Only a list, a set or a generator can be spread by yield, not {items.Described}."
+                        );
             foreach (SmoltObject item in each)
+            {
                 yield return item;
+                if (currentGenerator is { Closing: true } && inner != null)
+                    Close(inner);
+                LeaveIfClosing();
+            }
         }
 
         outcome.Value = Completion.Normal;
+    }
+
+    /// <summary>After a yield: when the generator is being closed, leave its body from here.</summary>
+    private void LeaveIfClosing()
+    {
+        if (currentGenerator is { Closing: true })
+            throw new ClosingSignal();
     }
 
     private IEnumerable<SmoltObject> BlockSteps(BlockStmt block, Outcome outcome)
@@ -294,10 +379,13 @@ public sealed partial class Interpreter
 
     private IEnumerable<SmoltObject> ForInSteps(ForInStmt forIn, Outcome outcome)
     {
-        SmoltObject collection = Iterated(Evaluate(forIn.Collection), forIn.Keyword);
-        IEnumerable<SmoltObject> items = GeneratorOf(collection) is { } generator
-            ? Lazily(generator)
-            : ItemsOf(collection, forIn.Keyword);
+        SmoltObject start = Evaluate(forIn.Collection);
+        SmoltObject collection = Iterated(start, forIn.Keyword);
+        Generator? generator = GeneratorOf(collection);
+        bool owned =
+            generator != null && OwnsGenerator(forIn.Collection, !collection.IsSameAs(start));
+        IEnumerable<SmoltObject> items =
+            generator != null ? Lazily(generator) : ItemsOf(collection, forIn.Keyword);
 
         Environment? previous = environment;
         Environment? shared = forIn.HasClosures
@@ -325,6 +413,8 @@ public sealed partial class Interpreter
         finally
         {
             environment = previous;
+            if (generator != null)
+                CloseAbandoned(generator, owned);
         }
     }
 
@@ -409,7 +499,8 @@ public sealed partial class Interpreter
 
         Completion completion = outcome.Value;
         RuntimeError? error = caught.Error;
-        if (error != null && tryStmt.Catches.Count > 0)
+        // Closing the generator runs finally blocks, but no catch takes it.
+        if (error is not (null or ClosingSignal) && tryStmt.Catches.Count > 0)
         {
             Environment? previous = environment;
             CatchClause? chosen;

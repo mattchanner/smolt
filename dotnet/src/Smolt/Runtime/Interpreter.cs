@@ -540,7 +540,7 @@ public sealed partial class Interpreter
     // debugger sees the frames and variables as they were where the error happened.
     private bool PauseOnError(Stmt stmt, RuntimeError error)
     {
-        if (!Stopping)
+        if (!Stopping && error is not ClosingSignal)
             Debugger?.OnError(this, stmt, error, catching > 0);
         return false;
     }
@@ -1394,9 +1394,14 @@ public sealed partial class Interpreter
 
     public Completion VisitForIn(ForInStmt forIn)
     {
-        SmoltObject collection = Iterated(Evaluate(forIn.Collection), forIn.Keyword);
+        SmoltObject value = Evaluate(forIn.Collection);
+        SmoltObject collection = Iterated(value, forIn.Keyword);
         if (GeneratorOf(collection) is { } generator)
-            return ForInGenerator(forIn, generator);
+            return ForInGenerator(
+                forIn,
+                generator,
+                OwnsGenerator(forIn.Collection, !collection.IsSameAs(value))
+            );
 
         List<SmoltObject> items = ItemsOf(collection, forIn.Keyword);
 
@@ -1431,8 +1436,11 @@ public sealed partial class Interpreter
         }
     }
 
-    /// <summary>A for loop over a generator: each pass takes its next value, so the loop may end before it does.</summary>
-    private Completion ForInGenerator(ForInStmt forIn, Generator generator)
+    /// <summary>
+    /// A for loop over a generator: each pass takes its next value, so the loop may end before
+    /// it does. When the loop made the generator (<paramref name="owned"/>), ending early closes it.
+    /// </summary>
+    private Completion ForInGenerator(ForInStmt forIn, Generator generator, bool owned)
     {
         Environment? previous = environment;
         Environment? shared = forIn.HasClosures
@@ -1460,6 +1468,8 @@ public sealed partial class Interpreter
         finally
         {
             environment = previous;
+            // Ended by break, return or an error: a generator nothing else holds is closed.
+            CloseAbandoned(generator, owned);
         }
     }
 
