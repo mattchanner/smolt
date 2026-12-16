@@ -1,0 +1,41 @@
+// Everyday helpers for strings and lists.
+
+let csv = "sku,qty\nA1,2\nB2,5\n"
+print(csv.lines())                                  // ["sku,qty", "A1,2", "B2,5"]
+print("  padded  ".trimStart() + "|")               // padded  |
+print("  padded  ".trimEnd() + "|")                 //   padded|
+print("report.final.pdf".lastIndexOf("."))          // 12
+print("smolt".at(-1), "".isEmpty())                 // t true
+
+// dedent takes off the indent text written inside a block shares.
+fun usage() {
+    return "
+        Usage: report [options]
+          --out  where to write
+        ".dedent()
+}
+print(usage().lines()[1])                           //   --out  where to write
+
+let orders = [
+    { id: 1, customer: "ada", total: 120 },
+    { id: 2, customer: "bo", total: 40 },
+    { id: 3, customer: "ada", total: 75 },
+]
+print(orders.first().id, orders.last().id)          // 1 3
+print(orders.take(2).map(o => o.id))                // [1, 2]
+print(orders.skip(2).map(o => o.id))                // [3]
+
+let [big, small] = orders.partition(o => o.total > 100)
+print(big.count, small.count)                       // 1 2
+
+let byCustomer = orders.groupBy(o => o.customer)
+print(byCustomer.keys())                            // ["ada", "bo"]
+print(orders.countBy(o => o.customer))              // Map {"ada": 2, "bo": 1}
+
+print([[1, 2], [3]].flatten())                      // [1, 2, 3]
+print(["a b", "c"].flatMap(s => s.split(" ")))      // ["a", "b", "c"]
+
+// A list or map built with for can take the position, or a map's key and value.
+print([for (let i, o in orders) "${i}:${o.id}"])    // ["0:1", "1:2", "2:3"]
+let totals = { a: 10, b: 30 }
+print({ for (let k, v in totals) if (v > 20) [k]: v })  // Map {"b": 30}

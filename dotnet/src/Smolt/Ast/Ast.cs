@@ -798,6 +798,9 @@ public class ForElement(Token keyword, Pattern target, Expr collection, Expr bod
     public Pattern Target { get; } = target;
     public Expr Collection { get; } = collection;
     public Expr Body { get; } = body;
+
+    /// <summary>For `[for (let i, x in xs) ...]`: the position or a map's key, as <see cref="ForInStmt.Position"/>.</summary>
+    public Pattern? Position { get; init; }
     public bool IsConst { get; init; }
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];

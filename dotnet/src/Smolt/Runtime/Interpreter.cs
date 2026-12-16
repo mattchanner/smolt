@@ -1523,23 +1523,32 @@ public sealed partial class Interpreter
     /// Sets a for loop's variables for one pass: the item, and with a position name, its
     /// position, or for a map the key and its value.
     /// </summary>
-    private void UnpackPass(ForInStmt forIn, SmoltObject item, int position, SmoltMap? map)
+    private void UnpackPass(ForInStmt forIn, SmoltObject item, int position, SmoltMap? map) =>
+        UnpackPass(forIn.Position, forIn.Target, item, position, map);
+
+    private void UnpackPass(
+        Pattern? positionPattern,
+        Pattern target,
+        SmoltObject item,
+        int position,
+        SmoltMap? map
+    )
     {
-        if (forIn.Position == null)
+        if (positionPattern == null)
         {
-            Unpack(forIn.Target, item);
+            Unpack(target, item);
             return;
         }
 
         if (map != null)
         {
-            Unpack(forIn.Position, item);
-            Unpack(forIn.Target, map.Get(item));
+            Unpack(positionPattern, item);
+            Unpack(target, map.Get(item));
         }
         else
         {
-            Unpack(forIn.Position, new SmoltObject(position));
-            Unpack(forIn.Target, item);
+            Unpack(positionPattern, new SmoltObject(position));
+            Unpack(target, item);
         }
     }
 
@@ -1599,19 +1608,21 @@ public sealed partial class Interpreter
     /// <summary>Runs a for element's body once per item of its collection, each in the loop's scope.</summary>
     private void EachPass(ForElement element, Action body)
     {
-        List<SmoltObject> items = LoopItems(Evaluate(element.Collection), element.Keyword);
+        SmoltObject collection = Evaluate(element.Collection);
+        List<SmoltObject> items = LoopItems(collection, element.Keyword);
+        SmoltMap? map = element.Position != null ? collection.AsMap() : null;
         Environment? previous = environment;
         Environment? shared = element.HasClosures
             ? null
             : Environment.Scope(previous, element.SlotCount, element.SlotNames);
         try
         {
-            foreach (SmoltObject item in items)
+            for (int position = 0; position < items.Count; position++)
             {
                 CheckCancelled(element.Keyword);
                 environment = shared
                     ?? Environment.Scope(previous, element.SlotCount, element.SlotNames);
-                Unpack(element.Target, item);
+                UnpackPass(element.Position, element.Target, items[position], position, map);
                 body();
             }
         }
