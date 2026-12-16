@@ -78,7 +78,7 @@ let ages = { ada: 36, grace: 45 }
 ages["alan"] = 41
 // a missing key is nil
 print(ages["nobody"] ?? "unknown")
-for (let [person, age] in ages.entries()) {
+for (let person, age in ages) {
     print("${person}: ${age}")
 }
 

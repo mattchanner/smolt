@@ -1413,15 +1413,16 @@ public sealed partial class Interpreter
         Environment? shared = forIn.HasClosures
             ? null
             : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
+        SmoltMap? map = forIn.Position != null ? collection.AsMap() : null;
         try
         {
-            foreach (SmoltObject item in items)
+            for (int position = 0; position < items.Count; position++)
             {
                 CheckCancelled(forIn.Keyword);
 
                 environment = shared
                     ?? Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
-                Unpack(forIn.Target, item);
+                UnpackPass(forIn, items[position], position, map);
 
                 Completion completion = Execute(forIn.Body);
                 if (
@@ -1451,7 +1452,7 @@ public sealed partial class Interpreter
             : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
         try
         {
-            while (true)
+            for (int position = 0; ; position++)
             {
                 CheckCancelled(forIn.Keyword);
                 if (!generator.TryNext(out SmoltObject item))
@@ -1459,7 +1460,7 @@ public sealed partial class Interpreter
 
                 environment = shared
                     ?? Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
-                Unpack(forIn.Target, item);
+                UnpackPass(forIn, item, position, null);
 
                 Completion completion = Execute(forIn.Body);
                 if (
@@ -1474,6 +1475,30 @@ public sealed partial class Interpreter
             environment = previous;
             // Ended by break, return or an error: a generator nothing else holds is closed.
             CloseAbandoned(generator, owned);
+        }
+    }
+
+    /// <summary>
+    /// Sets a for loop's variables for one pass: the item, and with a position name, its
+    /// position, or for a map the key and its value.
+    /// </summary>
+    private void UnpackPass(ForInStmt forIn, SmoltObject item, int position, SmoltMap? map)
+    {
+        if (forIn.Position == null)
+        {
+            Unpack(forIn.Target, item);
+            return;
+        }
+
+        if (map != null)
+        {
+            Unpack(forIn.Position, item);
+            Unpack(forIn.Target, map.Get(item));
+        }
+        else
+        {
+            Unpack(forIn.Position, new SmoltObject(position));
+            Unpack(forIn.Target, item);
         }
     }
 
