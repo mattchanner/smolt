@@ -112,7 +112,66 @@ public static class Formatter
             this.source = source;
             newline = source.Contains("\r\n") ? "\r\n" : "\n";
             pieces = Pieces(source, tokens, comments);
+            hintAngles = HintAngles();
         }
+
+        // The pieces that are the '<' and '>' (or ">>") of a hint's types, as in "list<Order>",
+        // which have no spaces around them.
+        private readonly HashSet<int> hintAngles;
+
+        /// <summary>
+        /// Finds each '&lt;' after list, set, map or generator whose matching '&gt;' follows with
+        /// only a hint's tokens between, and records it, the '&gt;'s and any '&lt;' inside.
+        /// </summary>
+        private HashSet<int> HintAngles()
+        {
+            HashSet<int> angles = [];
+            for (int i = 1; i < pieces.Count; i++)
+            {
+                if (
+                    pieces[i].Type != TokenType.LESS
+                    || angles.Contains(i)
+                    || pieces[i - 1].Type != TokenType.IDENTIFIER
+                    || Ast.TypeHint.ArgumentCount(TextOf(pieces[i - 1])) == 0
+                )
+                    continue;
+
+                List<int> found = [i];
+                int depth = 1;
+                for (int j = i + 1; j < pieces.Count && depth > 0; j++)
+                {
+                    TokenType type = pieces[j].Type;
+                    if (type is TokenType.LESS or TokenType.GREATER or TokenType.GREATER_GREATER)
+                    {
+                        found.Add(j);
+                        depth += type switch
+                        {
+                            TokenType.LESS => 1,
+                            TokenType.GREATER => -1,
+                            _ => -2,
+                        };
+                    }
+                    else if (
+                        type
+                        is not (
+                            TokenType.IDENTIFIER
+                            or TokenType.NIL
+                            or TokenType.DOT
+                            or TokenType.COMMA
+                            or TokenType.BAR
+                        )
+                    )
+                        break;
+                }
+
+                if (depth == 0)
+                    angles.UnionWith(found);
+            }
+
+            return angles;
+        }
+
+        private string TextOf(Piece piece) => source[piece.Start..piece.End];
 
         public string Write()
         {
@@ -338,6 +397,10 @@ public static class Formatter
         {
             TokenType b = before.Type,
                 a = after.Type;
+
+            // "list<Order>", "map<string, list<number>>".
+            if (hintAngles.Contains(index) || b == TokenType.LESS && hintAngles.Contains(index - 1))
+                return false;
 
             if (
                 a
