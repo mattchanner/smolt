@@ -1,0 +1,104 @@
+// A PNG reader: chunks, zlib and the scanline filters, for 8-bit
+// greyscale, RGB, RGBA and palette images.
+
+class Image {
+    init(width, height, channels, pixels) {
+        self.width = width
+        self.height = height
+        // Bytes per pixel: 1 (grey or palette index), 3 (RGB) or 4 (RGBA).
+        self.channels = channels
+        // Every pixel's bytes, row by row.
+        self.pixels = pixels
+        self.palette = nil
+    }
+
+    // The pixel at (x, y) as a list of its channel values.
+    at(x, y) {
+        let i = (y * self.width + x) * self.channels
+        return self.pixels.slice(i, i + self.channels)
+    }
+}
+
+fun _u32(data, i) {
+    return Bytes.uint(data, i, 4, "big")
+}
+
+fun _paeth(a, b, c) {
+    let p = a + b - c
+    let pa = Math.abs(p - a)
+    let pb = Math.abs(p - b)
+    let pc = Math.abs(p - c)
+    if (pa <= pb and pa <= pc) return a
+    if (pb <= pc) return b
+    return c
+}
+
+// Undoes each scanline's filter, giving the raw pixel bytes.
+fun _unfilter(raw, width, height, bpp) {
+    let stride = width * bpp
+    // Rows missing from damaged data are left black.
+    let needed = (stride + 1) * height
+    if (raw.count < needed) raw = raw + [0].repeat(needed - raw.count)
+    let out = []
+    let prior = 0
+    let i = 0
+    for (let y in range(height)) {
+        let filter = raw[i]
+        i++
+        let start = out.count
+        for (let x in range(stride)) {
+            let v = raw[i + x]
+            let left = x >= bpp ? out[start + x - bpp] : 0
+            let up = y > 0 ? out[start + x - stride] : 0
+            let corner = (x >= bpp and y > 0) ? out[start + x - bpp - stride] : 0
+            match (filter) {
+                0 => out.add(v)
+                1 => out.add((v + left) % 256)
+                2 => out.add((v + up) % 256)
+                3 => out.add((v + Math.floor((left + up) / 2)) % 256)
+                4 => out.add((v + _paeth(left, up, corner)) % 256)
+            }
+        }
+        i += stride
+    }
+    return out
+}
+
+// Reads a PNG from its bytes (a list of numbers).
+fun read(data) {
+    let width = 0
+    let height = 0
+    let channels = 0
+    let palette = nil
+    let compressed = []
+    let i = 8
+    while (i < data.count) {
+        let length = _u32(data, i)
+        let name = Bytes.toText(data.slice(i + 4, i + 8), "latin1")
+        let body = data.slice(i + 8, i + 8 + length)
+        match (name) {
+            "IHDR" => {
+                width = _u32(body, 0)
+                height = _u32(body, 4)
+                assert(body[8] == 8, "only 8-bit images are read")
+                channels = match (body[9]) {
+                    0 => 1,
+                    2 => 3,
+                    3 => 1,
+                    4 => 2,
+                    6 => 4,
+                }
+            }
+            "PLTE" => palette = body
+            "IDAT" => compressed += body
+            _ => {}
+        }
+        i += 12 + length
+        // Anything after the end chunk is ignored.
+        if (name == "IEND") break
+    }
+    let image = Image(width, height, channels,
+        _unfilter(Compress.decompress(compressed, "zlib"), width, height, channels))
+    image.palette = palette
+    return image
+}

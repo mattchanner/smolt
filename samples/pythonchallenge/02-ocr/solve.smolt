@@ -1,0 +1,14 @@
+// Level 2: "find rare characters in the mess below" - the mess is the
+// second comment in the page source.
+let page = Http.get("http://www.pythonchallenge.com/pc/def/ocr.html").text
+let comments = Regex.findAll("<!--(.*?)-->", page, "s")
+let mess = comments[-1].groups[0]
+
+let counts = Map()
+for (let c in mess) counts[c] = (counts[c] ?? 0) + 1
+for (let [c, n] in counts.entries())
+    if (c != "\n") print(c == " " ? "' '" : c, n)
+
+// Keep the characters that appear only once, in the order they appear.
+let answer = mess.chars().filter(c => counts[c] == 1).join("")
+print("answer:", answer)

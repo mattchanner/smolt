@@ -1,0 +1,8 @@
+# Only the scripts are kept: the pictures, sounds, archives and output
+# the levels download or write are left where they are made.
+*
+!*/
+!*.smolt
+!.gitignore
+!README.md
+scratch.smolt

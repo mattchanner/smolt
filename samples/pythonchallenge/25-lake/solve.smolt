@@ -1,0 +1,32 @@
+/*
+ * Level 25: "imagine how they sound", with lake1.jpg, a lake cut into
+ * jigsaw pieces, and "can you see the waves?". There are 25 sound files,
+ * lake1.wav to lake25.wav, each with 10800 bytes of sound: 60 x 60 pixels
+ * of RGB. Laid out five to a row, they make a 300 x 300 picture.
+ */
+import "../lib/web.smolt" as web
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("butter", "fly")
+
+const tile = 60
+const across = 5
+
+// The sound of a wav file: the bytes of its "data" chunk.
+fun sound(wav) {
+    let at = Bytes.find(wav, "data")
+    let length = Bytes.uint(wav, at + 4, 4)
+    return wav.slice(at + 8, at + 8 + length)
+}
+
+let tiles = range(1, 26).map(k => sound(web.bytes("hex/lake${k}.wav")))
+print("${tiles.count} tiles of ${tiles[0].count} bytes")
+
+let size = tile * across
+bmp.write("lake.bmp", size, size, (x, y) => {
+    let piece = tiles[Math.floor(y / tile) * across + Math.floor(x / tile)]
+    let i = ((y % tile) * tile + x % tile) * 3
+    return piece.slice(i, i + 3)
+})
+print("wrote lake.bmp")
+print("answer: decent (written over the lake)")

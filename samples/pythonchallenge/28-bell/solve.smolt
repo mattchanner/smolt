@@ -1,0 +1,25 @@
+/*
+ * Level 28: "many pairs ring-ring", with bell.png, and "RING-RING-RING,
+ * say it out loud": green. Taking the green values two at a time, the
+ * pairs mostly differ by 42; the differences that aren't 42 are the
+ * letters of a question.
+ */
+import "../lib/web.smolt" as web
+import "../lib/png.smolt" as png
+
+web.useLogin("repeat", "switch")
+let start = clock()
+let bell = png.read(web.bytes("ring/bell.png"))
+print("bell.png: ${bell.width} x ${bell.height}, read in ${Math.round(clock() - start)}s")
+
+let n = bell.channels
+let green = range(bell.width * bell.height).map(i => bell.pixels[i * n + 1])
+let differences = range(0, green.count - 1, 2).map(i => Math.abs(green[i] - green[i + 1]))
+
+let counts = Map()
+for (let d in differences) counts[d] = counts.get(d, 0) + 1
+print("most pairs differ by", counts.keys().sort(d => -counts[d])[0])
+
+let message = differences.filter(d => d != 42).map(char).join("")
+print(message)
+print("answer: Python is Guido van Rossum's, so guido")

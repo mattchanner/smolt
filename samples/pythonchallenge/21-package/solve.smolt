@@ -1,0 +1,40 @@
+// Level 21 is inside level 20's zip: package.pack, with "We used to play
+// this game when we were kids" (unwrapping a parcel) and "When I had no
+// idea what to do, I looked backwards." The file is compressed again and
+// again, with zlib or bzip2, and sometimes the bytes are reversed. Unwrap
+// it until it is neither, noting each step: the notes draw the answer.
+import "../lib/bzip2.smolt" as bzip2
+
+let data = File.readBytes("package.pack")
+
+fun isZlib(b) {
+    return b[0] == 0x78 and b[1] == 0x9c
+}
+
+fun isBzip2(b) {
+    return Bytes.toText(b.slice(0, 3)) == "BZh"
+}
+
+// A space for zlib, # for bzip2, a new line for a reversal.
+let steps = ""
+let start = clock()
+while (true) {
+    if (isZlib(data)) {
+        data = Compress.decompress(data, "zlib")
+        steps += " "
+    } else if (isBzip2(data)) {
+        data = bzip2.decompress(data)
+        steps += "#"
+    } else if (isZlib(data.slice(-2).reverse())) {
+        data = data.reverse()
+        steps += "\n"
+    } else {
+        break
+    }
+    File.write("progress.txt", "${steps.length} steps, ${data.count} bytes, ${Math.round(clock() - start)}s")
+}
+File.delete("progress.txt")
+
+print("${steps.length} steps in ${Math.round(clock() - start)}s; what's left:")
+print(Bytes.toText(data, "latin1"))
+print(steps)

@@ -1,0 +1,21 @@
+// A small XML-RPC client (Python has xmlrpc.client): strings and integers
+// in, the text of the reply's values out.
+
+fun _xml(value) {
+    if (type(value) == "number") return "<int>${value}</int>"
+    return "<string>${value.replace("&", "&amp;").replace("<", "&lt;")}</string>"
+}
+
+// Calls method at url and gives the reply's values as a list of strings.
+fun call(url, method, ...args) {
+    let params = args.map(a => "<param><value>${_xml(a)}</value></param>").join("")
+    let request = "<?xml version=\"1.0\"?><methodCall><methodName>${method}</methodName>" +
+        "<params>${params}</params></methodCall>"
+    let reply = Http.post(url, {
+        body: request,
+        headers: { "Content-Type": "text/xml" }
+    }).text
+    if (reply.contains("<fault>")) throw Regex.find("<string>(.*?)</string>", reply).groups[0]
+    let values = Regex.findAll("<(?:string|int)>(.*?)</(?:string|int)>", reply, "s")
+    return values.map(v => v.groups[0])
+}

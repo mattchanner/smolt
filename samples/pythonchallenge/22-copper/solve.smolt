@@ -1,0 +1,42 @@
+// Level 22: "emulate", with a picture of a joystick, and "or maybe
+// white.gif would be more bright". white.gif is an animation of 133 black
+// frames, each with one pixel very slightly lit, near the middle. Read as
+// a joystick: where the pixel sits relative to the centre is the direction
+// the pen moves in, and a frame with it at the centre starts a new letter.
+import "../lib/web.smolt" as web
+import "../lib/gif.smolt" as gif
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("butter", "fly")
+let start = clock()
+let frames = gif.frames(web.bytes("hex/white.gif"))
+print("${frames.count} frames, read in ${Math.round(clock() - start)}s")
+
+// The lit pixel of each frame.
+let moves = frames.map(f => {
+    let i = f.indexes.findIndex(c => c != 0)
+    return [i % f.w - 100, Math.floor(i / f.w) - 100]
+})
+
+// Draw: each letter starts 40 cells right of the last.
+const width = 260
+const height = 60
+let canvas = range(height).map(_ => range(width).map(_ => " "))
+let x = 0
+let y = 30
+let letter = -1
+for (let [dx, dy] in moves) {
+    if (dx == 0 and dy == 0) {
+        letter++
+        x = 20 + letter * 45
+        y = 30
+    }
+    x += dx
+    y += dy
+    canvas[Math.floor(y / 2)][x] = "#"
+}
+for (let row in canvas) {
+    let line = row.join("")
+    if (line.trim() != "") print(line)
+}
+print("answer: bonus")

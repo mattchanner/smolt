@@ -1,0 +1,38 @@
+// Level 6: the page's first comment says "zip": channel.zip holds files
+// that make another chain of nothings, starting from readme.txt. The
+// comments stored with each file in the zip, collected along the chain,
+// draw the answer.
+import "../lib/web.smolt" as web
+import dotnet "System.IO" as io
+import dotnet "System.IO.Compression" as zip
+
+let archive = zip.ZipArchive(io.MemoryStream(web.bytes("def/channel.zip")))
+
+fun read(name) {
+    let entry = archive.getEntry(name)
+    using (let reader = io.StreamReader(entry.open())) {
+        return [reader.readToEnd(), entry.comment]
+    }
+}
+
+print(read("readme.txt")[0])
+
+let nothing = "90052"
+let comments = ""
+while (true) {
+    let [content, comment] = read("${nothing}.txt")
+    comments += comment
+    let next = Regex.find("Next nothing is (\\d+)", content)
+    if (next == nil) {
+        print(content)
+        break
+    }
+    nothing = next.groups[0]
+}
+print(comments)
+
+// The comments spell HOCKEY, but hockey.html says "it's in the air. look at
+// the letters.": the big letters are drawn with O, X, Y, G, E and N.
+print(web.page("def/hockey.html"))
+let letters = Regex.findAll("[A-Z]", comments).map(m => m.value)
+print("answer:", letters.unique().join("").lower())

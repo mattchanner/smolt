@@ -1,0 +1,60 @@
+// Myers' diff: the shortest list of edits turning one list into another.
+
+// Gives a list of [kind, item], where kind is " " (in both), "-" (only in
+// a) or "+" (only in b), in order.
+fun diff(a, b) {
+    let n = a.count
+    let m = b.count
+    let max = n + m
+    let offset = max + 1
+    let v = [0].repeat(2 * max + 3)
+    // v as it was before each step, for walking back.
+    let trace = []
+    let done = false
+    for (let d in range(max + 1)) {
+        trace.add(v.slice(0))
+        for (let k in range(-d, d + 1, 2)) {
+            let x = (k == -d or (k != d and v[offset + k - 1] < v[offset + k + 1]))
+                ? v[offset + k + 1]
+                : v[offset + k - 1] + 1
+            let y = x - k
+            while (x < n and y < m and a[x] == b[y]) {
+                x++
+                y++
+            }
+            v[offset + k] = x
+            if (x >= n and y >= m) {
+                done = true
+                break
+            }
+        }
+        if (done) break
+    }
+
+    // Walk back from the end through each step's furthest points.
+    let edits = []
+    let x = n
+    let y = m
+    for (let d in range(trace.count - 1, -1, -1)) {
+        let v = trace[d]
+        let k = x - y
+        let previousK = (k == -d or (k != d and v[offset + k - 1] < v[offset + k + 1])) ? k + 1 : k - 1
+        let previousX = v[offset + previousK]
+        let previousY = previousX - previousK
+        while (x > previousX and y > previousY) {
+            x--
+            y--
+            edits.add([" ", a[x]])
+        }
+        if (d > 0) {
+            if (x == previousX) {
+                y--
+                edits.add(["+", b[y]])
+            } else {
+                x--
+                edits.add(["-", a[x]])
+            }
+        }
+    }
+    return edits.reverse()
+}

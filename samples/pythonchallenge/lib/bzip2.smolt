@@ -1,0 +1,206 @@
+// A bzip2 decompressor, written out in full: .NET has no bzip2, and
+// Python's bz2 module is what the level expects you to use.
+//
+// The steps, undone in reverse order of compression: Huffman coding, the
+// run-length coding of zeros (RUNA/RUNB), move-to-front, the
+// Burrows-Wheeler transform, and the first run-length coding of bytes.
+
+class BitReader {
+    init(data) {
+        self.data = data
+        self.next = 0
+        // The current byte, and how many of its bits are still to be read.
+        self.byte = 0
+        self.left = 0
+    }
+
+    bit() {
+        if (self.left == 0) {
+            self.byte = self.data[self.next]
+            self.next++
+            self.left = 8
+        }
+        self.left--
+        return (self.byte >> self.left) & 1
+    }
+
+    bits(n) {
+        let value = 0
+        for (let i in range(n)) value = value << 1 | self.bit()
+        return value
+    }
+}
+
+// A canonical Huffman code from the code length of each symbol.
+class Huffman {
+    init(lengths) {
+        let maxLength = lengths.max()
+        // Symbols ordered by code length, then by symbol.
+        self.sorted = []
+        self.count = []
+        self.first = []
+        self.firstIndex = []
+        let code = 0
+        for (let length in range(maxLength + 1)) {
+            let symbols = range(lengths.count).filter(s => lengths[s] == length and length > 0)
+            self.first.add(code)
+            self.firstIndex.add(self.sorted.count)
+            self.count.add(symbols.count)
+            self.sorted += symbols
+            code = (code + symbols.count) * 2
+        }
+    }
+
+    decode(reader) {
+        let code = 0
+        let length = 0
+        while (true) {
+            code = code << 1 | reader.bit()
+            length++
+            let offset = code - self.first[length]
+            if (offset < self.count[length]) return self.sorted[self.firstIndex[length] + offset]
+        }
+    }
+}
+
+// The digits of pi start each block.
+const _blockMagic = 0x314159265359
+
+fun _readBlock(reader) {
+    reader.bits(32) // the block's CRC, not checked
+    assert(reader.bit() == 0, "randomised blocks aren't supported")
+    let origin = reader.bits(24)
+
+    // Which byte values the block uses.
+    let ranges = reader.bits(16)
+    let used = []
+    for (let i in range(16)) {
+        if ((ranges >> (15 - i)) & 1 == 1) {
+            let present = reader.bits(16)
+            for (let j in range(16))
+                if ((present >> (15 - j)) & 1 == 1) used.add(i * 16 + j)
+        }
+    }
+    let alphabet = used.count + 2
+    let endOfBlock = alphabet - 1
+
+    let groupCount = reader.bits(3)
+    let selectorCount = reader.bits(15)
+    // Selectors are move-to-front coded in unary.
+    let order = range(groupCount)
+    let selectors = []
+    for (let i in range(selectorCount)) {
+        let j = 0
+        while (reader.bit() == 1) j++
+        let group = order.remove(j)
+        order.insert(0, group)
+        selectors.add(group)
+    }
+
+    // Code lengths, each a change from the one before.
+    let tables = []
+    for (let g in range(groupCount)) {
+        let length = reader.bits(5)
+        let lengths = []
+        for (let s in range(alphabet)) {
+            while (reader.bit() == 1) length += reader.bit() == 0 ? 1 : -1
+            lengths.add(length)
+        }
+        tables.add(Huffman(lengths))
+    }
+
+    // Huffman symbols to bytes, through RUNA/RUNB and move-to-front.
+    let mtf = used.slice(0)
+    let output = []
+    let run = 0
+    let runWeight = 1
+    let decoded = 0
+    while (true) {
+        let table = tables[selectors[Math.floor(decoded / 50)]]
+        let symbol = table.decode(reader)
+        decoded++
+        if (symbol <= 1) {
+            // RUNA adds 1, RUNB 2, at each place of a bijective base-2 count.
+            run += runWeight * (symbol + 1)
+            runWeight *= 2
+            continue
+        }
+        if (run > 0) {
+            for (let i in range(run)) output.add(mtf[0])
+            run = 0
+            runWeight = 1
+        }
+        if (symbol == endOfBlock) break
+        let value = mtf.remove(symbol - 1)
+        mtf.insert(0, value)
+        output.add(value)
+    }
+
+    return _undoRuns(_inverseBwt(output, origin))
+}
+
+// The inverse Burrows-Wheeler transform.
+fun _inverseBwt(last, origin) {
+    let counts = [0].repeat(256)
+    for (let b in last) counts[b]++
+    let starts = []
+    let total = 0
+    for (let c in counts) {
+        starts.add(total)
+        total += c
+    }
+    let next = [0].repeat(last.count)
+    for (let i in range(last.count)) {
+        let b = last[i]
+        next[starts[b]] = i
+        starts[b]++
+    }
+    let result = []
+    let i = next[origin]
+    for (let k in range(last.count)) {
+        result.add(last[i])
+        i = next[i]
+    }
+    return result
+}
+
+// Four equal bytes are followed by a count of how many more there were.
+fun _undoRuns(data) {
+    let out = []
+    let i = 0
+    let same = 0
+    let previous = -1
+    while (i < data.count) {
+        let b = data[i]
+        i++
+        if (same == 4) {
+            for (let k in range(b)) out.add(previous)
+            same = 0
+            previous = -1
+            continue
+        }
+        if (b == previous) {
+            same++
+        } else {
+            same = 1
+            previous = b
+        }
+        out.add(b)
+    }
+    return out
+}
+
+// Decompresses bzip2 data (a list of byte values) into a list of byte values.
+fun decompress(data) {
+    let reader = BitReader(data)
+    assert(Bytes.toText(data.slice(0, 3)) == "BZh", "not bzip2 data")
+    reader.bits(24)
+    reader.bits(8) // the block size
+    let out = []
+    while (true) {
+        let magic = reader.bits(48)
+        if (magic != _blockMagic) break // the end-of-stream marker
+        out += _readBlock(reader)
+    }
+    return out
+}
