@@ -33,9 +33,9 @@ public class ExactNumberTests
     [InlineData("10 / 2", "5")]
     [InlineData("5.5 % 2", "1.5")]
     [InlineData("-7 % 3", "-1")]
-    [InlineData("1.1 ^ 2", "1.21")]
-    [InlineData("2 ^ -2", "0.25")]
-    [InlineData("10 ^ 20", "100000000000000000000")]
+    [InlineData("1.1 ** 2", "1.21")]
+    [InlineData("2 ** -2", "0.25")]
+    [InlineData("10 ** 20", "100000000000000000000")]
     [InlineData("2.50", "2.5")]
     [InlineData("-0.5", "-0.5")]
     [InlineData("0.00001", "1E-05")]
@@ -47,7 +47,7 @@ public class ExactNumberTests
     [Theory]
     [InlineData("1 + 2", "3")]
     [InlineData("7 / 2", "3.5")]
-    [InlineData("2 ^ 10", "1024")]
+    [InlineData("2 ** 10", "1024")]
     [InlineData("1.5 + 1.5", "3")]
     [InlineData("0 * -1", "0")]
     [InlineData("123456789", "123456789")]
@@ -88,10 +88,10 @@ public class ExactNumberTests
 
     [Theory]
     [InlineData("1.5 * 79228162514264337593543950335", "1.188422437713965E+29")]
-    [InlineData("1.5 ^ 300", "6.720130653014567E+52")]
+    [InlineData("1.5 ** 300", "6.720130653014567E+52")]
     [InlineData("0.00000000000001 * 0.00000000000001 * 0.0000001", "1E-35")]
-    [InlineData("1 / 10 ^ 20 / 10 ^ 10 > 0", "true")]
-    [InlineData("1 / 10 ^ 20", "1E-20")]
+    [InlineData("1 / 10 ** 20 / 10 ** 10 > 0", "true")]
+    [InlineData("1 / 10 ** 20", "1E-20")]
     public void A_result_too_large_or_small_for_a_decimal_becomes_a_double(
         string expression,
         string expected

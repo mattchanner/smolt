@@ -20,7 +20,7 @@ data class Square(side: number)
 
 fun area(shape: Circle | Square): number {
     return match (shape) {
-        Circle c => Math.round(Math.PI * c.r ^ 2, 2),
+        Circle c => Math.round(Math.PI * c.r ** 2, 2),
         Square(side) => side * side
     }
 }

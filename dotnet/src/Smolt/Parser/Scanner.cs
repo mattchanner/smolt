@@ -150,8 +150,18 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                     AddToken(TokenType.DOT);
                 break;
             case '^':
-                AddToken(Match('=') ? TokenType.HAT_EQUAL : TokenType.HAT);
+            {
+                // Power is "**"; "^" was its old spelling, so say what to write instead, and
+                // read it as "**" so the rest of the line parses without more errors.
+                bool assigns = Match('=');
+                Error(
+                    assigns
+                        ? "'^=' isn't an operator; write '**=' for a power."
+                        : "'^' isn't an operator; write '**' for a power."
+                );
+                AddToken(assigns ? TokenType.STAR_STAR_EQUAL : TokenType.STAR_STAR);
                 break;
+            }
             case '%':
                 AddToken(Match('=') ? TokenType.PERCENT_EQUAL : TokenType.PERCENT);
                 break;
@@ -173,9 +183,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 AddToken(TokenType.SEMICOLON);
                 break;
             case '*':
-                // "**" is power, as "^" is: the same token types, with the lexeme kept for messages.
+                // "**" is power.
                 if (Match('*'))
-                    AddToken(Match('=') ? TokenType.HAT_EQUAL : TokenType.HAT);
+                    AddToken(Match('=') ? TokenType.STAR_STAR_EQUAL : TokenType.STAR_STAR);
                 else
                     AddToken(Match('=') ? TokenType.STAR_EQUAL : TokenType.STAR);
                 break;

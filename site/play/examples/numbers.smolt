@@ -3,7 +3,7 @@ print(2 + 3 * 4)           // 14
 print((2 + 3) * 4)         // 20
 print(7 / 2)               // 3.5
 print(7 % 2)               // 1, the remainder
-print(2 ^ 10)              // 1024, a power
+print(2 ** 10)              // 1024, a power
 
 // Update a variable in place
 let count = 10
@@ -22,8 +22,8 @@ print(total)                     // 25.1
 print((total * 1.2).fixed(2))    // 30.12
 
 // Whole numbers have no limit
-print(2 ^ 64)                    // 18446744073709551616
-print(10 ^ 30 + 1)               // 1000000000000000000000000000001
+print(2 ** 64)                    // 18446744073709551616
+print(10 ** 30 + 1)               // 1000000000000000000000000000001
 
 // Hexadecimal, binary and bitwise operators
 print(0xff, 0b1010, 0xff & 0b1010)   // 255 10 10

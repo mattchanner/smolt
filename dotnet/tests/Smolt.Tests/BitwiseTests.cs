@@ -121,7 +121,7 @@ public class BitwiseTests
     [InlineData("1 << 64", "The result of '<<' doesn't fit in 64 bits.")]
     [InlineData("1 << -1", "'<<' can't shift by a negative count, -1.")]
     [InlineData("~nil", "'~' needs whole numbers, not nil.")]
-    [InlineData("2 ^ 70 & 1", "'&' needs whole numbers that fit in 64 bits")]
+    [InlineData("2 ** 70 & 1", "'&' needs whole numbers that fit in 64 bits")]
     public void Operands_must_be_whole_numbers_that_fit(string expression, string message)
     {
         Assert.Contains(message, Error($"print({expression})"));

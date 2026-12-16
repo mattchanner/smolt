@@ -188,13 +188,13 @@
     },
     "operator": {
       "patterns": [
-        { "match": "\\*\\*=|\\?\\?=|\\^=", "name": "keyword.operator.assignment.smolt" },
+        { "match": "\\*\\*=|\\?\\?=", "name": "keyword.operator.assignment.smolt" },
         { "match": "\\|>|=>|\\?\\.|\\?\\?|\\.\\.\\.", "name": "keyword.operator.smolt" },
         { "match": "<<=|>>=|&=|\\|=", "name": "keyword.operator.assignment.smolt" },
         { "match": "<<|>>|[&|~]", "name": "keyword.operator.bitwise.smolt" },
         { "match": "==|!=|<=|>=|<|>", "name": "keyword.operator.comparison.smolt" },
         { "match": "\\+\\+|--|\\+=|-=|\\*=|/=|%=|=", "name": "keyword.operator.assignment.smolt" },
-        { "match": "[-+*/%^!?:]", "name": "keyword.operator.smolt" }
+        { "match": "[-+*/%!?:]", "name": "keyword.operator.smolt" }
       ]
     },
     "punctuation": {
