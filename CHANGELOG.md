@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Numbers have `isExact()`, true while a number is held exactly and false once something inexact, such as `Math.sqrt`, has made it a double.
+
 - A `for` loop that ends early, by `break`, `return` or an error, closes a generator it made: the generator's `finally` blocks run and what it opened with `using` is disposed. Generators have `close()` to do the same by hand. Before, a generator left early never ran its `finally` blocks.
 
 - `is` takes the built-in types as hints name them: `x is number`, `x is list`, `x is function`, `x is nil` and the rest, so `type(x) == "number"` is no longer needed. Match patterns take them too: `number n => ...`.

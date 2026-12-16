@@ -58,6 +58,13 @@ public static partial class Library
                     (_, n, _) => Bool(Value(n).IsWhole),
                     "isWhole()"
                 ),
+                Method(
+                    "isExact",
+                    "Returns true if the number is held exactly, as a decimal; false once something inexact, such as Math.sqrt, has made it a double.",
+                    ResultKind.Bool,
+                    (_, n, _) => Bool(Value(n).IsExact),
+                    "isExact()"
+                ),
             ]
         );
 
