@@ -1,0 +1,19 @@
+/*
+ * Two names in a for loop: each item's position and the item, or for a
+ * map each key and its value.
+ */
+
+let names = ["ada", "grace", "alan"]
+for (let i, name in names) {
+    print("${i + 1}. ${name}")                // 1. ada, 2. grace, 3. alan
+}
+
+let ages = { ada: 36, grace: 85 }
+for (let name, age in ages) {
+    print("${name} is ${age}")                 // ada is 36, grace is 85
+}
+
+// the position can be skipped, and the item can be a pattern
+for (let _, [x, y] in [[1, 2], [3, 4]]) {
+    print(x * y)                                 // 2, 12
+}

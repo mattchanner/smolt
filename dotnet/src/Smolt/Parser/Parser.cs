@@ -1506,7 +1506,8 @@ public class Parser
             && (
                 PeekAt(1).Type is TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE
                 || IsFieldsPatternAhead(1)
-                || PeekAt(1).Type == TokenType.IDENTIFIER && PeekAt(2).Type == TokenType.IN
+                || PeekAt(1).Type == TokenType.IDENTIFIER
+                    && PeekAt(2).Type is TokenType.IN or TokenType.COMMA
             );
         if (forIn)
             return ForInStatement(forToken);
@@ -1550,6 +1551,15 @@ public class Parser
     {
         bool isConst = Advance().Lexeme == "const"; // let or const
         Pattern target = Pattern();
+        Pattern? position = null;
+        // "for (let i, x in xs)": the position (or a map's key), then the item (or its value).
+        if (Match(TokenType.COMMA))
+        {
+            position = target;
+            if (position is not (BindingPattern or WildcardPattern))
+                Error(Previous(), "Expect a name before ',': the item's position, or a map's key.");
+            target = Pattern();
+        }
         Consume(TokenType.IN, "Expect 'in' after the loop variable.");
         Expr collection = Nested(Expression);
         ConsumeClosing(
@@ -1563,6 +1573,7 @@ public class Parser
         {
             Span = SpanFrom(forToken),
             IsConst = isConst,
+            Position = position,
         };
     }
 
