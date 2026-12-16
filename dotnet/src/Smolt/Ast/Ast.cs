@@ -119,7 +119,29 @@ public sealed record TypeHint(Expr Type, string Text)
         "any",
     ];
 
-    public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
+    public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Base);
+
+    /// <summary>The type without its "&lt;...&gt;": "list" for "list&lt;Order&gt;"; the whole text for most hints.</summary>
+    public string Base => BaseText ?? Text;
+
+    /// <summary>For "list&lt;Order&gt;": the text before the '&lt;'; null when no types are written in '&lt;&gt;'.</summary>
+    public string? BaseText { get; init; }
+
+    /// <summary>
+    /// For "list&lt;Order&gt;" or "map&lt;string, number&gt;": the types of a list's, set's or
+    /// generator's items, or of a map's keys then values; empty when none are written. Only the
+    /// editor uses them: at run time a hint checks that the value is a list, not what is in it.
+    /// </summary>
+    public IReadOnlyList<TypeHint> Arguments { get; init; } = [];
+
+    /// <summary>How many types a built-in type takes in '&lt;&gt;': map 2; list, set and generator 1; others none.</summary>
+    public static int ArgumentCount(string type) =>
+        type switch
+        {
+            "map" => 2,
+            "list" or "set" or "generator" => 1,
+            _ => 0,
+        };
 
     /// <summary>
     /// The built-in type an expression in a type's place names (`x is number`, the pattern
