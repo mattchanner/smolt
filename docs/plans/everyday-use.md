@@ -134,6 +134,15 @@ locator's root and the policy's file checks, but not `ImportPolicy.None`. Not in
 - Maps: `map(f)`, `filter(f)` (given key and value), `mapValues(f)`, and `Map.fromEntries`.
 - Generators: lazy `map`, `filter`, `take`, and `toList()`.
 
+Done: the string and list methods. Also found and fixed: collection-for didn't take `let i, x`
+(`ForElement.Position`, shared `UnpackPass`), and trailing commas weren't allowed in lists, maps,
+calls, parameters and patterns. Decisions: no map `map`/`filter`, since a map's methods hide keys
+of the same name (`{ filter: ... }` would break) and collection-for does it; `Map(entries)`
+already builds a map from pairs; no lazy generator methods, as a generator function does it in
+three lines and a second kind of generator would complicate `Resume`. `EverydayHelpersTests`,
+`samples/features/everyday-helpers.smolt`. Still to document in `standard-library.md` and
+`collections.md`.
+
 ## 7. CSV
 
 `Csv.parse(text, options)` (header row to maps by default, `header: false` for lists, a

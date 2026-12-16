@@ -299,6 +299,77 @@ public static partial class Library
                     (i, l, a) => RepeatList(i, L(l).Items, Native.Whole(a[0], "count")),
                     "repeat(count)"
                 ),
+                Method(
+                    "first",
+                    "Returns the first item, or nil when the list is empty.",
+                    ResultKind.Unknown,
+                    (_, l, _) => L(l).Items is { Count: > 0 } items ? items[0] : SmoltObject.Nil,
+                    "first()"
+                ),
+                Method(
+                    "last",
+                    "Returns the last item, or nil when the list is empty.",
+                    ResultKind.Unknown,
+                    (_, l, _) => L(l).Items is { Count: > 0 } items ? items[^1] : SmoltObject.Nil,
+                    "last()"
+                ),
+                Method(
+                    "take",
+                    "Returns a new list of the first count items, or all of them when there are fewer.",
+                    ResultKind.List,
+                    (_, l, a) => ListOf(L(l).Items.Take(Native.Whole(a[0], "count")).ToList()),
+                    "take(count)"
+                ),
+                Method(
+                    "skip",
+                    "Returns a new list without the first count items.",
+                    ResultKind.List,
+                    (_, l, a) => ListOf(L(l).Items.Skip(Native.Whole(a[0], "count")).ToList()),
+                    "skip(count)"
+                ),
+                Method(
+                    "flatten",
+                    "Returns a new list with the items of each list in it in its place, one level deep: [[1, 2], 3, [4]].flatten() is [1, 2, 3, 4].",
+                    ResultKind.List,
+                    (_, l, _) => ListOf(L(l).Items.ToList().SelectMany(Flattened).ToList()),
+                    "flatten()"
+                ),
+                Method(
+                    "flatMap",
+                    "Returns a new list of what f(item) gives for each item, with a list it gives put in as its items: orders.flatMap(o => o.lines).",
+                    ResultKind.List,
+                    (i, l, a) =>
+                        ListOf(
+                            L(l)
+                                .Items.ToList()
+                                .SelectMany(item =>
+                                    Flattened(Native.Callback(i, a[0], "flatMap", item))
+                                )
+                                .ToList()
+                        ),
+                    "flatMap(f)"
+                ),
+                Method(
+                    "groupBy",
+                    "Returns a map from each key(item) to the list of items with that key, in order: words.groupBy(w => w.length).",
+                    ResultKind.Map,
+                    (i, l, a) => GroupBy(i, L(l).Items, a[0]),
+                    "groupBy(key)"
+                ),
+                Method(
+                    "countBy",
+                    "Returns a map from each key(item) to how many items have that key: votes.countBy(v => v).",
+                    ResultKind.Map,
+                    (i, l, a) => CountBy(i, L(l).Items, a[0]),
+                    "countBy(key)"
+                ),
+                Method(
+                    "partition",
+                    "Returns two lists: the items for which test(item) is truthy, and the rest. let [big, small] = orders.partition(o => o.total > 100).",
+                    ResultKind.List,
+                    (i, l, a) => Partition(i, L(l).Items, a[0]),
+                    "partition(test)"
+                ),
             ],
             [
                 new NativeProperty(
@@ -542,6 +613,67 @@ public static partial class Library
                 ),
             ]
         );
+
+    /// <summary>A list's items, or anything else as the one item it is.</summary>
+    private static IEnumerable<SmoltObject> Flattened(SmoltObject item) =>
+        item.AsList() is { } list ? list.Items.ToList() : [item];
+
+    private static SmoltObject GroupBy(
+        Interpreter interpreter,
+        IList<SmoltObject> items,
+        SmoltObject key
+    )
+    {
+        SmoltMap groups = new();
+        foreach (SmoltObject item in items.ToList())
+        {
+            SmoltObject group = Native.Callback(interpreter, key, "groupBy", item);
+            if (groups.Get(group).AsList() is { } list)
+                list.Add(item);
+            else
+                groups.Set(group, ListOf([item]));
+        }
+        return new SmoltObject(groups);
+    }
+
+    private static SmoltObject CountBy(
+        Interpreter interpreter,
+        IList<SmoltObject> items,
+        SmoltObject key
+    )
+    {
+        Dictionary<SmoltObject, int> counts = [];
+        List<SmoltObject> order = [];
+        foreach (SmoltObject item in items.ToList())
+        {
+            SmoltObject group = Native.Callback(interpreter, key, "countBy", item);
+            if (counts.TryGetValue(group, out int count))
+                counts[group] = count + 1;
+            else
+            {
+                counts[group] = 1;
+                order.Add(group);
+            }
+        }
+
+        SmoltMap map = new();
+        foreach (SmoltObject group in order)
+            map.Set(group, new SmoltObject(counts[group]));
+        return new SmoltObject(map);
+    }
+
+    private static SmoltObject Partition(
+        Interpreter interpreter,
+        IList<SmoltObject> items,
+        SmoltObject test
+    )
+    {
+        List<SmoltObject> yes = [],
+            no = [];
+        foreach (SmoltObject item in items.ToList())
+            (Native.Callback(interpreter, test, "partition", item).IsTruthy() ? yes : no).Add(item);
+        return ListOf([ListOf(yes), ListOf(no)]);
+    }
 
     private static IEnumerable<SmoltObject> Slice(IList<SmoltObject> items, SmoltObject[] arguments)
     {
