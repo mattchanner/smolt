@@ -1,0 +1,15 @@
+/*
+ * Power: ** raises to a power, as in Python and JavaScript. It groups right
+ * to left and binds tighter than a minus sign in front of it. ^ is the same
+ * operator, kept for scripts that use it; exclusive or is ~.
+ */
+
+print(2 ** 10)            // 1024
+print(2 ** 3 ** 2)        // 512: 2 ** 9
+print(-2 ** 2)            // -4
+print(2 ** -1)            // 0.5
+
+let side = 3
+side **= 2
+print(side)               // 9
+print(2 ** 100)           // 1267650600228229401496703205376

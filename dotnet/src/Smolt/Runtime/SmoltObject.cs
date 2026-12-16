@@ -205,8 +205,9 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             _ => true,
         };
 
-    public SmoltObject Power(SmoltObject other) =>
-        IsNumber && other.IsNumber ? Pow(this, other) : throw OperandError("^", this, other);
+    /// <summary>Raises this number to the other; <paramref name="written"/> is the operator as the script wrote it, ^ or **.</summary>
+    public SmoltObject Power(SmoltObject other, string written = "^") =>
+        IsNumber && other.IsNumber ? Pow(this, other) : throw OperandError(written, this, other);
 
     public SmoltObject Modulus(SmoltObject other) =>
         IsNumber && other.IsNumber ? Remainder(this, other) : throw OperandError("%", this, other);

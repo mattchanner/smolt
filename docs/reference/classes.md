@@ -24,7 +24,7 @@ class Circle < Shape {
     }
 
     area() {
-        return Math.PI * self.radius ^ 2
+        return Math.PI * self.radius ** 2
     }
 }
 

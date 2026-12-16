@@ -13,7 +13,7 @@ details.
 /* and a block comment
    over as many lines as it needs */
 print(0.1 + 0.2)       // 0.3: exact
-print(2 ^ 100)         // no overflow
+print(2 ** 100)        // no overflow
 print("text")          // strings: immutable
 print(true and nil)    // booleans and nil
 print([1, "two", 3])   // lists
@@ -211,7 +211,7 @@ class Circle < Shape {
     }
 
     area() {
-        return Math.PI * self.radius ^ 2
+        return Math.PI * self.radius ** 2
     }
     // a getter and its setter
     diameter {
