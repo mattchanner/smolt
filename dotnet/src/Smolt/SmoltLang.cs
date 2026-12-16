@@ -43,6 +43,9 @@ public record AnalysisResult(
     /// <summary>Each "print x" written the old way, which the quick fix rewrites as "print(x)".</summary>
     public IReadOnlyList<OldFormPrint> OldFormPrints { get; init; } = [];
 
+    /// <summary>Each `lambda (x) { ... }` written the old way, which the quick fix rewrites as an arrow.</summary>
+    public IReadOnlyList<OldFormLambda> OldFormLambdas { get; init; } = [];
+
     /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
     internal int GlobalCount { get; init; }
 
@@ -424,6 +427,7 @@ public sealed partial class SmoltLang
             Comments = scanner.Comments,
             StatementLines = parser.StatementLines,
             OldFormPrints = parser.OldFormPrints,
+            OldFormLambdas = parser.OldFormLambdas,
             GlobalCount = globalCount,
         };
     }
