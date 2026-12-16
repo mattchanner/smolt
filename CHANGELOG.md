@@ -19,6 +19,9 @@ together under one version. The heading of each release is what its GitHub Relea
   one folder, and may forbid changing anything there.
 - `SmoltLang.Http = new ScriptHttp(client, allow)` sends a script's `Http` and `OAuth` requests
   through the host's own `HttpClient`, and only to the URLs `allow` accepts.
+- `SmoltLang.Time` (a `TimeProvider`) is the clock `Date`, `clock()` and `sleep` read, so a
+  host's tests can set the time; .NET modules read it as `IScriptContext.Time`. `SmoltLang.Seed`
+  starts `Random` from a seed at each run.
 
 ### Fixes
 

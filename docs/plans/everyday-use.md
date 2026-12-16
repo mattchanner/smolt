@@ -87,6 +87,13 @@ with `AllowAutoRedirect = false` recommended). `Path.full` and Shell's `cwd` are
 - `SmoltLang.Seed` (null for none) seeds `Random` at each run, so a host's tests and replays
   repeat.
 
+Done: `Interpreter.Time`/`Seed`, and `IScriptContext.Time` (a default interface member, so the
+contract doesn't break) for modules; `Date.now`/`local`/`today` take the context. Decisions:
+`sleep` with a clock other than the system's waits with `Task.Delay(wait, Time, ...)`, so a fake
+clock decides when it ends; the system's keeps the old loop (the browser can't block). The seed
+is applied by `Interpret`, the start of a run, not by host calls, so calls between runs go on
+from where the run left the numbers. `HostClockTests`.
+
 ## 4. Logging
 
 `print` goes to one writer. A service wants levels and fields in its own log.

@@ -198,6 +198,12 @@ public sealed partial class Interpreter
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
 
+    /// <summary>Where Date, clock() and sleep read the time; the system's unless the host sets one.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>When set, Random starts again from this seed at the start of each run.</summary>
+    public int? Seed { get; set; }
+
     /// <summary>Where print writes during a run.</summary>
     public TextWriter Output => output;
 
@@ -256,10 +262,22 @@ public sealed partial class Interpreter
             };
 
         output.Flush();
-        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
         TimeSpan wait = TimeSpan.FromMilliseconds(
             Math.Min(wanted * 1000, TimeSpan.MaxValue.TotalMilliseconds / 2)
         );
+        if (Time != TimeProvider.System)
+        {
+            // The host's clock decides when the wait is over, as a test's fake clock moves on.
+            try
+            {
+                Task.Delay(wait, Time, cancellation).Wait(CancellationToken.None);
+            }
+            catch (AggregateException e) when (e.InnerException is TaskCanceledException) { }
+            CheckCancelled(null);
+            return;
+        }
+
+        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
         while (waited.Elapsed < wait && !cancellation.IsCancellationRequested)
         {
             // A browser has one thread and can't block it, so it waits by checking the clock.
@@ -313,6 +331,8 @@ public sealed partial class Interpreter
     )
     {
         Begin(output, cancellationToken);
+        if (Seed is { } seed)
+            Random = new Random(seed);
         Use(new GlobalBinding(rootGlobals, script.GlobalCount));
 
         // Imported files are read again on each run, so changes to them are picked up.
