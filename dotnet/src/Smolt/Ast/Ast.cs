@@ -948,6 +948,12 @@ public class ForInStmt(Token keyword, Pattern target, Expr collection, Stmt body
     /// <summary>For `outer: while (...)`: the label `break outer` and `continue outer` name; null when unlabelled.</summary>
     public Token? Label { get; internal set; }
 
+    /// <summary>
+    /// For `for (let i, x in xs)`: the first name, given each item's position from 0, or for a map
+    /// each key, when <see cref="Target"/> is given its value; null with one name.
+    /// </summary>
+    public Pattern? Position { get; init; }
+
     /// <summary>"for (const x in xs)": the loop variables can't be assigned in the body.</summary>
     public bool IsConst { get; init; }
     public int SlotCount { get; set; }
