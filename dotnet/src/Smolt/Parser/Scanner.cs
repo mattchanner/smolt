@@ -150,7 +150,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                     AddToken(TokenType.DOT);
                 break;
             case '^':
-                AddToken(TokenType.HAT);
+                AddToken(Match('=') ? TokenType.HAT_EQUAL : TokenType.HAT);
                 break;
             case '%':
                 AddToken(Match('=') ? TokenType.PERCENT_EQUAL : TokenType.PERCENT);
@@ -179,7 +179,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 // A number never starts with '.', so "?." is always optional chaining.
                 AddToken(
                     Match('.') ? TokenType.QUESTION_DOT
-                    : Match('?') ? TokenType.QUESTION_QUESTION
+                    : Match('?')
+                        ? Match('=') ? TokenType.QUESTION_QUESTION_EQUAL
+                            : TokenType.QUESTION_QUESTION
                     : TokenType.QUESTION
                 );
                 break;
@@ -226,10 +228,14 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                     while (Peek() != '\n' && !IsAtEnd())
                         Advance();
 
-                    bool ownLine = tokens.Count == 0 || tokens[^1].Line != line;
+                    bool ownLine = IsLineStart();
                     comments.Add(
                         new Comment(line, start - lineStart + 1, source[start..current], ownLine)
                     );
+                }
+                else if (Match('*'))
+                {
+                    BlockComment();
                 }
                 else
                 {
@@ -332,7 +338,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
 
         if (
             SmoltObject.ParseNumber(source.AsSpan(start, current - start)) is not { } number
-            || double.IsInfinity(number.GetNumber())
+            || !number.IsExact && double.IsInfinity(number.GetNumber())
         )
         {
             Error("The number is too big.");
@@ -578,6 +584,41 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         string text = source.Substring(start, current - start);
         tokens.Add(new Token(type, text, literal, line, start - lineStart + 1));
     }
+
+    /// <summary>A '/* ... */' comment, which may span lines and doesn't nest.</summary>
+    private void BlockComment()
+    {
+        int startLine = line,
+            startColumn = start - lineStart + 1;
+        bool ownLine = IsLineStart();
+        while (!IsAtEnd() && !(Peek() == '*' && PeekNext() == '/'))
+        {
+            if (Advance() == '\n')
+                NewLine();
+        }
+
+        if (IsAtEnd())
+        {
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Syntax,
+                    startLine,
+                    startColumn,
+                    2,
+                    "Unterminated comment."
+                )
+            );
+            return;
+        }
+
+        current += 2;
+        comments.Add(new Comment(startLine, startColumn, source[start..current], ownLine));
+    }
+
+    /// <summary>Whether nothing but whitespace comes before the current lexeme on its line.</summary>
+    private bool IsLineStart() =>
+        (tokens.Count == 0 || tokens[^1].Line != line)
+        && (comments.Count == 0 || comments[^1].EndLine != line);
 
     private void NewLine()
     {
