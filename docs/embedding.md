@@ -557,13 +557,14 @@ same `Locator`, so the editor reports it too.
 Rather than leave `File`, `Dir` or `Http` out, a host can give them back with limits:
 
 ```csharp
-smolt.UseBuiltins(
-    [.. Builtins.Safe, "File", "Dir", "Http"]);
+smolt.UseBuiltins([.. Builtins.Safe,
+    "File", "Dir", "Http"]);
 smolt.Files = ScriptFiles.Within(
     dir, readOnly: true);
 smolt.Http = new ScriptHttp(
     httpClient,
-    allow: uri => uri.Host == "api.example.com");
+    allow: uri =>
+        uri.Host == "api.example.com");
 ```
 
 `ScriptFiles.Within(root, readOnly)` refuses any path outside `root`, after `..`, a full path or
@@ -606,6 +607,25 @@ rights, whatever built-ins it was given: `UseBuiltins(Builtins.Safe)` is no prot
 `DotNet` is on, and neither is withholding `File` or `Http`. It is off by default (`All` doesn't
 include it), and the `smolt` command, the debugger and the Smolt editor turn it on because the
 scripts they run are the user's own. Turn it on only for scripts you would run as a program.
+
+## Time and chance
+
+A script reads the time from the host's clock, so a host's tests can run a rule at a moment of
+their choosing ("is this a weekend order?"), and its random numbers from a seed the host can
+fix:
+
+```csharp
+smolt.Time = new FakeTimeProvider(
+    new DateTimeOffset(2026, 3, 7,
+        9, 0, 0, TimeSpan.Zero));
+smolt.Seed = 42;
+```
+
+`Time` is a `TimeProvider` (the system's by default): `Date.now()`, `Date.local()`,
+`Date.today()` (with its `LocalTimeZone`), `clock()` and `sleep` read it, and `sleep` waits for
+it to move on. A module written in .NET reads it as `IScriptContext.Time`. With `Seed` set,
+`Random` starts again from it at the start of each run, so a run repeats exactly; a script's own
+`Random.seed(n)` still replaces it for the rest of the run.
 
 ## Limits
 
