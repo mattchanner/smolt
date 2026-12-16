@@ -71,6 +71,15 @@ auth handlers, `IHttpClientFactory`, mocks in tests).
   through the given client and refuses a URL `allow` rejects (and a redirect to one).
 - `Builtins.Safe` stays as it is; a host adds `File` or `Http` back by name with a policy set.
 
+Done: `ScriptFiles` (`ScriptFiles.cs`) checks in `FileModule.Allowed`, which `Io`, `exists` and
+the second path of `copy`/`move` use; `read`, `list` and the source of `copy` aren't writes.
+`ScriptHttp` (`ScriptHttp.cs`): `HttpModule.ClientFor` and `CheckAllowed`, also used by OAuth's
+token requests. Decision on redirects: with `allow` and no client, Smolt's own client is one
+that doesn't follow them (`Unredirected`), so the script follows a 3xx itself through the check;
+a host's client follows them as set, and the final URL is checked after the fact (documented,
+with `AllowAutoRedirect = false` recommended). `Path.full` and Shell's `cwd` aren't confined:
+`Path` doesn't touch the disk, and Shell can't be confined at all. `ConfinedModulesTests`.
+
 ## 3. Time and chance the host controls
 
 - `SmoltLang.Time` (a `TimeProvider`, `TimeProvider.System` by default) drives `Date.now`,
