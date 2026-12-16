@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.12.0
+
+Generators, and catches that choose what they take by type and condition.
+
 ### Language
 
 - **Generators.** A function with `yield` in it gives a generator when called, whose body runs a
