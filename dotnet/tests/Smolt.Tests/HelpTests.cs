@@ -206,7 +206,10 @@ public class HelpTests
     [InlineData("Circle", "[\"unit\"]")]
     [InlineData("\"x\".trim", "[]")]
     [InlineData("true", "[]")]
-    [InlineData("5", "[\"abs\", \"ceiling\", \"fixed\", \"floor\", \"isWhole\", \"round\"]")]
+    [InlineData(
+        "5",
+        "[\"abs\", \"ceiling\", \"fixed\", \"floor\", \"isExact\", \"isWhole\", \"round\"]"
+    )]
     [InlineData("add", "[]")]
     public void Dir_lists_the_names_that_can_follow_a_dot(string value, string names)
     {
