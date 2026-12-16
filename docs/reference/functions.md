@@ -61,7 +61,7 @@ fun parity(n) {
 
 Functions are values: they can be stored, passed and returned, and they capture the variables around them (closures). A function with no `return` gives `nil`. The older `lambda (x) { return x }` form from the original dialect still works.
 
-Parameters, variables and what a function returns can carry a type hint after a `:`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `generator`, `any` or a class, such as `Circle` or `shapes.Circle`. A host's object type can be named too, such as `Order` for the orders a host gives its scripts. The built-in names are those `type()` gives, except that `function` takes anything that can be called, a class included, and `any` takes everything.
+Parameters, variables and what a function returns can carry a type hint after a `:`; an arrow function's return hint goes after its parentheses, `(id): string => ...`. A hint is `number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `generator`, `any` or a class, such as `Circle` or `shapes.Circle`. A host's object type can be named too, such as `Order` for the orders a host gives its scripts. The built-in names are those `type()` gives, except that `function` takes anything that can be called, a class included, and `any` takes everything.
 
 ```js
 fun area(
@@ -72,6 +72,7 @@ fun area(
 }
 let names: list = []
 let twice = (x: number) => x * 2
+let label = (id): string => "#${id}"
 ```
 
 Hints are checked:

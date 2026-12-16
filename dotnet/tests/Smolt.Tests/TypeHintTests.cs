@@ -166,4 +166,38 @@ public class TypeHintTests
             result.Errors
         );
     }
+
+    [Fact]
+    public void An_arrow_function_may_hint_what_it_returns()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            """
+            let double = (x: number): number => x * 2
+            let shout = (s): string | nil => {
+                return s?.upper()
+            }
+            print(double(4), shout("a"), shout(nil))
+            """
+        );
+
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        Assert.Equal(["8 A nil"], result.Output);
+    }
+
+    [Fact]
+    public void A_colon_after_a_grouping_in_a_ternary_is_still_the_ternarys()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            "let a = 1\nlet f = false ? (a) : (b) => b + 1\nprint(f(1), true ? (a) : 2)"
+        );
+
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        Assert.Equal(["2 1"], result.Output);
+    }
+
+    [Fact]
+    public void An_arrows_return_hint_types_what_it_gives()
+    {
+        Assert.Contains("upper", Members("let name = (id): string => lookup(id)\nname(1).|"));
+    }
 }
