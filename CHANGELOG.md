@@ -9,31 +9,52 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-- The syntax reference lists the keywords, and the words (`enum`, `trait`, `data`, `using`, `set`, `with`, `as`, `dotnet`) that are keywords only where they appear.
+## 0.14.0
 
-- Hints can say what a collection holds: `list<Order>`, `set<string>`, `map<string, number>`. The editor types items, indexes and loop variables from them (`for (let o in orders) o.` completes `Order`'s members); a run checks only the outer type. Loop variables over list and map literals are typed too.
+Named arguments, labelled loops, for loops with positions, element types in hints, map
+destructuring assignment, `**` for power, and `is number`. The old `lambda` form is gone.
 
-- Named arguments: `fetch(url, retries: 5)` gives an argument by its parameter's name, after any given by position, so a call can skip the defaults before it. They work for functions, methods, lambdas and classes written in Smolt; the editor checks the names and their hints.
+### Breaking
 
-- `for (let i, x in xs)` gives each item's position as well, and `for (let key, value in m)` each key of a map with its value.
+- The old `lambda (x) { ... }` form is gone; write an arrow function, `(x) => { ... }`. A script
+  that still uses `lambda` gets an error saying so, and the editor's quick fix rewrites it.
+  `lambda` is an ordinary name now.
 
-- Labelled loops: `search: for (...)` or `outer: while (...)`, and `break search` or `continue outer` inside them, to leave or go on with an outer loop from an inner one.
+### Language
 
-- `{ name, email: e, ...rest } = user` assigns a map's keys, or an instance's fields, to variables, fields or items that already exist, as `[a, b] = pair` does for a list.
+- Named arguments: `fetch(url, retries: 5)` gives an argument by its parameter's name, after any
+  given by position, so a call can skip the defaults before it. They work for functions,
+  methods, lambdas and classes written in Smolt; the editor checks the names and their hints.
+- Labelled loops: `search: for (...)` or `outer: while (...)`, and `break search` or
+  `continue outer` inside them, to leave or go on with an outer loop from an inner one.
+- `for (let i, x in xs)` gives each item's position as well, and `for (let key, value in m)`
+  each key of a map with its value.
+- Hints can say what a collection holds: `list<Order>`, `set<string>`, `map<string, number>`.
+  The editor types items, indexes and loop variables from them (`for (let o in orders) o.`
+  completes `Order`'s members); a run checks only the outer type. Loop variables over list and
+  map literals are typed too.
+- `{ name, email: e, ...rest } = user` assigns a map's keys, or an instance's fields, to
+  variables, fields or items that already exist, as `[a, b] = pair` does for a list.
+- `**` is power, as in Python and JavaScript, and `**=` raises in place. `^` still works and
+  means the same; `**` is the spelling the documentation now uses.
+- `is` takes the built-in types as hints name them: `x is number`, `x is list`, `x is nil` and
+  the rest. Match patterns take them too: `number n => ...`.
+- Arrow functions can hint what they return: `(id): string => ...`.
+- A `for` loop that ends early, by `break`, `return` or an error, closes a generator it made, so
+  the generator's `finally` blocks run and what it opened with `using` is disposed. Generators
+  have `close()` to do the same by hand.
+- A map literal with a key named like a map member, such as `{ count: 3 }`, is warned about
+  when the script runs, not only in the editor. The script still runs.
 
-- A map literal with a key named like a map member, such as `{ count: 3 }`, is warned about when the script runs, not only in the editor, since `m.count` gives the map's count rather than the key. The script still runs.
+### Library
 
-- **Breaking:** the old `lambda (x) { ... }` form is gone; write an arrow function, `(x) => { ... }`, which can now hint what it returns too. A script that still uses `lambda` gets an error saying so, and the editor's quick fix rewrites it. `lambda` is an ordinary name now.
+- Numbers have `isExact()`, true while a number is held exactly and false once something
+  inexact has made it a double.
 
-- Arrow functions can hint what they return: `(id): string => ...`. The editor types a call of one by its hint.
+### Documentation
 
-- Numbers have `isExact()`, true while a number is held exactly and false once something inexact, such as `Math.sqrt`, has made it a double.
-
-- A `for` loop that ends early, by `break`, `return` or an error, closes a generator it made: the generator's `finally` blocks run and what it opened with `using` is disposed. Generators have `close()` to do the same by hand. Before, a generator left early never ran its `finally` blocks.
-
-- `is` takes the built-in types as hints name them: `x is number`, `x is list`, `x is function`, `x is nil` and the rest, so `type(x) == "number"` is no longer needed. Match patterns take them too: `number n => ...`.
-
-- `**` is power, as in Python and JavaScript, and `**=` raises in place. `^` still works and means the same; `**` is the spelling the documentation now uses, since `^` is exclusive or in C-family languages.
+- The syntax reference lists the keywords, and the words (`enum`, `trait`, `data`, `using`,
+  `set`, `with`, `as`, `dotnet`) that are keywords only where they appear.
 
 ## 0.13.1
 
