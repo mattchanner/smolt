@@ -856,7 +856,10 @@ public class Parser
         List<TypeHint> options = [first];
         while (Match(TokenType.BAR))
             options.Add(HintPart());
-        return new TypeHint(first.Type, TextOf(from, current)) { Options = options };
+        return new TypeHint(first.Type, string.Join(" | ", options.Select(o => o.Text)))
+        {
+            Options = options,
+        };
     }
 
     private TypeHint HintPart()
@@ -876,8 +879,54 @@ public class Parser
                 Consume(TokenType.IDENTIFIER, "Expect a class name after '.' in a type.")
             );
 
-        return new TypeHint(type, TextOf(from, current));
+        string baseText = TextOf(from, current);
+        if (!Match(TokenType.LESS))
+            return new TypeHint(type, baseText);
+
+        // "list<Order>", "map<string, number>": the types of the items, or of the keys and values.
+        List<TypeHint> arguments = [Hint()];
+        while (Match(TokenType.COMMA))
+            arguments.Add(Hint());
+        int expected = TypeHint.ArgumentCount(baseText);
+        if (arguments.Count != expected)
+            Error(
+                name,
+                expected == 0
+                    ? $"'{baseText}' takes no types in '<>': only list, set, map and generator do."
+                    : $"'{baseText}' takes {expected} type{(expected == 1 ? "" : "s")} in '<>'."
+            );
+        CloseAngle();
+        return new TypeHint(type, $"{baseText}<{string.Join(", ", arguments.Select(a => a.Text))}>")
+        {
+            BaseText = baseText,
+            Arguments = arguments,
+        };
     }
+
+    /// <summary>
+    /// The '&gt;' ending a hint's types. In "list&lt;list&lt;number&gt;&gt;" the scanner reads "&gt;&gt;" as one
+    /// token: the inner list takes its first half and the outer one the token.
+    /// </summary>
+    private void CloseAngle()
+    {
+        if (splitAngle && Check(TokenType.GREATER_GREATER))
+        {
+            splitAngle = false;
+            Advance();
+            return;
+        }
+
+        if (Check(TokenType.GREATER_GREATER))
+        {
+            splitAngle = true;
+            return;
+        }
+
+        Consume(TokenType.GREATER, "Expect '>' after the types in a hint.");
+    }
+
+    // A ">>" whose first half closed an inner hint's types; the outer one takes the token.
+    private bool splitAngle;
 
     /// <summary>Source text for the tokens from one index up to another, spaced the usual way.</summary>
     private string TextOf(int from, int to)
@@ -2684,6 +2733,33 @@ public class Parser
                     tokens[i].Type == TokenType.DOT && tokens[i + 1].Type == TokenType.IDENTIFIER
                 )
                     i += 2;
+
+                // "list<Order>": skip to the matching '>', which may be half of a ">>".
+                if (tokens[i].Type == TokenType.LESS)
+                {
+                    int depth = 0;
+                    for (; tokens[i].Type != TokenType.EOF; i++)
+                    {
+                        depth += tokens[i].Type switch
+                        {
+                            TokenType.LESS => 1,
+                            TokenType.GREATER => -1,
+                            TokenType.GREATER_GREATER => -2,
+                            TokenType.IDENTIFIER
+                            or TokenType.NIL
+                            or TokenType.DOT
+                            or TokenType.COMMA
+                            or TokenType.BAR => 0,
+                            _ => -1000,
+                        };
+                        if (depth <= 0)
+                            break;
+                    }
+
+                    if (depth != 0)
+                        return -1;
+                    i++;
+                }
             }
             else
                 return -1;

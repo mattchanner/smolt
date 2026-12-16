@@ -40,6 +40,7 @@ internal enum TypeKind
 /// <remarks>
 /// For a list made by a literal, <see cref="Literal"/> is that literal, so an item's type can be guessed from its items;
 /// for a map made by one, <see cref="MapLiteral"/> is, so its keys and their values' types are known.
+/// For one typed by a hint with types in '&lt;&gt;', as "list&lt;Order&gt;", <see cref="Hinted"/> is that hint.
 /// </remarks>
 internal readonly record struct InferredType(
     TypeKind Kind,
@@ -47,7 +48,8 @@ internal readonly record struct InferredType(
     LambdaExpression? Lambda = null,
     ListExpr? Literal = null,
     NativeType? Module = null,
-    MapExpr? MapLiteral = null
+    MapExpr? MapLiteral = null,
+    TypeHint? Hinted = null
 )
 {
     public static readonly InferredType Unknown = new(TypeKind.Unknown);
@@ -121,6 +123,8 @@ public sealed partial class LanguageService
             IndexExpr index => TypeOf(index.Object) switch
             {
                 { Literal: { } literal } => FirstKnown(literal.Items),
+                { Kind: TypeKind.List, Hinted: { } } list => ItemTypeOf(list),
+                { Kind: TypeKind.Map, Hinted: { } } map => ValueTypeOf(map),
                 { Kind: TypeKind.String } => new InferredType(TypeKind.String),
                 { MapLiteral: { } map }
                     when index.Index is LiteralExpr { Value: { IsStr: true } key } => LiteralEntry(
@@ -340,6 +344,15 @@ public sealed partial class LanguageService
                 return ResultOf(new InferredType(TypeKind.Function, symbol));
             case SymbolKind.Method when symbol.IsSetter:
                 return InferredType.Unknown;
+            case SymbolKind.Variable when symbol.LoopOver != null && inferring.Add(symbol):
+                try
+                {
+                    return TypeOfLoopVariable(symbol);
+                }
+                finally
+                {
+                    inferring.Remove(symbol);
+                }
             case SymbolKind.Function or SymbolKind.Method:
                 return new InferredType(TypeKind.Function, symbol);
             case SymbolKind.Variable or SymbolKind.Field when inferring.Add(symbol):
@@ -422,15 +435,16 @@ public sealed partial class LanguageService
 
         if (hint.IsBuiltin)
         {
-            return hint.Text switch
+            TypeHint? hinted = hint.Arguments.Count > 0 ? hint : null;
+            return hint.Base switch
             {
                 "number" => new InferredType(TypeKind.Number),
                 "string" => new InferredType(TypeKind.String),
                 "boolean" => new InferredType(TypeKind.Bool),
-                "list" => new InferredType(TypeKind.List),
-                "set" => new InferredType(TypeKind.Set),
-                "map" => new InferredType(TypeKind.Map),
-                "generator" => GeneratorType,
+                "list" => new InferredType(TypeKind.List, Hinted: hinted),
+                "set" => new InferredType(TypeKind.Set, Hinted: hinted),
+                "map" => new InferredType(TypeKind.Map, Hinted: hinted),
+                "generator" => GeneratorType with { Hinted = hinted },
                 _ => InferredType.Unknown,
             };
         }
@@ -444,6 +458,74 @@ public sealed partial class LanguageService
                 type.Symbol
             )
             : InferredType.Unknown;
+    }
+
+    /// <summary>What a list's, set's, generator's or string's items are; unknown when it can't tell.</summary>
+    private InferredType ItemTypeOf(InferredType collection) =>
+        collection switch
+        {
+            { Kind: TypeKind.String } => new InferredType(TypeKind.String),
+            { Literal: { } literal } => FirstKnown(literal.Items),
+            { Kind: not TypeKind.Map, Hinted: { } hint } => TypeOfHintArgument(hint, 0),
+            _ => InferredType.Unknown,
+        };
+
+    /// <summary>A map's keys' type: from "map&lt;string, number&gt;", or a literal's keys, which are names or strings.</summary>
+    private InferredType KeyTypeOf(InferredType map) =>
+        map switch
+        {
+            { Hinted: { } hint } => TypeOfHintArgument(hint, 0),
+            { MapLiteral: { } literal }
+                when literal.Entries.Count > 0
+                    && literal.Entries.All(e =>
+                        e.Name != null || e.KeyToken?.Type == TokenType.STRING
+                    ) => new InferredType(TypeKind.String),
+            _ => InferredType.Unknown,
+        };
+
+    /// <summary>A map's values' type: from "map&lt;string, number&gt;", or a literal's values.</summary>
+    private InferredType ValueTypeOf(InferredType map) =>
+        map switch
+        {
+            { Hinted: { } hint } => TypeOfHintArgument(hint, 1),
+            { MapLiteral: { } literal } => FirstKnown(
+                literal.Entries.Where(e => !e.IsSpread && !e.IsElement).Select(e => e.Value)
+            ),
+            _ => InferredType.Unknown,
+        };
+
+    /// <summary>One of a hint's types in '&lt;&gt;', typed by the service of the file the hint is written in.</summary>
+    private InferredType TypeOfHintArgument(TypeHint hint, int index)
+    {
+        if (index >= hint.Arguments.Count)
+            return InferredType.Unknown;
+
+        TypeHint argument = hint.Arguments[index];
+        LanguageService owner = FirstTokenOf(argument.Type) is { } token ? ServiceOf(token) : this;
+        return owner.TypeOfHint(argument);
+    }
+
+    private static Token? FirstTokenOf(Expr expr) =>
+        expr switch
+        {
+            VariableExpr variable => variable.Name,
+            GetExpr get => FirstTokenOf(get.Object),
+            _ => null,
+        };
+
+    /// <summary>A for loop's variable: an item, a map's key or value, or a position, of what it loops over.</summary>
+    private InferredType TypeOfLoopVariable(Symbol symbol)
+    {
+        InferredType over = TypeOf(symbol.LoopOver!);
+        bool map = over.Kind == TypeKind.Map;
+        return symbol.LoopPart switch
+        {
+            LoopPart.Item => map ? KeyTypeOf(over) : ItemTypeOf(over),
+            LoopPart.Value => map ? ValueTypeOf(over) : ItemTypeOf(over),
+            _ => map ? KeyTypeOf(over)
+            : over.Kind == TypeKind.Unknown ? InferredType.Unknown
+            : new InferredType(TypeKind.Number),
+        };
     }
 
     private InferredType FirstKnown(IEnumerable<Expr> values)
