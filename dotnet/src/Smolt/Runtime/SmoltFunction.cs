@@ -91,10 +91,17 @@ public class SmoltFunction : IScriptCallable
         return Environment.Scope(selfScope, function.SlotCount, function.SlotNames);
     }
 
-    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    IFunctionNode? IScriptCallable.Declaration => function;
+
+    SmoltObject IScriptCallable.Run(
+        Interpreter interpreter,
+        Environment env,
+        int given,
+        bool[]? named
+    )
     {
         if (given < function.Parameters.Count)
-            interpreter.ApplyDefaults(function.Defaults, given, env, globals);
+            interpreter.ApplyDefaults(function.Defaults, given, env, globals, named);
         return Run(interpreter, env);
     }
 
