@@ -1642,6 +1642,9 @@ public sealed partial class Interpreter
     public SmoltObject VisitDestructureAssign(DestructureAssignExpr destructure)
     {
         SmoltObject value = Evaluate(destructure.Value);
+        if (destructure.Keys is { } keys)
+            return AssignEach(destructure, value, KeyedItems(destructure, keys, value));
+
         int needed = destructure.HasRest ? destructure.Targets - 1 : destructure.Targets;
         SmoltObject[] items = value.AsList() is { } list
             ? [.. list.Items]
@@ -1661,6 +1664,16 @@ public sealed partial class Interpreter
                 Kind = ErrorKinds.Type,
             };
 
+        return AssignEach(destructure, value, items);
+    }
+
+    /// <summary>Runs each of a destructuring's assignments with its items to hand, then gives the value.</summary>
+    private SmoltObject AssignEach(
+        DestructureAssignExpr destructure,
+        SmoltObject value,
+        SmoltObject[] items
+    )
+    {
         SmoltObject[] previous = destructuring;
         destructuring = items;
         try
@@ -1674,6 +1687,34 @@ public sealed partial class Interpreter
         }
 
         return value;
+    }
+
+    /// <summary>
+    /// "{ name, email: e } = user": each key's value, read from a map or an instance's fields (nil
+    /// when missing, as for let), then for "...rest" a map of what wasn't named.
+    /// </summary>
+    private static SmoltObject[] KeyedItems(
+        DestructureAssignExpr destructure,
+        IReadOnlyList<string> keys,
+        SmoltObject value
+    )
+    {
+        Func<string, SmoltObject> read =
+            value.AsMap() is { } map ? key => map.Get(new SmoltObject(key))
+            : value.AsSmoltInstance() is { } instance
+                ? key => instance.Fields.FirstOrDefault(f => f.Key == key).Value
+            : throw new RuntimeError(
+                destructure.Bracket,
+                $"Expected a map or an instance to unpack but got {value.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+
+        List<SmoltObject> items = keys.Select(read).ToList();
+        if (destructure.HasRest)
+            items.Add(new SmoltObject(Remainder(keys, value)));
+        return [.. items];
     }
 
     public SmoltObject VisitDestructuredItem(DestructuredItemExpr item) =>
@@ -2014,9 +2055,13 @@ public sealed partial class Interpreter
         : value.AsSmoltInstance() is { } instance && instance.Class.IsOrInherits(type.GetClass());
 
     /// <summary>For a map pattern's rest: the map's entries, or the instance's fields, it didn't name.</summary>
-    private static SmoltMap Remainder(MapPattern pattern, SmoltObject value)
+    private static SmoltMap Remainder(MapPattern pattern, SmoltObject value) =>
+        Remainder(pattern.Entries.Select(e => e.KeyText), value);
+
+    /// <summary>A map's entries, or an instance's fields, other than those named.</summary>
+    private static SmoltMap Remainder(IEnumerable<string> keys, SmoltObject value)
     {
-        HashSet<string> named = pattern.Entries.Select(e => e.KeyText).ToHashSet();
+        HashSet<string> named = keys.ToHashSet();
         IEnumerable<KeyValuePair<SmoltObject, SmoltObject>> entries = value.AsMap() is { } map
             ? map.Entries
             : value

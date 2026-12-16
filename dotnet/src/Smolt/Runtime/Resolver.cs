@@ -650,6 +650,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitDestructureAssign(DestructureAssignExpr destructure)
     {
         Resolve(destructure.Value);
+        foreach (Token key in destructure.RenamedKeys)
+            symbols?.AddMapKey(key);
         foreach (Expr assignment in destructure.Assignments)
             Resolve(assignment);
         return null;
