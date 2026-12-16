@@ -391,4 +391,95 @@ public class GeneratorTests
 
         Assert.Empty(service.GetNameDiagnostics());
     }
+
+    private const string Counted = """
+        fun counted() {
+            try {
+                let n = 0
+                while (true) {
+                    yield n
+                    n++
+                }
+            } catch (e) {
+                print("caught")
+            } finally {
+                print("cleaned up")
+            }
+        }
+
+        """;
+
+    [Fact]
+    public void A_loop_that_breaks_closes_the_generator_it_made()
+    {
+        string[] output = Run(
+            Counted
+                + "for (let n in counted()) {\n    if (n == 2) break\n    print(n)\n}\nprint(\"after\")"
+        );
+
+        Assert.Equal(["0", "1", "cleaned up", "after"], output);
+    }
+
+    [Fact]
+    public void A_return_or_an_error_from_the_loop_closes_it_too()
+    {
+        string[] output = Run(
+            Counted
+                + "fun first() {\n    for (let n in counted()) return n\n}\nprint(first())\n"
+                + "try {\n    for (let n in counted()) throw \"boom\"\n} catch (e) {\n    print(e)\n}"
+        );
+
+        Assert.Equal(["cleaned up", "0", "cleaned up", "boom"], output);
+    }
+
+    [Fact]
+    public void A_generator_held_in_a_variable_is_left_open_to_go_on_with()
+    {
+        string[] output = Run(
+            Counted
+                + "let g = counted()\nfor (let n in g) {\n    if (n == 1) break\n}\nprint(g.next())\ng.close()\nprint(g.done, g.next())"
+        );
+
+        Assert.Equal(["2", "cleaned up", "true nil"], output);
+    }
+
+    [Fact]
+    public void Closing_disposes_what_the_generator_opened_with_using()
+    {
+        string[] output = Run(
+            "class Resource {\n    dispose() {\n        print(\"disposed\")\n    }\n}\n"
+                + "fun lines() {\n    using (let r = Resource()) {\n        yield 1\n        yield 2\n    }\n}\n"
+                + "for (let x in lines()) {\n    print(x)\n    break\n}"
+        );
+
+        Assert.Equal(["1", "disposed"], output);
+    }
+
+    [Fact]
+    public void Closing_an_outer_generator_closes_the_one_it_spreads()
+    {
+        string[] output = Run(
+            Counted
+                + "fun outer() {\n    yield ...counted()\n}\nfor (let n in outer()) break\nprint(\"done\")"
+        );
+
+        Assert.Equal(["cleaned up", "done"], output);
+    }
+
+    [Fact]
+    public void Closing_a_generator_that_never_started_runs_nothing()
+    {
+        Assert.Equal(["true"], Run(Counted + "let g = counted()\ng.close()\nprint(g.done)"));
+    }
+
+    [Fact]
+    public void A_finally_that_yields_while_closing_is_an_error()
+    {
+        Assert.Contains(
+            "The generator bad yielded a value while it was being closed",
+            Errors(
+                "fun bad() {\n    try {\n        yield 1\n    } finally {\n        yield 2\n    }\n}\nfor (let n in bad()) break"
+            )
+        );
+    }
 }

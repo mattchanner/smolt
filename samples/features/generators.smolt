@@ -54,3 +54,19 @@ while (!g.done) {
     if (n > 10) break
     print("next:", n)
 }
+
+// A loop that ends early closes a generator it made, so its finally runs.
+fun readings() {
+    try {
+        yield 1
+        yield 2
+        yield 3
+    } finally {
+        print("sensor off")
+    }
+}
+
+for (let r in readings()) {
+    if (r == 2) break
+    print("reading:", r)
+}
