@@ -1,7 +1,8 @@
 /*
  * x is Shape is true when x is an instance of Shape or of a class that
  * inherits from it. It works the same for a .NET type the host added
- * with AddType. For the built-in kinds of value, use type(x).
+ * with AddType. Built-in kinds of value have names there too: x is number,
+ * x is list, x is nil, and so on, and match patterns take them: number n.
  */
 
 class Shape {}
@@ -26,3 +27,15 @@ for (let thing in things) {
 
 print(things.filter((t) => t is Shape).count)    // 2
 print(!(things[2] is Shape))                     // true
+
+for (let value in [4, "four", [4], nil]) {
+    let kind = match (value) {
+        number n => "the number ${n}"
+        string s => "the text ${s}"
+        list xs => "a list of ${xs.count}"
+        _ => "nothing"
+    }
+    print(kind)
+}
+
+print(4 is number, "4" is number, nil is nil)        // true false true
