@@ -185,4 +185,23 @@ public sealed class BytesTests : IDisposable
         Assert.True(result.HasRuntimeError);
         Assert.Contains("must be a whole number", result.Errors);
     }
+
+    [Fact]
+    public void An_offset_too_big_for_a_position_says_so()
+    {
+        RunResult result = Runner().Run("Bytes.uint([1, 2], 2992359956, 2)");
+        Assert.True(result.HasRuntimeError);
+        Assert.Contains(
+            "The offset must be a whole number from -2147483648 to 2147483647, not 2992359956.",
+            result.Errors
+        );
+    }
+
+    [Fact]
+    public void An_index_too_big_for_a_position_says_so()
+    {
+        RunResult result = Runner().Run("[1, 2].slice(2992359956)");
+        Assert.True(result.HasRuntimeError);
+        Assert.Contains("from -2147483648 to 2147483647, not 2992359956", result.Errors);
+    }
 }

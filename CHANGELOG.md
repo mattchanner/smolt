@@ -11,6 +11,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ### Fixes
 
+- A whole number too big for a function's parameter, such as `Bytes.uint(data, 2992359956, 4)`,
+  is reported as out of range, giving the range, not as "must be a whole number".
 - A `match` arm's guard that ends in a name, as in `Rect(w, h) if w == h => ...`, no longer
   reads `h => ...` as an arrow function.
 
