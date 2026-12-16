@@ -44,3 +44,9 @@ let left = 1
 let right = 2
 [left, right] = [right, left]
 print("${left} ${right}")
+
+// Without let, a map's keys go to names that already exist.
+let city = nil
+let postcode = nil
+{ city, code: postcode } = { city: "Leeds", code: "LS1" }
+print(city, postcode)                 // Leeds LS1
