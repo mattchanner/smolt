@@ -118,7 +118,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitBinary(BinaryExpr binary)
     {
         Resolve(binary.Left);
-        Resolve(binary.Right);
+        // `x is number` names a type, not a variable.
+        if (binary.BuiltinType != null)
+            symbols?.AddBuiltinType(binary.Right);
+        else
+            Resolve(binary.Right);
         return null;
     }
 
@@ -693,7 +697,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                     DeclarePattern(map.Rest);
                 break;
             case ClassPattern @class:
-                Resolve(@class.Type);
+                if (@class is { BuiltinType: not null, Fields: null })
+                    symbols?.AddBuiltinType(@class.Type);
+                else
+                    Resolve(@class.Type);
                 foreach (Pattern field in @class.Fields ?? [])
                     DeclarePattern(field);
                 DeclarePattern(@class.Inner);

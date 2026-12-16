@@ -123,7 +123,7 @@ print(size)  // a few
 ```
 
 `match` also takes apart lists and maps and tells classes apart:
-`[a, b] => ...`, `[first, ...rest] => ...`, `{ role: "admin", name } => ...`, `Circle c => ...`.
+`[a, b] => ...`, `[first, ...rest] => ...`, `{ role: "admin", name } => ...`, `Circle c => ...`, `number n => ...`.
 [Control flow](reference/control-flow.md)
 
 ## Functions

@@ -11,7 +11,7 @@ From loosest to tightest:
 | `??` | `a ?? b` is `b` only when `a` is `nil` |
 | `\|>` | pipeline (left to right) |
 | `or`, `and` | logical, stopping early |
-| `==` `!=` `in` `is` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x`; `x is Shape` is true when `x` is an instance of the class `Shape` or of a class that inherits from it ([Classes](classes.md)) |
+| `==` `!=` `in` `is` | equality; `x in xs` is true when a list or set holds `x`, a map has the key `x`, or a string contains the text `x`; `x is Shape` is true when `x` is an instance of the class `Shape` or of a class that inherits from it, and `x is number` when it is a number ([Classes](classes.md)) |
 | `<` `<=` `>` `>=` | comparison of numbers, of strings, or of instances whose class has `compare(other)` ([Classes](classes.md#ordering)) |
 | `\|` | bitwise or |
 | `~` | bitwise exclusive or |
