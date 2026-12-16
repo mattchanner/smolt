@@ -122,6 +122,21 @@ public sealed record TypeHint(Expr Type, string Text)
     public bool IsBuiltin => Type is VariableExpr && BuiltinNames.Contains(Text);
 
     /// <summary>
+    /// The built-in type an expression in a type's place names (`x is number`, the pattern
+    /// `number n`): a bare built-in name, or "nil" for the literal; null for anything else. These
+    /// names always mean the type there, as they do in a hint, whatever a variable is called.
+    /// </summary>
+    public static string? BuiltinTypeOf(Expr type) =>
+        type switch
+        {
+            VariableExpr variable when BuiltinNames.Contains(variable.Name.Lexeme) => variable
+                .Name
+                .Lexeme,
+            LiteralExpr { Value.IsNil: true } => "nil",
+            _ => null,
+        };
+
+    /// <summary>
     /// For "number | string | nil": each part, a hint of its own; empty for a single type. A
     /// value fits a union when it fits any part. <see cref="Type"/> is then the first part's.
     /// </summary>
@@ -479,6 +494,13 @@ public class BinaryExpr(Expr left, Token op, Expr right) : Expr
     public Expr Left { get; } = left;
     public Token Operator { get; } = op;
     public Expr Right { get; } = right;
+
+    /// <summary>
+    /// For `x is number`: the built-in type's name (one of <see cref="TypeHint.BuiltinNames"/>, or
+    /// "nil" for `x is nil`), which is checked as a hint is, not evaluated; null otherwise.
+    /// </summary>
+    public string? BuiltinType { get; } =
+        op.Type == TokenType.IS ? TypeHint.BuiltinTypeOf(right) : null;
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitBinary(this);
 
@@ -1184,6 +1206,9 @@ public sealed class ClassPattern(Expr type, Token name, Pattern inner) : Pattern
 
     /// <summary>A <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>.</summary>
     public Pattern Inner { get; } = inner;
+
+    /// <summary>For `number n`: the built-in type the pattern names (see <see cref="TypeHint.BuiltinTypeOf"/>); null for a class.</summary>
+    public string? BuiltinType { get; } = TypeHint.BuiltinTypeOf(type);
 
     /// <summary>
     /// For "Line(p, 2, _)": a pattern per field of the data class, in order; null for "Circle c".
