@@ -11,6 +11,12 @@ public interface IScriptContext
     /// <summary>The script's source of random numbers, which Random.seed replaces.</summary>
     Random Random { get; set; }
 
+    /// <summary>
+    /// The clock the script's time comes from: the host's, so its tests can set the time.
+    /// Use it rather than <see cref="DateTimeOffset.UtcNow"/> in a module.
+    /// </summary>
+    TimeProvider Time => TimeProvider.System;
+
     /// <summary>Where print writes, for a function that has something to tell the user.</summary>
     TextWriter Output { get; }
 
