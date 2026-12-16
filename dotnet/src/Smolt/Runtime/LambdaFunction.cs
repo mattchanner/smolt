@@ -41,10 +41,17 @@ internal class LambdaFunction(
 
     Environment? IScriptCallable.NewScope() => expression.HasRest ? null : Scope();
 
-    SmoltObject IScriptCallable.Run(Interpreter interpreter, Environment env, int given)
+    IFunctionNode? IScriptCallable.Declaration => expression;
+
+    SmoltObject IScriptCallable.Run(
+        Interpreter interpreter,
+        Environment env,
+        int given,
+        bool[]? named
+    )
     {
         if (given < expression.Parameters.Count)
-            interpreter.ApplyDefaults(expression.Defaults, given, env, globals);
+            interpreter.ApplyDefaults(expression.Defaults, given, env, globals, named);
         return Run(interpreter, env);
     }
 

@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Named arguments: `fetch(url, retries: 5)` gives an argument by its parameter's name, after any given by position, so a call can skip the defaults before it. They work for functions, methods, lambdas and classes written in Smolt; the editor checks the names and their hints.
+
 - `for (let i, x in xs)` gives each item's position as well, and `for (let key, value in m)` each key of a map with its value.
 
 - Labelled loops: `search: for (...)` or `outer: while (...)`, and `break search` or `continue outer` inside them, to leave or go on with an outer loop from an inner one.
