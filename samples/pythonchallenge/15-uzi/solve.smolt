@@ -1,0 +1,19 @@
+// Level 15: screen15.jpg is a calendar for January 1_6 (the middle digits
+// are torn away) with the 26th circled; the 26th is a Monday, and the
+// small February beside it has a 29th, so it is a leap year. The comments
+// say "he ain't the youngest, he is the second" and "todo: buy flowers for
+// tomorrow": a birthday on 27 January.
+fun isLeap(year) {
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+}
+
+let years = range(1006, 2000, 10).filter(y =>
+        isLeap(y) and Date.of(y, 1, 26).dayOfWeek == "Monday")
+print("candidates:", years)
+
+// The second youngest.
+let year = years[-2]
+print("year:", year)
+
+// Who was born on 27 January ${year}? Wolfgang Amadeus Mozart.
+print("answer: mozart")

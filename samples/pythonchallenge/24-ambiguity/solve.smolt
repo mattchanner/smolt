@@ -1,0 +1,65 @@
+// Level 24: "from top to bottom", with maze.png: a maze with one opening
+// in the top row and one in the bottom row. The pixels along the way
+// through are not quite black: their red values, every other one, are the
+// bytes of a zip file.
+import "../lib/web.smolt" as web
+import "../lib/png.smolt" as png
+import "../lib/zip.smolt" as zip
+
+web.useLogin("butter", "fly")
+let start = clock()
+let maze = png.read(web.bytes("hex/maze.png"))
+let w = maze.width
+let h = maze.height
+print("maze.png: ${w} x ${h}, read in ${Math.round(clock() - start)}s")
+
+// Walls are white.
+let pixels = maze.pixels
+let n = maze.channels
+fun open(i) {
+    return !(pixels[i * n] == 255 and pixels[i * n + 1] == 255 and pixels[i * n + 2] == 255)
+}
+
+// The bottom row has one gap, the exit. The top row has the entrance, but also a
+// block of non-white pixels in its corner that leads nowhere, so search from the
+// exit until the top row is reached: following the steps back from there then
+// runs from top to bottom.
+let exit = (h - 1) * w + range(w).find(x => open((h - 1) * w + x))
+start = clock()
+let from = [-1].repeat(w * h)
+let queue = [exit]
+from[exit] = exit
+let top = nil
+let head = 0
+while (head < queue.count) {
+    let i = queue[head]
+    head++
+    if (i < w) {
+        top = i
+        break
+    }
+    let x = i % w
+    for (let next in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (next >= 0 and next < w * h and from[next] < 0 and open(next)) {
+            from[next] = i
+            queue.add(next)
+        }
+    }
+}
+if (top == nil) throw "no way through from the exit to the top row"
+print("in at (${top}, 0), out at (${exit % w}, ${h - 1})")
+
+let path = [top]
+while (path[-1] != exit) path.add(from[path[-1]])
+print("the way through is ${path.count} pixels, found in ${Math.round(clock() - start)}s")
+
+let reds = path.map(i => pixels[i * n])
+let data = range(1, reds.count, 2).map(k => reds[k])
+print("every other red value starts", data.slice(0, 4), "- \"${Bytes.toText(data.slice(0, 2))}\"")
+
+for (let entry in zip.entries(data)) {
+    let contents = zip.read(data, entry)
+    File.writeBytes(entry.name, contents)
+    print("${entry.name}: ${contents.count} bytes")
+}
+print("answer: maze.jpg says lake")

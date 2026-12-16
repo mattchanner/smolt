@@ -1,0 +1,38 @@
+// Level 19: "please!", a map of India whose sea and land have swapped
+// colours. The page source is an email from Leopold with a base64
+// attachment, indian.wav. Played as it is, a voice says "sorry"; with the
+// two bytes of every 16-bit sample swapped (the other endianness, as the
+// map's colours are swapped), it says "you are an idiot".
+import "../lib/web.smolt" as web
+
+web.useLogin("butter", "fly")
+let page = web.page("hex/bin.html")
+let encoded = Regex.find("name=\"indian.wav\".*?base64\\s+(.*?)\\s+--=", page, "s").groups[0]
+let wav = Bytes.fromBase64(encoded)
+File.writeBytes("indian.wav", wav)
+
+fun u16(i) {
+    return Bytes.uint(wav, i, 2)
+}
+
+fun u32(i) {
+    return Bytes.uint(wav, i, 4)
+}
+print("indian.wav: ${u16(22)} channel, ${u32(24)} Hz, ${u16(34)}-bit, ${u32(40)} bytes of sound")
+
+// The sound starts after the 44-byte header; swap each sample's bytes.
+let swapped = wav.slice(0, 44)
+for (let i in range(44, wav.count - 1, 2)) {
+    swapped.add(wav[i + 1])
+    swapped.add(wav[i])
+}
+File.writeBytes("swapped.wav", swapped)
+print("wrote indian.wav and swapped.wav")
+
+// What the two recordings say (listen to the files) are both pages.
+print("sorry.html:", web.page("hex/sorry.html").trim())
+let idiot = web.page("hex/idiot.html")
+print("idiot.html:", Regex.find("\"([^\"]*)\"<br>", idiot).groups[0])
+let next = Regex.find("<a href=\"(.*?)\">(.*?)</a>", idiot)
+print("${next.groups[1]}: ${next.groups[0]}")
+print("answer:", next.groups[0])

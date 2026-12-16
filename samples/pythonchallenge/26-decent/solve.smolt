@@ -1,0 +1,48 @@
+/*
+ * Level 26: "be a man - apologize!", and "you've got his e-mail": Leopold's,
+ * from level 19. His reply to an apology gives the MD5 of the broken zip
+ * that level 24's maze held, and says one mistake was made. One byte of
+ * mybroken.zip is wrong: try every value at every place until the MD5
+ * matches, then the zip opens. The picture inside gives the first part of
+ * the answer; "Hurry up, I'm missing the boat" gives the rest.
+ */
+import dotnet "System.Security.Cryptography" as crypto
+import "../lib/zip.smolt" as zip
+
+// From Leopold's reply.
+const wanted = "bbb8b499a0eef99b52c7f13f4e78c24b"
+
+fun md5(bytes) {
+    return Bytes.hex(crypto.MD5.hashData(bytes))
+}
+
+let data = File.readBytes("../24-ambiguity/mybroken.zip")
+let start = clock()
+
+// The one-byte change that makes the MD5 match, as [place, value].
+fun repair() {
+    for (let place in range(data.count)) {
+        let original = data[place]
+        for (let value in range(256)) {
+            if (value == original) continue
+            data[place] = value
+            if (md5(data) == wanted) return [place, value]
+        }
+        data[place] = original
+        if (place % 250 == 0) print("tried up to byte ${place}, ${Math.round(clock() - start)}s")
+    }
+    return nil
+}
+
+let found = repair()
+if (found == nil) throw "no one-byte change gives the MD5"
+let [place, value] = found
+print("byte ${place} should be ${value}, found in ${Math.round(clock() - start)}s")
+File.writeBytes("repaired.zip", data)
+
+for (let entry in zip.entries(data)) {
+    let contents = zip.read(data, entry)
+    File.writeBytes(entry.name, contents)
+    print("${entry.name}: ${contents.count} bytes")
+}
+print("answer: speed (the picture) + boat (\"I'm missing the boat\"): speedboat")

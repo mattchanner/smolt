@@ -9,6 +9,20 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Language
+
+- A function declared inside another may call one declared after it in the same block, as
+  top-level functions may.
+- An `else` may follow its `if` on the same line: `if (n < 0) sign = -1 else sign = 1`.
+
+### Library
+
+- `pop()` removes a list's last item and returns it.
+- `Math.double(x)` gives a number as a double, for matching another language's floating-point
+  arithmetic.
+- A member written in the wrong case, as .NET spells it (`MD5.HashData`), says how Smolt spells
+  it: "MD5 has no 'HashData': it's spelled 'hashData'."
+
 ### Fixes
 
 - A whole number too big for a function's parameter, such as `Bytes.uint(data, 2992359956, 4)`,

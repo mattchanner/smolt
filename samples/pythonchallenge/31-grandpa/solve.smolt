@@ -1,0 +1,58 @@
+/*
+ * Level 31: "Where am I?", with grandpa.jpg: Hin Ta, the Grandfather Rock
+ * on Ko Samui, which opens ../rock/grandpa.html as island "kohsamui",
+ * country "thailand". That page, "UFOs ?", shows mandelbrot.gif and the
+ * window it draws: left 0.34, top 0.57, 0.036 wide and 0.027 high, with
+ * 128 iterations. Drawing that window again and comparing it with the GIF
+ * finds 1679 pixels that are off by 16, up or down: 23 x 73 bits of a
+ * picture.
+ */
+import "../lib/gif.smolt" as gif
+
+let response = Http.get("https://www.pythonchallenge.com/pc/rock/mandelbrot.gif",
+    { auth: ["kohsamui", "thailand"] })
+
+let start = clock()
+let frame = gif.frames(response.bytes, 1)[0]
+let w = frame.w
+let h = frame.h
+print("mandelbrot.gif: ${w} x ${h}, read in ${Math.round(clock() - start)}s")
+
+// The GIF was drawn with floating point, so the drawing here is too: the
+// iteration counts at the set's edge depend on rounding.
+let left = Math.double(0.34)
+let bottom = Math.double(0.57)
+let width = Math.double(0.036)
+let height = Math.double(0.027)
+const iterations = 128
+
+// The iterations a point takes to escape, as the GIF counts them: the last
+// one tried when it never does.
+fun escape(cr, ci) {
+    let zr = Math.double(0)
+    let zi = Math.double(0)
+    for (let i in range(iterations)) {
+        let r = zr * zr - zi * zi + cr
+        zi = 2 * zr * zi + ci
+        zr = r
+        if (zr * zr + zi * zi > 4) return i
+    }
+    return iterations - 1
+}
+
+start = clock()
+let differences = []
+// The top row of the picture is the top of the window.
+for (let y in range(h)) {
+    let ci = bottom + (h - 1 - y) * height / h
+    for (let x in range(w)) {
+        let drawn = frame.indexes[y * w + x]
+        let mine = escape(left + x * width / w, ci)
+        if (drawn != mine) differences.add(drawn - mine)
+    }
+}
+print("${differences.count} pixels differ, by ${Set(differences)}, drawn in ${Math.round(clock() - start)}s")
+
+// 1679 is 23 x 73: one bit a pixel, a row of 23 at a time.
+for (let row in differences.chunk(23)) print(row.map(d => d > 0 ? "#" : " ").join(""))
+print("answer: the Arecibo message, so arecibo")

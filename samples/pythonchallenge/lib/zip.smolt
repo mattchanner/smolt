@@ -1,0 +1,105 @@
+// Reads zip files, including ones encrypted with a password in the old
+// PKWARE way ("ZipCrypto"), which .NET's ZipArchive won't open.
+
+// The CRC-32 table (polynomial 0xEDB88320), which the keys are updated with.
+let _crcTable = range(256).map(n => {
+    let c = n
+    for (let k in range(8)) c = c & 1 == 1 ? 0xEDB88320 ~ (c >> 1) : c >> 1
+    return c
+})
+
+fun _crc(crc, byte) {
+    return _crcTable[(crc ~ byte) & 0xff] ~ (crc >> 8)
+}
+
+class _Keys {
+    init(password) {
+        self.k0 = 0x12345678
+        self.k1 = 0x23456789
+        self.k2 = 0x34567890
+        for (let c in password.chars()) self.update(c.code())
+    }
+
+    update(byte) {
+        self.k0 = _crc(self.k0, byte)
+        self.k1 = ((self.k1 + (self.k0 & 0xff)) * 134775813 + 1) & 0xffffffff
+        self.k2 = _crc(self.k2, self.k1 >> 24)
+    }
+
+    decrypt(byte) {
+        let t = (self.k2 | 2) & 0xffff
+        let plain = byte ~ (((t * (t ~ 1)) >> 8) & 0xff)
+        self.update(plain)
+        return plain
+    }
+}
+
+fun _u16(data, i) {
+    return Bytes.uint(data, i, 2)
+}
+
+fun _u32(data, i) {
+    return Bytes.uint(data, i, 4)
+}
+
+fun _text(data, start, length) {
+    return Bytes.toText(data.slice(start, start + length), "latin1")
+}
+
+// The entries of a zip given as bytes: maps with name, comment, method,
+// encrypted, size, compressedSize, crc and offset (its local header).
+fun entries(data) {
+    // The end of central directory record, "PK\5\6", is in the last 64 KB. Take
+    // the last one: a zip stored inside this one has its own.
+    let end = -1
+    let found = Bytes.find(data, [0x50, 0x4b, 5, 6], Math.max(data.count - 22 - 0xffff, 0))
+    while (found >= 0) {
+        end = found
+        found = Bytes.find(data, [0x50, 0x4b, 5, 6], found + 1)
+    }
+    if (end < 0) throw "not a zip file: it has no end of central directory record"
+    let count = _u16(data, end + 10)
+    let p = _u32(data, end + 16)
+    let list = []
+    for (let i in range(count)) {
+        let flags = _u16(data, p + 8)
+        let nameLength = _u16(data, p + 28)
+        let extraLength = _u16(data, p + 30)
+        let commentLength = _u16(data, p + 32)
+        list.add({
+            name: _text(data, p + 46, nameLength),
+            comment: _text(data, p + 46 + nameLength + extraLength, commentLength),
+            encrypted: flags & 1 != 0,
+            // Bit 3: sizes and CRC come after the data.
+            describedAfter: flags & 8 != 0,
+            time: _u16(data, p + 12),
+            method: _u16(data, p + 10),
+            crc: _u32(data, p + 16),
+            compressedSize: _u32(data, p + 20),
+            size: _u32(data, p + 24),
+            offset: _u32(data, p + 42)
+        })
+        p += 46 + nameLength + extraLength + commentLength
+    }
+    return list
+}
+
+// An entry's contents as bytes, decrypting with the password if it's
+// encrypted. Gives nil when the password is wrong.
+fun read(data, entry, password = nil) {
+    let p = entry.offset
+    let start = p + 30 + _u16(data, p + 26) + _u16(data, p + 28)
+    let stored = data.slice(start, start + entry.compressedSize)
+    if (entry.encrypted) {
+        let keys = _Keys(password)
+        let plain = stored.map(b => keys.decrypt(b))
+        // The last of the 12 header bytes checks the password: the CRC's top
+        // byte, or the time's when the CRC comes after the data.
+        let check = entry.describedAfter ? entry.time >> 8 : entry.crc >> 24
+        if (plain[11] != check) return nil
+        stored = plain.slice(12)
+    }
+    let contents = entry.method == 0 ? stored : Compress.decompress(stored, "deflate")
+    assert(Bytes.crc32(contents) == entry.crc, "${entry.name} is damaged: its CRC doesn't match")
+    return contents
+}
