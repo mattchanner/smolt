@@ -1,0 +1,162 @@
+/*
+ * Level 32: "etch-a-scetch", "Fill in the blanks", "for warmup.txt": the
+ * picture on the page is a nonogram. Each row and column has the lengths
+ * of its runs of filled cells, in order. warmup.txt is a small one, and
+ * up.txt the real puzzle.
+ *
+ * The solver works line by line: in each row and column, find every cell
+ * that is filled (or empty) in all the ways its runs still fit, and
+ * repeat until nothing changes. If that stops short, guess a cell and go
+ * back if the guess leads nowhere.
+ */
+const site = "https://www.pythonchallenge.com/pc/rock"
+const login = ["kohsamui", "thailand"]
+
+const unknown = -1
+const empty = 0
+const filled = 1
+
+// The runs of each row and column: rows first, from "# Horizontal".
+fun parse(text) {
+    let rows = []
+    let columns = []
+    let section = nil
+    for (let line in text.split("\n").map(l => l.trim())) {
+        if (line.startsWith("#")) {
+            section = line.lower()
+            continue
+        }
+        if (line == "" or section.contains("dimensions")) continue
+        let runs = line.split(" ").filter(s => s != "").map(num)
+        if (section.contains("horizontal")) {
+            rows.add(runs)
+        } else {
+            columns.add(runs)
+        }
+    }
+    return [rows, columns]
+}
+
+// What a line's runs say about its cells, given what's known of them: a
+// list holding filled or empty where every way they fit agrees, unknown
+// where they don't, or nil when they can't fit at all.
+fun deduce(runs, cells) {
+    let n = cells.count
+    let k = runs.count
+    // fits[i * (k + 1) + j]: can runs j onwards fit in cells i onwards?
+    let fits = [nil].repeat((n + 1) * (k + 1))
+
+    fun fitsRunAt(i, length) {
+        if (i + length > n) return false
+        for (let c in range(i, i + length)) {
+            if (cells[c] == empty) return false
+        }
+        return i + length == n or cells[i + length] != filled
+    }
+
+    fun fit(i, j) {
+        let key = i * (k + 1) + j
+        if (fits[key] != nil) return fits[key]
+        let result = false
+        if (j == k) {
+            result = cells.slice(i).all(c => c != filled)
+        } else if (i < n) {
+            if (cells[i] != filled and fit(i + 1, j)) result = true
+            if (!result and fitsRunAt(i, runs[j])) result = fit(Math.min(i + runs[j] + 1, n), j + 1)
+        }
+        fits[key] = result
+        return result
+    }
+
+    if (!fit(0, 0)) return nil
+
+    // Walk every way that fits, marking what each cell can be.
+    let canFill = [false].repeat(n)
+    let canEmpty = [false].repeat(n)
+    let seen = Set()
+    let pending = [[0, 0]]
+    while (!pending.isEmpty()) {
+        let [i, j] = pending.pop()
+        let key = i * (k + 1) + j
+        if (key in seen) continue
+        seen.add(key)
+        if (j == k) {
+            for (let c in range(i, n)) canEmpty[c] = true
+            continue
+        }
+        if (i >= n) continue
+        if (cells[i] != filled and fit(i + 1, j)) {
+            canEmpty[i] = true
+            pending.add([i + 1, j])
+        }
+        let length = runs[j]
+        let next = Math.min(i + length + 1, n)
+        if (fitsRunAt(i, length) and fit(next, j + 1)) {
+            for (let c in range(i, i + length)) canFill[c] = true
+            if (i + length < n) canEmpty[i + length] = true
+            pending.add([next, j + 1])
+        }
+    }
+    return range(n).map(c => canFill[c] and !canEmpty[c]
+            ? filled
+            : canEmpty[c] and !canFill[c] ? empty : unknown)
+}
+
+// Fills in all it can, line by line. Gives false on a contradiction.
+fun settle(grid, rows, columns) {
+    let changed = true
+    while (changed) {
+        changed = false
+        for (let y in range(rows.count)) {
+            let found = deduce(rows[y], grid[y])
+            if (found == nil) return false
+            for (let x in range(columns.count)) {
+                if (grid[y][x] != found[x]) {
+                    grid[y][x] = found[x]
+                    changed = true
+                }
+            }
+        }
+        for (let x in range(columns.count)) {
+            let found = deduce(columns[x], grid.map(row => row[x]))
+            if (found == nil) return false
+            for (let y in range(rows.count)) {
+                if (grid[y][x] != found[y]) {
+                    grid[y][x] = found[y]
+                    changed = true
+                }
+            }
+        }
+    }
+    return true
+}
+
+// The grid solved, or nil when it can't be.
+fun solve(grid, rows, columns) {
+    if (!settle(grid, rows, columns)) return nil
+    for (let y in range(rows.count)) {
+        let x = grid[y].findIndex(c => c == unknown)
+        if (x < 0) continue
+        for (let guess in [filled, empty]) {
+            let copy = grid.map(row => [...row])
+            copy[y][x] = guess
+            let solved = solve(copy, rows, columns)
+            if (solved != nil) return solved
+        }
+        return nil
+    }
+    return grid
+}
+
+fun show(name) {
+    let text = Http.get("${site}/${name}", { auth: login }).text
+    let [rows, columns] = parse(text)
+    let start = clock()
+    let grid = solve(range(rows.count).map(_ => [unknown].repeat(columns.count)), rows, columns)
+    print("${name}: ${columns.count} x ${rows.count}, solved in ${Math.round(clock() - start)}s")
+    for (let row in grid) print(row.map(c => c == filled ? "##" : "  ").join(""))
+}
+
+show("warmup.txt")
+show("up.txt")
+print("answer: warmup.txt points up, to up.txt, which is a snake: python")

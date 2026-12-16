@@ -1,0 +1,32 @@
+/*
+ * Functions declared inside another may call each other whichever comes
+ * first, as functions at the top level may. An 'else' may share its
+ * if's line, a list's pop() takes its last item, and Math.double gives
+ * a number as floating point, rounding as most languages do.
+ */
+
+fun parity(n) {
+    fun isEven(k) {
+        return k == 0 or isOdd(k - 1)
+    }
+
+    fun isOdd(k) {
+        return k != 0 and isEven(k - 1)
+    }
+
+    return isEven(n) ? "even" : "odd"
+}
+
+print(parity(10), parity(7))                    // even odd
+
+let sign = 0
+if (-4 < 0) sign = -1 else sign = 1
+print(sign)                                     // -1
+
+// add and pop make a list a stack.
+let stack = []
+for (let c in "abc") stack.add(c)
+print(stack.pop(), stack.pop(), stack)          // c b ["a"]
+
+// Numbers are exact, unless a double is asked for.
+print(0.1 + 0.2, Math.double(0.1) + 0.2)        // 0.3 0.30000000000000004

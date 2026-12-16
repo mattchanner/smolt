@@ -41,6 +41,8 @@ inexact touches it: a `Math` function such as `Math.sqrt` or `Math.sin`, `Math.P
 from .NET, or a result that isn't whole and is too large or too small for a decimal, such as
 `2 ^ 100 / 3` or `1 / 10 ^ 30`. Arithmetic
 with a double gives a double, so `Math.sqrt(2) * Math.sqrt(2)` is `2.0000000000000004`.
+`Math.double(x)` makes a double on purpose, for arithmetic that must round as another language's
+does: `Math.double(0.1) + 0.2` is `0.30000000000000004`.
 Dividing by zero gives `Infinity` or `NaN`, as a double does. `Math.abs`, `floor`, `ceiling`,
 `round`, `truncate`, `sign`, `min`, `max` and `clamp` keep an exact number exact.
 
