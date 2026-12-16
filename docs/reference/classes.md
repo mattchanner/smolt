@@ -308,11 +308,13 @@ let more = tea.with({ qty: 5 })
 ## Traits
 
 A trait gives methods to classes that aren't related by inheritance. A method with no body is
-required, and a method with a body is a default:
+required, and a method with a body is a default. Give a required method hints, as
+`compare(other): number` has, so the contract says what each class must take and give back:
 
 ```js
 trait Comparable {
-    compare(other)
+    compare(other): number
+
     between(low, high) {
         return low <= self and self <= high
     }
