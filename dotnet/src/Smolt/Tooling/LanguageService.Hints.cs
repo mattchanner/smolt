@@ -615,6 +615,12 @@ public sealed partial class LanguageService
                             or TokenType.STAR_EQUAL
                             or TokenType.SLASH_EQUAL
                             or TokenType.PERCENT_EQUAL
+                            or TokenType.HAT_EQUAL
+                            or TokenType.QUESTION_QUESTION_EQUAL
+                            or TokenType.AMPERSAND_EQUAL
+                            or TokenType.BAR_EQUAL
+                            or TokenType.LESS_LESS_EQUAL
+                            or TokenType.GREATER_GREATER_EQUAL
                             or TokenType.PLUS_PLUS
                             or TokenType.MINUS_MINUS;
                 bool prefixed =

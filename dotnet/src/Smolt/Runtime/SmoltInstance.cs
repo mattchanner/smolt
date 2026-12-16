@@ -126,6 +126,33 @@ public class SmoltInstance(SmoltClass @class)
     }
 
     /// <summary>
+    /// &lt;, &gt;, sorting, min and max: the sign of the class's compare(other), when it has one and a
+    /// script runs on this thread; null otherwise. compare must return a number: negative when
+    /// this comes first, 0 when neither does, positive when other does.
+    /// </summary>
+    internal int? CompareTo(SmoltObject other)
+    {
+        if (
+            @class.FindMethod("compare") is not { IsGetter: false, MinArity: <= 1 } method
+            || method.Arity is not (1 or ISmoltCallable.Variadic)
+            || Interpreter.Running is not { } interpreter
+        )
+            return null;
+
+        SmoltObject order = interpreter.CallMethod(this, method, [other]);
+        return order.IsNumber && !double.IsNaN(order.GetNumber())
+            ? SmoltObject.Order(order, Zero)
+            : throw new RuntimeError(
+                $"{@class.Name}.compare(other) must return a number, not {order.Described}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+    }
+
+    private static readonly SmoltObject Zero = new(0);
+
+    /// <summary>
     /// The hash for sets and maps: the class's hash(), which must agree with its equals(), or the
     /// instance's identity for a class without equals. A class with equals but no hash can't be
     /// hashed, as equal instances would land in different places.
