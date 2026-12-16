@@ -1,26 +1,37 @@
-// A trait gives methods to classes that aren't related by inheritance. A
-// method with no body is required: each class taking the trait must have
-// it. A method with a body is a default, given to each class taking the
-// trait unless the class has its own.
+/*
+ * A trait gives methods to classes that aren't related by inheritance. A
+ * method with no body is required: each class taking the trait must have
+ * it. A method with a body is a default, given to each class taking the
+ * trait unless the class has its own.
+ */
 
-// Things that can be put in order.
+// Things that can be put in order. compare(other) is below zero when self comes
+// first, zero when equal and above when after, and it is what <, >, sort, min and
+// max use, so a default method can compare with the operators.
 trait Comparable {
-    // Below zero when self comes first, zero when equal, above when after.
     compare(other)
 
-    lessThan(other) { return self.compare(other) < 0 }
-    between(lo, hi) { return !self.lessThan(lo) and self.compare(hi) <= 0 }
+    between(lo, hi) {
+        return self >= lo and self <= hi
+    }
 }
 
 trait Labelled {
     label(): string
 
-    shout { return self.label().upper() + "!" }
+    shout {
+        return self.label().upper() + "!"
+    }
 }
 
 data class Money(pence: number) with Comparable, Labelled {
-    compare(other) { return self.pence - other.pence }
-    label() { return "£{0:0.00}".format(self.pence / 100) }
+    compare(other) {
+        return self.pence - other.pence
+    }
+
+    label() {
+        return "£{0:0.00}".format(self.pence / 100)
+    }
 }
 
 class Version with Comparable {
@@ -36,7 +47,7 @@ class Version with Comparable {
     }
 }
 
-print(Money(250).lessThan(Money(300)))                  // true
+print(Money(250) < Money(300))                          // true
 print(Version(1, 4).between(Version(1, 0), Version(2, 0)))  // true
 print(Money(250).shout)                                 // £2.50!
 
@@ -46,7 +57,7 @@ print(Money(1) is Comparable, Version(1, 0) is Labelled)   // true false
 fun least(items: list): Comparable {
     let best = items[0]
     for (let item in items) {
-        if (item.lessThan(best)) best = item
+        if (item < best) best = item
     }
     return best
 }

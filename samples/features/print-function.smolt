@@ -1,6 +1,8 @@
-// print is a function: it prints its values separated by spaces, then a
-// new line. As a function it can go in an arrow lambda, be passed to
-// another function, and take the end of a pipeline.
+/*
+ * print is a function: it prints its values separated by spaces, then a
+ * new line. As a function it can go in an arrow lambda, be passed to
+ * another function, and take the end of a pipeline.
+ */
 
 print("Hello", "world")        // Hello world
 print()                        // an empty line

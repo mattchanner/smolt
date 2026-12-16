@@ -33,7 +33,9 @@ in completion. See [help and dir](standard-library.md#built-ins).
 
 ```js
 // Adds a and b; b is 1 if not given.
-fun add(a, b = 1) { return a + b }
+fun add(a, b = 1) {
+    return a + b
+}
 ```
 
 ## Files

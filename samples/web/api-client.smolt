@@ -1,21 +1,23 @@
-// Calls an API protected by OAuth, as a service calling it as itself.
-//
-// It reads the identity server's discovery document to find its token endpoint, gets an
-// access token with the client credentials grant, and calls the API with it. Then it
-// shows what the API was told about the caller, and fetches a fresh token as a long
-// running script would when its token expires.
-//
-// With nothing set it uses Duende's public demo server, whose "m2m" client and secret are
-// published for testing. To use your own, set these first:
-//
-//   OAUTH_ISSUER         such as https://login.example.com
-//   OAUTH_CLIENT_ID
-//   OAUTH_CLIENT_SECRET  kept in the environment, never in the script
-//   OAUTH_SCOPE          the scopes to ask for, space separated
-//   API_URL              the API to call, which returns JSON
-//
-// For a user rather than a service, OAuth.password and OAuth.authorizationCode return
-// the same kind of token, so the rest of the script would not change.
+/*
+ * Calls an API protected by OAuth, as a service calling it as itself.
+ *
+ * It reads the identity server's discovery document to find its token endpoint, gets an
+ * access token with the client credentials grant, and calls the API with it. Then it
+ * shows what the API was told about the caller, and fetches a fresh token as a long
+ * running script would when its token expires.
+ *
+ * With nothing set it uses Duende's public demo server, whose "m2m" client and secret are
+ * published for testing. To use your own, set these first:
+ *
+ *   OAUTH_ISSUER         such as https://login.example.com
+ *   OAUTH_CLIENT_ID
+ *   OAUTH_CLIENT_SECRET  kept in the environment, never in the script
+ *   OAUTH_SCOPE          the scopes to ask for, space separated
+ *   API_URL              the API to call, which returns JSON
+ *
+ * For a user rather than a service, OAuth.password and OAuth.authorizationCode return
+ * the same kind of token, so the rest of the script would not change.
+ */
 
 let demo = Env.get("OAUTH_ISSUER") == nil
 let issuer = Env.get("OAUTH_ISSUER", "https://demo.duendesoftware.com")
@@ -23,11 +25,6 @@ let clientId = Env.get("OAUTH_CLIENT_ID", demo ? "m2m" : nil)
 let secret = Env.get("OAUTH_CLIENT_SECRET", demo ? "secret" : nil)
 let scope = Env.get("OAUTH_SCOPE", demo ? "api" : "")
 let apiUrl = Env.get("API_URL", demo ? "https://demo.duendesoftware.com/api/test" : nil)
-
-fun padRight(value, width) {
-    let text = str(value)
-    return text + " ".repeat(Math.max(0, width - text.length))
-}
 
 if (clientId == nil or secret == nil or apiUrl == nil) {
     print("Set OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET and API_URL as well as OAUTH_ISSUER.")
@@ -50,8 +47,8 @@ if (clientId == nil or secret == nil or apiUrl == nil) {
 
         // The demo API answers with the claims it read from the token, as { type, value } pairs.
         let body = response.json()
-        if (type(body) == "list" and body.all((c) => type(c) == "map" and c.has("type"))) {
-            for (let claim in body) print("  ${padRight(claim.type, 22)} ${claim.value}")
+        if (type(body) == "list" and body.all(c => type(c) == "map" and c.has("type"))) {
+            for (let claim in body) print("  ${str(claim.type).padEnd(22)} ${claim.value}")
         } else {
             print(Json.stringify(body, 2))
         }

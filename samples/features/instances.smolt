@@ -4,7 +4,10 @@
 // toString() gives an instance its printed form: print, str,
 // interpolation and lists of instances all use it.
 class Money {
-    init(pence) { self.pence = pence }
+    init(pence) {
+        self.pence = pence
+    }
+
     toString() {
         return "£" + (self.pence / 100).fixed(2)
     }
@@ -24,8 +27,14 @@ class Account {
     owner: string
     _balance = 0
 
-    init(owner) { self.owner = owner }
-    balance { return self._balance }
+    init(owner) {
+        self.owner = owner
+    }
+
+    balance {
+        return self._balance
+    }
+
     set balance(amount) {
         if (amount < 0) throw "No overdrafts"
         self._balance = amount
@@ -37,7 +46,7 @@ ada.balance = 50
 print(ada.balance)                  // 50
 try {
     ada.balance = -5
-} catch (e) {
+} catch (e: string) {
     print(e)                        // No overdrafts
 }
 print(dir(ada))                     // ["balance", "init", "owner"]
@@ -49,10 +58,14 @@ class Point {
         self.x = x
         self.y = y
     }
+
     equals(other) {
         return other is Point and self.x == other.x and self.y == other.y
     }
-    hash() { return self.x * 31 + self.y }
+
+    hash() {
+        return self.x * 31 + self.y
+    }
 }
 
 print(Point(1, 2) == Point(1, 2))                   // true

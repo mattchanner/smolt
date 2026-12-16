@@ -2,9 +2,14 @@ class Account {
     owner: string
     _balance = 0  // _ keeps it private
 
-    init(owner) { self.owner = owner }
+    init(owner) {
+        self.owner = owner
+    }
 
-    balance { return self._balance }
+    balance {
+        return self._balance
+    }
+
     set balance(value) {
         if (value < 0) throw "No overdrafts"
         self._balance = value
@@ -17,7 +22,9 @@ class Account {
 }
 
 class Savings < Account {
-    interest { return self.balance * 0.05 }
+    interest {
+        return self.balance * 0.05
+    }
 }
 
 let ada = Savings("Ada")

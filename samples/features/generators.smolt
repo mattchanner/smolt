@@ -35,7 +35,9 @@ print(where(walk(tree), n => n > 2).toList())
 
 // An iterate() method that yields makes a class's instances loop lazily.
 class Countdown {
-    init(from) { self.from = from }
+    init(from) {
+        self.from = from
+    }
 
     iterate() {
         for (let i = self.from; i > 0; i--) yield i

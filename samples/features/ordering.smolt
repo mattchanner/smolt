@@ -4,12 +4,16 @@ class Version {
         self.major = major
         self.minor = minor
     }
+
     compare(other) {
         return self.major != other.major
             ? self.major - other.major
             : self.minor - other.minor
     }
-    toString() { return "${self.major}.${self.minor}" }
+
+    toString() {
+        return "${self.major}.${self.minor}"
+    }
 }
 
 let versions = [Version(2, 0), Version(1, 10), Version(1, 9)]

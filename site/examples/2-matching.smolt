@@ -1,0 +1,29 @@
+data class Circle(r: number)
+data class Rect(w: number, h: number)
+
+fun area(shape) {
+    return match (shape) {
+        Circle(r) => Math.PI * r ^ 2
+        Rect(w, h) if w == h => w ^ 2
+        Rect(w, h) => w * h
+        [first, ...rest] =>
+            area(first) + area(rest)
+        [] => 0
+    }
+}
+
+let shapes = [Circle(1), Rect(2, 2)]
+print(area(Rect(2, 3)))        // 6
+print(area(shapes).fixed(2))   // 7.14
+
+enum Light { Red, Amber, Green }
+
+// The editor warns if a member is missed
+fun next(light) {
+    return match (light) {
+        Light.Red => Light.Green
+        Light.Green => Light.Amber
+        Light.Amber => Light.Red
+    }
+}
+print(next(Light.Green))       // Amber

@@ -1,7 +1,9 @@
-// Harbour Books' pricing. The service calls discount(order) for each quote and
-// each order placed, and takes off the percentage it returns, up to the
-// shop's limit of 25. Each reason added to order.reasons is shown with the
-// price.
+/*
+ * Harbour Books' pricing. The service calls discount(order) for each quote and
+ * each order placed, and takes off the percentage it returns, up to the
+ * shop's limit of 25. Each reason added to order.reasons is shown with the
+ * price.
+ */
 
 import "lib/loyalty.smolt" as loyalty
 

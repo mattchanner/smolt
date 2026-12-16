@@ -1,17 +1,28 @@
-// Setters: 'set name(value) { ... }' runs when a property is assigned, and pairs
-// with a getter, 'name { return ... }', that runs when it is read. A class keeps
-// its own rules behind ordinary property syntax.
+/*
+ * Setters: 'set name(value) { ... }' runs when a property is assigned, and pairs
+ * with a getter, 'name { return ... }', that runs when it is read. A class keeps
+ * its own rules behind ordinary property syntax.
+ */
 
 class Temperature {
-    init(celsius) { self.celsius = celsius }
+    init(celsius) {
+        self.celsius = celsius
+    }
 
     // The fahrenheit reading, worked out from celsius each time.
-    fahrenheit { return self.celsius * 9 / 5 + 32 }
-    set fahrenheit(f) { self.celsius = (f - 32) * 5 / 9 }
+    fahrenheit {
+        return self.celsius * 9 / 5 + 32
+    }
+
+    set fahrenheit(f) {
+        self.celsius = (f - 32) * 5 / 9
+    }
 
     // Read-only: with no setter, 't.kelvin = 0' is an error, which the editor
     // underlines before the script runs.
-    kelvin { return self.celsius + 273.15 }
+    kelvin {
+        return self.celsius + 273.15
+    }
 }
 
 let t = Temperature(20)
@@ -31,7 +42,10 @@ class Line {
         self.quantity = quantity                // the setter checks this one too
     }
 
-    quantity { return self._quantity }
+    quantity {
+        return self._quantity
+    }
+
     set quantity(q) {
         if (q < 0 or !q.isWhole()) throw "a quantity is a whole number, not ${q}"
         self._quantity = q
@@ -43,7 +57,7 @@ line.quantity++
 print("${line.quantity} ${line.item}")          // 4 pencils
 try {
     line.quantity = 2.5
-} catch (e) {
+} catch (e: string) {
     print(e)
 }
 
@@ -63,8 +77,13 @@ print(loud.quantity)                            // 2
 let logLevel = "info"
 
 class Settings {
-    static level { return logLevel }
-    static set level(value) { logLevel = value.lower() }
+    static level {
+        return logLevel
+    }
+
+    static set level(value) {
+        logLevel = value.lower()
+    }
 }
 
 Settings.level = "DEBUG"
@@ -72,8 +91,14 @@ print(Settings.level)                           // debug
 
 // 'set' is only special before a name and '(': a method can still be called set.
 class Store {
-    init() { self.items = {} }
-    set(key, value) { self.items[key] = value; return self }
+    init() {
+        self.items = {}
+    }
+
+    set(key, value) {
+        self.items[key] = value
+        return self
+    }
 }
 
 print(Store().set("a", 1).set("b", 2).items)

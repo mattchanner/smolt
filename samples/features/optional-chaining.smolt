@@ -1,9 +1,13 @@
-// a?.b reads b only when a isn't nil; when a is nil, the rest of the
-// chain is skipped and the whole expression is nil. It works for calls,
-// a?.b(), and indexes, a?.[i]. With ?? it gives a fallback.
+/*
+ * a?.b reads b only when a isn't nil; when a is nil, the rest of the
+ * chain is skipped and the whole expression is nil. It works for calls,
+ * a?.b(), and indexes, a?.[i]. With ?? it gives a fallback.
+ */
 
 class Address {
-    init(town) { self.town = town }
+    init(town) {
+        self.town = town
+    }
 }
 
 class Person {

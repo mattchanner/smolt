@@ -3,6 +3,9 @@
 
 print("Hello, Smolt!")
 
+/* A block comment can say more,
+   over several lines */
+
 // let makes a variable; the end of a line ends a statement
 let name = "Ada"
 let year = 1815

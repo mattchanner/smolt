@@ -1,8 +1,10 @@
-// Plans an on-call rota from a team file in JSON, and writes the plan back out as JSON.
-//
-// Each week needs a primary and a backup who between them cover as many of the
-// team's skills as possible. Nobody is on call in a week they are away, and the
-// load is spread so the same people aren't picked every week.
+/*
+ * Plans an on-call rota from a team file in JSON, and writes the plan back out as JSON.
+ *
+ * Each week needs a primary and a backup who between them cover as many of the
+ * team's skills as possible. Nobody is on call in a week they are away, and the
+ * load is spread so the same people aren't picked every week.
+ */
 
 import "json.smolt" as json
 
@@ -14,7 +16,7 @@ let needs = Set(team.needs)
 
 print("Skills for ${team.team}")
 let holders = Map()
-for (let skill in needs) holders[skill] = people.filter((p) => skill in p.skills).map((p) => p.name)
+for (let skill in needs) holders[skill] = people.filter(p => skill in p.skills).map(p => p.name)
 
 for (let [skill, names] in holders.entries()) {
     let note = match (names.count) {
@@ -27,13 +29,10 @@ for (let [skill, names] in holders.entries()) {
 
 // ---- The rota ----
 
-class Pair {
-    init(primary, backup) {
-        self.primary = primary
-        self.backup = backup
+data class Pair(primary, backup) {
+    covered {
+        return Set(self.primary.skills).union(Set(self.backup.skills)).intersect(needs)
     }
-
-    covered { return Set(self.primary.skills).union(Set(self.backup.skills)).intersect(needs) }
 }
 
 let shifts = Map()                       // name to the number of weeks on call
@@ -42,7 +41,7 @@ for (let p in people) shifts[p.name] = 0
 // Picks the pair for a week: most skills covered first, then the people who
 // have been on call least, so the load evens out.
 fun choosePair(week) {
-    let free = people.filter((p) => !p.away.contains(week))
+    let free = people.filter(p => !p.away.contains(week))
     let best = nil
     let bestScore = -1
     for (let a in free) {
@@ -82,7 +81,7 @@ for (let week = 1; week <= team.weeks; week++) {
 }
 
 print("")
-print("Weeks on call: ${shifts.entries().map((e) => "${e[0]} ${e[1]}").join(", ")}")
+print("Weeks on call: ${shifts.entries().map(e => "${e[0]} ${e[1]}").join(", ")}")
 
 // ---- Write the plan ----
 
@@ -93,7 +92,7 @@ print("Wrote rota.out.json")
 // The reader says where a mistake is.
 try {
     json.parse("{\n  \"name\": \"Ada\",\n  \"skills\": [\"dns\" \"linux\"]\n}")
-} catch (problem) {
+} catch (problem: string) {
     print("")
     print("Reading broken JSON: ${problem}")
 }

@@ -1,8 +1,10 @@
-// A JSON reader and writer, written in Smolt.
-//
-// parse(text) turns JSON into Smolt values: objects become maps, arrays lists,
-// null nil. stringify(value) goes the other way, indented for reading.
-// Mistakes in the JSON are thrown as a message with the line and column.
+/*
+ * A JSON reader and writer, written in Smolt.
+ *
+ * parse(text) turns JSON into Smolt values: objects become maps, arrays lists,
+ * null nil. stringify(value) goes the other way, indented for reading.
+ * Mistakes in the JSON are thrown as a message with the line and column.
+ */
 
 class Reader {
     init(text) {
@@ -16,8 +18,13 @@ class Reader {
         throw "JSON error at line ${lines.count}, column ${lines[-1].length + 1}: ${message}"
     }
 
-    atEnd { return self.pos >= self.text.length }
-    peek { return self.atEnd ? "" : self.text[self.pos] }
+    atEnd {
+        return self.pos >= self.text.length
+    }
+
+    peek {
+        return self.atEnd ? "" : self.text[self.pos]
+    }
 
     skipSpace() {
         while (!self.atEnd and " \t\r\n".contains(self.peek)) self.pos += 1
@@ -140,7 +147,9 @@ fun quote(text) {
     return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t") + "\""
 }
 
-fun unsupported(value) { throw "Can't write a ${type(value)} as JSON" }
+fun unsupported(value) {
+    throw "Can't write a ${type(value)} as JSON"
+}
 
 fun stringify(value, indent = "") {
     let inner = indent + "  "
@@ -150,9 +159,9 @@ fun stringify(value, indent = "") {
         "number" => str(value)
         "boolean" => str(value)
         "list" => value.isEmpty() ? "[]" :
-            "[\n${value.map((item) => inner + stringify(item, inner)).join(",\n")}\n${indent}]"
+            "[\n${value.map(item => inner + stringify(item, inner)).join(",\n")}\n${indent}]"
         "map" => value.isEmpty() ? "{}" :
-            "{\n" + value.entries().map((entry) => inner + quote(str(entry[0])) + ": " + stringify(entry[1], inner)).join(",\n") +
+            "{\n" + value.entries().map(entry => inner + quote(str(entry[0])) + ": " + stringify(entry[1], inner)).join(",\n") +
             "\n" + indent + "}"
         "set" => stringify(value.toList(), indent)
         _ => unsupported(value)

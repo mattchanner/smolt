@@ -93,9 +93,14 @@ test, so every test starts from fresh globals. A test passes when it ends withou
 and the exit code is `1` when any test failed.
 
 ```js
-fun add(a, b) { return a + b }
+fun add(a, b) {
+    return a + b
+}
 
-fun testAdds() { assert(add(1, 2) == 3) }
+fun testAdds() {
+    assert(add(1, 2) == 3)
+}
+
 fun testAddsNegatives() {
     assert(add(1, -1) == 0, "should be 0")
 }
