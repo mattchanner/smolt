@@ -390,9 +390,20 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         BeginScope(ScopeKind.Block, element.Span);
         declaringConst = element.IsConst;
+        if (element.Position != null)
+        {
+            DeclarePattern(element.Position);
+            DefinePattern(element.Position);
+        }
         DeclarePattern(element.Target);
         DefinePattern(element.Target);
         declaringConst = false;
+        MarkLoopVariable(element.Position, element.Collection, LoopPart.Position);
+        MarkLoopVariable(
+            element.Target,
+            element.Collection,
+            element.Position == null ? LoopPart.Item : LoopPart.Value
+        );
         openForIns.Add(element);
         Resolve(element.Body);
         openForIns.RemoveAt(openForIns.Count - 1);

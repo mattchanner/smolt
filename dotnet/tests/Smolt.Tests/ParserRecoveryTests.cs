@@ -306,11 +306,11 @@ public class ParserRecoveryTests
     }
 
     [Fact]
-    public void Parameter_list_ending_in_a_comma_keeps_the_function()
+    public void Parameter_list_ending_in_a_comma_is_allowed()
     {
         AnalysisResult analysis = Analyze("fun f(a, ) { return a; }");
 
-        Assert.Single(analysis.Diagnostics);
+        Assert.Empty(analysis.Diagnostics);
         FunctionStmt f = Assert.IsType<FunctionStmt>(Assert.Single(analysis.Statements));
         Assert.Equal(["a"], f.Parameters.Select(p => p.Lexeme));
         Assert.Single(f.Body);

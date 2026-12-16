@@ -9,8 +9,18 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Language
+
+- A trailing comma is allowed in lists, maps, call arguments, parameter lists and patterns, so
+  a list written one item a line can end each item with a comma.
+- A list or map built with `for` takes a position, or a map's key and value, as a `for` loop
+  does: `{ for (let k, v in totals) if (v > 20) [k]: v }`.
+
 ### Library
 
+- Strings have `trimStart`, `trimEnd`, `lastIndexOf`, `at`, `isEmpty`, `lines` and `dedent`.
+- Lists have `first`, `last`, `take`, `skip`, `flatten`, `flatMap`, `groupBy`, `countBy` and
+  `partition`.
 - `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
   receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
   command line, they go to standard error as `warn: message key=value`.

@@ -45,6 +45,48 @@ public static partial class Library
                     "trim()"
                 ),
                 Method(
+                    "trimStart",
+                    "Returns the string without spaces, tabs and newlines at the start.",
+                    ResultKind.String,
+                    (_, s, _) => new SmoltObject(Text(s).TrimStart()),
+                    "trimStart()"
+                ),
+                Method(
+                    "trimEnd",
+                    "Returns the string without spaces, tabs and newlines at the end.",
+                    ResultKind.String,
+                    (_, s, _) => new SmoltObject(Text(s).TrimEnd()),
+                    "trimEnd()"
+                ),
+                Method(
+                    "isEmpty",
+                    "Returns true if the string has no characters; \" \".isEmpty() is false, so trim() first to count spaces as empty.",
+                    ResultKind.Bool,
+                    (_, s, _) => Bool(Text(s).Length == 0),
+                    "isEmpty()"
+                ),
+                Method(
+                    "at",
+                    "Returns the character at a zero-based index as a one-character string, like string[index]; a negative index counts from the end.",
+                    ResultKind.String,
+                    (_, s, a) => CharAt(Text(s), new SmoltObject(Native.Whole(a[0], "index"))),
+                    "at(index)"
+                ),
+                Method(
+                    "lines",
+                    "Returns the lines as a list of strings, split at a line break (\\n or \\r\\n); a break at the very end doesn't start another, empty, line.",
+                    ResultKind.List,
+                    (_, s, _) => Strings(Lines(Text(s))),
+                    "lines()"
+                ),
+                Method(
+                    "dedent",
+                    "Returns the string with the indent its lines share taken off each, a first line that is only a line break dropped, and a last line of only indent emptied, so text written indented in a script comes out flush.",
+                    ResultKind.String,
+                    (_, s, _) => new SmoltObject(Dedent(Text(s))),
+                    "dedent()"
+                ),
+                Method(
                     "contains",
                     "Returns true if the text appears in the string.",
                     ResultKind.Bool,
@@ -83,6 +125,16 @@ public static partial class Library
                             Text(s).IndexOf(a[0].GetString(), StringComparison.Ordinal)
                         ),
                     "indexOf(text)"
+                ),
+                Method(
+                    "lastIndexOf",
+                    "Returns the position where the text last appears, or -1.",
+                    ResultKind.Number,
+                    (_, s, a) =>
+                        new SmoltObject(
+                            Text(s).LastIndexOf(a[0].GetString(), StringComparison.Ordinal)
+                        ),
+                    "lastIndexOf(text)"
                 ),
                 Method(
                     "substring",
@@ -218,6 +270,39 @@ public static partial class Library
             Enumerable.Repeat(fill, (width - text.Length) / fill.Length + 1)
         )[..(width - text.Length)];
         return atStart ? padding + text : text + padding;
+    }
+
+    /// <summary>The lines of a text, split at "\n" or "\r\n", without an empty one after a final break.</summary>
+    private static IEnumerable<string> Lines(string text)
+    {
+        if (text.Length == 0)
+            return [];
+        string[] lines = text.Split('\n');
+        int count = lines[^1].Length == 0 ? lines.Length - 1 : lines.Length;
+        return lines.Take(count).Select(line => line.EndsWith('\r') ? line[..^1] : line);
+    }
+
+    /// <summary>
+    /// The text without the spaces and tabs every line that isn't blank starts with, without a
+    /// first line that is empty, and with a last line of only indent emptied.
+    /// </summary>
+    private static string Dedent(string text)
+    {
+        List<string> lines = [.. text.Replace("\r\n", "\n").Split('\n')];
+        if (lines.Count > 1 && lines[0].Length == 0)
+            lines.RemoveAt(0);
+        if (lines.Count > 1 && string.IsNullOrWhiteSpace(lines[^1]))
+            lines[^1] = "";
+
+        int indent = lines
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .Select(line => line.Length - line.TrimStart(' ', '\t').Length)
+            .DefaultIfEmpty(0)
+            .Min();
+        return string.Join(
+            "\n",
+            lines.Select(line => line.Length >= indent ? line[indent..] : line.TrimStart(' ', '\t'))
+        );
     }
 
     /// <summary>The character at an index, as a one-character string: "abc"[1] is "b", and "abc"[-1] is "c".</summary>
