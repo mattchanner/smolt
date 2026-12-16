@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.15.0
+
+`**` is now the only power operator: `^` is gone. The tour, tools pages and samples catch up
+with 0.14.0.
+
 ### Breaking
 
 - `^` is no longer the power operator: write `**` (and `**=` for `^=`). `^` and `^=` are now
