@@ -3,8 +3,8 @@ data class Rect(w: number, h: number)
 
 fun area(shape) {
     return match (shape) {
-        Circle(r) => Math.PI * r ^ 2
-        Rect(w, h) if w == h => w ^ 2
+        Circle(r) => Math.PI * r ** 2
+        Rect(w, h) if w == h => w ** 2
         Rect(w, h) => w * h
         [first, ...rest] =>
             area(first) + area(rest)

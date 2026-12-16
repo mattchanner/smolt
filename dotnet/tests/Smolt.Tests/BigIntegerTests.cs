@@ -82,7 +82,7 @@ public class BigIntegerTests
     {
         RunResult result = SmoltRunner.RunOnce("print(2 ^ 10000000)");
 
-        Assert.Contains("The result of '^' would be too big", result.Errors);
+        Assert.Contains("The result of the power would be too big", result.Errors);
         Assert.Contains("[line 1]", result.Errors);
     }
 

@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `**` is power, as in Python and JavaScript, and `**=` raises in place. `^` still works and means the same; `**` is the spelling the documentation now uses, since `^` is exclusive or in C-family languages.
+
 ## 0.13.1
 
 The VS Code extension stops raising a security alert each time it starts on machines that block `smolt.exe`.
