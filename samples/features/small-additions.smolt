@@ -1,5 +1,5 @@
 /*
- * Block comments, which may span lines, ^= and ??=, big whole numbers and sleep.
+ * Block comments, which may span lines, **= and ??=, big whole numbers and sleep.
  */
 
 // Whole numbers stay exact however big they get.
@@ -8,7 +8,7 @@ for (let n in range(1, 26)) factorial *= n
 print("25! = ${factorial}")
 
 let power = 2
-power ^= 64
+power **= 64
 print(power)
 
 // ??= fills in only what is missing, and only then works out the value.
