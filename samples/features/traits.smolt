@@ -9,7 +9,7 @@
 // first, zero when equal and above when after, and it is what <, >, sort, min and
 // max use, so a default method can compare with the operators.
 trait Comparable {
-    compare(other)
+    compare(other): number
 
     between(lo, hi) {
         return self >= lo and self <= hi

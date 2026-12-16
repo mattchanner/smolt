@@ -264,7 +264,8 @@ one each class taking the trait must have; the rest are given to it.
 
 ```js
 trait Shout {
-    text()
+    text(): string
+
     shout() {
         return self.text().upper()
     }
