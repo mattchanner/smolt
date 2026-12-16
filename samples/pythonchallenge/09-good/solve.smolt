@@ -1,0 +1,48 @@
+// Level 9: "connect the dots". The page source lists two sets of points,
+// "first" and "second". Joining each set's dots in order draws a picture;
+// this writes it as dots.svg and draws it in the terminal.
+import "../lib/web.smolt" as web
+
+web.useLogin("huge", "file")
+let page = web.page("return/good.html")
+
+fun points(name) {
+    let numbers = Regex.find("${name}:\\s*([\\d,\\s]+)", page).groups[0]
+    let values = Regex.findAll("\\d+", numbers).map(m => num(m.value))
+    return values.chunk(2)
+}
+
+let shapes = [points("first"), points("second")]
+
+// As an SVG.
+let lines = shapes.map(s =>
+        "<polyline fill=\"none\" stroke=\"black\" points=\"${s.map(p => p.join(",")).join(" ")}\"/>")
+File.write("dots.svg",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"480\">${lines.join("")}</svg>")
+
+// In the terminal: one character for every 5 x 10 pixels.
+const width = 100
+const height = 45
+let canvas = range(height).map(_ => range(width).map(_ => " "))
+fun plot(x, y) {
+    let col = Math.floor(x / 5)
+    let row = Math.floor(y / 10)
+    if (col < width and row < height) canvas[row][col] = "#"
+}
+for (let shape in shapes) {
+    for (let i in range(1, shape.count)) {
+        let [x0, y0] = shape[i - 1]
+        let [x1, y1] = shape[i]
+        let steps = [Math.abs(x1 - x0), Math.abs(y1 - y0), 1].max()
+        for (let t in range(steps + 1))
+            plot(x0 + (x1 - x0) * t / steps, y0 + (y1 - y0) * t / steps)
+    }
+}
+for (let row in canvas) {
+    let line = row.join("")
+    if (line.trim() != "") print(line)
+}
+
+// It's a cow; cow.html says "hmm. it's a male.", so the answer is a bull.
+print(web.page("return/cow.html").trim())
+print("answer: bull")

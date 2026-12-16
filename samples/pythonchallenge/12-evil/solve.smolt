@@ -1,0 +1,54 @@
+// Level 12: "dealing evil", with evil1.jpg: a man dealing cards into five
+// piles. evil2.jpg says "not jpg - _.gfx", so evil2.gfx is the data: its
+// bytes, dealt out one at a time into five piles, make five pictures.
+import "../lib/web.smolt" as web
+
+web.useLogin("huge", "file")
+let data = web.bytes("return/evil2.gfx")
+print("evil2.gfx:", data.count, "bytes")
+
+let piles = range(5).map(_ => [])
+for (let i in range(data.count)) piles[i % 5].add(data[i])
+
+fun kind(bytes) {
+    if (bytes[0] == 0xff and bytes[1] == 0xd8) return "jpg"
+    if (Bytes.toText(bytes.slice(1, 4)) == "PNG") return "png"
+    if (Bytes.toText(bytes.slice(0, 3)) == "GIF") return "gif"
+    return "bin"
+}
+
+let names = []
+for (let i in range(5)) {
+    let name = "evil${i + 1}.${kind(piles[i])}"
+    File.writeBytes(name, piles[i])
+    names.add(name)
+}
+print("wrote", names.join(", "))
+
+// Each pile is a picture of part of a word. Draw them in the terminal.
+import "../lib/jpeg.smolt" as jpeg
+import "../lib/png.smolt" as png
+import "../lib/gif.smolt" as gif
+import "../lib/bmp.smolt" as bmp
+
+for (let i in range(5)) {
+    let image = match (kind(piles[i])) {
+        "jpg" => jpeg.read(piles[i]),
+        "png" => png.read(piles[i]),
+        "gif" => gif.read(piles[i]),
+    }
+    let n = image.channels
+    // Brightness as the brightest channel; a palette PNG's index is enough
+    // to tell the letters from the black.
+    fun bright(x, y) {
+        let p = image.at(x, y)
+        return n == 1 ? (p[0] > 0 ? 255 : 0) : p.slice(0, 3).max()
+    }
+    print("--- ${names[i]} (${image.width} x ${image.height})")
+    let art = bmp.ascii(image.width, image.height, bright,
+        Math.floor(image.width / 64), Math.floor(image.height / 16))
+    for (let line in art.split("\n")) if (line.trim() != "") print(line)
+}
+
+// The piles read "dis", "pro", "port", "ional" and a crossed-out "ity".
+print("answer: disproportional")

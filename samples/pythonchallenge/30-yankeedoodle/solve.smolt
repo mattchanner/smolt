@@ -1,0 +1,37 @@
+/*
+ * Level 30: "relax you are on 30", "while you look at the csv file".
+ * yankeedoodle.csv holds 7367 numbers between 0 and 1: 53 x 139 of them.
+ * Drawn as brightness, one column of the picture per row of numbers, they
+ * show a formula: from each three numbers in turn, take digit 5 of the
+ * first and of the second, and digit 6 of the third, as written. The
+ * three digits make a byte, and the bytes a message.
+ */
+import "../lib/web.smolt" as web
+import "../lib/bmp.smolt" as bmp
+
+web.useLogin("repeat", "switch")
+let text = web.page("ring/yankeedoodle.csv")
+let written = text.split(",").map(s => s.trim()).filter(s => s != "")
+let values = written.map(num)
+print("${values.count} numbers, from ${values.min()} to ${values.max()}")
+
+// The picture, four times its size: 53 numbers to a row of 139 rows, or
+// the other way round, whichever reads.
+const scale = 4
+fun draw(path, width, height, value) {
+    bmp.write(path, width * scale, height * scale, (x, y) => {
+        let v = Math.round(value(Math.floor(x / scale), Math.floor(y / scale)) * 255)
+        return [v, v, v]
+    })
+}
+draw("rows-of-53.bmp", 53, 139, (x, y) => values[y * 53 + x])
+draw("rows-of-139.bmp", 139, 53, (x, y) => values[y * 139 + x])
+print("wrote rows-of-53.bmp and rows-of-139.bmp")
+
+// The formula, on the numbers as written: str(x) in Python is the text.
+let bytes = range(0, written.count - 2, 3).map(i =>
+        num(written[i][5] + written[i + 1][5] + written[i + 2][6]))
+// The message ends at "garbage.", and the rest is what it says.
+let message = Bytes.toText(bytes, "latin1")
+print(message.substring(0, message.indexOf("garbage.") + "garbage.".length))
+print("answer: grandpa")

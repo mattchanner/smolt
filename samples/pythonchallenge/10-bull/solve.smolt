@@ -1,0 +1,28 @@
+// Level 10: "len(a[30]) = ?", where sequence.txt starts
+// a = [1, 11, 21, 1211, 111221, - the look-and-say sequence: each term
+// reads the one before aloud ("one 1", "two 1s", "one 2, one 1", ...).
+import "../lib/web.smolt" as web
+
+web.useLogin("huge", "file")
+print(web.page("return/sequence.txt"))
+
+fun lookAndSay(term) {
+    let parts = []
+    let i = 0
+    while (i < term.length) {
+        let digit = term[i]
+        let j = i
+        while (j < term.length and term[j] == digit) j++
+        parts.add(str(j - i))
+        parts.add(digit)
+        i = j
+    }
+    return parts.join("")
+}
+
+let a = ["1"]
+while (a.count <= 30) a.add(lookAndSay(a[-1]))
+print(a.slice(0, 6))
+
+let answer = a[30].length
+print("answer:", answer)

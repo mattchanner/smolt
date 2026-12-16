@@ -1,0 +1,62 @@
+// Level 17: "eat?", with a picture of cookies, and in its corner the
+// picture from level 4. The level 4 chain sets a cookie, "info"; following
+// it again with "busynothing" in place of "nothing", the cookies spell out
+// bzip2 data, one character each.
+import "../lib/web.smolt" as web
+import "../lib/bzip2.smolt" as bzip2
+import "../lib/xmlrpc.smolt" as xmlrpc
+
+const chain = "${web.site}/def/linkedlist.php"
+
+let cookies = ""
+let nothing = "12345"
+while (true) {
+    let response = Http.get(chain, { query: { busynothing: nothing } })
+    cookies += response.cookies.info ?? ""
+    let next = Regex.find("busynothing is (\\d+)", response.text)
+    if (next == nil) {
+        print(response.text)
+        break
+    }
+    nothing = next.groups[0]
+}
+print("cookies:", cookies)
+
+// The cookies are URL-encoded bytes: "+" is a space, "%xx" a byte.
+fun unquote(text) {
+    let out = []
+    let i = 0
+    while (i < text.length) {
+        let c = text[i]
+        if (c == "%") {
+            out.add(num(text.substring(i + 1, i + 3), 16))
+            i += 3
+        } else {
+            out.add(c == "+" ? 32 : c.code())
+            i++
+        }
+    }
+    return out
+}
+
+let message = Bytes.toText(bzip2.decompress(unquote(cookies)), "latin1")
+print(message)
+
+// "call his father": Mozart's father was Leopold.
+let number = xmlrpc.call("${web.site}/phonebook.php", "phone", "Leopold")[0]
+print("Leopold:", number)
+let violin = number.split("-")[1].lower()
+web.useLogin("huge", "file")
+print("${violin}.html:", web.page("return/${violin}.html").trim())
+
+// That page points to ../stuff/violin.php; tell him, through the info
+// cookie, what the message said.
+let words = Regex.find("\"(.*?)\"", message).groups[0]
+let reply = Http.get("${web.site}/stuff/violin.php", {
+    headers: { Cookie: "info=" + words.replace(" ", "%20") }
+}).text
+let said = Regex.find("<br><br>\\s*([^<]*)</font>", reply)?.groups[0] ?? reply
+print(said.trim())
+
+// "don't you dare to forget the balloons."
+print("answer: balloons")

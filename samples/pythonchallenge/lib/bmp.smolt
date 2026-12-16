@@ -1,0 +1,50 @@
+// Writes pictures as 24-bit BMP files (no compression or checksums, so
+// they are easy to write, and Windows opens them).
+
+// Writes width x height pixels, given by pixel(x, y) as [r, g, b], to path
+// (relative to the script's folder).
+fun write(path, width, height, pixel) {
+    let rowSize = Math.ceiling(width * 3 / 4) * 4
+    let padding = [0].repeat(rowSize - width * 3)
+    let bytes = Bytes.fromText("BM")
+    // The file header (its size, two reserved fields, where the pixels start),
+    // then the info header (its size, the picture's, 1 plane, 24 bits a
+    // pixel, no compression, the pixels' size, 72 dpi, no palette).
+    let fields = [
+        [54 + rowSize * height, 4], [0, 4], [54, 4],
+        [40, 4], [width, 4], [height, 4], [1, 2], [24, 2],
+        [0, 4], [rowSize * height, 4], [2835, 4], [2835, 4], [0, 4], [0, 4]
+    ]
+    for (let [value, size] in fields)
+        for (let b in Bytes.fromInt(value, size)) bytes.add(b)
+    // Rows go from the bottom up, each pixel blue, green, red.
+    for (let y in range(height - 1, -1, -1)) {
+        for (let x in range(width)) {
+            let [r, g, b] = pixel(x, y)
+            bytes.add(b)
+            bytes.add(g)
+            bytes.add(r)
+        }
+        for (let b in padding) bytes.add(b)
+    }
+    File.writeBytes(path, bytes)
+}
+
+// Draws a picture in the terminal, one character for each cell of
+// cellWidth x cellHeight pixels, by how bright the cell is.
+fun ascii(width, height, brightness, cellWidth, cellHeight) {
+    const shades = " .:-=+*#%@"
+    let lines = []
+    for (let cy in range(0, height - cellHeight + 1, cellHeight)) {
+        let line = ""
+        for (let cx in range(0, width - cellWidth + 1, cellWidth)) {
+            let total = 0
+            for (let y in range(cellHeight))
+                for (let x in range(cellWidth)) total += brightness(cx + x, cy + y)
+            let level = Math.floor(total / (cellWidth * cellHeight) / 256 * shades.length)
+            line += shades[Math.clamp(level, 0, shades.length - 1)]
+        }
+        lines.add(line)
+    }
+    return lines.join("\n")
+}
