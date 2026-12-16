@@ -39,6 +39,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     private string[] endedScopeNames = [];
     private int loopDepth;
 
+    // The statements being resolved, outermost first, and where the current function's begin:
+    // a yield marks those from there on as holding one (Stmt.HasYield).
+    private readonly List<Stmt> statementPath = [];
+    private int functionPathStart;
+    private IFunctionNode? currentFunctionNode;
+
+    // The current function's returns with a value, refused if a yield makes it a generator.
+    private List<Token> valueReturns = [];
+
     // Tooling only: the function whose returns are being collected, and the class being resolved.
     private Symbol? currentFunctionSymbol;
     private Symbol? currentClassSymbol;
@@ -384,6 +393,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         if (returnStatement.Value != null)
         {
+            valueReturns.Add(returnStatement.Keyword);
             if (currentFunction == FunctionType.Initializer)
                 Error(returnStatement.Keyword, "Can't return a value from an initializer.");
 
@@ -523,6 +533,26 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         return null;
     }
 
+    public object? VisitYield(YieldStmt yieldStmt)
+    {
+        if (yieldStmt.Value != null)
+            Resolve(yieldStmt.Value);
+
+        if (currentFunction == FunctionType.None || currentFunctionNode == null)
+        {
+            Error(yieldStmt.Keyword, "Can't yield from top-level code: only a function can.");
+            return null;
+        }
+
+        if (currentFunction == FunctionType.Initializer)
+            Error(yieldStmt.Keyword, "An initializer can't yield.");
+
+        currentFunctionNode.IsGenerator = true;
+        for (int i = functionPathStart; i < statementPath.Count; i++)
+            statementPath[i].HasYield = true;
+        return null;
+    }
+
     public object? VisitThrow(ThrowStmt throwStmt)
     {
         Resolve(throwStmt.Value);
@@ -532,31 +562,37 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitTry(TryStmt tryStmt)
     {
         Resolve(tryStmt.Body);
-        ResolveCatch(tryStmt);
+        foreach (CatchClause clause in tryStmt.Catches)
+            ResolveCatch(clause);
         if (tryStmt.FinallyBody != null)
             Resolve(tryStmt.FinallyBody);
 
         return null;
     }
 
-    private void ResolveCatch(TryStmt tryStmt)
+    private void ResolveCatch(CatchClause clause)
     {
-        if (tryStmt.CatchBody == null)
-            return;
-
-        if (tryStmt.CatchName is not { } name)
+        if (clause.Name is not { } name)
         {
-            Resolve(tryStmt.CatchBody);
+            Resolve(clause.Body);
             return;
         }
 
+        // Resolved where the try is, as the interpreter reads the type before making the scope.
+        ResolveHint(clause.Type);
+
         // Matches the one-slot environment holding the error, created by the interpreter.
-        BeginScope(ScopeKind.Block, tryStmt.CatchBody.Span);
+        BeginScope(ScopeKind.Block, clause.Body.Span);
         Declare(name);
         Define(name);
-        if (Record(name, SymbolKind.Variable, $"catch ({name.Lexeme})") is { } caught)
+        string written = clause.Type == null ? name.Lexeme : $"{name.Lexeme}: {clause.Type.Text}";
+        if (
+            Record(name, SymbolKind.Variable, $"catch ({written})", hint: clause.Type) is { } caught
+        )
             caught.IsCaughtError = true;
-        Resolve(tryStmt.CatchBody);
+        if (clause.Guard != null)
+            Resolve(clause.Guard);
+        Resolve(clause.Body);
         EndScope();
     }
 
@@ -1017,7 +1053,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         return null;
     }
 
-    private void Resolve(Stmt stmt) => stmt.Accept(this);
+    private void Resolve(Stmt stmt)
+    {
+        statementPath.Add(stmt);
+        stmt.Accept(this);
+        statementPath.RemoveAt(statementPath.Count - 1);
+    }
 
     private void Resolve(Expr expr) => expr.Accept(this);
 
@@ -1061,9 +1102,16 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
         int enclosingLoopDepth = loopDepth;
+        int enclosingPathStart = functionPathStart;
+        IFunctionNode? enclosingFunctionNode = currentFunctionNode;
+        List<Token> enclosingValueReturns = valueReturns;
         currentFunction = functionType;
         currentFunctionSymbol = symbol;
         loopDepth = 0;
+        functionPathStart = statementPath.Count;
+        currentFunctionNode = function;
+        valueReturns = [];
+        function.IsGenerator = false;
 
         BeginScope(ScopeKind.Function, span, symbol);
 
@@ -1089,9 +1137,19 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         int slotCount = EndScope();
 
+        if (function.IsGenerator)
+            foreach (Token keyword in valueReturns)
+                Error(
+                    keyword,
+                    "A generator can't return a value: 'return' on its own ends it, and 'yield' hands values on."
+                );
+
         currentFunction = enclosingFunction;
         currentFunctionSymbol = enclosingFunctionSymbol;
         loopDepth = enclosingLoopDepth;
+        functionPathStart = enclosingPathStart;
+        currentFunctionNode = enclosingFunctionNode;
+        valueReturns = enclosingValueReturns;
         return slotCount;
     }
 

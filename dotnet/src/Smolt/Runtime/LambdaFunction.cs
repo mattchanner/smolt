@@ -54,6 +54,15 @@ internal class LambdaFunction(
         if (expression.HintedParameters.Length > 0 && interpreter.CheckHints)
             HintChecks.Check(interpreter, expression, "lambda", env, closure, globals);
 
+        if (expression.IsGenerator)
+            return interpreter.NewGenerator(
+                expression.Body,
+                env,
+                globals,
+                "<lambda>",
+                expression.Keyword.Line
+            );
+
         return interpreter.ExecuteFunctionBody(
             expression.Body,
             env,

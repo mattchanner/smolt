@@ -118,6 +118,9 @@ public class SmoltFunction : IScriptCallable
                 globals
             );
 
+        if (function.IsGenerator)
+            return interpreter.NewGenerator(function.Body, env, globals, Name, function.Name.Line);
+
         SmoltObject result = interpreter.ExecuteFunctionBody(
             function.Body,
             env,
