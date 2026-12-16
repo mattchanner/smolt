@@ -1,13 +1,17 @@
-// A data class is given its fields after its name. It gets an init that
-// takes them (with hints and defaults checked as for any function), its
-// instances can't change, two are equal when their fields are, and they
-// print their fields. with({ ... }) makes a changed copy.
+/*
+ * A data class is given its fields after its name. It gets an init that
+ * takes them (with hints and defaults checked as for any function), its
+ * instances can't change, two are equal when their fields are, and they
+ * print their fields. with({ ... }) makes a changed copy.
+ */
 
 data class Point(x: number, y: number)
 
 data class Line(product: string, qty: number, price: number = 0) {
     // A body may add methods and getters.
-    total { return self.qty * self.price }
+    total {
+        return self.qty * self.price
+    }
 }
 
 let tea = Line("tea", 2, 1.5)
@@ -25,7 +29,7 @@ print(Set([Point(1, 2), Point(1, 2), Point(2, 1)]).count)    // 2
 let changed = "unchanged"
 try {
     tea.qty = 3
-} catch (e) {
+} catch (e: Error) {
     changed = e.message
 }
 print(changed)                                // Line is a data class, so its fields can't change; make a changed copy with .with({ qty: value }).

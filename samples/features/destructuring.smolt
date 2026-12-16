@@ -1,7 +1,9 @@
-// let [a, b] = list takes items by position, and let { a, b } = map takes
-// values by key. A map pattern also reads an instance's fields. Write
-// key: name to keep a value under another name; a missing key gives nil.
-// Patterns nest, and work in for loops.
+/*
+ * let [a, b] = list takes items by position, and let { a, b } = map takes
+ * values by key. A map pattern also reads an instance's fields. Write
+ * key: name to keep a value under another name; a missing key gives nil.
+ * Patterns nest, and work in for loops.
+ */
 
 let [first, second] = ["gold", "silver"]
 print("${first} then ${second}")
@@ -21,7 +23,10 @@ print("${given} is ${age}")
 
 // An instance's fields.
 class Point {
-    init(x, y) { self.x = x; self.y = y }
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
 }
 let { x, y } = Point(3, 4)
 print("distance ${Math.sqrt(x ^ 2 + y ^ 2)}")

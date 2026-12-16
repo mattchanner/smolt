@@ -1,6 +1,8 @@
-// Harbour Books' approval rules. The service calls approve(order) when an
-// order is placed, after pricing, and does what the Approval says: Approve,
-// Hold for a person to look at, or Reject.
+/*
+ * Harbour Books' approval rules. The service calls approve(order) when an
+ * order is placed, after pricing, and does what the Approval says: Approve,
+ * Hold for a person to look at, or Reject.
+ */
 
 let tradeLimit = 1000
 let firstOrderLimit = 150

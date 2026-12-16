@@ -75,7 +75,7 @@ public class SiteExampleTests
             errors = new();
         Assert.Equal(
             0,
-            TestRunner.Run(Path.Combine(FindFolder(), "8-tests.smolt"), output, errors)
+            TestRunner.Run(Path.Combine(FindFolder(), "9-tests.smolt"), output, errors)
         );
     }
 }

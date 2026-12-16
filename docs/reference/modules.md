@@ -8,8 +8,10 @@ A script can use the functions, classes and variables of another file:
 
 ```js
 // shapes.smolt
-fun square(n) { return n * n }
-class Circle { init(r) { self.r = r } }
+fun square(n) {
+    return n * n
+}
+data class Circle(r)
 
 // main.smolt
 import "shapes.smolt" as shapes

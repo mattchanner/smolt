@@ -5,7 +5,9 @@
 ```js
 class Shape {
     // 'init' runs when an instance is made
-    init(name) { self.name = name }
+    init(name) {
+        self.name = name
+    }
 
     describe() {
         let area = self.area()
@@ -43,7 +45,9 @@ class Account {
     balance = 0
     history = []
 
-    init(owner) { self.owner = owner }
+    init(owner) {
+        self.owner = owner
+    }
 
     deposit(n) {
         self.balance += n
@@ -78,12 +82,16 @@ class Point {
         self.x = x
         self.y = y
     }
+
     equals(other) {
         return other is Point
             and self.x == other.x
             and self.y == other.y
     }
-    hash() { return self.x * 31 + self.y }
+
+    hash() {
+        return self.x * 31 + self.y
+    }
 }
 print(Point(1, 2) == Point(1, 2))  // true
 let points = [Point(1, 2), Point(1, 2)]
@@ -104,11 +112,13 @@ class Version {
         self.major = major
         self.minor = minor
     }
+
     compare(other) {
         return self.major != other.major
             ? self.major - other.major
             : self.minor - other.minor
     }
+
     toString() {
         return "${self.major}.${self.minor}"
     }
@@ -129,8 +139,14 @@ Account."), which the editor shows as you type when it knows the class, and comp
 
 ```js
 class Account {
-    init() { self._balance = 0 }
-    balance { return self._balance }
+    init() {
+        self._balance = 0
+    }
+
+    balance {
+        return self._balance
+    }
+
     set balance(n) {
         if (n < 0) throw "No overdrafts"
         self._balance = n
@@ -153,6 +169,7 @@ class Point {
         self.x = x
         self.y = y
     }
+
     toString() {
         return "(${self.x}, ${self.y})"
     }
@@ -165,10 +182,14 @@ A method marked `static` belongs to the class rather than its instances, and a m
 
 ```js
 class Temperature {
-    init(celsius) { self.celsius = celsius }
+    init(celsius) {
+        self.celsius = celsius
+    }
 
     // in a static method, self is the class
-    static freezing() { return self(0) }
+    static freezing() {
+        return self(0)
+    }
 
     // a getter: read as t.fahrenheit
     fahrenheit {
@@ -191,7 +212,10 @@ class Account {
         self._balance = 0
     }
 
-    balance { return self._balance }
+    balance {
+        return self._balance
+    }
+
     set balance(amount) {
         if (amount < 0)
             throw "can't go below 0"
@@ -221,14 +245,18 @@ A class with an `iterate()` method can be looped over: `for (let item in basket)
 
 ```js
 class Basket {
-    init() { self.items = [] }
+    init() {
+        self.items = []
+    }
 
     add(item) {
         self.items.add(item)
         return self
     }
 
-    iterate() { return self.items }
+    iterate() {
+        return self.items
+    }
 }
 
 let basket = Basket()
@@ -248,7 +276,9 @@ data class Line(
     qty: number,
     price: number = 0
 ) {
-    total { return self.qty * self.price }
+    total {
+        return self.qty * self.price
+    }
 }
 
 let tea = Line("tea", 2, 1.5)

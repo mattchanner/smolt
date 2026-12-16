@@ -1,6 +1,8 @@
-// Harbour Books' handlers for the service's events. This file runs once, when
-// the shop's rules load: orders.on subscribes to the OrderBook's OrderPlaced
-// event, and the handler then runs for each order placed.
+/*
+ * Harbour Books' handlers for the service's events. This file runs once, when
+ * the shop's rules load: orders.on subscribes to the OrderBook's OrderPlaced
+ * event, and the handler then runs for each order placed.
+ */
 
 orders.on("orderPlaced", e => {
     let order = e.order

@@ -1,24 +1,18 @@
-// What is taking up room in a folder: its size by kind of file, the largest files, what
-// changed lately, and files that are exact copies of each other. It only reads.
-//
-//   smolt samples/files/folder-report.smolt                  the samples folder
-//   smolt samples/files/folder-report.smolt C:\Users\me\Downloads
-//
-// A relative path starts from this script's folder, as all paths in a script do.
-//
-// Copies are found in two steps: files can only match if they are the same size, so only
-// those are read and compared, which keeps a large folder quick. They are compared as text,
-// so two binary files that differ only in bytes that aren't valid text would look the same.
+/*
+ * What is taking up room in a folder: its size by kind of file, the largest files, what
+ * changed lately, and files that are exact copies of each other. It only reads.
+ *
+ *   smolt samples/files/folder-report.smolt                  the samples folder
+ *   smolt samples/files/folder-report.smolt C:\Users\me\Downloads
+ *
+ * A relative path starts from this script's folder, as all paths in a script do.
+ *
+ * Copies are found in two steps: files can only match if they are the same size, so only
+ * those are read and compared, which keeps a large folder quick. They are compared as text,
+ * so two binary files that differ only in bytes that aren't valid text would look the same.
+ */
 
 let folder = Path.full(Env.args.isEmpty() ? ".." : Env.args[0])
-
-fun padRight(value, width) {
-    return str(value).padEnd(width)
-}
-
-fun padLeft(value, width) {
-    return str(value).padStart(width)
-}
 
 // 1536 as "1.5 KB".
 fun size(bytes) {
@@ -48,13 +42,12 @@ fun relative(path) {
     return path.startsWith(folder) ? path.substring(folder.length + 1) : path
 }
 
-class Entry {
-    init(path) {
-        self.path = path
-        self.bytes = File.size(path)
-        self.modified = File.modified(path)
+data class Entry(path: string, bytes: number, modified: number, kind: string) {
+    // What the disk says about a file.
+    static of(path) {
         let extension = Path.extension(path).lower()
-        self.kind = extension == "" ? "(none)" : extension
+        let kind = extension == "" ? "(none)" : extension
+        return Entry(path, File.size(path), File.modified(path), kind)
     }
 }
 
@@ -62,7 +55,7 @@ if (!Dir.exists(folder)) {
     print("There is no folder ${folder}.")
 } else {
     let started = clock()
-    let entries = Dir.files(folder, "*", true).map((path) => Entry(path))
+    let entries = Dir.files(folder, "*", true).map(Entry.of)
     let total = entries.reduce((sum, e) => sum + e.bytes, 0)
     print("${folder}: ${entries.count} files, ${size(total)}")
 
@@ -79,7 +72,7 @@ if (!Dir.exists(folder)) {
     print("By kind")
     for (let [kind, [count, bytes]] in kinds.slice(0, 10)) {
         let bar = largestKind == 0 ? "" : "#".repeat(Math.round(bytes / largestKind * 24))
-        print("  ${padRight(kind, 14)} ${padLeft(count, 5)} ${count == 1 ? "file " : "files"} ${padLeft(size(bytes), 11)}  ${bar}")
+        print("  ${str(kind).padEnd(14)} ${str(count).padStart(5)} ${count == 1 ? "file " : "files"} ${str(size(bytes)).padStart(11)}  ${bar}")
     }
     if (kinds.count > 10) print("  and ${kinds.count - 10} more kinds")
 
@@ -87,14 +80,14 @@ if (!Dir.exists(folder)) {
     print("")
     print("Largest files")
     for (let e in entries.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 8))
-        print("  ${padLeft(size(e.bytes), 11)}  ${relative(e.path)}")
+        print("  ${str(size(e.bytes)).padStart(11)}  ${relative(e.path)}")
 
     // ---- Changed lately ----
     let now = clock()
     print("")
     print("Changed lately")
     for (let e in entries.slice().sort((a, b) => b.modified - a.modified).slice(0, 5))
-        print("  ${padRight(ago(now - e.modified), 16)} ${relative(e.path)}")
+        print("  ${str(ago(now - e.modified)).padEnd(16)} ${relative(e.path)}")
 
     // ---- Copies ----
     let bySize = Map()
@@ -105,7 +98,7 @@ if (!Dir.exists(folder)) {
     }
 
     let copies = []
-    for (let same in bySize.values().filter((group) => group.count > 1)) {
+    for (let same in bySize.values().filter(group => group.count > 1)) {
         let byText = Map()
         for (let e in same) {
             let text = File.read(e.path)
