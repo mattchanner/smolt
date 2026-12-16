@@ -2,6 +2,8 @@
 
 Status: built on `feature/language-enhancements`, one commit per step. `samples/features/` has an example of each, and the welcome tour covers them.
 
+> This is a record of what was planned at the time, not a description of the language now. Two of its decisions were later reversed: Smolt has generators (`yield`), and type hints are checked when the script runs. See the [documentation](../README.md) for the language as it is.
+
 Each step lists what it adds, the decision taken where there was a choice, and where the work
 lands. Every step adds tests to `Smolt.Tests`, updates the README's language section and
 CLAUDE.md, and keeps the editor's tooling (completion, hover, signature help, the Modules
