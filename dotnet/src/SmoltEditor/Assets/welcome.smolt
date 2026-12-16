@@ -291,10 +291,6 @@ let adder = (amount) => (x) => x + amount
 let addTen = adder(10)
 print(addTen(5))
 
-// The older 'lambda' keyword form still works:
-let cube = lambda (x) { return x * x * x }
-print(cube(3))
-
 // ---------------------------------------------------------------
 // Pipelines
 // ---------------------------------------------------------------

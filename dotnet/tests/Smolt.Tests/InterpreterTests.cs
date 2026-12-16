@@ -228,7 +228,7 @@ public class InterpreterTests
     {
         string parameters = string.Join(", ", Enumerable.Range(0, 256).Select(i => $"p{i}"));
 
-        RunResult result = SmoltRunner.RunOnce($"let f = lambda ({parameters}) {{ return p0; }};");
+        RunResult result = SmoltRunner.RunOnce($"let f = ({parameters}) => {{ return p0; }};");
 
         Assert.True(result.HasError);
         Assert.Contains("Can't have more than 255 parameters.", result.Errors);

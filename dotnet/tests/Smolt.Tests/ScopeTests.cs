@@ -9,7 +9,7 @@ public class ScopeTests
             """
             fun counter() {
                 let n = 0;
-                return lambda () { n++; return n; };
+                return () => { n++; return n; };
             }
             let c = counter();
             c();
@@ -123,7 +123,7 @@ public class ScopeTests
         RunResult result = SmoltRunner.RunOnce(
             """
             let x = 10;
-            let f = lambda (x) { return x * 2; };
+            let f = (x) => { return x * 2; };
             print(f(3));
             print(x);
             """

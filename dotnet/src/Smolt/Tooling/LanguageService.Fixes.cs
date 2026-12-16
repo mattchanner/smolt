@@ -88,7 +88,9 @@ public sealed partial class LanguageService
     {
         if (
             Analysis.Diagnostics.Any(d =>
-                d.Kind == DiagnosticKind.Syntax && !d.IsWarning && d.Message != OldFormPrint.Message
+                d.Kind == DiagnosticKind.Syntax
+                && !d.IsWarning
+                && d.Message is not (OldFormPrint.Message or OldFormLambda.Message)
             )
         )
             return [];
@@ -112,6 +114,7 @@ public sealed partial class LanguageService
                 || symbols.IsDataKeyword(token)
                 || symbols.IsTraitKeyword(token)
                 || symbols.IsUsingKeyword(token)
+                || Analysis.OldFormLambdas.Any(l => l.Lambda == token)
                 || token.Lexeme == "_"
                 || symbols.IsBuiltinHint(token)
                 || symbols.SymbolAt(token) != null
@@ -593,6 +596,28 @@ public sealed partial class LanguageService
             ];
         }
 
+        // "lambda (x) {", from before arrows were the only way: "(x) => {".
+        if (
+            message == OldFormLambda.Message
+            && Analysis.OldFormLambdas.FirstOrDefault(l =>
+                l.Lambda.Line == diagnostic.Line && l.Lambda.Column == diagnostic.Column
+            )
+                is { } lambda
+        )
+        {
+            List<TextEdit> edits = [new TextEdit(lambda.Brace.Line, lambda.Brace.Column, 0, "=> ")];
+            if (lambda.Open.Line == lambda.Lambda.Line)
+                edits.Insert(
+                    0,
+                    new TextEdit(
+                        lambda.Lambda.Line,
+                        lambda.Lambda.Column,
+                        lambda.Open.Column - lambda.Lambda.Column,
+                        ""
+                    )
+                );
+            return [new CodeFix("Write an arrow function", edits)];
+        }
         if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))
             return [new CodeFix("Add the missing '}'", [ClosingBrace(diagnostic)])];
 
