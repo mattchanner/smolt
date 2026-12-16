@@ -1,0 +1,22 @@
+/*
+ * Labelled loops: a label before a for or while lets break and continue
+ * inside it name that loop rather than the innermost one.
+ */
+
+let grid = [[1, 2, 3], [4, -5, 6], [7, 8, 9]]
+
+search: for (let row in grid) {
+    for (let cell in row) {
+        if (cell < 0) {
+            print("found", cell)               // found -5
+            break search
+        }
+    }
+}
+
+rows: for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+        if (c > r) continue rows
+        print(r, c)                         // the cells on or below the diagonal
+    }
+}
