@@ -2449,7 +2449,20 @@ public class Parser
         {
             TokenType type = tokens[i].Type;
             if (depth == 0 && type == TokenType.RIGHT_PAREN)
-                return tokens[i + 1].Type == TokenType.ARROW;
+            {
+                if (tokens[i + 1].Type == TokenType.ARROW)
+                    return true;
+
+                // "(x): number => ...", a return hint; not "c ? (x) : y => y", whose ':' is the ternary's.
+                if (
+                    tokens[i + 1].Type != TokenType.COLON
+                    || (current > 0 && Previous().Type == TokenType.QUESTION)
+                )
+                    return false;
+
+                int after = AfterHint(i + 2);
+                return after >= 0 && tokens[after].Type == TokenType.ARROW;
+            }
             if (
                 depth == 0
                 && type is TokenType.SEMICOLON or TokenType.LEFT_BRACE or TokenType.RIGHT_BRACE
@@ -2468,6 +2481,33 @@ public class Parser
     }
 
     /// <summary>
+    /// Looking ahead from <paramref name="i"/> for a hint as <see cref="Hint"/> reads one ("number",
+    /// "shapes.Circle", "string | nil"): the position after it, or -1 when there isn't one.
+    /// </summary>
+    private int AfterHint(int i)
+    {
+        while (true)
+        {
+            if (tokens[i].Type == TokenType.NIL)
+                i++;
+            else if (tokens[i].Type == TokenType.IDENTIFIER)
+            {
+                i++;
+                while (
+                    tokens[i].Type == TokenType.DOT && tokens[i + 1].Type == TokenType.IDENTIFIER
+                )
+                    i += 2;
+            }
+            else
+                return -1;
+
+            if (tokens[i].Type != TokenType.BAR)
+                return i;
+            i++;
+        }
+    }
+
+    /// <summary>
     /// An arrow function. With a block body it works like a lambda; with an expression
     /// body, the expression is returned, so "(x) => x * 2" is "lambda (x) { return x * 2; }".
     /// </summary>
@@ -2478,8 +2518,13 @@ public class Parser
         List<ParameterDefault?>? defaults = null;
         List<TypeHint?> hints = [];
         bool hasRest = false;
+        TypeHint? returns = null;
         if (Match(TokenType.LEFT_PAREN))
+        {
             (parameters, defaults, hasRest, hints) = Parameters();
+            if (Match(TokenType.COLON))
+                returns = Hint();
+        }
         else
             parameters = [Advance()];
 
@@ -2507,6 +2552,7 @@ public class Parser
             Span = SpanFrom(start),
             HasRest = hasRest,
             ParameterHints = hints,
+            ReturnHint = returns,
         };
     }
 

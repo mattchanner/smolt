@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Arrow functions can hint what they return: `(id): string => ...`. The editor types a call of one by its hint.
+
 - Numbers have `isExact()`, true while a number is held exactly and false once something inexact, such as `Math.sqrt`, has made it a double.
 
 - A `for` loop that ends early, by `break`, `return` or an error, closes a generator it made: the generator's `finally` blocks run and what it opened with `using` is disposed. Generators have `close()` to do the same by hand. Before, a generator left early never ran its `finally` blocks.
