@@ -20,7 +20,7 @@ import { tags } from '@lezer/highlight';
 // ---- Colouring ----------------------------------------------------------------------------
 
 const keywords = new Set([
-  'let', 'const', 'fun', 'lambda', 'static', 'class', 'enum', 'if', 'else', 'for', 'while', 'match', 'break',
+  'let', 'const', 'fun', 'static', 'class', 'enum', 'if', 'else', 'for', 'while', 'match', 'break',
   'continue', 'return', 'throw', 'yield', 'try', 'catch', 'finally', 'import', 'as', 'and', 'or', 'in', 'is',
 ]);
 

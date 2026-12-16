@@ -22,9 +22,9 @@ namespace Smolt.Parser;
 /// exponent   → postfix ( "^" unary )?            // right-associative
 /// postfix    → call ( "++" | "--" )?
 /// call       → primary ( "(" arguments? ")" | "." IDENTIFIER )*
-/// primary    → … | arrow | "lambda" "(" parameters? ")" block | interpolated string | match
+/// primary    → … | arrow | interpolated string | match
 /// match      → "match" "(" expression ")" "{" ( pattern ( "if" expression )? "=&gt;" expression ( "," | newline ) )* "}"
-/// arrow      → ( "(" parameters? ")" | IDENTIFIER ) "=>" ( block | expression )
+/// arrow      → ( "(" parameters? ")" ( ":" hint )? | IDENTIFIER ) "=>" ( block | expression )
 /// parameters → parameter ( "," parameter )*      parameter → IDENTIFIER ( "=" expression )?
 /// pattern    → "_" | literal | "-" NUMBER | "[" patterns? "]" | IDENTIFIER IDENTIFIER | IDENTIFIER
 /// </code>
@@ -53,6 +53,7 @@ public class Parser
 
     private readonly SortedSet<int> statementLines = [];
     private readonly List<OldFormPrint> oldFormPrints = [];
+    private readonly List<OldFormLambda> oldFormLambdas = [];
 
     private int current;
 
@@ -86,6 +87,9 @@ public class Parser
 
     /// <summary>Each "print x" written the old way, for the quick fix that rewrites it as a call.</summary>
     public IReadOnlyList<OldFormPrint> OldFormPrints => oldFormPrints;
+
+    /// <summary>Each `lambda (x) { ... }` written the old way, for the quick fix that rewrites it as an arrow.</summary>
+    public IReadOnlyList<OldFormLambda> OldFormLambdas => oldFormLambdas;
 
     public List<Stmt> Parse()
     {
@@ -1655,7 +1659,6 @@ public class Parser
                 or TokenType.FALSE
                 or TokenType.THIS
                 or TokenType.SUPER
-                or TokenType.LAMBDA
                 or TokenType.MATCH;
     }
 
@@ -2172,6 +2175,9 @@ public class Parser
         if (IsArrowAhead())
             return Arrow();
 
+        if (IsOldFormLambdaAhead())
+            return OldFormLambdaFunction();
+
         if (Match(TokenType.IDENTIFIER))
             return new VariableExpr(Previous());
 
@@ -2181,9 +2187,6 @@ public class Parser
             ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after expression.");
             return new GroupingExpr(expr);
         }
-
-        if (Match(TokenType.LAMBDA))
-            return Lambda();
 
         if (Match(TokenType.MATCH))
             return MatchExpression();
@@ -2508,8 +2511,8 @@ public class Parser
     }
 
     /// <summary>
-    /// An arrow function. With a block body it works like a lambda; with an expression
-    /// body, the expression is returned, so "(x) => x * 2" is "lambda (x) { return x * 2; }".
+    /// An arrow function. With a block body it runs its statements; with an expression
+    /// body, the expression is returned, so "(x) => x * 2" is "(x) => { return x * 2 }".
     /// </summary>
     private Expr Arrow()
     {
@@ -2558,10 +2561,51 @@ public class Parser
 
     private Token PeekAt(int distance) => tokens[Math.Min(current + distance, tokens.Count - 1)];
 
-    private Expr Lambda()
+    /// <summary>
+    /// "lambda (x) { ... }", the form arrows replaced: the name lambda, a parenthesised list,
+    /// perhaps a return hint, then '{' on the same line. No call is followed by a '{' there, so
+    /// nothing that parses today looks like this.
+    /// </summary>
+    private bool IsOldFormLambdaAhead()
     {
-        Token keyword = Previous();
-        Consume(TokenType.LEFT_PAREN, "Expect '(' after 'lambda'.");
+        if (
+            Peek() is not { Type: TokenType.IDENTIFIER, Lexeme: "lambda" }
+            || PeekAt(1).Type != TokenType.LEFT_PAREN
+        )
+            return false;
+
+        int close = MatchingParen(current + 1);
+        if (close < 0)
+            return false;
+
+        int brace = close + 1;
+        if (tokens[brace].Type == TokenType.COLON)
+            brace = AfterHint(brace + 1);
+        return brace >= 0
+            && tokens[brace].Type == TokenType.LEFT_BRACE
+            && tokens[brace].Line == tokens[close].Line;
+    }
+
+    /// <summary>
+    /// "lambda (x) { ... }": an error, read as the arrow "(x) => { ... }" would be, so the rest of
+    /// the script still parses and the quick fix can rewrite it.
+    /// </summary>
+    private Expr OldFormLambdaFunction()
+    {
+        Token keyword = Advance();
+        Token open = Advance();
+        Report(
+            keyword,
+            new Diagnostic(
+                DiagnosticKind.Syntax,
+                keyword.Line,
+                keyword.Column,
+                keyword.Lexeme.Length,
+                OldFormLambda.Message,
+                $" at '{keyword.Lexeme}'"
+            )
+        );
+
         (
             List<Token> parameters,
             List<ParameterDefault?> defaults,
@@ -2569,8 +2613,9 @@ public class Parser
             List<TypeHint?> hints
         ) = Parameters();
         TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
-        Token open = Consume(TokenType.LEFT_BRACE, "Expect '{' before lambda body.");
-        List<Stmt> body = Block(open);
+        Token brace = Consume(TokenType.LEFT_BRACE, "Expect '{' before the function's body.");
+        oldFormLambdas.Add(new OldFormLambda(keyword, open, brace));
+        List<Stmt> body = Block(brace);
 
         return new LambdaExpression(keyword, parameters, body, defaults)
         {

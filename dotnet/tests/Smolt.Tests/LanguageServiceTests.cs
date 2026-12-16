@@ -139,7 +139,7 @@ public class LanguageServiceTests
     [Fact]
     public void Lambda_parameters_are_offered_in_the_lambda_body()
     {
-        string[] labels = Labels("let f = lambda (item) { return | };");
+        string[] labels = Labels("let f = (item) => { return | };");
 
         Assert.Contains("item", labels);
     }

@@ -134,6 +134,50 @@ public class QuickFixTests
         Assert.Equal(expected, Fixed(source));
     }
 
+    [Theory]
+    [InlineData("let f = lambda (x) { return x + 1 }", "let f = (x) => { return x + 1 }")]
+    [InlineData("let f = lambda () {\n    return 1\n}", "let f = () => {\n    return 1\n}")]
+    [InlineData(
+        "let f = lambda(a, b = 2) { return a + b }",
+        "let f = (a, b = 2) => { return a + b }"
+    )]
+    [InlineData(
+        "let f = lambda (s: string): string { return s }",
+        "let f = (s: string): string => { return s }"
+    )]
+    [InlineData("xs.map(lambda (x) { return x * 2 })", "xs.map((x) => { return x * 2 })")]
+    public void The_old_lambda_is_an_error_fixed_by_an_arrow(string source, string expected)
+    {
+        LanguageService service = Service(source);
+        Diagnostic error = Assert.Single(service.Analysis.Diagnostics);
+
+        Assert.False(error.IsWarning);
+        Assert.Equal("'lambda' is gone: write an arrow function, (x) => { ... }.", error.Message);
+        Assert.Equal(["Write an arrow function"], service.GetFixes(error).Select(f => f.Title));
+        Assert.Equal(expected, Fixed(source));
+    }
+
+    [Fact]
+    public void The_old_lambda_doesnt_hide_other_problems()
+    {
+        LanguageService service = Service("let f = lambda (x) { return cuont }");
+
+        Assert.Equal(
+            ["'cuont' isn't declared anywhere."],
+            service.GetNameDiagnostics().Select(d => d.Message)
+        );
+    }
+
+    [Theory]
+    [InlineData("let lambda = 2\nprint(lambda)")]
+    [InlineData("fun lambda(x) {\n    return x\n}\nprint(lambda(1))")]
+    public void Lambda_is_an_ordinary_name_now(string source)
+    {
+        RunResult result = SmoltRunner.RunOnce(source);
+
+        Assert.Equal("", result.Errors);
+    }
+
     [Fact]
     public void The_old_print_statement_doesnt_hide_other_problems()
     {

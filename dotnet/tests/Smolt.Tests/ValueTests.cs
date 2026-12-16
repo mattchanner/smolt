@@ -173,7 +173,7 @@ public class ValueTests
     {
         RunResult result = SmoltRunner.RunOnce(
             """
-            print(lambda () {});
+            print(() => {});
             print(clock);
             print(Math.sqrt);
             fun f() {}
