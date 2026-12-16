@@ -23,6 +23,14 @@ A `return` takes a value only if it starts on the same line, so `return` on a li
 
 An `else` ends the statement before it too, so a short `if` and its `else` fit on one line: `if (n < 0) sign = -1 else sign = 1`.
 
+## Keywords
+
+These words are reserved and can't name a variable, function or class:
+
+`and`, `base`, `break`, `catch`, `class`, `const`, `continue`, `else`, `false`, `finally`, `for`, `fun`, `if`, `import`, `in`, `is`, `let`, `match`, `nil`, `or`, `return`, `self`, `static`, `throw`, `true`, `try`, `while`, `yield`.
+
+Some other words mean something only where they appear, and are ordinary names everywhere else, so a script that already uses one as a name keeps working: `as` and `dotnet` in an import, `data` before `class`, `enum` and `trait` before a name and `{`, `with` after a class's name, `set` before a setter's name in a class, and `using` before `(` and `let`. `print`, `lambda` and the built-in functions are ordinary names too, which a script may shadow.
+
 ## Comments
 
 `//` starts a comment that runs to the end of the line. `/*` starts one that runs to the next
