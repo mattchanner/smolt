@@ -51,3 +51,7 @@ try {
 } catch (e: Error) {
     print(e)
 }
+
+// An arrow function's return hint goes after its parentheses.
+let label = (id: number): string => "#${id}"
+print(label(7))                     // #7

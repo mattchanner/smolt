@@ -383,6 +383,12 @@ public sealed partial class LanguageService
         if (IsGenerator(callee))
             return GeneratorType;
 
+        // "(id): string => ...": the hint, read by the service of the file that declares it.
+        if (callee is { Kind: TypeKind.Lambda, Lambda: { ReturnHint: { } returns } lambda })
+            return ServiceOf(lambda.Keyword) is var declaring && declaring != this
+                ? declaring.TypeOfHint(returns)
+                : TypeOfHint(returns);
+
         if (
             callee.Kind == TypeKind.Function
             && TypeOfHint(callee.Symbol!.Hint) is { Kind: not TypeKind.Unknown } hinted
