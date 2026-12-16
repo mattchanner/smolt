@@ -78,7 +78,7 @@ public class ClassTests
             """
             class A { name() { return "A"; } }
             class B < A {
-                getter() { return lambda () { return base.name(); }; }
+                getter() { return () => { return base.name(); }; }
             }
             print(B().getter()());
             """

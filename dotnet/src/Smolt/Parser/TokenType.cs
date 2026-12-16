@@ -1,4 +1,4 @@
-﻿namespace Smolt.Parser;
+namespace Smolt.Parser;
 
 public enum TokenType
 {
@@ -86,7 +86,6 @@ public enum TokenType
     TRUE,
     VAR,
     WHILE,
-    LAMBDA,
     IN,
     IS,
     TRY,

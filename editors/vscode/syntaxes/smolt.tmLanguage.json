@@ -134,7 +134,7 @@
           "name": "storage.type.smolt"
         },
         {
-          "match": "\\b(fun|lambda|static)\\b",
+          "match": "\\b(fun|static)\\b",
           "name": "storage.modifier.smolt"
         },
         {

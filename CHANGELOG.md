@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Breaking:** the old `lambda (x) { ... }` form is gone; write an arrow function, `(x) => { ... }`, which can now hint what it returns too. A script that still uses `lambda` gets an error saying so, and the editor's quick fix rewrites it. `lambda` is an ordinary name now.
+
 - Arrow functions can hint what they return: `(id): string => ...`. The editor types a call of one by its hint.
 
 - Numbers have `isExact()`, true while a number is held exactly and false once something inexact, such as `Math.sqrt`, has made it a double.

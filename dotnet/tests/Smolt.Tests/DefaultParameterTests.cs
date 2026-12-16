@@ -56,7 +56,7 @@ public class DefaultParameterTests
         RunResult result = SmoltRunner.RunOnce(
             """
             let inc = (x, by = 1) => x + by;
-            let twice = lambda (x, times = 2) { return x * times; };
+            let twice = (x, times = 2) => { return x * times; };
             class Point { init(x = 0, y = 0) { self.x = x; self.y = y; } moved(dx = 1) { return self.x + dx; } }
             print(inc(1)); print(inc(1, 10)); print(twice(4));
             let p = Point(); print(p.x); print(Point(5).moved()); print(Point(5, 6).y);
@@ -80,7 +80,7 @@ public class DefaultParameterTests
     [Fact]
     public void A_default_cannot_use_its_own_parameter()
     {
-        RunResult result = SmoltRunner.RunOnce("fun f() { let g = lambda (a = a) { return a; }; }");
+        RunResult result = SmoltRunner.RunOnce("fun f() { let g = (a = a) => { return a; }; }");
 
         Assert.True(result.HasError);
         Assert.Contains("own initializer", result.Errors);

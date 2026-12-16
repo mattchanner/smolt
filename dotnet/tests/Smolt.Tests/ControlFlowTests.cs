@@ -112,7 +112,7 @@ public class ControlFlowTests
             let fns = [];
             for (let i = 0; i < 3; i++) {
                 let j = i;
-                fns.add(lambda () { return j; });
+                fns.add(() => { return j; });
             }
             print(fns.at(0)());
             print(fns.at(2)());

@@ -47,7 +47,7 @@ public class TypeHintTests
                 fun area(c: Circle, scale: number = 1): number { return c.area() * scale }
                 let names: list = ["a"]
                 let twice = (x: number) => x * 2
-                let label = lambda (s: string): string { return s.upper() }
+                let label = (s: string): string => { return s.upper() }
                 fun join(sep: string, ...parts: list) { return parts.join(sep) }
                 fun same(n: number) { return n }
                 print(area(Circle(1), 2))
