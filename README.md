@@ -97,8 +97,8 @@ data class Rect(w: number, h: number)
 
 fun area(shape) {
     return match (shape) {
-        Circle(r) => Math.PI * r ^ 2
-        Rect(w, h) if w == h => w ^ 2
+        Circle(r) => Math.PI * r ** 2
+        Rect(w, h) if w == h => w ** 2
         Rect(w, h) => w * h
         [first, ...rest] =>
             area(first) + area(rest)
@@ -181,7 +181,7 @@ fun factorial(n) {
 }
 print(factorial(25))
 // 15511210043330985984000000
-print(2 ^ 100)
+print(2 ** 100)
 // 1267650600228229401496703205376
 
 // Hex, binary, bits and bases
