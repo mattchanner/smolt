@@ -23,8 +23,6 @@ public static class KeywordDocs
         ["import"] =
             "Runs another script once and names its globals: import \"shapes.smolt\" as shapes; then shapes.Circle(2). The path is relative to this file. import dotnet \"System.Text\" as text; names a .NET namespace's types instead, when the host allows it: text.StringBuilder().",
         ["fun"] = "Declares a function: fun name(a, b) { ... }",
-        ["lambda"] =
-            "An anonymous function: lambda (a, b) { return a + b; }. The shorter arrow form is (a, b) => a + b, or (a, b) => { ... } for several statements.",
         ["let"] = "Declares a variable: let name = value;",
         ["const"] =
             "Declares a constant, a variable that can't be assigned again: const rate = 0.2",

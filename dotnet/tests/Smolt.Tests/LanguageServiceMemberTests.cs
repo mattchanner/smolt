@@ -305,7 +305,7 @@ public class LanguageServiceMemberTests
     [Fact]
     public void Signature_help_for_a_lambda_variable()
     {
-        var (service, line, column) = At("let add = lambda (x, y) { return x + y; };\nadd(|");
+        var (service, line, column) = At("let add = (x, y) => { return x + y; };\nadd(|");
 
         Assert.Equal(
             "add(x, y)",
@@ -450,7 +450,7 @@ public class LanguageServiceMemberTests
                 return 2;
               }
             }
-            let f = lambda (x) {
+            let f = (x) => {
               return x;
             };
             """
@@ -460,7 +460,7 @@ public class LanguageServiceMemberTests
             [
                 new FoldingRange(1, 11, 6, 1),
                 new FoldingRange(3, 10, 5, 3),
-                new FoldingRange(7, 20, 9, 1),
+                new FoldingRange(7, 16, 9, 1),
             ],
             service.GetFoldingRanges()
         );
