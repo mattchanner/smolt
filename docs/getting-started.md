@@ -108,9 +108,14 @@ A function whose name starts with `test` is a test. `smolt test` runs each one w
 globals, and a test passes when it ends without an error:
 
 ```js
-fun add(a, b) { return a + b }
+fun add(a, b) {
+    return a + b
+}
 
-fun testAdds() { assert(add(1, 2) == 3) }
+fun testAdds() {
+    assert(add(1, 2) == 3)
+}
+
 fun testAddsNegatives() {
     assert(add(1, -1) == 0, "1 + -1 is 0")
 }

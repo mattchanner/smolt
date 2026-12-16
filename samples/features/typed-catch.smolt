@@ -1,7 +1,9 @@
 // A catch can name the type it takes, add a condition, and come several to a try.
 
 class NetworkError {
-    init(message) { self.message = message }
+    init(message) {
+        self.message = message
+    }
 }
 
 class Timeout < NetworkError {}

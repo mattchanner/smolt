@@ -1,0 +1,33 @@
+// yield makes a generator: its values are
+// worked out only as they're wanted
+fun primes() {
+    let found = []
+    for (let n = 2;; n++) {
+        if (found.all(p => n % p != 0)) {
+            found.add(n)
+            yield n
+        }
+    }
+}
+print(primes().take(6))
+// [2, 3, 5, 7, 11, 13]
+
+// Chain them: nothing runs past what's used
+fun where(items, keep) {
+    for (let x in items) {
+        if (keep(x)) yield x
+    }
+}
+let big = where(primes(), p => p > 90)
+print(big.next())                // 97
+
+// yield ... hands on all another one gives
+fun flat(xs) {
+    for (let x in xs) {
+        if (type(x) == "list")
+            yield ...flat(x)
+        else yield x
+    }
+}
+print([...flat([1, [2, [3, 4]], 5])])
+// [1, 2, 3, 4, 5]

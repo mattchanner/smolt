@@ -9,6 +9,17 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Fixes
+
+- A `match` arm's guard that ends in a name, as in `Rect(w, h) if w == h => ...`, no longer
+  reads `h => ...` as an arrow function.
+
+### Documentation and samples
+
+- The website's home page shows data classes and traits, generators, exact numbers and typed
+  catches; the playground's tour has a generators step; and the samples and README use data
+  classes, generators, typed catches, block comments and the built-in padding methods.
+
 ## 0.12.0
 
 Generators, and catches that choose what they take by type and condition.

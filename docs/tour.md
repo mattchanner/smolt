@@ -9,7 +9,11 @@ details.
 ## Values
 
 ```js
+// A comment runs to the end of the line,
+/* and a block comment
+   over as many lines as it needs */
 print(0.1 + 0.2)       // 0.3: exact
+print(2 ^ 100)         // no overflow
 print("text")          // strings: immutable
 print(true and nil)    // booleans and nil
 print([1, "two", 3])   // lists
@@ -190,7 +194,10 @@ print(fibonacci().take(8))
 
 ```js
 class Shape {
-    init(name) { self.name = name }
+    init(name) {
+        self.name = name
+    }
+
     describe() {
         let a = self.area().fixed(1)
         return "${self.name} with area ${a}"
@@ -207,9 +214,17 @@ class Circle < Shape {
         return Math.PI * self.radius ^ 2
     }
     // a getter and its setter
-    diameter { return self.radius * 2 }
-    set diameter(d) { self.radius = d / 2 }
-    static unit() { return self(1) }
+    diameter {
+        return self.radius * 2
+    }
+
+    set diameter(d) {
+        self.radius = d / 2
+    }
+
+    static unit() {
+        return self(1)
+    }
 }
 
 let c = Circle(2)
@@ -225,6 +240,7 @@ Fields can be declared in the class body, `balance = 0`, and each instance gets 
 A `toString()` method gives an instance its printed form, for `print`, `str` and `"${c}"`.
 Members whose names start with `_` are private to the class and its subclasses.
 `equals(other)` and `hash()` make instances compare by value, in `==`, sets and maps.
+`compare(other)` puts instances in order for `<`, `>`, `sort`, `min` and `max`.
 
 A data class is a value made of named fields, with its `init`, `==`, hashing and printing made
 for it. Its instances can't change: `with` makes a changed copy, and `match` takes one apart.
@@ -249,12 +265,19 @@ one each class taking the trait must have; the rest are given to it.
 ```js
 trait Shout {
     text()
-    shout() { return self.text().upper() }
+    shout() {
+        return self.text().upper()
+    }
 }
 
 class Note with Shout {
-    init(t) { self.t = t }
-    text() { return self.t }
+    init(t) {
+        self.t = t
+    }
+
+    text() {
+        return self.t
+    }
 }
 
 print(Note("hi").shout()) // HI
@@ -317,7 +340,9 @@ what it takes, and a `try` can have several: `catch (e: Timeout)`, then
 
 ```js
 // shapes.smolt
-fun square(n) { return n * n }
+fun square(n) {
+    return n * n
+}
 // a leading _ keeps it private
 fun _helper() {}
 

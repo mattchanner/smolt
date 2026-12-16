@@ -14,7 +14,9 @@ print(q, p.y)                  // Point(x: 3, y: 0) 4
 // A body can add methods and getters,
 // and fields can have defaults
 data class Line(item: string, qty = 1, price = 0) {
-    total { return self.qty * self.price }
+    total {
+        return self.qty * self.price
+    }
 }
 let order = [Line("tea", 2, 1.5), Line("cake", 1, 3)]
 print(order.map(l => l.total).sum())   // 6

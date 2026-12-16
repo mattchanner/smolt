@@ -1,12 +1,4 @@
-// Helpers for lining up text in columns.
-
-fun padRight(value, width) {
-    return str(value).padEnd(width)
-}
-
-fun padLeft(value, width) {
-    return str(value).padStart(width)
-}
+// Helpers for writing money and bars in a report.
 
 // 1234.5 is "1,234.50"
 fun money(amount) {

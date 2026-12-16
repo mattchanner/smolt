@@ -4,11 +4,16 @@
 class Shape {}
 
 class Circle < Shape {
-    init(radius) { self.radius = radius }
+    init(radius) {
+        self.radius = radius
+    }
 }
 
 class Rectangle < Shape {
-    init(width, height) { self.width = width; self.height = height }
+    init(width, height) {
+        self.width = width
+        self.height = height
+    }
 }
 
 // The area of any shape here.
@@ -21,4 +26,6 @@ fun area(shape) {
 
 let _places = 2
 
-fun _round(n) { return n.round(_places) }
+fun _round(n) {
+    return n.round(_places)
+}

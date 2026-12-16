@@ -1,13 +1,19 @@
-// x is Shape is true when x is an instance of Shape or of a class that
-// inherits from it. It works the same for a .NET type the host added
-// with AddType. For the built-in kinds of value, use type(x).
+/*
+ * x is Shape is true when x is an instance of Shape or of a class that
+ * inherits from it. It works the same for a .NET type the host added
+ * with AddType. For the built-in kinds of value, use type(x).
+ */
 
 class Shape {}
 class Circle < Shape {
-    init(radius) { self.radius = radius }
+    init(radius) {
+        self.radius = radius
+    }
 }
 class Square < Shape {
-    init(side) { self.side = side }
+    init(side) {
+        self.side = side
+    }
 }
 
 let things = [Circle(2), Square(3), "a label", 4]

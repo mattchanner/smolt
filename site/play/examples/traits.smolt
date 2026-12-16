@@ -1,39 +1,67 @@
-// A trait gives methods to classes that don't
-// inherit from each other. A method with no
-// body is required; the rest are given to
-// every class that takes the trait.
-trait Comparable {
-    compare(other)
-    lessThan(other) { return self.compare(other) < 0 }
-    max(other) { return self.lessThan(other) ? other : self }
+/*
+ * A trait gives methods to classes that don't
+ * inherit from each other. A method with no body
+ * is required; the rest are given to every class
+ * that takes the trait.
+ */
+trait Shape {
+    area()
+    describe() {
+        let a = self.area().fixed(1)
+        return "${self} covering ${a}"
+    }
+
+    biggerThan(other) {
+        return self.area() > other.area()
+    }
 }
 
-data class Money(pence: number) with Comparable {
-    compare(other) { return self.pence - other.pence }
+data class Circle(r: number) with Shape {
+    area() {
+        return Math.PI * self.r ^ 2
+    }
 }
 
-class Version with Comparable {
+data class Square(side: number) with Shape {
+    area() {
+        return self.side ^ 2
+    }
+}
+
+print(Circle(1).describe())     // Circle(r: 1) covering 3.1
+print(Square(2).biggerThan(Circle(1)))   // true
+
+// is, hints and match accept any class taking it
+print(Square(1) is Shape)       // true
+fun total(shapes: list): number {
+    return shapes.map(s => s.area()).sum()
+}
+print(total([Square(1), Square(2)]))     // 5
+
+// A class without area() is an error where it is
+// declared: try deleting the area in Square
+
+// compare(other) orders instances: <, >, sort,
+// min and max all use it. A negative result means
+// self comes first.
+class Version {
     init(major, minor) {
         self.major = major
         self.minor = minor
     }
+
     compare(other) {
         return self.major != other.major
             ? self.major - other.major
             : self.minor - other.minor
     }
-    toString() { return "v${self.major}.${self.minor}" }
+
+    toString() {
+        return "v${self.major}.${self.minor}"
+    }
 }
 
-print(Money(250).lessThan(Money(300)))       // true
-print(Version(1, 4).max(Version(2, 0)))      // v2.0
-
-// is, hints and match accept any class taking it
-print(Money(1) is Comparable)                // true
-fun largest(items: list): Comparable {
-    return items.reduce((a, b) => a.max(b))
-}
-print(largest([Money(30), Money(5), Money(12)]))   // Money(pence: 30)
-
-// A class without compare is an error where it is
-// declared: try deleting the compare in Version
+let releases = [Version(2, 0), Version(1, 4), Version(1, 10)]
+print(releases.sort())          // [v1.4, v1.10, v2.0]
+print(releases.max())           // v2.0
+print(Version(1, 4) < Version(1, 10))    // true

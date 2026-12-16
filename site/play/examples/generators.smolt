@@ -1,0 +1,51 @@
+/*
+ * A function with yield in it is a generator.
+ * Calling it runs none of the body: each value
+ * is worked out when it's wanted, up to the
+ * next yield.
+ */
+fun countdown(from) {
+    print("starting")
+    for (let i = from; i > 0; i--) yield i
+    yield "liftoff"
+}
+
+let launch = countdown(3)       // nothing printed yet
+print(launch.next())            // starting, then 3
+print(launch.take(2))           // [2, 1]
+print(launch.done)              // false: liftoff is left
+print(launch.toList())          // ["liftoff"]
+
+// A for loop takes one value at a time, so a
+// generator can go on for ever: break ends it
+fun squares() {
+    let n = 1
+    while (true) {
+        yield n * n
+        n++
+    }
+}
+for (let s in squares()) {
+    if (s > 50) break
+    print(s)                    // 1, 4, 9, ... 49
+}
+
+// yield ... hands on every value of a list,
+// a set or another generator
+fun both() {
+    yield ...countdown(2)
+    yield ...["a", "b"]
+}
+print([...both()])
+// [2, 1, "liftoff", "a", "b"]
+
+// An iterate() that yields makes instances
+// loopable without building a list first
+class Deck {
+    iterate() {
+        for (let suit in ["♠", "♥"])
+            for (let rank in ["A", "K"]) yield rank + suit
+    }
+}
+print([for (let card in Deck()) card])
+// ["A♠", "K♠", "A♥", "K♥"]

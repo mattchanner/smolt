@@ -1,6 +1,8 @@
-// finally runs however its try block ends: by finishing, by an error,
-// or by return, break or continue. Use it to undo or tidy up whatever
-// the try started. A catch is optional when there is a finally.
+/*
+ * finally runs however its try block ends: by finishing, by an error,
+ * or by return, break or continue. Use it to undo or tidy up whatever
+ * the try started. A catch is optional when there is a finally.
+ */
 
 let log = []
 
@@ -17,7 +19,7 @@ print(withLock("a", () => 1 + 1))
 
 try {
     withLock("b", () => { throw "disk full" })
-} catch (problem) {
+} catch (problem: string) {
     log.add("caught: ${problem}")
 }
 
@@ -29,7 +31,7 @@ fun parse(text) {
         let value = num(text)
         if (value == nil) throw "'${text}' isn't a number"
         return value
-    } catch (problem) {
+    } catch (problem: string) {
         print("problem: ${problem}")
         return 0
     } finally {

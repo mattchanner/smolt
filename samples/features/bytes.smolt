@@ -1,7 +1,9 @@
-// Binary data: a list of bytes, numbers from 0 to 255, as File.readBytes
-// and an Http response's bytes give and File.writeBytes takes. The Bytes
-// module reads text and whole numbers from them, and Compress unpacks gzip,
-// zlib, deflate and brotli.
+/*
+ * Binary data: a list of bytes, numbers from 0 to 255, as File.readBytes
+ * and an Http response's bytes give and File.writeBytes takes. The Bytes
+ * module reads text and whole numbers from them, and Compress unpacks gzip,
+ * zlib, deflate and brotli.
+ */
 
 let data = Bytes.fromText("héllo")
 print(data)                                   // [104, 195, 169, 108, 108, 111]

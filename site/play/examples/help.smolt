@@ -11,5 +11,14 @@ fun withVat(price, rate = 0.2) {
 // The comment just above withVat is its documentation
 help(withVat)
 
+/**
+ * A block comment documents too, over as many
+ * lines as it needs.
+ */
+fun discount(price, percent) {
+    return price * (1 - percent / 100)
+}
+help(discount)
+
 // The editor shows the same help: hover over a name,
 // or type a dot and pick from the list

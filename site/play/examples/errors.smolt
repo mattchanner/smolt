@@ -23,22 +23,34 @@ try {
     print(e.kind, e.line)      // index 20
 }
 
-// Throw your own Error, with a kind to check
-fun load(name) {
-    if (name == "") throw Error("No name given", "input")
-    return "loaded ${name}"
+// Any value can be thrown, such as an instance,
+// and a catch can say which type it takes. The
+// first catch that fits runs; if none does, the
+// error carries on to the next try out.
+class PaymentError {
+    init(reason) {
+        self.reason = reason
+    }
 }
-try {
-    load("")
-} catch (e) {
-    if (e.kind == "input") print("Bad input: ${e}")
+class Declined < PaymentError {}
+
+fun pay(amount) {
+    if (amount > 100) throw Declined("over the limit")
+    if (amount < 0) throw PaymentError("negative")
+    if (amount == 0) throw Error("Nothing to pay", "input")
+    return "paid ${amount}"
 }
 
-// Any value can be thrown, such as a map
-try {
-    throw { code: 404, reason: "Not found" }
-} catch (e) {
-    print("${e.code}: ${e.reason}")   // 404: Not found
+for (let amount in [20, 500, -5, 0]) {
+    try {
+        print(pay(amount))
+    } catch (e: Declined) {
+        print("declined: ${e.reason}")
+    } catch (e: PaymentError) {
+        print("failed: ${e.reason}")
+    } catch (e: Error if e.kind == "input") {
+        print("bad input: ${e}")
+    }
 }
 
 // assert stops the script when something isn't so

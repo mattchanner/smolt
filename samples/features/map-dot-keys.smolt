@@ -1,7 +1,9 @@
-// map.name reads the key "name" of a map, as in JavaScript, and a key
-// that isn't there reads as nil. '.' sets keys too, with =, +=, ++ and
-// ?. working as they do for fields. A map's methods come first, so
-// m.count is always the method: a key named like one needs m["count"].
+/*
+ * map.name reads the key "name" of a map, as in JavaScript, and a key
+ * that isn't there reads as nil. '.' sets keys too, with =, +=, ++ and
+ * ?. working as they do for fields. A map's methods come first, so
+ * m.count is always the method: a key named like one needs m["count"].
+ */
 
 let order = Json.parse("{\"id\": 7, \"customer\": {\"name\": \"Ada\"}, \"lines\": [{\"item\": \"tea\", \"qty\": 2}]}")
 

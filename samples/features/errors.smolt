@@ -1,7 +1,9 @@
 // A catch block receives an Error for the interpreter's own errors. It prints
 // as its message, and says what kind of error it was and where.
 
-fun third(items) { return items[2] }
+fun third(items) {
+    return items[2]
+}
 
 fun failure(action) {
     try {
@@ -13,8 +15,8 @@ fun failure(action) {
 
 let e = failure(() => third([1]))
 print(e)                                        // List index 2 is out of range (count 1).
-print(e.kind, e.line)                           // index 4
-print(e.stack)                                  // ["third (line 4)", "<lambda> (line 14)"]
+print(e.kind, e.line)                           // index 5
+print(e.stack)                                  // ["third (line 5)", "<lambda> (line 16)"]
 print(type(e), e is Error)                      // error true
 
 // Tell errors apart by kind, not by matching their messages.

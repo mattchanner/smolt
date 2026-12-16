@@ -1,26 +1,18 @@
-// A to-do list on the command line, kept in a JSON file.
-//
-//   smolt samples/todo/todo.smolt add "Renew the car tax" due 2026-12-31 #home
-//   smolt samples/todo/todo.smolt                     what is left, soonest due first
-//   smolt samples/todo/todo.smolt done 2              tick off number 2
-//   smolt samples/todo/todo.smolt tag home            only those tagged #home
-//   smolt samples/todo/todo.smolt undo 2 | remove 2 | tidy | all | help
-//
-// The list is todo.json beside this script; set TODO_FILE to keep it somewhere else.
-// It is written to a new file which then replaces the old one, so a failure part way
-// through never leaves half a list.
+/*
+ * A to-do list on the command line, kept in a JSON file.
+ *
+ *   smolt samples/todo/todo.smolt add "Renew the car tax" due 2026-12-31 #home
+ *   smolt samples/todo/todo.smolt                     what is left, soonest due first
+ *   smolt samples/todo/todo.smolt done 2              tick off number 2
+ *   smolt samples/todo/todo.smolt tag home            only those tagged #home
+ *   smolt samples/todo/todo.smolt undo 2 | remove 2 | tidy | all | help
+ *
+ * The list is todo.json beside this script; set TODO_FILE to keep it somewhere else.
+ * It is written to a new file which then replaces the old one, so a failure part way
+ * through never leaves half a list.
+ */
 
 let store = Env.get("TODO_FILE", Path.join(Path.folder(Path.full("todo.smolt")), "todo.json"))
-
-fun padRight(value, width) {
-    let text = str(value)
-    return text + " ".repeat(Math.max(0, width - text.length))
-}
-
-fun padLeft(value, width) {
-    let text = str(value)
-    return " ".repeat(Math.max(0, width - text.length)) + text
-}
 
 // ---- Reading and writing the list ----
 
@@ -28,7 +20,7 @@ fun load() {
     if (!File.exists(store)) return { next: 1, items: [] }
     try {
         return Json.parse(File.read(store))
-    } catch (problem) {
+    } catch (problem: Error) {
         throw "${store} isn't a to-do list (${problem}). Move it aside to start a new one."
     }
 }
@@ -41,7 +33,7 @@ fun save(list) {
 
 fun find(list, number) {
     let n = num(number)
-    let item = n == nil ? nil : list.items.find((i) => i.id == n)
+    let item = n == nil ? nil : list.items.find(i => i.id == n)
     if (item == nil) throw "There is no item ${number}. 'todo' lists them with their numbers."
     return item
 }
@@ -83,14 +75,14 @@ fun mark(list, number, done) {
 
 fun remove(list, number) {
     let item = find(list, number)
-    list.items = list.items.filter((i) => i.id != item.id)
+    list.items = list.items.filter(i => i.id != item.id)
     save(list)
     print("Removed ${item.id}: ${item.text}")
 }
 
 fun tidy(list) {
-    let finished = list.items.filter((i) => i.done).count
-    list.items = list.items.filter((i) => !i.done)
+    let finished = list.items.filter(i => i.done).count
+    list.items = list.items.filter(i => !i.done)
     save(list)
     print("Cleared ${finished} finished item${finished == 1 ? "" : "s"}.")
 }
@@ -98,7 +90,7 @@ fun tidy(list) {
 // Open items first, by due date (undated last), then finished ones.
 fun show(list, showDone, tag = nil) {
     let items = list.items
-        .filter((i) => (showDone or !i.done) and (tag == nil or tag.lower() in i.tags))
+        .filter(i => (showDone or !i.done) and (tag == nil or tag.lower() in i.tags))
         .sort((a, b) => {
             if (a.done != b.done) return a.done ? 1 : -1
             let x = a.due ?? "9999"
@@ -114,11 +106,11 @@ fun show(list, showDone, tag = nil) {
     for (let item in items) {
         let box = item.done ? "[x]" : "[ ]"
         let due = item.due == nil ? "" : "due ${item.due}"
-        let tags = item.tags.map((t) => "#${t}").join(" ")
-        print("${padLeft(item.id, 3)} ${box} ${padRight(item.text, 34)} ${padRight(due, 14)} ${tags}")
+        let tags = item.tags.map(t => "#${t}").join(" ")
+        print("${str(item.id).padStart(3)} ${box} ${item.text.padEnd(34)} ${due.padEnd(14)} ${tags}")
     }
 
-    let open = list.items.filter((i) => !i.done).count
+    let open = list.items.filter(i => !i.done).count
     print("")
     print("${open} to do, ${list.items.count - open} done.")
 }
@@ -154,6 +146,7 @@ try {
             help()
         }
     }
-} catch (problem) {
+} catch (problem: string) {
+    // The script's own messages; anything else is reported with its line, as an error should be.
     print(problem)
 }

@@ -1,12 +1,14 @@
-// Numbers have methods for rounding and formatting, and strings can be
-// padded to a width, which together line up a table of figures.
-//
-//   fixed(digits)      a string with exactly that many decimals
-//   round(), round(d)  to a whole number, or to d decimal places
-//   floor, ceiling, abs, isWhole
-//   padStart(width, fill) and padEnd(width, fill) on strings
-//
-// Halves round away from zero: 2.5.round() is 3 and (-2.5).round() is -3.
+/*
+ * Numbers have methods for rounding and formatting, and strings can be
+ * padded to a width, which together line up a table of figures.
+ *
+ *   fixed(digits)      a string with exactly that many decimals
+ *   round(), round(d)  to a whole number, or to d decimal places
+ *   floor, ceiling, abs, isWhole
+ *   padStart(width, fill) and padEnd(width, fill) on strings
+ *
+ * Halves round away from zero: 2.5.round() is 3 and (-2.5).round() is -3.
+ */
 
 let prices = [
     ["Coffee", 3.2],

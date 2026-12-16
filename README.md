@@ -18,14 +18,10 @@ and events, and run inside limits you set. Writing them is a pleasure too, in VS
 checks, completion and a debugger, or from the command line.
 
 ```js
-class Order {
-    init(item, qty, price) {
-        self.item = item
-        self.qty = qty
-        self.price = price
+data class Order(item, qty, price) {
+    total {
+        return self.qty * self.price
     }
-
-    total { return self.qty * self.price }
 }
 
 let orders = [
@@ -46,30 +42,187 @@ for (let [item, sum] in spend.entries())
 ```
 
 <details>
-<summary><b>Pattern matching</b>: pick apart values by their class and shape</summary>
+<summary><b>Data classes and traits</b>: values with ==, printing and ordering for free</summary>
 
 ```js
-class Circle { init(r) { self.r = r } }
-class Rect {
-    init(w, h) {
-        self.w = w
-        self.h = h
+// init, ==, hashing and printing come free
+data class Money(pence: number) {
+    // compare drives <, sort, min and max
+    compare(other) {
+        return self.pence - other.pence
+    }
+
+    toString() {
+        let pounds = self.pence / 100
+        return "£${pounds.fixed(2)}"
     }
 }
+
+// A trait lends methods to any class
+trait Priced {
+    price()       // each class must have it
+    times(n) {
+        return Money(self.price().pence * n)
+    }
+}
+
+data class Item(name, cost) with Priced {
+    price() {
+        return self.cost
+    }
+}
+
+let tea = Item("Tea", Money(250))
+let cake = tea.with({ name: "Cake" })
+print(cake.cost == tea.cost)      // true
+print(cake.times(3))              // £7.50
+
+let prices = [Money(450), Money(99)]
+print(prices.sort(), prices.max())
+// [£0.99, £4.50] £4.50
+print(Money(99) < Money(100))     // true
+```
+
+</details>
+
+<details>
+<summary><b>Pattern matching</b>: take values apart by class, fields and shape</summary>
+
+```js
+data class Circle(r: number)
+data class Rect(w: number, h: number)
 
 fun area(shape) {
     return match (shape) {
-        Circle c => Math.PI * c.r ^ 2
-        // a square
-        Rect r if r.w == r.h => r.w ^ 2
-        Rect r => r.w * r.h
-        [a, b] => area(a) + area(b)
+        Circle(r) => Math.PI * r ^ 2
+        Rect(w, h) if w == h => w ^ 2
+        Rect(w, h) => w * h
+        [first, ...rest] =>
+            area(first) + area(rest)
+        [] => 0
     }
 }
 
-print(area(Rect(2, 3)))     // 6
-let both = [Circle(1), Rect(2, 2)]
-print(area(both).fixed(2))  // 7.14
+let shapes = [Circle(1), Rect(2, 2)]
+print(area(Rect(2, 3)))        // 6
+print(area(shapes).fixed(2))   // 7.14
+
+enum Light { Red, Amber, Green }
+
+// The editor warns if a member is missed
+fun next(light) {
+    return match (light) {
+        Light.Red => Light.Green
+        Light.Green => Light.Amber
+        Light.Amber => Light.Red
+    }
+}
+print(next(Light.Green))       // Amber
+```
+
+</details>
+
+<details>
+<summary><b>Generators</b>: values worked out one at a time, as they are wanted</summary>
+
+```js
+// yield makes a generator: its values are
+// worked out only as they're wanted
+fun primes() {
+    let found = []
+    for (let n = 2;; n++) {
+        if (found.all(p => n % p != 0)) {
+            found.add(n)
+            yield n
+        }
+    }
+}
+print(primes().take(6))
+// [2, 3, 5, 7, 11, 13]
+
+// Chain them: nothing runs past what's used
+fun where(items, keep) {
+    for (let x in items) {
+        if (keep(x)) yield x
+    }
+}
+let big = where(primes(), p => p > 90)
+print(big.next())                // 97
+
+// yield ... hands on all another one gives
+fun flat(xs) {
+    for (let x in xs) {
+        if (type(x) == "list")
+            yield ...flat(x)
+        else yield x
+    }
+}
+print([...flat([1, [2, [3, 4]], 5])])
+// [1, 2, 3, 4, 5]
+```
+
+</details>
+
+<details>
+<summary><b>Numbers that add up</b>: exact decimals, and whole numbers of any size</summary>
+
+```js
+// Decimals are exact, so money adds up
+print(0.1 + 0.2 == 0.3)        // true
+let bill = [19.99, 5.01, 0.1].sum()
+print(bill, bill * 3)          // 25.1 75.3
+
+// Whole numbers never overflow
+fun factorial(n) {
+    return n <= 1 ? 1 : n * factorial(n - 1)
+}
+print(factorial(25))
+// 15511210043330985984000000
+print(2 ^ 100)
+// 1267650600228229401496703205376
+
+// Hex, binary, bits and bases
+let mask = 0b1010
+print(0xff & mask, str(255, 2))
+// 10 11111111
+
+// Only what can't be exact becomes a double
+print(Math.sqrt(2))    // 1.4142135623730951
+```
+
+</details>
+
+<details>
+<summary><b>Errors, caught by type</b>: throw any value, catch by class, trait or kind</summary>
+
+```js
+// Throw any value, and catch it by its type
+trait Retryable {}
+data class Busy(secs) with Retryable
+data class Missing(path: string)
+
+fun fetch(path) {
+    match (path) {
+        "/busy" => throw Busy(30)
+        "/gone" => throw Missing(path)
+        "/bug" => return [][3]
+        _ => return "page at ${path}"
+    }
+}
+
+let paths = ["/", "/busy", "/gone", "/bug"]
+for (let path in paths) {
+    try {
+        print(fetch(path))
+    } catch (e: Retryable) {
+        print("${path}: try in ${e.secs}s")
+    } catch (e: Missing) {
+        print("${e.path}: no such page")
+    } catch (e: Error) {
+        // what Smolt raises itself
+        print("${path}: ${e.kind} error")
+    }
+}
 ```
 
 </details>
@@ -144,7 +297,9 @@ if (response.ok) {
 <summary><b>Tests</b>: every <code>fun test...()</code> is a test that <code>smolt test</code> runs</summary>
 
 ```js
-fun add(a, b) { return a + b }
+fun add(a, b) {
+    return a + b
+}
 
 fun testAdd() {
     assert(add(2, 2) == 4)
@@ -169,8 +324,9 @@ ok      testAddStrings
 ## Why Smolt
 
 - **You can read it already.** The syntax is the familiar C-like kind, with no semicolons to
-  type. It has lambdas, classes, `match` with patterns, destructuring, `?.` and `??`, and a
-  pipeline operator. Anyone who has written JavaScript, Python or C# can follow a Smolt script.
+  type. It has lambdas, classes, data classes and traits, `match` with patterns, generators,
+  destructuring, `?.` and `??`, typed catches and a pipeline operator, and its numbers stay
+  exact. Anyone who has written JavaScript, Python or C# can follow a Smolt script.
 - **It finds mistakes before they run.** Scope is checked before a script starts, so a mistyped
   name is reported straight away, not halfway through a run. Errors name the line, and the
   parser lists every syntax error at once.
@@ -189,7 +345,7 @@ what the editor reports is what the script will do.
 
 - **As you type:** mistakes underlined, with quick fixes for a mistyped name or a missing
   bracket; completion after `.` that knows what a value holds; hover with the documentation
-  from `//` comments; signature help for calls.
+  from `//` and `/* */` comments; signature help for calls.
 - **Getting around:** go to definition, into imported files too; find references; rename across
   files; the outline and folding.
 - **Formatting:** Format Document lays every script out in the one Smolt style.
