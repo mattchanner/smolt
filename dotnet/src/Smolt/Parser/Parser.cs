@@ -1000,6 +1000,13 @@ public class Parser
 
     private Stmt StatementAt()
     {
+        // "outer: for (...)" or "outer: while (...)": a loop that break and continue can name.
+        if (
+            Check(TokenType.IDENTIFIER)
+            && PeekAt(1).Type == TokenType.COLON
+            && PeekAt(2).Type is TokenType.FOR or TokenType.WHILE
+        )
+            return LabelledLoop();
         if (IsMapDestructureAhead())
             return MapDestructureStatement();
         if (Match(TokenType.FOR))
@@ -1038,17 +1045,45 @@ public class Parser
     private Stmt BreakStatement()
     {
         Token keyword = Previous();
+        Token? label = LoopLabel(keyword);
         ConsumeSemicolon("Expect ';' after 'break'.");
 
-        return new BreakStmt(keyword);
+        return new BreakStmt(keyword) { Label = label };
     }
 
     private Stmt ContinueStatement()
     {
         Token keyword = Previous();
+        Token? label = LoopLabel(keyword);
         ConsumeSemicolon("Expect ';' after 'continue'.");
 
-        return new ContinueStmt(keyword);
+        return new ContinueStmt(keyword) { Label = label };
+    }
+
+    /// <summary>The label after 'break' or 'continue' on its line, as in "break outer"; null when there's none.</summary>
+    private Token? LoopLabel(Token keyword) =>
+        Check(TokenType.IDENTIFIER) && Peek().Line == keyword.Line ? Advance() : null;
+
+    /// <summary>"outer: for (...)": the label, then the loop, which keeps it.</summary>
+    private Stmt LabelledLoop()
+    {
+        Token label = Advance();
+        Advance();
+        Stmt loop = StatementAt();
+        switch (loop)
+        {
+            case ForStatement forStatement:
+                forStatement.Label = label;
+                break;
+            case ForInStmt forIn:
+                forIn.Label = label;
+                break;
+            case WhileStmt whileStatement:
+                whileStatement.Label = label;
+                break;
+        }
+
+        return loop;
     }
 
     /// <summary>"yield value", "yield ...items" or a bare "yield" (nil), after the 'yield'.</summary>

@@ -267,6 +267,13 @@ public sealed class SymbolTable
             builtinHints.Add(name.Name);
     }
 
+    private readonly HashSet<Token> labels = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True for a loop's label, in `outer: for` or `break outer`, which names no variable.</summary>
+    public bool IsLabel(Token token) => labels.Contains(token);
+
+    internal void AddLabel(Token label) => labels.Add(label);
+
     internal void AddHint(TypeHint hint)
     {
         if (hint is { IsBuiltin: true, Type: VariableExpr name })

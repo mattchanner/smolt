@@ -39,6 +39,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     private string[] endedScopeNames = [];
     private int loopDepth;
 
+    // The labels of the loops around the code being resolved in this function, innermost last (null for none).
+    private List<string?> loopLabels = [];
+
     // The statements being resolved, outermost first, and where the current function's begin:
     // a yield marks those from there on as holding one (Stmt.HasYield).
     private readonly List<Stmt> statementPath = [];
@@ -485,6 +488,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         if (loopDepth == 0)
             Error(breakStmt.Keyword, "Can't break outside of a for / while loop.");
+        else
+            CheckLabel(breakStmt.Label, "break");
 
         return null;
     }
@@ -493,6 +498,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     {
         if (loopDepth == 0)
             Error(continueStmt.Keyword, "Can't continue outside of a for / while loop.");
+        else
+            CheckLabel(continueStmt.Label, "continue");
 
         return null;
     }
@@ -521,7 +528,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         if (forStatement.Increment != null)
             Resolve(forStatement.Increment);
 
-        ResolveLoopBody(forStatement.Body);
+        ResolveLoopBody(forStatement.Body, forStatement.Label);
 
         forStatement.SlotCount = EndScope();
         forStatement.SlotNames = endedScopeNames;
@@ -539,7 +546,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         DefinePattern(forIn.Target);
         declaringConst = false;
         openForIns.Add(forIn);
-        ResolveLoopBody(forIn.Body);
+        ResolveLoopBody(forIn.Body, forIn.Label);
         openForIns.RemoveAt(openForIns.Count - 1);
         forIn.SlotCount = EndScope();
         forIn.SlotNames = endedScopeNames;
@@ -767,7 +774,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     public object? VisitWhile(WhileStmt whileStatement)
     {
         Resolve(whileStatement.Condition);
-        ResolveLoopBody(whileStatement.Body);
+        ResolveLoopBody(whileStatement.Body, whileStatement.Label);
         return null;
     }
 
@@ -1118,11 +1125,31 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     private void Resolve(Expr expr) => expr.Accept(this);
 
-    private void ResolveLoopBody(Stmt body)
+    private void ResolveLoopBody(Stmt body, Token? label)
     {
+        if (label != null)
+        {
+            symbols?.AddLabel(label);
+            if (loopLabels.Contains(label.Lexeme))
+                Error(label, $"'{label.Lexeme}' already labels a loop around this one.");
+        }
+
         loopDepth++;
+        loopLabels.Add(label?.Lexeme);
         Resolve(body);
+        loopLabels.RemoveAt(loopLabels.Count - 1);
         loopDepth--;
+    }
+
+    /// <summary>"break outer": the label must be one of the loops around it, in this function.</summary>
+    private void CheckLabel(Token? label, string keyword)
+    {
+        if (label == null)
+            return;
+
+        symbols?.AddLabel(label);
+        if (!loopLabels.Contains(label.Lexeme))
+            Error(label, $"There's no loop labelled '{label.Lexeme}' around this {keyword}.");
     }
 
     // The for-in loops being resolved, innermost last.
@@ -1158,12 +1185,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         FunctionType enclosingFunction = currentFunction;
         Symbol? enclosingFunctionSymbol = currentFunctionSymbol;
         int enclosingLoopDepth = loopDepth;
+        List<string?> enclosingLoopLabels = loopLabels;
         int enclosingPathStart = functionPathStart;
         IFunctionNode? enclosingFunctionNode = currentFunctionNode;
         List<Token> enclosingValueReturns = valueReturns;
         currentFunction = functionType;
         currentFunctionSymbol = symbol;
         loopDepth = 0;
+        loopLabels = [];
         functionPathStart = statementPath.Count;
         currentFunctionNode = function;
         valueReturns = [];
@@ -1203,6 +1232,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         currentFunction = enclosingFunction;
         currentFunctionSymbol = enclosingFunctionSymbol;
         loopDepth = enclosingLoopDepth;
+        loopLabels = enclosingLoopLabels;
         functionPathStart = enclosingPathStart;
         currentFunctionNode = enclosingFunctionNode;
         valueReturns = enclosingValueReturns;
