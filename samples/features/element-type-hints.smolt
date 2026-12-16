@@ -1,0 +1,30 @@
+/*
+ * Element types in hints: list<Order> and map<string, number> say what a
+ * collection holds. The editor completes and types the items; a run checks
+ * only that the value is a list or a map.
+ */
+
+class Order {
+    init(total) {
+        self.total = total
+    }
+
+    describe() {
+        return "order of ${self.total}"
+    }
+}
+
+fun describeAll(orders: list<Order>): list<string> {
+    let lines = []
+    for (let order in orders) {
+        lines = lines + [order.describe()]          // order. completes describe
+    }
+    return lines
+}
+
+print(describeAll([Order(5), Order(8)]))
+
+let stock: map<string, number> = { tea: 4, coffee: 0 }
+for (let name, count in stock) {
+    print(name, count)
+}
