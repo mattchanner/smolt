@@ -1,7 +1,9 @@
-// A hint can name several types with '|': the value may be any of them.
-// "| nil" says nil is expected (nil fits every hint anyway). Calls are
-// checked as the function is entered, and the editor warns where a value
-// fits none of them.
+/*
+ * A hint can name several types with '|': the value may be any of them.
+ * "| nil" says nil is expected (nil fits every hint anyway). Calls are
+ * checked as the function is entered, and the editor warns where a value
+ * fits none of them.
+ */
 
 fun label(id: number | string): string {
     return "#${id}"
@@ -10,7 +12,9 @@ fun label(id: number | string): string {
 print(label(7), label("A7"))                   // #7 #A7
 
 class Circle {
-    init(r) { self.r = r }
+    init(r) {
+        self.r = r
+    }
 }
 data class Square(side: number)
 
@@ -37,7 +41,7 @@ fun labelOf(value) {
 let message = "fits"
 try {
     labelOf(true)
-} catch (e) {
+} catch (e: Error) {
     message = e.message
 }
 print(message)                                 // label(id: number | string) was given a boolean.

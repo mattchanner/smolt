@@ -34,7 +34,9 @@ The `//` lines directly above a function, class, method or `let` holding a lambd
 
 ```
 // Adds a and b; b is 1 if not given.
-fun add(a, b = 1) { return a + b }
+fun add(a, b = 1) {
+    return a + b
+}
 
 help(add)
 // add(a, b = 1)

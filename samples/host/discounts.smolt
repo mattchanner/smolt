@@ -1,11 +1,13 @@
-// The shop's discount rules. The pricing host runs this file once, then calls
-// discount(order) for each order and takes off the percentage it returns, up
-// to 50. order.reasons.add("...") records why, in the host's own list, for
-// the order's receipt.
-//
-// order.total, order.code, order.lines (each with product, category, price
-// and quantity) and order.customer (name, yearsWithUs, tier) come from the
-// host, as do the Order type, the Tier enum and Shop.codeIsLive(code).
+/*
+ * The shop's discount rules. The pricing host runs this file once, then calls
+ * discount(order) for each order and takes off the percentage it returns, up
+ * to 50. order.reasons.add("...") records why, in the host's own list, for
+ * the order's receipt.
+ *
+ * order.total, order.code, order.lines (each with product, category, price
+ * and quantity) and order.customer (name, yearsWithUs, tier) come from the
+ * host, as do the Order type, the Tier enum and Shop.codeIsLive(code).
+ */
 
 let loyaltyYears = 5
 let bulkItems = 20

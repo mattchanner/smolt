@@ -1,11 +1,13 @@
-// Http.all(requests) sends several requests at once and returns their
-// responses in the same order. Each request is a URL (sent as a GET) or a
-// map with "url" and, optionally, "method" and the usual Http options.
-// { limit: n } sets how many are in flight at a time (8 if not given).
-// If any fail, the first failure's error is raised once the rest finish.
-//
-// This asks Open-Meteo, which needs no key, for the temperature now in
-// several cities. It needs an internet connection.
+/*
+ * Http.all(requests) sends several requests at once and returns their
+ * responses in the same order. Each request is a URL (sent as a GET) or a
+ * map with "url" and, optionally, "method" and the usual Http options.
+ * { limit: n } sets how many are in flight at a time (8 if not given).
+ * If any fail, the first failure's error is raised once the rest finish.
+ *
+ * This asks Open-Meteo, which needs no key, for the temperature now in
+ * several cities. It needs an internet connection.
+ */
 
 let cities = [
     ["London", 51.51, -0.13],

@@ -31,10 +31,10 @@ fun parseLine(line) {
 }
 
 fun read(path) {
-    let lines = File.lines(path).filter((line) => line.trim() != "")
+    let lines = File.lines(path).filter(line => line.trim() != "")
     if (lines.isEmpty()) throw "${path} is empty"
 
-    let header = parseLine(lines[0]).map((name) => name.trim())
+    let header = parseLine(lines[0]).map(name => name.trim())
     let rows = []
     for (let n = 1; n < lines.count; n++) {
         let fields = parseLine(lines[n])

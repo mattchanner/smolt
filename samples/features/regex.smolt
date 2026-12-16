@@ -1,7 +1,9 @@
-// Regular expressions are .NET's, written in a string, so a backslash
-// is doubled: "\\d+" is the pattern \d+. Flags come last: "i" ignores
-// case, "m" makes ^ and $ match at each line, "s" lets . match a line
-// break and "x" ignores spaces and # comments in the pattern.
+/*
+ * Regular expressions are .NET's, written in a string, so a backslash
+ * is doubled: "\\d+" is the pattern \d+. Flags come last: "i" ignores
+ * case, "m" makes ^ and $ match at each line, "s" lets . match a line
+ * break and "x" ignores spaces and # comments in the pattern.
+ */
 
 print(Regex.test("^\\d{4}-\\d\\d$", "2024-05"))
 print("Hello".matches("^hello", "i"))
@@ -32,6 +34,6 @@ print(Regex.test(Regex.escape("1+1=2"), "is 1+1=2?"))
 // A bad pattern, or one that takes over a second, is an error to catch.
 try {
     Regex.test("(unclosed", "text")
-} catch (problem) {
+} catch (problem: Error) {
     print(problem)
 }
