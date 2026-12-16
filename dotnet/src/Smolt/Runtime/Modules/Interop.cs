@@ -513,9 +513,13 @@ internal static class Interop
     private static decimal Whole(SmoltObject value, decimal min, decimal max, string what)
     {
         decimal? whole = value.IsWhole ? value.AsDecimal() ?? AsDecimal(value.GetNumber()) : null;
-        return whole >= min && whole <= max
-            ? whole.Value
-            : throw new RuntimeError($"The {what} must be a whole number, not {value}.");
+        if (whole >= min && whole <= max)
+            return whole.Value;
+        throw value.IsWhole
+            ? new RuntimeError(
+                $"The {what} must be a whole number from {min} to {max}, not {value}."
+            )
+            : new RuntimeError($"The {what} must be a whole number, not {value}.");
     }
 
     /// <summary>
