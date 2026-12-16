@@ -18,8 +18,8 @@ print(root * root)
 print(Math.PI.fixed(5))
 
 // Whole numbers stay exact however big they get.
-print(10 ^ 30)
-print(2 ^ 100)
+print(10 ** 30)
+print(2 ** 100)
 
 // Both forms are numbers, and compare by value.
 print(type(root))

@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Documentation
+
+- The tour shows labelled loops and collection hints such as `list<Order>`; the VS Code and
+  Smolt editor pages list the quick fix for an old `lambda` and the warning for an unknown
+  named argument; the feature samples write powers with `**`.
+
 ## 0.14.0
 
 Named arguments, labelled loops, for loops with positions, element types in hints, map

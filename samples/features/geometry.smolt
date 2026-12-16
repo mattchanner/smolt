@@ -19,7 +19,7 @@ class Rectangle < Shape {
 // The area of any shape here.
 fun area(shape) {
     return match (shape) {
-        Circle c => _round(Math.PI * c.radius ^ 2)
+        Circle c => _round(Math.PI * c.radius ** 2)
         Rectangle r => _round(r.width * r.height)
     }
 }
