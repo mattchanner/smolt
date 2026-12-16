@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.13.0
+
+Local functions that call each other in either order, `else` on its `if`'s line, a list's
+`pop()`, `Math.double`, clearer errors, and the Python Challenge solved in Smolt.
+
 ### Language
 
 - A function declared inside another may call one declared after it in the same block, as
@@ -35,6 +40,10 @@ together under one version. The heading of each release is what its GitHub Relea
 - The website's home page shows data classes and traits, generators, exact numbers and typed
   catches; the playground's tour has a generators step; and the samples and README use data
   classes, generators, typed catches, block comments and the built-in padding methods.
+- `samples/pythonchallenge/` solves all 34 levels of the Python Challenge in Smolt, with image,
+  zip and bzip2 readers written in Smolt.
+- The home page's mascot is larger, and the pitch sits at the top of the hero with its buttons
+  in view.
 
 ## 0.12.0
 
