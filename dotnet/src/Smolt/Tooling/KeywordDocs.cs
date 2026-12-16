@@ -46,8 +46,10 @@ public static class KeywordDocs
         ["finally"] =
             "The block after try (and catch) that runs however the try ends: normally, by return, break or continue, or with an error.",
         ["catch"] =
-            "The block that runs when a try block raises an error. catch (e) names the thrown value, or the error message for a runtime error.",
+            "The block that runs when a try block raises an error. catch (e) names the thrown value, or an Error for a runtime error; catch (e: Type) takes only errors of that type, and catch (e if condition) only those the condition passes. A try may have several catches: the first that fits runs.",
         ["throw"] = "Raises an error with any value: throw \"message\";",
+        ["yield"] =
+            "Hands one value to whoever is going through the generator, and waits there until the next is wanted: yield n. A function with yield in it is a generator: calling it gives a generator, and its body runs a little at each next() or pass of a for loop. yield ...items hands on each item of a list, set or generator.",
         ["match"] =
             "Runs the first arm whose pattern fits: match (value) { 0 => ...; [a, b] => ...; Circle c => ...; Status.Shipped => ...; _ => ...; }",
         ["return"] = "Returns from a function, optionally with a value.",

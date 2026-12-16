@@ -52,6 +52,7 @@ public interface IStmtVisitor<R>
     R VisitForIn(ForInStmt forIn);
     R VisitLetPattern(LetPatternStmt letPattern);
     R VisitThrow(ThrowStmt throwStmt);
+    R VisitYield(YieldStmt yieldStmt);
     R VisitImport(ImportStmt import);
     R VisitTry(TryStmt tryStmt);
     R VisitMatch(MatchStmt match);

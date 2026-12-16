@@ -14,6 +14,12 @@ public abstract class Stmt
     /// <summary>The imported file the statement is in; null for the script being run.</summary>
     public string? File { get; internal set; }
 
+    /// <summary>
+    /// Whether a yield is in this statement (or is it), not counting functions inside it: the
+    /// interpreter runs such a statement step by step in a generator. Set by the Resolver.
+    /// </summary>
+    public bool HasYield { get; internal set; }
+
     public abstract R Accept<R>(IStmtVisitor<R> visitor);
 
     /// <summary>Runs the statement: <see cref="Accept"/> without a generic method's dispatch, which is slow.</summary>
@@ -109,6 +115,7 @@ public sealed record TypeHint(Expr Type, string Text)
         "set",
         "map",
         "function",
+        "generator",
         "any",
     ];
 
@@ -147,6 +154,9 @@ public interface IFunctionNode
 
     /// <summary>How many arguments a call must give: those before the first default, not a "..." one. Set by the Resolver.</summary>
     int RequiredCount { get; set; }
+
+    /// <summary>Whether a yield is in the body, so a call makes a generator rather than running it. Set by the Resolver.</summary>
+    bool IsGenerator { get; set; }
 }
 
 public class FunctionStmt(
@@ -178,6 +188,7 @@ public class FunctionStmt(
     public int[] HintedParameters { get; set; } = [];
 
     public int RequiredCount { get; set; }
+    public bool IsGenerator { get; set; }
 
     /// <summary>
     /// For the init the parser makes for a data class: the field names as written, of which
@@ -561,6 +572,7 @@ public class LambdaExpression(
     public int[] HintedParameters { get; set; } = [];
 
     public int RequiredCount { get; set; }
+    public bool IsGenerator { get; set; }
 
     /// <summary>For a lambda a 'let' holds: the comment lines above the 'let', which help() shows.</summary>
     public string? Documentation { get; set; }
@@ -949,6 +961,22 @@ public class ImportStmt(Token keyword, Token path, Token alias, Token? dotNet = 
         interpreter.VisitImport(this);
 }
 
+/// <summary>"yield value", or "yield ...items" (<see cref="Spread"/>), which hands on each item.</summary>
+public class YieldStmt(Token keyword, Expr? value, bool spread) : Stmt
+{
+    public Token Keyword { get; } = keyword;
+
+    /// <summary>What is handed on; null for a bare "yield", which hands on nil.</summary>
+    public Expr? Value { get; } = value;
+
+    public bool Spread { get; } = spread;
+
+    public override R Accept<R>(IStmtVisitor<R> visitor) => visitor.VisitYield(this);
+
+    internal override Interpreter.Completion Run(Interpreter interpreter) =>
+        interpreter.VisitYield(this);
+}
+
 public class ThrowStmt(Token keyword, Expr value) : Stmt
 {
     public Token Keyword { get; } = keyword;
@@ -968,17 +996,15 @@ public class ThrowStmt(Token keyword, Expr value) : Stmt
 public class TryStmt(
     Token keyword,
     BlockStmt body,
-    Token? catchKeyword,
-    Token? catchName,
-    BlockStmt? catchBody,
+    List<CatchClause> catches,
     BlockStmt? finallyBody = null
 ) : Stmt
 {
     public Token Keyword { get; } = keyword;
     public BlockStmt Body { get; } = body;
-    public Token? CatchKeyword { get; } = catchKeyword;
-    public Token? CatchName { get; } = catchName;
-    public BlockStmt? CatchBody { get; } = catchBody;
+
+    /// <summary>The catch blocks, tried in order: the first whose type and guard fit the error runs.</summary>
+    public List<CatchClause> Catches { get; } = catches;
 
     /// <summary>Runs however the try ends, after the catch if there is one.</summary>
     public BlockStmt? FinallyBody { get; } = finallyBody;
@@ -987,6 +1013,29 @@ public class TryStmt(
 
     internal override Interpreter.Completion Run(Interpreter interpreter) =>
         interpreter.VisitTry(this);
+}
+
+/// <summary>
+/// "catch (name: Type if guard) { ... }": the name, type and guard are each optional, but a type
+/// or guard needs the name. Without a type or guard it takes every error.
+/// </summary>
+public class CatchClause(Token keyword, Token? name, TypeHint? type, Expr? guard, BlockStmt body)
+{
+    public Token Keyword { get; } = keyword;
+
+    /// <summary>The variable holding what was thrown, or an Error for the interpreter's own errors.</summary>
+    public Token? Name { get; } = name;
+
+    /// <summary>The kinds of value this catch takes, as a hint: "NetworkError", "Error | string".</summary>
+    public TypeHint? Type { get; } = type;
+
+    /// <summary>The "if" condition after the name and type, if any.</summary>
+    public Expr? Guard { get; } = guard;
+
+    public BlockStmt Body { get; } = body;
+
+    /// <summary>Whether this catch takes any error, so a catch after it could never run.</summary>
+    public bool TakesAll => Type == null && Guard == null;
 }
 
 /// <summary>

@@ -44,6 +44,7 @@ public class LanguageFeatureToolingTests
     [InlineData("try")]
     [InlineData("catch")]
     [InlineData("throw")]
+    [InlineData("yield")]
     [InlineData("match")]
     public void New_keywords_are_completed_and_documented(string keyword)
     {
