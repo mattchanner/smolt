@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+### Library
+
+- `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
+  receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
+  command line, they go to standard error as `warn: message key=value`.
+
 ### Hosting
 
 - A script's map, or an instance's fields, converts to the host's own class, record or struct:
