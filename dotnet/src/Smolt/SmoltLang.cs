@@ -89,6 +89,7 @@ public sealed partial class SmoltLang
         this.errors = errors;
         this.input = input;
         interpreter.CallWhenIdle = CallWhenIdle;
+        interpreter.Log = entry => Errors.WriteLine(entry);
         interpreter.ReportHandlerFailure = ReportHandlerFailure;
         interpreter.MaxCallDepth = MaxCallDepth;
     }
@@ -180,6 +181,17 @@ public sealed partial class SmoltLang
     {
         get => interpreter.Time;
         set => interpreter.Time = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Where the script's Log.debug, info, warn and error messages go: the host's logger, for
+    /// instance. By default each is written to the error writer as "warn: message key=value";
+    /// null drops them.
+    /// </summary>
+    public Action<ScriptLogEntry>? Log
+    {
+        get => interpreter.Log;
+        set => interpreter.Log = value;
     }
 
     /// <summary>

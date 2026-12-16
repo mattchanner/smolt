@@ -98,11 +98,18 @@ from where the run left the numbers. `HostClockTests`.
 
 `print` goes to one writer. A service wants levels and fields in its own log.
 
-- Built-in `log` module: `log.debug/info/warn/error(message, fields?)`.
+- Built-in `Log` module: `Log.debug/info/warn/error(message, fields?)`.
 - `SmoltLang.Log` (an `Action<LogEntry>`: level, message, fields as a .NET dictionary, file,
   line); with none set, entries go to the error writer as `warn: message {fields}`. The CLI
   writes them to stderr, which also gives scripts a way to write there.
 - In `Builtins.Safe`.
+
+Done: `LogModule`, `ScriptLogEntry`/`ScriptLogLevel` (`ScriptLog.cs`), `Interpreter.Log`, set by
+`SmoltLang`'s constructor to write `entry.ToString()` to `Errors` (looked up at each entry, so
+`Console.Error` as it is then). Decisions: `Log` capitalised like the other modules, so `log` stays
+a name scripts use; no line or file on an entry, since natives aren't told where they were called
+from and a host's logger adds its own context; fields are copied when logged. The shop sample
+sends entries to its `ILogger`. `LogTests`.
 
 ## 5. Script modules the host names
 

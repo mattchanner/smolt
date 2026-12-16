@@ -173,6 +173,7 @@ public class ModulesPanelTests
                 "File",
                 "Http",
                 "Json",
+                "Log",
                 "Math",
                 "OAuth",
                 "Path",

@@ -132,6 +132,7 @@ public static class Builtins
         Builtin.For(NativeModules.TypeOfModule(typeof(DateModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(BytesModule))),
         Builtin.For(NativeModules.TypeOfModule(typeof(CompressModule))),
+        Builtin.For(NativeModules.TypeOfModule(typeof(LogModule))),
     ];
 
     public static Builtin? Find(string name) => All.FirstOrDefault(b => b.Name == name);
@@ -139,7 +140,7 @@ public static class Builtins
     /// <summary>
     /// The built-ins that reach nothing outside the script: the functions (print writes only to the
     /// output the host gave), Math, Random, Path, Json,
-    /// Regex, Date, Bytes and Compress. Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
+    /// Regex, Date, Bytes, Compress and Log (whose messages go where the host says). Left out are File, Dir, Env, Http, OAuth, which reach files, the environment and
     /// the network, and input, which reads the console.
     /// </summary>
     public static IReadOnlyList<string> Safe { get; } =
@@ -166,6 +167,7 @@ public static class Builtins
         "Date",
         "Bytes",
         "Compress",
+        "Log",
     ];
 
     /// <summary>True when a global still holds the built-in it started with.</summary>

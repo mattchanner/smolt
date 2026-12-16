@@ -201,6 +201,9 @@ public sealed partial class Interpreter
     /// <summary>Where Date, clock() and sleep read the time; the system's unless the host sets one.</summary>
     public TimeProvider Time { get; set; } = TimeProvider.System;
 
+    /// <summary>Where the Log module's messages go; null drops them.</summary>
+    public Action<ScriptLogEntry>? Log { get; set; }
+
     /// <summary>When set, Random starts again from this seed at the start of each run.</summary>
     public int? Seed { get; set; }
 

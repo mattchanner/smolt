@@ -54,6 +54,23 @@ Text after the last line break waits for the rest of its line, or for `Flush` or
 `LineWriter` can be shared by several `SmoltLang`s on different threads: each line goes out whole.
 The library has no logging dependency, so any logger will do.
 
+A script can also log at a level, with fields: `Log.warn("stock is low", { sku: "A1" })`, and
+`Log.debug`, `Log.info` and `Log.error`. Hand them to the host's logger with `Log`:
+
+```csharp
+smolt.Log = e => logger.Log(
+    e.Level == ScriptLogLevel.Error
+        ? LogLevel.Error
+        : LogLevel.Information,
+    "{Message} {@Fields}",
+    e.Message, e.Fields);
+```
+
+Each `ScriptLogEntry` has the `Level` (`Debug`, `Info`, `Warning`, `Error`), the `Message` as
+`print` would show it, and the `Fields`, a copy of the map converted as a module function's
+argument is. Without a `Log` of the host's, entries go to the error writer as `warn: stock is
+low sku=A1`; set it to null to drop them. `Log` is in `Builtins.Safe`.
+
 A `SmoltLang` keeps its globals between runs, as the REPL does, so a second `Run` sees what the
 first defined. `Reset()` clears them and keeps what the host added.
 
@@ -522,8 +539,9 @@ smolt.Imports = ImportPolicy.Scripts;
 smolt.Locator = new ModuleLocator(null, []);
 ```
 
-`Builtins.Safe` is `clock`, `str`, `num`, `type`, `Set`, `Map`, `range`, `help`, `dir`,
-`assert`, `Math`, `Random`, `Path`, `Json`, `Regex` and `Date`, so it leaves out `File`, `Dir`, `Env`,
+`Builtins.Safe` is `print`, `clock`, `str`, `num`, `char`, `type`, `Set`, `Map`, `range`,
+`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Regex`, `Date`,
+`Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this
 script."
