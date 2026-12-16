@@ -55,7 +55,7 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 
 ## The Python Challenge
 
-`pythonchallenge/` solves all 34 levels of [the Python Challenge](https://www.pythonchallenge.com/), a puzzle site meant for Python, in Smolt instead, one folder and `solve.smolt` per level. Each prints the next level's answer. Run one from the repository root, as `dotnet run --project dotnet/src/Smolt.Cli -- samples/pythonchallenge/24-ambiguity/solve.smolt`. They need an internet connection, as they fetch each level's files, and write what they find (pictures, sounds, archives) beside themselves; only the scripts are kept in the repository. They spoil the puzzles, so solve them yourself first.
+`pythonchallenge/` solves all 34 levels of [the Python Challenge](https://www.pythonchallenge.com/), a puzzle site meant for Python, in Smolt instead, one folder and `solve.smolt` per level. Each prints the next level's answer. Run one from the repository root, as `dotnet run --project dotnet/src/Smolt.Cli -- samples/pythonchallenge/24-ambiguity/solve.smolt`. They need an internet connection, as they fetch each level's files, and write what they find (pictures, sounds, archives) beside themselves; only the scripts are kept in the repository. They spoil the puzzles, down to the folder names, so solve them yourself first; [pythonchallenge/README.md](pythonchallenge/README.md) says more.
 
 The levels lean on parts of Smolt that the other samples don't: binary data as lists of bytes, with PNG, GIF and JPEG readers, zip and bzip2 decoders and a BMP writer written in Smolt (`lib/`); `Http` with a login; `import dotnet` for MD5; `Math.double` to draw a Mandelbrot set that matches one drawn in floating point; and a nonogram solver.
 
