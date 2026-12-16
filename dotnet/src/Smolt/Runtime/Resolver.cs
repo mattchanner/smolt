@@ -555,6 +555,12 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         DeclarePattern(forIn.Target);
         DefinePattern(forIn.Target);
         declaringConst = false;
+        MarkLoopVariable(forIn.Position, forIn.Collection, LoopPart.Position);
+        MarkLoopVariable(
+            forIn.Target,
+            forIn.Collection,
+            forIn.Position == null ? LoopPart.Item : LoopPart.Value
+        );
         openForIns.Add(forIn);
         ResolveLoopBody(forIn.Body, forIn.Label);
         openForIns.RemoveAt(openForIns.Count - 1);
@@ -746,6 +752,16 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             case ValuePattern value:
                 Resolve(value.Value);
                 break;
+        }
+    }
+
+    /// <summary>For tooling: a loop variable named by itself is typed from what the loop goes over.</summary>
+    private void MarkLoopVariable(Pattern? pattern, Expr collection, LoopPart part)
+    {
+        if (pattern is BindingPattern binding && symbols?.SymbolAt(binding.Name) is { } symbol)
+        {
+            symbol.LoopOver = collection;
+            symbol.LoopPart = part;
         }
     }
 
@@ -1448,6 +1464,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         if (!hint.IsBuiltin)
             Resolve(hint.Type);
         symbols?.AddHint(hint);
+        foreach (TypeHint argument in hint.Arguments)
+            ResolveHint(argument);
     }
 
     /// <returns>The number of slots the scope used.</returns>

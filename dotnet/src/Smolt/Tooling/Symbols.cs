@@ -87,6 +87,12 @@ public sealed class Symbol
     /// <summary>A variable's or parameter's type hint, or for a function or method, the hint for what it returns.</summary>
     public TypeHint? Hint { get; init; }
 
+    /// <summary>For a for loop's variable: the collection it loops over.</summary>
+    public Expr? LoopOver { get; internal set; }
+
+    /// <summary>For a for loop's variable: which part of each pass it holds.</summary>
+    public LoopPart LoopPart { get; internal set; }
+
     /// <summary>For functions and methods: the declaration, with its parameters and their hints.</summary>
     public IFunctionNode? Function { get; init; }
 
@@ -95,6 +101,17 @@ public sealed class Symbol
 
     /// <summary>For classes: fields assigned through 'self' in their methods.</summary>
     public List<Symbol> Fields { get; } = [];
+}
+
+/// <summary>
+/// What a for loop's variable holds of each pass: "for (let x in xs)" the item (a map's key);
+/// "for (let i, x in xs)" the position (a map's key), then the item (a map's value).
+/// </summary>
+public enum LoopPart
+{
+    Item,
+    Position,
+    Value,
 }
 
 /// <summary>A property access, 'object.name' or 'base.name', as written in the source.</summary>

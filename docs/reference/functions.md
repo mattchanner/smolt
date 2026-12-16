@@ -93,6 +93,8 @@ Hints are checked:
 
 A hint can name several types with `|`, and a value fits when it fits any of them: `fun label(id: number | string)`, `fun area(shape: Circle | Square)`. `| nil` says that nil is expected: `fun find(name: string): Square | nil`. A union whose only other part is one type, as `string | nil`, completes and types as that type in the editor.
 
+A list, set or generator hint can say what its items are, and a map hint its keys' and values' types, in `<>`: `fun total(orders: list<Order>)`, `let ages: map<string, number> = {}`, `list<list<number>>`. The editor uses them: `for (let o in orders) o.` completes `Order`'s members, as does `orders[0].`, and with `map<string, Order>` a loop's key and value are typed. At run time only the outer type is checked, that `orders` is a list, not what is in it, which would mean going through every item at each call.
+
 A subclass fits its superclass's hint, and `nil` fits every hint whether or not it says so: `fun find(name: string)` can be given `nil`. A `...rest` parameter's hint isn't checked, as it is always a list. A hint that names nothing, or something that isn't a type, is listed under Problems and isn't checked when the script runs. A host can turn the run-time check off with `CheckHints` (see [Embedding](../embedding.md#type-hints)).
 
 ## Generators

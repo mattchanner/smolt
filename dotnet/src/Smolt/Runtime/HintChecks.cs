@@ -56,7 +56,7 @@ internal static class HintChecks
             return false;
 
         if (hint.IsBuiltin)
-            return FitsBuiltin(value, hint.Text);
+            return FitsBuiltin(value, hint.Base);
 
         return OfType(value, interpreter.HintValue(hint.Type, closure, globals)) ?? true;
     }
@@ -81,7 +81,7 @@ internal static class HintChecks
             return hint.IsNil && value.IsNil;
 
         if (hint.IsBuiltin)
-            return FitsBuiltin(value, hint.Text);
+            return FitsBuiltin(value, hint.Base);
 
         return OfType(value, interpreter.HintValue(hint.Type, scope, null)) ?? false;
     }
