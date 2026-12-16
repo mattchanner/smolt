@@ -848,6 +848,15 @@ public class DestructureAssignExpr(
     public List<Expr> Assignments { get; } = assignments;
     public Expr Value { get; } = value;
 
+    /// <summary>
+    /// For `{ name, email: e } = user`: the keys, in order, whose values the items are (read from a
+    /// map, or an instance's fields; a last `...rest` item is a map of the rest); null for a list.
+    /// </summary>
+    public IReadOnlyList<string>? Keys { get; init; }
+
+    /// <summary>The keys written with a name after them (`email: e`), which name no variable.</summary>
+    public IReadOnlyList<Token> RenamedKeys { get; init; } = [];
+
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructureAssign(this);
 
     internal override SmoltObject Evaluate(Interpreter interpreter) =>
