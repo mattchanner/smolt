@@ -151,6 +151,22 @@ public class LanguageAdditionsTests
     }
 
     [Fact]
+    public void Star_star_is_power_too()
+    {
+        string[] output = Run("let a = 2\na **= 10\nprint(a)\nprint(3 ** 2)\nprint(2 * 3)");
+
+        Assert.Equal(["1024", "9", "6"], output);
+    }
+
+    [Fact]
+    public void A_power_error_names_the_operator_as_written()
+    {
+        RunResult result = SmoltRunner.RunOnce("print(\"a\" ** 2)");
+
+        Assert.Contains("Cannot apply operator '**' to a string and a number.", result.Errors);
+    }
+
+    [Fact]
     public void Coalescing_assignment_sets_only_nil_and_evaluates_only_then()
     {
         string[] output = Run(
