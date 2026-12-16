@@ -5,7 +5,8 @@
  * that takes the trait.
  */
 trait Shape {
-    area()
+    area(): number
+
     describe() {
         let a = self.area().fixed(1)
         return "${self} covering ${a}"

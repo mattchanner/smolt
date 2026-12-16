@@ -60,14 +60,17 @@ data class Money(pence: number) {
 
 // A trait lends methods to any class
 trait Priced {
-    price()       // each class must have it
-    times(n) {
+    // required: every class taking Priced
+    // must have it
+    price(): Money
+
+    times(n: number): Money {
         return Money(self.price().pence * n)
     }
 }
 
 data class Item(name, cost) with Priced {
-    price() {
+    price(): Money {
         return self.cost
     }
 }
