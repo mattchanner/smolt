@@ -262,7 +262,7 @@ public sealed partial class LanguageService
         }
 
         if (hint.IsBuiltin)
-            return new Expected(hint.Text, Builtin: hint.Text);
+            return new Expected(hint.Text, Builtin: hint.Base);
 
         if (HostTypeOfHint(hint) is { } host)
             return new Expected(hint.Text, Host: host);
