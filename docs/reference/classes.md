@@ -68,7 +68,7 @@ class Account {
 - The editor uses the declarations for completion, hover, go to definition and the outline, and
   warns when a value doesn't fit its hint. Fields can still be added by assigning them anywhere.
 
-`is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side must be a class; for the built-in kinds of value use `type(x) == "number"`. To test that a value is *not* of a class, write `!(x is Shape)`.
+`is` tests whether a value is an instance of a class or of a class that inherits from it: with `class Circle < Shape`, `Circle(1) is Shape` is true, and `3 is Shape` is false. It works the same for a .NET type the host has added with `AddType` (see [Embedding](../embedding.md#types-scripts-can-create)). The right side may also name a built-in kind of value, as a [type hint](functions.md) does: `x is number`, `string`, `boolean`, `list`, `set`, `map`, `function`, `generator`, `any` or `nil`. These names always mean the type there, even where a variable has the same name, and only `nil` is `nil` (`nil is number` is false). To test that a value is *not* of a class, write `!(x is Shape)`.
 
 Two instances are `==` only when they are the same instance, unless the class has an
 `equals(other)` method, which `==`, `!=`, `in`, `indexOf` and comparing lists then use. A class

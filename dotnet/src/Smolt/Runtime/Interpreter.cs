@@ -1936,6 +1936,8 @@ public sealed partial class Interpreter
 
                 return map.Rest == null
                     || Matches(map.Rest, new SmoltObject(Remainder(map, value)));
+            case ClassPattern { BuiltinType: { } builtin, Fields: null } typed:
+                return IsBuiltin(value, builtin) && Matches(typed.Inner, value);
             case ClassPattern @class:
                 SmoltObject type = Evaluate(@class.Type);
                 if (!type.IsClass)
@@ -2132,7 +2134,18 @@ public sealed partial class Interpreter
     }
 
     public SmoltObject VisitBinary(BinaryExpr binary) =>
-        Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
+        binary.BuiltinType is { } builtin
+            ? SmoltObject.FromBool(IsBuiltin(Evaluate(binary.Left), builtin))
+            : Apply(binary.Operator, Evaluate(binary.Left), Evaluate(binary.Right));
+
+    /// <summary>`x is number` and the pattern `number n`: as a hint checks, except that nil is only `nil`.</summary>
+    private static bool IsBuiltin(SmoltObject value, string type) =>
+        type switch
+        {
+            "nil" => value.IsNil,
+            "any" => true,
+            _ => !value.IsNil && HintChecks.FitsBuiltin(value, type),
+        };
 
     public SmoltObject VisitCompoundAssign(CompoundAssignExpr compound)
     {

@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `is` takes the built-in types as hints name them: `x is number`, `x is list`, `x is function`, `x is nil` and the rest, so `type(x) == "number"` is no longer needed. Match patterns take them too: `number n => ...`.
+
 - `**` is power, as in Python and JavaScript, and `**=` raises in place. `^` still works and means the same; `**` is the spelling the documentation now uses, since `^` is exclusive or in C-family languages.
 
 ## 0.13.1

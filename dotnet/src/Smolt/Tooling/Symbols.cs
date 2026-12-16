@@ -260,6 +260,13 @@ public sealed class SymbolTable
     internal void AddHintedReturn(Symbol function, ReturnStmt returnStatement) =>
         hintedReturns.Add((function, returnStatement));
 
+    /// <summary>The name in `x is number` or the pattern `number n`, which names a built-in type, not a variable.</summary>
+    internal void AddBuiltinType(Expr type)
+    {
+        if (type is VariableExpr name)
+            builtinHints.Add(name.Name);
+    }
+
     internal void AddHint(TypeHint hint)
     {
         if (hint is { IsBuiltin: true, Type: VariableExpr name })
