@@ -1,8 +1,10 @@
-// Bits: & (and), | (or), ~ (exclusive or between two values, not before
-// one), << and >>, on whole numbers as 64-bit integers. ^ stays the power
-// operator. They bind tighter than comparisons, so x & 1 == 1 needs no
-// parentheses. Hexadecimal and binary literals, str(n, base), num(text, base),
-// char(code) and a string's code() go with them.
+/*
+ * Bits: & (and), | (or), ~ (exclusive or between two values, not before
+ * one), << and >>, on whole numbers as 64-bit integers. ^ stays the power
+ * operator. They bind tighter than comparisons, so x & 1 == 1 needs no
+ * parentheses. Hexadecimal and binary literals, str(n, base), num(text, base),
+ * char(code) and a string's code() go with them.
+ */
 
 let flags = 0b0101
 print(flags & 0b0100, flags | 0b0010, flags ~ 0b1111)   // 4 7 10

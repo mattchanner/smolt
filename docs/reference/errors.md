@@ -52,7 +52,9 @@ A catch may name the type of error it takes after a `:`, as a [type hint](functi
 
 ```js
 class NetworkError {
-    init(message) { self.message = message }
+    init(message) {
+        self.message = message
+    }
 }
 class Timeout < NetworkError {}
 

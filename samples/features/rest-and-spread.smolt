@@ -1,7 +1,9 @@
-// A last parameter written ...name collects whatever arguments are left
-// as a list (empty when there are none). ... before a value spreads it:
-// a list or set into a call's arguments or into a list, and a map into
-// a map, where later entries win.
+/*
+ * A last parameter written ...name collects whatever arguments are left
+ * as a list (empty when there are none). ... before a value spreads it:
+ * a list or set into a call's arguments or into a list, and a map into
+ * a map, where later entries win.
+ */
 
 fun sum(...numbers) {
     return numbers.reduce((a, b) => a + b, 0)

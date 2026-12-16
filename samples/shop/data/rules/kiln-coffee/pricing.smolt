@@ -1,6 +1,8 @@
-// Kiln Coffee Roasters' pricing. The service calls discount(order) for each
-// quote and each order placed, and takes off the percentage it returns, up to
-// the shop's limit of 15.
+/*
+ * Kiln Coffee Roasters' pricing. The service calls discount(order) for each
+ * quote and each order placed, and takes off the percentage it returns, up to
+ * the shop's limit of 15.
+ */
 
 let bagsForRate = 4
 let firstOrderCode = "FIRSTBREW"

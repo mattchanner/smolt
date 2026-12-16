@@ -1,7 +1,9 @@
-// for and if can go inside a list or map literal, to build it from another
-// collection: [for (let x in xs) x * 2] has an item for each x, and an if
-// keeps only the items it lets through. They mix with ordinary items and
-// "...", and nest.
+/*
+ * for and if can go inside a list or map literal, to build it from another
+ * collection: [for (let x in xs) x * 2] has an item for each x, and an if
+ * keeps only the items it lets through. They mix with ordinary items and
+ * "...", and nest.
+ */
 
 let prices = [4, 12, 7, 30]
 print([for (let p in prices) p * 2])                      // [8, 24, 14, 60]

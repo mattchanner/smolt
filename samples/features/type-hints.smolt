@@ -1,15 +1,17 @@
-// A type hint after a ':' says what a parameter, a variable or a function's
-// result should be: number, string, boolean, list, set, map, function, any,
-// or a class (module.Class for one from an import).
-//
-// Hints are checked. Open this file in the editor:
-//   - hover 'order' or 'total' to see their types
-//   - type 'order.' inside describe() to have its fields and methods offered
-//   - change 'Order' in a hint to 'Ordr' to see it listed under Problems
-//   - add describe("order 3") to see a warning: a string isn't an Order
-// When it runs, a function checks its hinted parameters as it starts, so a
-// value of another type stops it there, naming the parameter. Nil fits
-// every hint.
+/*
+ * A type hint after a ':' says what a parameter, a variable or a function's
+ * result should be: number, string, boolean, list, set, map, function, any,
+ * or a class (module.Class for one from an import).
+ *
+ * Hints are checked. Open this file in the editor:
+ *   - hover 'order' or 'total' to see their types
+ *   - type 'order.' inside describe() to have its fields and methods offered
+ *   - change 'Order' in a hint to 'Ordr' to see it listed under Problems
+ *   - add describe("order 3") to see a warning: a string isn't an Order
+ * When it runs, a function checks its hinted parameters as it starts, so a
+ * value of another type stops it there, naming the parameter. Nil fits
+ * every hint.
+ */
 
 class Order {
     init(id: number, lines: list) {
@@ -46,6 +48,6 @@ fun lookup(id) {
 print(describe(lookup(1)))
 try {
     describe(lookup(3))
-} catch (e) {
+} catch (e: Error) {
     print(e)
 }

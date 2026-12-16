@@ -60,6 +60,10 @@ public class Parser
     // them never ends an expression. A block, such as a lambda's body, starts again at 0.
     private int nesting;
 
+    // The nesting of a match arm's guard being read, where "x =>" ends the guard rather than
+    // starting an arrow function; -1 outside one.
+    private int guardNesting = -1;
+
     // The token of the last error reported, so that one mistake isn't reported twice.
     private Token? lastErrorToken;
 
@@ -1182,7 +1186,7 @@ public class Parser
             {
                 Token first = Peek();
                 Pattern pattern = Pattern();
-                Expr? guard = Match(TokenType.IF) ? Expression() : null;
+                Expr? guard = Match(TokenType.IF) ? Guard() : null;
                 Consume(TokenType.ARROW, "Expect '=>' after the pattern.");
                 Stmt body = Statement();
                 arms.Add(new MatchArm(pattern, guard, body) { Span = SpanFrom(first) });
@@ -1220,7 +1224,9 @@ public class Parser
 
         // Arms end at line breaks, as statements do, even when the match is inside brackets.
         int outer = nesting;
+        int outerGuard = guardNesting;
         nesting = 0;
+        guardNesting = -1;
         try
         {
             while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
@@ -1230,7 +1236,7 @@ public class Parser
                 {
                     Token first = Peek();
                     Pattern pattern = Pattern();
-                    Expr? guard = Match(TokenType.IF) ? Expression() : null;
+                    Expr? guard = Match(TokenType.IF) ? Guard() : null;
                     Consume(TokenType.ARROW, "Expect '=>' after the pattern.");
                     Expr value = Expression();
                     arms.Add(new MatchArm(pattern, guard, null, value) { Span = SpanFrom(first) });
@@ -1255,6 +1261,7 @@ public class Parser
         finally
         {
             nesting = outer;
+            guardNesting = outerGuard;
         }
 
         CloseBrace(open, "match");
@@ -1553,7 +1560,9 @@ public class Parser
 
         // A block inside brackets, such as a lambda passed to a call, has statements of its own.
         int outer = nesting;
+        int outerGuard = guardNesting;
         nesting = 0;
+        guardNesting = -1;
         try
         {
             while (!Check(TokenType.RIGHT_BRACE) && !IsAtEnd() && !EndsUnclosedBlock(open))
@@ -1569,6 +1578,7 @@ public class Parser
         finally
         {
             nesting = outer;
+            guardNesting = outerGuard;
         }
 
         CloseBrace(open, "block");
@@ -2401,12 +2411,31 @@ public class Parser
         return new MapEntry(key, Nested(Expression), name, keyToken);
     }
 
+    /// <summary>A match arm's condition, after its 'if': read up to the arm's '=>'.</summary>
+    private Expr Guard()
+    {
+        int outer = guardNesting;
+        guardNesting = nesting;
+        try
+        {
+            return Expression();
+        }
+        finally
+        {
+            guardNesting = outer;
+        }
+    }
+
     /// <summary>
     /// True when the next tokens start an arrow function: "x =>" or "(" names ")" "=>".
     /// A bounded look-ahead, so "(x)" on its own is still a grouping.
     /// </summary>
     private bool IsArrowAhead()
     {
+        // "Rect(w, h) if w == h => ...": the arrow is the arm's.
+        if (nesting == guardNesting)
+            return false;
+
         if (Check(TokenType.IDENTIFIER))
             return PeekAt(1).Type == TokenType.ARROW;
 
