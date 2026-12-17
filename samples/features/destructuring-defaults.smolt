@@ -1,0 +1,21 @@
+// Defaults in list and map patterns, for options maps and short lists.
+
+fun connect(options) {
+    let { host, retries = 3, timeout = 30 } = options
+    return "${host}: ${retries} tries, ${timeout}s"
+}
+print(connect({ host: "db" }))                  // db: 3 tries, 30s
+print(connect({ host: "db", retries: 5 }))      // db: 5 tries, 30s
+
+// A default may use the names before it.
+let [w, h = w] = [5]
+print(w, h)                                     // 5 5
+
+// In loops and match arms too.
+for (let [name, count = 0] in [["a", 1], ["b"]])
+    print(name, count)                          // a 1, then b 0
+
+match ([9]) {
+    [x, y = 0] => print(x + y)                  // 9
+    _ => print("no")
+}

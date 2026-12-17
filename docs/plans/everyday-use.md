@@ -184,6 +184,14 @@ Tests in `EnvTests` and `ConfinedModulesTests`.
 
 `let { retries = 3, timeout = 30 } = options` and `let [a, b = 0] = pair`, for options maps.
 
+Done: `DefaultPattern` (an inner pattern, the `=` and the value) wraps an item of a list or map
+pattern, so it works after `let`, in `for` and in `match`. It is used when the value is nil or a
+list is too short; `ListPattern.Required` counts the items before the first default, and an item
+without a default can't follow one. The resolver resolves the default in `DefinePattern`, after
+the names before it, which is also when it runs. Not done: defaults in assignment without `let`
+(`{ a = 1 } = m` is a map literal there, which has no `=`). `DestructuringDefaultTests`,
+`samples/features/destructuring-defaults.smolt`.
+
 ## Not in this plan
 
 - A source generator for modules and host types, so NativeAOT and trimmed hosts work, and
