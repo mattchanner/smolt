@@ -166,6 +166,12 @@ Done: `HashModule` (in `Builtins.Safe`) with `sha384`/`sha512` too, a `form` arg
 `date - date` is the seconds between them; `Date.duration(seconds)` formatting is left to
 `format`. Decision recorded when done.
 
+Done: `SmoltObject.Dates.cs`: `date - date` is exact seconds, `date + n`/`date - n` a date, the
+order operators compare dates, and `Date.Equals` makes `==` the same moment (so dates work in
+sets and as keys). No duration type or `Date.duration`: seconds are a number, `/ 86400` gives
+days, and a duration type would need its own formatting for little gain. Tooling types
+`date + n` as a Date (`IsDate`). Tests in `DateTests`.
+
 ## 10. Where the script runs
 
 `Env.os` ("windows", "linux", "macos"), `Env.home`, `Env.temp`, and `File.temp()`.

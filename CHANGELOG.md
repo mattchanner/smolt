@@ -26,6 +26,9 @@ together under one version. The heading of each release is what its GitHub Relea
 - `Hash.sha256`, `sha384`, `sha512`, `sha1`, `md5` and `hmac` hash text or bytes, as hex, base64
   or bytes, and `Hash.same` compares signatures in constant time. `Random.uuid()` and
   `Random.bytes(count)` come from the secure generator.
+- Dates take operators: `later - earlier` is the seconds between them, `date + seconds` and
+  `date - seconds` give another date, `<`, `<=`, `>` and `>=` (and so `sort`, `min`, `max`)
+  order them, and `==` is true for the same moment, as `isSame` is.
 - `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
   receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
   command line, they go to standard error as `warn: message key=value`.
