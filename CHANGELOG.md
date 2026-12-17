@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.16.0
+
+Everyday scripting and embedding: CSV, hashes, date arithmetic, more string and list helpers,
+defaults in patterns and trailing commas for scripts; for hosts, results as their own records,
+confined files and web requests, their own clock and logger, and scripts kept in memory.
+
 ### Language
 
 - A trailing comma is allowed in lists, maps, call arguments, parameter lists and patterns, so
