@@ -16,53 +16,78 @@ public static partial class Repl
 
     private static string QuitKeys => OperatingSystem.IsWindows() ? "Ctrl+Z then Enter" : "Ctrl+D";
 
-    public static void Run(SmoltLang smolt, TextReader input, TextWriter prompts)
+    public static void Run(SmoltLang smolt, TextReader input, TextWriter prompts) =>
+        Run(smolt, (prompt, _) =>
+        {
+            prompts.Write(prompt);
+            prompts.Flush();
+            return input.ReadLine();
+        });
+
+    /// <summary>
+    /// The loop, reading each line with <paramref name="read"/>, which shows the prompt itself:
+    /// the command line's line editor, which colours what is typed. It may throw
+    /// <see cref="OperationCanceledException"/> to drop the entry being typed (Ctrl+C), and the
+    /// loop starts a new one.
+    /// </summary>
+    /// <param name="cancellation">
+    /// Gives the token each entry runs with, made as it starts: Ctrl+C cancels it to stop a
+    /// script that runs on. Null runs every entry with none.
+    /// </param>
+    public static void Run(
+        SmoltLang smolt,
+        ReplReader read,
+        Func<CancellationToken>? cancellation = null
+    )
     {
         smolt.ShowExpressionValues = true;
         while (true)
         {
-            prompts.Write(Prompt);
-            prompts.Flush();
-
             StringBuilder entry = new();
-            while (true)
+            string prompt = Prompt;
+            bool ended = false;
+            try
             {
-                string? line = input.ReadLine();
-                if (line == null)
+                while (true)
                 {
-                    Execute(smolt, entry);
-                    return;
-                }
-
-                if (line.Trim().Length == 0)
-                {
-                    if (entry.Length > 0)
+                    string? line = read(prompt, entry.ToString());
+                    if (line == null)
+                    {
+                        ended = true;
                         break;
+                    }
 
-                    prompts.Write(Prompt);
-                    prompts.Flush();
-                    continue;
+                    if (line.Trim().Length == 0)
+                    {
+                        if (entry.Length > 0)
+                            break;
+                        continue;
+                    }
+
+                    entry.AppendLine(line);
+                    if (SmoltLang.IsComplete(entry.ToString()))
+                        break;
+                    prompt = MorePrompt;
                 }
-
-                entry.AppendLine(line);
-                if (SmoltLang.IsComplete(entry.ToString()))
-                    break;
-
-                prompts.Write(MorePrompt);
-                prompts.Flush();
+            }
+            catch (OperationCanceledException)
+            {
+                continue;
             }
 
-            Execute(smolt, entry);
+            if (entry.Length > 0)
+                smolt.Run(entry.ToString(), cancellation?.Invoke() ?? default);
 
             // Env.exit ends the session; its code is in smolt.ExitCode.
-            if (smolt.ExitCode != null)
+            if (ended || smolt.ExitCode != null)
                 return;
         }
     }
-
-    private static void Execute(SmoltLang smolt, StringBuilder entry)
-    {
-        if (entry.Length > 0)
-            smolt.Run(entry.ToString());
-    }
 }
+
+/// <summary>
+/// Reads one line of a REPL entry: shows <paramref name="prompt"/> and returns what is typed,
+/// without its line break, or null at the end of input.
+/// </summary>
+/// <param name="entry">The entry's lines so far, each ending in a line break; empty on its first line.</param>
+public delegate string? ReplReader(string prompt, string entry);

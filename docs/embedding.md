@@ -54,6 +54,13 @@ Text after the last line break waits for the rest of its line, or for `Flush` or
 `LineWriter` can be shared by several `SmoltLang`s on different threads: each line goes out whole.
 The library has no logging dependency, so any logger will do.
 
+`FormatDiagnostic` changes the text written for each error and warning (`Diagnostics` keeps
+them as they are), `FormatValue`, with `ShowExpressionValues`, the text of a value a REPL
+shows, and `FormatHelp` each line `help()` prints, given as a `HelpLine` that says whether it is
+a heading, code or prose. The command line colours all three. To colour Smolt source yourself, `Highlighter.Highlight`
+(in `Smolt.Tooling`) gives its spans, each a `HighlightKind` such as `Keyword` or `String`, from
+the tokens alone, so code still being typed colours too.
+
 A script can also log at a level, with fields: `Log.warn("stock is low", { sku: "A1" })`, and
 `Log.debug`, `Log.info` and `Log.error`. Hand them to the host's logger with `Log`:
 
