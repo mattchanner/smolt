@@ -164,4 +164,9 @@ public sealed class Date(DateTimeOffset value)
     public Date Utc() => new(Value.ToUniversalTime());
 
     public override string ToString() => Iso();
+
+    /// <summary>The same moment, whatever the time zones, so == on dates is isSame.</summary>
+    public override bool Equals(object? obj) => obj is Date other && Value == other.Value;
+
+    public override int GetHashCode() => Value.UtcTicks.GetHashCode();
 }

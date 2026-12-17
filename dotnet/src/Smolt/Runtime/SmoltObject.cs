@@ -230,13 +230,19 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
         if (left.IsSet && right.IsSet)
             return new SmoltObject(left.GetSet().Union(right.GetSet().Items));
 
+        if (left.IsNative && DateArithmetic(left, right, add: true) is { } later)
+            return later;
+
         if (left.IsStr || right.IsStr)
             return new SmoltObject(left.ToString() + right.ToString());
 
         throw OperandError("+", left, right);
     }
 
-    /// <summary>Subtracts numbers; for two sets, the items of the left that aren't in the right.</summary>
+    /// <summary>
+    /// Subtracts numbers; for two sets, the items of the left that aren't in the right; for two
+    /// dates, the seconds between them, and for a date and a number, the date that many seconds before.
+    /// </summary>
     public static SmoltObject operator -(SmoltObject left, SmoltObject right)
     {
         if (left.IsNumber && right.IsNumber)
@@ -244,6 +250,9 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
 
         if (left.IsSet && right.IsSet)
             return new SmoltObject(left.GetSet().Difference(right.GetSet().Items));
+
+        if (left.IsNative && DateArithmetic(left, right, add: false) is { } difference)
+            return difference;
 
         throw OperandError("-", left, right);
     }
@@ -303,6 +312,9 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
 
         if (left.IsStr && right.IsStr)
             return string.CompareOrdinal((string)left.reference!, (string)right.reference!);
+
+        if (DateOrder(left, right) is { } dates)
+            return dates;
 
         // An instance whose class has compare(other), on either side.
         if (left.reference is SmoltInstance first && first.CompareTo(right) is { } order)
