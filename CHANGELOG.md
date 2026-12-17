@@ -29,6 +29,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - Dates take operators: `later - earlier` is the seconds between them, `date + seconds` and
   `date - seconds` give another date, `<`, `<=`, `>` and `>=` (and so `sort`, `min`, `max`)
   order them, and `==` is true for the same moment, as `isSame` is.
+- `Env.os`, `Env.home` and `Env.temp` say where the script runs, and `File.temp(extension?)` makes
+  a new empty temporary file and returns its path.
 - `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
   receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
   command line, they go to standard error as `warn: message key=value`.

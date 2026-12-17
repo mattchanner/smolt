@@ -176,6 +176,10 @@ days, and a duration type would need its own formatting for little gain. Tooling
 
 `Env.os` ("windows", "linux", "macos"), `Env.home`, `Env.temp`, and `File.temp()`.
 
+Done: `Env.os` also gives "browser" (the playground) and "other". `File.temp(extension?)` goes
+through `FileModule.Io`, so a script confined by `ScriptFiles` can't make one outside its folder.
+Tests in `EnvTests` and `ConfinedModulesTests`.
+
 ## 11. Defaults in destructuring
 
 `let { retries = 3, timeout = 30 } = options` and `let [a, b = 0] = pair`, for options maps.
