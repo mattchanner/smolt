@@ -86,4 +86,65 @@ public class DateTests
         Assert.Contains(result.Items, i => i.Label == "addDays");
         Assert.Contains(result.Items, i => i.Label == "dayOfWeek");
     }
+
+    [Theory]
+    [InlineData("d.addHours(2) - d", "7200")]
+    [InlineData("d - d.addDays(1)", "-86400")]
+    [InlineData("d.addSeconds(1.5) - d", "1.5")]
+    [InlineData("(d.addDays(3) - d) / 86400", "3")]
+    [InlineData("d + 3600", "2026-12-10T15:30:05Z")]
+    [InlineData("d - 60", "2026-12-10T14:29:05Z")]
+    [InlineData("d + 0.25 - d", "0.25")]
+    [InlineData("d < d.addSeconds(1)", "true")]
+    [InlineData("d >= d.addSeconds(1)", "false")]
+    [InlineData("d == Date.of(2026, 12, 10, 14, 30, 5)", "true")]
+    [InlineData("d == Date.parse(\"2026-12-10T15:30:05+01:00\")", "true")]
+    [InlineData("d == d + 1", "false")]
+    [InlineData("Set([d, Date.of(2026, 12, 10, 14, 30, 5)]).count", "1")]
+    [InlineData("[d + 5, d, d - 5].sort()[0] == d - 5", "true")]
+    [InlineData("[d + 5, d].max() == d + 5", "true")]
+    public void Dates_subtract_add_seconds_and_compare(string expression, string expected)
+    {
+        Assert.Equal(expected, Print(expression));
+    }
+
+    [Fact]
+    public void Compound_assignment_moves_a_date()
+    {
+        Assert.Equal(
+            ["2026-12-10T14:31:05Z"],
+            Run(
+                """
+                let d = Date.of(2026, 12, 10, 14, 30, 5)
+                d += 60
+                print(d)
+                """
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData("d + d", "Cannot apply operator '+'")]
+    [InlineData("5 - d", "Cannot apply operator '-'")]
+    [InlineData("d < 5", "Cannot apply operator '<'")]
+    [InlineData("d + 1e300", "is outside the dates a Date can hold")]
+    public void Other_date_arithmetic_is_an_error(string expression, string message)
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            $"let d = Date.of(2026, 12, 10)\nprint({expression})"
+        );
+        Assert.True(result.HasRuntimeError);
+        Assert.Contains(message, result.Errors);
+    }
+
+    [Fact]
+    public void The_editor_knows_what_date_arithmetic_gives()
+    {
+        LanguageService service = LanguageService.Create(
+            "let d = Date.now()\nlet later = d + 60\nlater.\nlet gap = later - d\ngap."
+        );
+
+        Assert.Contains(service.GetCompletions(3, 7).Items, i => i.Label == "addDays");
+        Assert.DoesNotContain(service.GetCompletions(5, 5).Items, i => i.Label == "addDays");
+    }
 }
