@@ -89,6 +89,7 @@ public sealed partial class SmoltLang
         this.errors = errors;
         this.input = input;
         interpreter.CallWhenIdle = CallWhenIdle;
+        interpreter.Log = entry => Errors.WriteLine(entry);
         interpreter.ReportHandlerFailure = ReportHandlerFailure;
         interpreter.MaxCallDepth = MaxCallDepth;
     }
@@ -169,6 +170,60 @@ public sealed partial class SmoltLang
     {
         get => interpreter.Arguments;
         set => interpreter.Arguments = value;
+    }
+
+    /// <summary>
+    /// The clock Date.now, local and today, clock() and sleep read: the system's by default. A
+    /// host's tests set a fake one (such as FakeTimeProvider) to run rules at a chosen time;
+    /// sleep then waits for that clock to move on.
+    /// </summary>
+    public TimeProvider Time
+    {
+        get => interpreter.Time;
+        set => interpreter.Time = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Where the script's Log.debug, info, warn and error messages go: the host's logger, for
+    /// instance. By default each is written to the error writer as "warn: message key=value";
+    /// null drops them.
+    /// </summary>
+    public Action<ScriptLogEntry>? Log
+    {
+        get => interpreter.Log;
+        set => interpreter.Log = value;
+    }
+
+    /// <summary>
+    /// When set, Random starts again from this seed at the start of each run, so a run can be
+    /// repeated exactly; a script's own Random.seed(n) still replaces it for the rest of the run.
+    /// </summary>
+    public int? Seed
+    {
+        get => interpreter.Seed;
+        set => interpreter.Seed = value;
+    }
+
+    /// <summary>
+    /// Where the script's File and Dir may reach: <c>ScriptFiles.Within(folder, readOnly)</c>
+    /// keeps them in one folder, and may forbid writing. Null (the default) is anywhere. It
+    /// doesn't confine Shell, which runs other programs: leave Shell out of a confined script's
+    /// built-ins.
+    /// </summary>
+    public ScriptFiles? Files
+    {
+        get => interpreter.Files;
+        set => interpreter.Files = value;
+    }
+
+    /// <summary>
+    /// The client Http and OAuth send through, and the URLs they may reach. Null (the default)
+    /// is Smolt's own client and any http or https URL.
+    /// </summary>
+    public ScriptHttp? Http
+    {
+        get => interpreter.Http;
+        set => interpreter.Http = value;
     }
 
     /// <summary>Finds the files imports name: by default in the user's modules folder and on SMOLT_PATH as well.</summary>

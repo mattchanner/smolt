@@ -175,7 +175,7 @@ public static class BytesModule
             ),
         };
 
-    private static byte ByteOf(object? item) =>
+    internal static byte ByteOf(object? item) =>
         item switch
         {
             decimal d when d == decimal.Truncate(d) && d is >= 0 and <= 255 => (byte)d,
