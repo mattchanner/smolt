@@ -23,6 +23,9 @@ together under one version. The heading of each release is what its GitHub Relea
   `partition`.
 - `Csv.parse` reads CSV text into a map per row (or a list with `header: false`), with quoted
   fields, another `separator` and `numbers: true`; `Csv.stringify` writes rows back.
+- `Hash.sha256`, `sha384`, `sha512`, `sha1`, `md5` and `hmac` hash text or bytes, as hex, base64
+  or bytes, and `Hash.same` compares signatures in constant time. `Random.uuid()` and
+  `Random.bytes(count)` come from the secure generator.
 - `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
   receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
   command line, they go to standard error as `warn: message key=value`.

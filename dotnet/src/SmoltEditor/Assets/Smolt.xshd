@@ -103,6 +103,7 @@
       <Word>Path</Word>
       <Word>Json</Word>
       <Word>Csv</Word>
+      <Word>Hash</Word>
       <Word>Regex</Word>
       <Word>Env</Word>
       <Word>Shell</Word>

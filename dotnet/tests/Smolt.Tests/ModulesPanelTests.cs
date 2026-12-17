@@ -172,6 +172,7 @@ public class ModulesPanelTests
                 "Env",
                 "Error",
                 "File",
+                "Hash",
                 "Http",
                 "Json",
                 "Log",
