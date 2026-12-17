@@ -140,8 +140,8 @@ calls, parameters and patterns. Decisions: no map `map`/`filter`, since a map's 
 of the same name (`{ filter: ... }` would break) and collection-for does it; `Map(entries)`
 already builds a map from pairs; no lazy generator methods, as a generator function does it in
 three lines and a second kind of generator would complicate `Resume`. `EverydayHelpersTests`,
-`samples/features/everyday-helpers.smolt`. Still to document in `standard-library.md` and
-`collections.md`.
+`samples/features/everyday-helpers.smolt`.
+Documented in `collections.md` and `values.md`.
 
 ## 7. CSV
 
