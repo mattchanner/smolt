@@ -90,6 +90,24 @@ public static class FileModule
             return 0;
         });
 
+    [Doc(
+        "Makes a new empty file in the folder for temporary files (Env.temp) and returns its full path; give an extension such as \".csv\" to end its name with it. Delete it when done."
+    )]
+    public static string Temp(IScriptContext script, string extension = "")
+    {
+        if (extension.Length > 0 && !extension.StartsWith('.'))
+            extension = "." + extension;
+        if (extension.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\']) >= 0)
+            throw new ScriptError($"\"{extension}\" isn't an extension a file can have.");
+
+        string path = Path.Combine(Path.GetTempPath(), $"smolt-{Guid.NewGuid():N}{extension}");
+        return Io(script, path, "create", full =>
+        {
+            using (new FileStream(full, FileMode.CreateNew)) { }
+            return full;
+        });
+    }
+
     [Doc("Deletes a file. A file that isn't there is not an error.")]
     public static void Delete(IScriptContext script, string path) =>
         Io(script, path, "delete", full =>

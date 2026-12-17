@@ -103,6 +103,15 @@ public sealed class ConfinedModulesTests : IDisposable
     }
 
     [Fact]
+    public void A_confined_script_may_not_make_a_temporary_file_outside_its_folder()
+    {
+        RunResult result = Run("File.temp()", Data());
+
+        Assert.True(result.HasRuntimeError);
+        Assert.Contains("is outside the folder this script may use.", result.Errors);
+    }
+
+    [Fact]
     public void Without_a_policy_any_path_is_reachable()
     {
         RunResult result = Run("print(File.read(\"../secret.txt\"))");
