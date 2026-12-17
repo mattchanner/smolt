@@ -102,6 +102,8 @@
       <Word>Dir</Word>
       <Word>Path</Word>
       <Word>Json</Word>
+      <Word>Csv</Word>
+      <Word>Hash</Word>
       <Word>Regex</Word>
       <Word>Env</Word>
       <Word>Shell</Word>
@@ -110,6 +112,7 @@
       <Word>Date</Word>
       <Word>Bytes</Word>
       <Word>Compress</Word>
+      <Word>Log</Word>
     </Keywords>
 
     <!-- 'set' starting a setter, 'set name(value)'; a method called set(key, value) stays plain. -->

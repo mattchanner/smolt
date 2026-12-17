@@ -14,14 +14,18 @@ namespace Smolt.StandardLibrary;
 public static class DateModule
 {
     [Doc("The time now, in UTC.")]
-    public static Date Now() => new(DateTimeOffset.UtcNow);
+    public static Date Now(IScriptContext script) => new(script.Time.GetUtcNow());
 
     [Doc("The time now, in this computer's time zone.")]
-    public static Date Local() => new(DateTimeOffset.Now);
+    public static Date Local(IScriptContext script) => new(script.Time.GetLocalNow());
 
     [Doc("Midnight at the start of today, in this computer's time zone.")]
-    public static Date Today() =>
-        new(new DateTimeOffset(DateTime.Today, TimeZoneInfo.Local.GetUtcOffset(DateTime.Today)));
+    public static Date Today(IScriptContext script)
+    {
+        DateTimeOffset now = script.Time.GetLocalNow();
+        DateTime midnight = now.Date;
+        return new(new DateTimeOffset(midnight, script.Time.LocalTimeZone.GetUtcOffset(midnight)));
+    }
 
     [Doc("The date and time given, in UTC. Months count from 1 (January) and days from 1.")]
     public static Date Of(
@@ -160,4 +164,9 @@ public sealed class Date(DateTimeOffset value)
     public Date Utc() => new(Value.ToUniversalTime());
 
     public override string ToString() => Iso();
+
+    /// <summary>The same moment, whatever the time zones, so == on dates is isSame.</summary>
+    public override bool Equals(object? obj) => obj is Date other && Value == other.Value;
+
+    public override int GetHashCode() => Value.UtcTicks.GetHashCode();
 }

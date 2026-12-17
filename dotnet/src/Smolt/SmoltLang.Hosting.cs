@@ -93,6 +93,15 @@ public sealed partial class SmoltLang
     }
 
     /// <summary>
+    /// Gives scripts a script of the host's by name, such as shared rules kept in a database:
+    /// <c>import "common/tax" as tax</c> (".smolt" may be left out) finds it before looking on
+    /// disk, from any file, and outside any folder <see cref="Locator"/> confines imports to.
+    /// Adding one of a name again replaces it; a run imports the text it finds then. Tooling from
+    /// <see cref="LanguageServiceFor"/> sees them too.
+    /// </summary>
+    public void AddScript(string name, string source) => interpreter.Scripts.Add(name, source);
+
+    /// <summary>
     /// Keeps only the named standard built-ins, such as <see cref="Runtime.Builtins.Safe"/>; what the host
     /// added stays. A script that uses one left out is told it isn't available.
     /// </summary>
@@ -121,7 +130,12 @@ public sealed partial class SmoltLang
             source,
             Analyze(source),
             filePath,
-            imports ?? new ImportedFiles(Sources, Locator, natives) { Policy = Imports },
+            imports
+                ?? new ImportedFiles(Sources, Locator, natives)
+                {
+                    Policy = Imports,
+                    Scripts = interpreter.Scripts,
+                },
             natives
         );
     }

@@ -198,6 +198,15 @@ public sealed partial class Interpreter
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
 
+    /// <summary>Where Date, clock() and sleep read the time; the system's unless the host sets one.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>Where the Log module's messages go; null drops them.</summary>
+    public Action<ScriptLogEntry>? Log { get; set; }
+
+    /// <summary>When set, Random starts again from this seed at the start of each run.</summary>
+    public int? Seed { get; set; }
+
     /// <summary>Where print writes during a run.</summary>
     public TextWriter Output => output;
 
@@ -212,6 +221,15 @@ public sealed partial class Interpreter
     /// when null. Also decides whether a script an import names is there to be found.
     /// </summary>
     public Func<string, string?>? Sources { get; set; }
+
+    /// <summary>Scripts the host gave by name, which imports find before the disk.</summary>
+    public HostScripts Scripts { get; } = new();
+
+    /// <summary>Where File and Dir may reach; null for anywhere.</summary>
+    public ScriptFiles? Files { get; set; }
+
+    /// <summary>The client and the URLs Http may use; null for Smolt's own client and any URL.</summary>
+    public ScriptHttp? Http { get; set; }
 
     /// <summary>Set when the script is stopped.</summary>
     public CancellationToken Cancellation => cancellation;
@@ -250,10 +268,22 @@ public sealed partial class Interpreter
             };
 
         output.Flush();
-        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
         TimeSpan wait = TimeSpan.FromMilliseconds(
             Math.Min(wanted * 1000, TimeSpan.MaxValue.TotalMilliseconds / 2)
         );
+        if (Time != TimeProvider.System)
+        {
+            // The host's clock decides when the wait is over, as a test's fake clock moves on.
+            try
+            {
+                Task.Delay(wait, Time, cancellation).Wait(CancellationToken.None);
+            }
+            catch (AggregateException e) when (e.InnerException is TaskCanceledException) { }
+            CheckCancelled(null);
+            return;
+        }
+
+        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
         while (waited.Elapsed < wait && !cancellation.IsCancellationRequested)
         {
             // A browser has one thread and can't block it, so it waits by checking the clock.
@@ -307,6 +337,8 @@ public sealed partial class Interpreter
     )
     {
         Begin(output, cancellationToken);
+        if (Seed is { } seed)
+            Random = new Random(seed);
         Use(new GlobalBinding(rootGlobals, script.GlobalCount));
 
         // Imported files are read again on each run, so changes to them are picked up.
@@ -1181,21 +1213,7 @@ public sealed partial class Interpreter
         if (Imports == ImportPolicy.None)
             throw new RuntimeError(import.Path, ImportRefusal.AnyFile) { Kind = ErrorKinds.Import };
 
-        string directory = currentDirectory ?? Directory.GetCurrentDirectory();
-        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
-            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory))
-            {
-                Kind = ErrorKinds.Import,
-            };
-
-        if (!Locator.Allows(path))
-            throw new RuntimeError(import.Path, ModuleLocator.Outside(written))
-            {
-                Kind = ErrorKinds.Import,
-            };
-
-        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
-            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
+        string path = Scripts.PathOf(written) ?? LocateImport(import, written);
 
         if (!modules.TryGetValue(path, out SmoltModule? module))
         {
@@ -1222,6 +1240,28 @@ public sealed partial class Interpreter
 
         DefineVariable(import.Slot, import.Alias, new SmoltObject(module));
         return Completion.Normal;
+    }
+
+    /// <summary>The full path of a file an import names, found on disk (or through <see cref="Sources"/>) and allowed.</summary>
+    private string LocateImport(ImportStmt import, string written)
+    {
+        string directory = currentDirectory ?? Directory.GetCurrentDirectory();
+        string path = Locator.Find(written, directory, Sources == null ? null : Exists)
+            ?? throw new RuntimeError(import.Path, Locator.NotFound(written, directory))
+            {
+                Kind = ErrorKinds.Import,
+            };
+
+        if (!Locator.Allows(path))
+            throw new RuntimeError(import.Path, ModuleLocator.Outside(written))
+            {
+                Kind = ErrorKinds.Import,
+            };
+
+        if (ImportRefusal.Of(Imports, written, dotNet: false, path) is { } refused)
+            throw new RuntimeError(import.Path, refused) { Kind = ErrorKinds.Import };
+
+        return path;
     }
 
     /// <summary>'import dotnet "System.Text" as text;': the namespace's public types, when the host allows it.</summary>
@@ -1258,7 +1298,7 @@ public sealed partial class Interpreter
     {
         try
         {
-            return Sources == null ? File.ReadAllText(path) : Sources(path);
+            return Scripts.Read(path) ?? (Sources == null ? File.ReadAllText(path) : Sources(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1483,23 +1523,32 @@ public sealed partial class Interpreter
     /// Sets a for loop's variables for one pass: the item, and with a position name, its
     /// position, or for a map the key and its value.
     /// </summary>
-    private void UnpackPass(ForInStmt forIn, SmoltObject item, int position, SmoltMap? map)
+    private void UnpackPass(ForInStmt forIn, SmoltObject item, int position, SmoltMap? map) =>
+        UnpackPass(forIn.Position, forIn.Target, item, position, map);
+
+    private void UnpackPass(
+        Pattern? positionPattern,
+        Pattern target,
+        SmoltObject item,
+        int position,
+        SmoltMap? map
+    )
     {
-        if (forIn.Position == null)
+        if (positionPattern == null)
         {
-            Unpack(forIn.Target, item);
+            Unpack(target, item);
             return;
         }
 
         if (map != null)
         {
-            Unpack(forIn.Position, item);
-            Unpack(forIn.Target, map.Get(item));
+            Unpack(positionPattern, item);
+            Unpack(target, map.Get(item));
         }
         else
         {
-            Unpack(forIn.Position, new SmoltObject(position));
-            Unpack(forIn.Target, item);
+            Unpack(positionPattern, new SmoltObject(position));
+            Unpack(target, item);
         }
     }
 
@@ -1559,19 +1608,21 @@ public sealed partial class Interpreter
     /// <summary>Runs a for element's body once per item of its collection, each in the loop's scope.</summary>
     private void EachPass(ForElement element, Action body)
     {
-        List<SmoltObject> items = LoopItems(Evaluate(element.Collection), element.Keyword);
+        SmoltObject collection = Evaluate(element.Collection);
+        List<SmoltObject> items = LoopItems(collection, element.Keyword);
+        SmoltMap? map = element.Position != null ? collection.AsMap() : null;
         Environment? previous = environment;
         Environment? shared = element.HasClosures
             ? null
             : Environment.Scope(previous, element.SlotCount, element.SlotNames);
         try
         {
-            foreach (SmoltObject item in items)
+            for (int position = 0; position < items.Count; position++)
             {
                 CheckCancelled(element.Keyword);
                 environment = shared
                     ?? Environment.Scope(previous, element.SlotCount, element.SlotNames);
-                Unpack(element.Target, item);
+                UnpackPass(element.Position, element.Target, items[position], position, map);
                 body();
             }
         }
@@ -1982,16 +2033,13 @@ public sealed partial class Interpreter
             case ListPattern list:
                 if (
                     value.AsList() is not { } items
-                    || (
-                        list.Rest == null
-                            ? items.Items.Count != list.Items.Count
-                            : items.Items.Count < list.Items.Count
-                    )
+                    || items.Items.Count < list.Required
+                    || (list.Rest == null && items.Items.Count > list.Items.Count)
                 )
                     return false;
                 for (int i = 0; i < list.Items.Count; i++)
                 {
-                    if (!Matches(list.Items[i], items.Items[i]))
+                    if (!Matches(list.Items[i], i < items.Items.Count ? items.Items[i] : default))
                         return false;
                 }
 
@@ -2030,6 +2078,11 @@ public sealed partial class Interpreter
                 return Matches(@class.Inner, value);
             case ValuePattern expected:
                 return Evaluate(expected.Value) == value;
+            case DefaultPattern withDefault:
+                return Matches(
+                    withDefault.Inner,
+                    value.IsNil ? Evaluate(withDefault.Value) : value
+                );
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
@@ -2108,6 +2161,8 @@ public sealed partial class Interpreter
         return rest;
     }
 
+    private static string Items(int count) => count == 1 ? "1 item" : $"{count} items";
+
     /// <summary>Binds a pattern in a for-in loop or "let [a, b] = ...", where it must match.</summary>
     private void Unpack(Pattern pattern, SmoltObject value)
     {
@@ -2128,8 +2183,9 @@ public sealed partial class Interpreter
         if (pattern is ListPattern list)
         {
             string expected =
-                (list.Rest == null ? "" : "at least ")
-                + (list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items");
+                list.Rest != null ? $"at least {Items(list.Required)}"
+                : list.Required < list.Items.Count ? $"{list.Required} to {Items(list.Items.Count)}"
+                : Items(list.Items.Count);
             throw new RuntimeError(
                 list.Token,
                 value.AsList() is { } items
@@ -2661,6 +2717,14 @@ public sealed partial class Interpreter
                 && (obj.IsMap ? Library.Map : LibraryOf(obj))?.FindProperty(get.Name.Lexeme) != null
             )
                 calledProperty = get.Name.Lexeme;
+            else if (obj.IsMap && callee.IsNil)
+                throw new RuntimeError(
+                    get.Name,
+                    $"Map has no method '{get.Name.Lexeme}', and the map has no key '{get.Name.Lexeme}'."
+                )
+                {
+                    Kind = ErrorKinds.Member,
+                };
         }
         else
             callee = Evaluate(call.Callee);
@@ -2720,7 +2784,7 @@ public sealed partial class Interpreter
         )
             throw new RuntimeError(
                 call.Paren,
-                $"Expected {method.ArgumentCounts[0]} arguments but got {count}."
+                RuntimeError.WrongArgumentCount($"{method.ArgumentCounts[0]}", count)
             )
             {
                 Kind = ErrorKinds.Arguments,
@@ -2761,7 +2825,7 @@ public sealed partial class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(call.Paren, $"Expected {expected} arguments but got {count}.")
+            throw new RuntimeError(call.Paren, RuntimeError.WrongArgumentCount(expected, count))
             {
                 Kind = ErrorKinds.Arguments,
             };
@@ -2927,7 +2991,7 @@ public sealed partial class Interpreter
                 function.MinArity == function.Arity
                     ? $"{function.Arity}"
                     : $"{function.MinArity} to {function.Arity}";
-            throw new RuntimeError(paren, $"Expected {expected} arguments but got {count}.")
+            throw new RuntimeError(paren, RuntimeError.WrongArgumentCount(expected, count))
             {
                 Kind = ErrorKinds.Arguments,
             };

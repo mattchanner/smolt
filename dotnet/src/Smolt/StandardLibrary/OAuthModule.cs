@@ -258,6 +258,8 @@ public static class OAuthModule
                 form[name] = value;
 
             using HttpRequestMessage request = new(HttpMethod.Post, tokenUrl);
+            if (request.RequestUri != null)
+                HttpModule.CheckAllowed(script, request.RequestUri, tokenUrl);
             if (basic)
             {
                 string pair =
@@ -281,10 +283,9 @@ public static class OAuthModule
             HttpStatusCode status;
             try
             {
-                using HttpResponseMessage response = HttpModule.Client.Send(
-                    request,
-                    script.Cancellation
-                );
+                using HttpResponseMessage response = HttpModule
+                    .ClientFor(script)
+                    .Send(request, script.Cancellation);
                 status = response.StatusCode;
                 text = response
                     .Content.ReadAsStringAsync(script.Cancellation)

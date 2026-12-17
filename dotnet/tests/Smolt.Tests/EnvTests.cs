@@ -100,4 +100,66 @@ public sealed class EnvTests : IDisposable
     {
         Assert.Equal(["[]"], SmoltRunner.RunOnce("print(Env.stdinLines())").Output);
     }
+
+    [Fact]
+    public void Os_home_and_temp_describe_where_the_script_runs()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            """
+            print(Env.os)
+            print(Env.home)
+            print(Env.temp)
+            """
+        );
+
+        Assert.False(result.HasRuntimeError, result.Errors);
+        string os =
+            OperatingSystem.IsWindows() ? "windows"
+            : OperatingSystem.IsLinux() ? "linux"
+            : OperatingSystem.IsMacOS() ? "macos"
+            : "other";
+        Assert.Equal(
+            [
+                os,
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
+                Path.TrimEndingDirectorySeparator(Path.GetTempPath()),
+            ],
+            result.Output
+        );
+    }
+
+    [Fact]
+    public void File_temp_makes_a_new_empty_file()
+    {
+        RunResult result = SmoltRunner.RunOnce(
+            """
+            let a = File.temp()
+            let b = File.temp(".csv")
+            let c = File.temp("txt")
+            print(a)
+            print(a != b)
+            print(File.exists(a), File.size(a))
+            print(b.endsWith(".csv"), c.endsWith(".txt"))
+            print(Path.folder(a) == Env.temp)
+            File.write(b, "x")
+            print(File.read(b))
+            File.delete(a)
+            File.delete(b)
+            File.delete(c)
+            """
+        );
+
+        Assert.False(result.HasRuntimeError, result.Errors);
+        Assert.False(File.Exists(result.Output[0]));
+        Assert.Equal(["true", "true 0", "true true", "true", "x"], result.Output[1..]);
+    }
+
+    [Fact]
+    public void A_bad_extension_is_an_error()
+    {
+        RunResult result = SmoltRunner.RunOnce("File.temp(\"a/b\")");
+
+        Assert.True(result.HasRuntimeError);
+        Assert.Contains("\".a/b\" isn't an extension a file can have.", result.Errors);
+    }
 }

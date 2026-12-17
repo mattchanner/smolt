@@ -798,6 +798,9 @@ public class ForElement(Token keyword, Pattern target, Expr collection, Expr bod
     public Pattern Target { get; } = target;
     public Expr Collection { get; } = collection;
     public Expr Body { get; } = body;
+
+    /// <summary>For `[for (let i, x in xs) ...]`: the position or a map's key, as <see cref="ForInStmt.Position"/>.</summary>
+    public Pattern? Position { get; init; }
     public bool IsConst { get; init; }
     public int SlotCount { get; set; }
     public string[] SlotNames { get; set; } = [];
@@ -1221,11 +1224,16 @@ public sealed class BindingPattern(Token name) : Pattern
 /// <summary>
 /// "[p, q]": matches a list with exactly that many items, each matching its pattern. With a rest,
 /// "[p, ...rest]", it matches a list of at least that many and binds the items left over as a list.
+/// Items with defaults, "[p, q = 0]", may be missing from the end.
 /// </summary>
 public sealed class ListPattern(Token bracket, List<Pattern> items, Pattern? rest = null) : Pattern
 {
     public override Token Token { get; } = bracket;
     public List<Pattern> Items { get; } = items;
+
+    /// <summary>How many items the list must have: those before the first with a default.</summary>
+    public int Required { get; } =
+        items.FindIndex(i => i is DefaultPattern) is var first and >= 0 ? first : items.Count;
 
     /// <summary>The "...name" at the end: a <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>, or null.</summary>
     public Pattern? Rest { get; } = rest;
@@ -1244,6 +1252,20 @@ public sealed class MapPattern(Token brace, List<MapPatternEntry> entries, Patte
 
     /// <summary>The "...name" at the end: a <see cref="BindingPattern"/> or <see cref="WildcardPattern"/>, or null.</summary>
     public Pattern? Rest { get; } = rest;
+}
+
+/// <summary>
+/// "b = 0" in a list or map pattern: when the value is nil, or a list is too short to have it,
+/// the default is worked out (where the names before it are already bound) and matched instead.
+/// </summary>
+public sealed class DefaultPattern(Pattern inner, Token equals, Expr value) : Pattern
+{
+    public override Token Token => Inner.Token;
+    public Pattern Inner { get; } = inner;
+
+    /// <summary>The "=".</summary>
+    public Token EqualsSign { get; } = equals;
+    public Expr Value { get; } = value;
 }
 
 /// <param name="Key">The key's token: a name, or a string for a key that isn't one.</param>

@@ -838,7 +838,7 @@ public class Parser
                         );
                     defaults.Add(null);
                 }
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_PAREN));
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after parameters.", beforeBody: true);
@@ -1394,8 +1394,16 @@ public class Parser
                     if (Match(TokenType.ELLIPSIS))
                         rest = RestAfterDots();
                     else
-                        items.Add(Pattern());
-                } while (Match(TokenType.COMMA));
+                    {
+                        Pattern item = WithDefault(Pattern());
+                        if (item is not DefaultPattern && items.LastOrDefault() is DefaultPattern)
+                            Error(
+                                item.Token,
+                                "An item without a default can't follow one with a default."
+                            );
+                        items.Add(item);
+                    }
+                } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_SQUARE));
             }
 
             ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after the list pattern.");
@@ -1454,7 +1462,7 @@ public class Parser
             do
             {
                 fields.Add(Nested(Pattern));
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_PAREN));
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the fields' patterns.");
@@ -1494,7 +1502,11 @@ public class Parser
                         "Expect ':' and a name after a quoted key, as in { \"a b\": name }."
                     );
                     entries.Add(
-                        new MapPatternEntry(key, key.Literal!.Value.GetString(), Pattern())
+                        new MapPatternEntry(
+                            key,
+                            key.Literal!.Value.GetString(),
+                            WithDefault(Pattern())
+                        )
                     );
                     continue;
                 }
@@ -1504,15 +1516,21 @@ public class Parser
                     new MapPatternEntry(
                         name,
                         name.Lexeme,
-                        Match(TokenType.COLON) ? Pattern() : new BindingPattern(name)
+                        WithDefault(Match(TokenType.COLON) ? Pattern() : new BindingPattern(name))
                     )
                 );
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE));
         }
 
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the map pattern.");
         return new MapPattern(brace, entries, rest);
     }
+
+    /// <summary>A pattern in a list or map pattern, with "= value" after it if there is one.</summary>
+    private Pattern WithDefault(Pattern pattern) =>
+        Match(TokenType.EQUAL)
+            ? new DefaultPattern(pattern, Previous(), Nested(Expression))
+            : pattern;
 
     /// <summary>The name or '_' after "..." in a list or map pattern.</summary>
     private Pattern RestAfterDots() =>
@@ -2058,7 +2076,7 @@ public class Parser
             };
             if (assignment != null)
                 assignments.Add(assignment);
-        } while (Match(TokenType.COMMA));
+        } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE));
 
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the keys.");
         Consume(TokenType.EQUAL, "Expect '=' after the keys.");
@@ -2369,7 +2387,7 @@ public class Parser
                 else
                     arguments.Add(Nested(Expression));
                 names?.Add(null);
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_PAREN));
         }
 
         Token paren = ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after arguments.");
@@ -2530,7 +2548,7 @@ public class Parser
             do
             {
                 items.Add(ListItem());
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_SQUARE));
         }
 
         ConsumeClosing(TokenType.RIGHT_SQUARE, "Expect ']' after list.");
@@ -2558,7 +2576,7 @@ public class Parser
                 }
 
                 entries.Add(MapEntryItem());
-            } while (Match(TokenType.COMMA));
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE));
         }
 
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after map.");
@@ -2593,6 +2611,17 @@ public class Parser
                 "Expect 'let' after 'for (' in a list or map, as in [for (let x in xs) x * 2]."
             );
             Pattern target = Nested(Pattern);
+            Pattern? position = null;
+            if (Match(TokenType.COMMA))
+            {
+                position = target;
+                if (position is not (BindingPattern or WildcardPattern))
+                    Error(
+                        Previous(),
+                        "Expect a name before ',': the item's position, or a map's key."
+                    );
+                target = Nested(Pattern);
+            }
             Consume(TokenType.IN, "Expect 'in' after the loop variable.");
             Expr collection = Nested(Expression);
             ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the collection to loop over.");
@@ -2601,6 +2630,7 @@ public class Parser
             {
                 Span = SpanFrom(keyword),
                 IsConst = let.Lexeme == "const",
+                Position = position,
             };
         }
 

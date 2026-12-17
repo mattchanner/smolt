@@ -21,7 +21,7 @@ print(type(e), e is Error)                      // error true
 
 // Tell errors apart by kind, not by matching their messages.
 print(failure(() => [1][5]).kind)               // index
-print(failure(() => [].first()).kind)           // member
+print(failure(() => [].nope()).kind)            // member
 print(failure(() => "a" * 2).kind)              // type
 
 // Make an Error of your own, with a kind of your choosing.

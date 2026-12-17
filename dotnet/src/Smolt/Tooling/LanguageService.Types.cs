@@ -92,6 +92,10 @@ public sealed partial class LanguageService
                 TypeOf(plus.Left),
                 TypeOf(plus.Right)
             ),
+            BinaryExpr { Operator.Type: TokenType.MINUS } minus when IsDate(TypeOf(minus.Left)) =>
+                IsDate(TypeOf(minus.Right))
+                    ? new InferredType(TypeKind.Number)
+                    : TypeOf(minus.Left),
             BinaryExpr
             {
                 Operator.Type: TokenType.MINUS
@@ -205,8 +209,13 @@ public sealed partial class LanguageService
             (TypeKind.Set, TypeKind.Set) => new InferredType(TypeKind.Set),
             (TypeKind.String, _) or (_, TypeKind.String) => new InferredType(TypeKind.String),
             (TypeKind.Number, TypeKind.Number) => new InferredType(TypeKind.Number),
+            _ when IsDate(left) => left,
             _ => InferredType.Unknown,
         };
+
+    /// <summary>Whether a type is a Date, which + and - a number keep.</summary>
+    private static bool IsDate(InferredType type) =>
+        type.Kind == TypeKind.Module && type.Module?.ClrType == typeof(StandardLibrary.Date);
 
     /// <summary>The standard library methods a value has: string, list, set and map methods, or a module's.</summary>
     internal static NativeType? NativeTypeOf(InferredType type) =>

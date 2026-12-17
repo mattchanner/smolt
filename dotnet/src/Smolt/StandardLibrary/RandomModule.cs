@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Smolt.Modules;
 
 namespace Smolt.StandardLibrary;
@@ -32,6 +33,19 @@ public static class RandomModule
 
         return list;
     }
+
+    [Doc(
+        "Returns a new random UUID (version 4) as text, such as \"3f2b...-...\", for ids. It comes from the system's secure generator, so Random.seed doesn't repeat it."
+    )]
+    public static string Uuid() => Guid.NewGuid().ToString();
+
+    [Doc(
+        "Returns a list of count random bytes from the system's secure generator, for keys, tokens and salts; Random.seed doesn't repeat them. Bytes.hex or Bytes.base64 writes them as text."
+    )]
+    public static byte[] Bytes(int count) =>
+        count is < 0 or > 1_048_576
+            ? throw new ScriptError($"The count must be from 0 to 1048576, not {count}.")
+            : RandomNumberGenerator.GetBytes(count);
 
     [Doc("Restarts the random numbers from a seed, so the same seed gives the same numbers.")]
     public static void Seed(IScriptContext script, int seed) => script.Random = new Random(seed);

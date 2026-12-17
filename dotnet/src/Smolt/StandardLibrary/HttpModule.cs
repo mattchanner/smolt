@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using Smolt.Modules;
+using Smolt.Runtime;
 
 namespace Smolt.StandardLibrary;
 
@@ -40,6 +41,32 @@ public static class HttpModule
     {
         Timeout = Timeout.InfiniteTimeSpan,
     };
+
+    // For a host that limits the URLs scripts reach and gives no client of its own: redirects
+    // come back to the script, whose request to the new place is checked in turn.
+    private static readonly HttpClient Unredirected = new(
+        new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            AllowAutoRedirect = false,
+        }
+    )
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+
+    /// <summary>The client a script's requests go through: the host's, or one of Smolt's own.</summary>
+    internal static HttpClient ClientFor(IScriptContext script) =>
+        script is Interpreter { Http: { } http }
+            ? http.Client ?? (http.Allow != null ? Unredirected : Client)
+            : Client;
+
+    /// <summary>Refuses a URL the host's <see cref="ScriptHttp.Allow"/> doesn't accept.</summary>
+    internal static void CheckAllowed(IScriptContext script, Uri address, string written)
+    {
+        if (script is Interpreter { Http.Allow: { } allow } && !allow(address))
+            throw new ScriptError($"This script may not send requests to '{written}'.");
+    }
 
     [Doc("Sends a GET request and returns the response.")]
     public static HttpResponse Get(
@@ -219,7 +246,9 @@ public static class HttpModule
             ),
         };
 
-        HttpRequestMessage request = new(method, Address(url, Option(options, "query")));
+        Uri address = Address(url, Option(options, "query"));
+        CheckAllowed(script, address, url);
+        HttpRequestMessage request = new(method, address);
         try
         {
             request.Content = Body(options);
@@ -257,7 +286,17 @@ public static class HttpModule
         timer.CancelAfter(TimeSpan.FromSeconds(timeout));
         try
         {
-            using HttpResponseMessage response = Client.Send(request, timer.Token);
+            Uri? sent = request.RequestUri; // a redirect the client follows changes the request's
+            using HttpResponseMessage response = ClientFor(script).Send(request, timer.Token);
+            if (
+                response.RequestMessage?.RequestUri is { } final
+                && final != sent
+                && script is Interpreter { Http.Allow: { } allow }
+                && !allow(final)
+            )
+                throw new ScriptError(
+                    $"The request to {url} was redirected to '{final}', where this script may not send requests."
+                );
             byte[] body = response
                 .Content.ReadAsByteArrayAsync(timer.Token)
                 .GetAwaiter()

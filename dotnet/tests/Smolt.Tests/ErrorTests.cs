@@ -116,7 +116,31 @@ public class ErrorTests
         RunResult result = SmoltRunner.RunOnce("fun f(a) {} f(1, 2);");
 
         Assert.True(result.HasRuntimeError);
-        Assert.Contains("Expected 1 arguments but got 2.", result.Errors);
+        Assert.Contains("Expected 1 argument but got 2.", result.Errors);
+    }
+
+    [Fact]
+    public void Wrong_argument_count_says_arguments_when_more_than_one_is_expected()
+    {
+        RunResult result = SmoltRunner.RunOnce("fun f(a, b) {} f(1);");
+
+        Assert.Contains("Expected 2 arguments but got 1.", result.Errors);
+    }
+
+    [Fact]
+    public void A_module_without_properties_words_a_missing_member_as_others_do()
+    {
+        RunResult result = SmoltRunner.RunOnce("Bytes.nope([]);");
+
+        Assert.Contains("Bytes has no 'nope'.", result.Errors);
+    }
+
+    [Fact]
+    public void Calling_a_missing_map_method_says_neither_method_nor_key_exists()
+    {
+        RunResult result = SmoltRunner.RunOnce("let m = { a: 1 }; m.nope(1);");
+
+        Assert.Contains("Map has no method 'nope', and the map has no key 'nope'.", result.Errors);
     }
 
     [Fact]

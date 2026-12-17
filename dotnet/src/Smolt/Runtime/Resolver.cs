@@ -390,9 +390,20 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
         BeginScope(ScopeKind.Block, element.Span);
         declaringConst = element.IsConst;
+        if (element.Position != null)
+        {
+            DeclarePattern(element.Position);
+            DefinePattern(element.Position);
+        }
         DeclarePattern(element.Target);
         DefinePattern(element.Target);
         declaringConst = false;
+        MarkLoopVariable(element.Position, element.Collection, LoopPart.Position);
+        MarkLoopVariable(
+            element.Target,
+            element.Collection,
+            element.Position == null ? LoopPart.Item : LoopPart.Value
+        );
         openForIns.Add(element);
         Resolve(element.Body);
         openForIns.RemoveAt(openForIns.Count - 1);
@@ -752,6 +763,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             case ValuePattern value:
                 Resolve(value.Value);
                 break;
+            case DefaultPattern withDefault:
+                DeclarePattern(withDefault.Inner);
+                break;
         }
     }
 
@@ -793,6 +807,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 foreach (Pattern field in @class.Fields ?? [])
                     DefinePattern(field);
                 DefinePattern(@class.Inner);
+                break;
+            case DefaultPattern withDefault:
+                // The names before it are bound by now, so the default may use them.
+                Resolve(withDefault.Value);
+                DefinePattern(withDefault.Inner);
                 break;
         }
     }

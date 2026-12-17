@@ -49,6 +49,23 @@ public static class EnvModule
     public static IReadOnlyList<string> Args(IScriptContext script) => script.Arguments;
 
     [Doc(
+        "The operating system the script runs on: \"windows\", \"linux\", \"macos\", \"browser\" or \"other\"."
+    )]
+    public static string Os =>
+        OperatingSystem.IsWindows() ? "windows"
+        : OperatingSystem.IsLinux() ? "linux"
+        : OperatingSystem.IsMacOS() ? "macos"
+        : OperatingSystem.IsBrowser() ? "browser"
+        : "other";
+
+    [Doc("The user's home folder, such as C:\\Users\\ada or /home/ada.")]
+    public static string Home =>
+        System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+
+    [Doc("The folder for temporary files. File.temp() makes a new file there.")]
+    public static string Temp => Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+
+    [Doc(
         "Ends the script at once with an exit code, 0 (the default) for success: smolt returns it to the shell. Nothing catches it, and finally blocks don't run."
     )]
     public static void Exit(IScriptContext script, int code = 0)
