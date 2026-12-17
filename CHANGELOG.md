@@ -9,6 +9,28 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+The command line uses colour in a terminal, and the REPL colours code as you type it.
+
+- The REPL has a line editor: what you type is syntax-highlighted as you type it, values are
+  shown in colour, Up and Down recall earlier lines (kept between sessions), and the usual keys
+  move and delete by character and word. Ctrl+C drops the entry being typed, or stops one that is
+  running, rather than ending the REPL.
+- Errors and warnings are in colour and show the line of source they are on, with a mark under
+  the place; the stack trace is dimmed, and log messages colour their level. Output to a file
+  or another program, or with `NO_COLOR` set, is plain as before.
+- `help(x)` is coloured: headings, signatures as code, and descriptions wrapped to the terminal.
+  A value wider than the terminal, such as a long list from `dir`, is laid out over lines.
+- The colours are the Smolt Dark theme's, or Smolt Light's with `SMOLT_THEME=light` (or a light
+  `COLORFGBG`), in 24-bit colour where the terminal takes it.
+- The REPL's banner shows the version.
+- On Windows, the console takes ANSI escapes while a script runs, so a script's own colour
+  codes work.
+- Hosting: `SmoltLang.FormatDiagnostic`, `FormatValue` and `FormatHelp` change the text written
+  for errors, the values a REPL shows and the lines of `help()` (`HelpText.DescribeLines` and
+  `OverviewLines` give them with their `HelpLineKind`), `SmoltLang.Version` is the library's version, `Repl.Run` takes a
+  `ReplReader` to read lines its own way, and `Highlighter.Highlight` gives the spans to colour
+  in Smolt source.
+
 ## 0.16.0
 
 Everyday scripting and embedding: CSV, hashes, date arithmetic, more string and list helpers,

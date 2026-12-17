@@ -3,47 +3,74 @@ using System.Text;
 
 namespace Smolt;
 
-/// <summary>Writes the REPL's banner in colour when standard output is a terminal that can show it.</summary>
-internal static class Terminal
+/// <summary>
+/// What the terminal can show, worked out once as the command starts: whether standard output
+/// and standard error take colour (ANSI escapes). Colour is off where the stream is redirected,
+/// NO_COLOR is set, TERM is "dumb" or missing (outside Windows), or a Windows console won't turn
+/// on virtual terminal processing. On Windows the console modes are put back on
+/// <see cref="Dispose"/>.
+/// </summary>
+internal sealed class Terminal : IDisposable
 {
-    public static void WriteBanner()
+    private readonly List<(nint Handle, uint Mode)> restore = [];
+
+    public bool ColorOutput { get; }
+    public bool ColorErrors { get; }
+
+    /// <summary>Whether the REPL can read keys itself, to colour what is typed: input and output are both the console.</summary>
+    public bool CanEdit => ColorOutput && !Console.IsInputRedirected;
+
+    public Terminal()
     {
-        if (
-            Console.IsOutputRedirected
-            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"))
-            || !CanShow("▀▄")
-        )
-        {
-            Console.Write(Repl.Banner);
-            return;
-        }
+        ColorOutput = Takes(Console.IsOutputRedirected, StandardOutput);
+        ColorErrors = Takes(Console.IsErrorRedirected, StandardError);
+    }
+
+    private bool Takes(bool redirected, int which)
+    {
+        if (redirected || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")))
+            return false;
 
         if (OperatingSystem.IsWindows())
         {
-            // The console reads escapes only with virtual terminal processing on; put the mode
-            // back afterwards, as scripts' output was never written for it.
-            nint handle = GetStdHandle(StandardOutput);
-            if (
-                !GetConsoleMode(handle, out uint mode)
-                || !SetConsoleMode(handle, mode | VirtualTerminalProcessing)
-            )
-            {
-                Console.Write(Repl.Banner);
-                return;
-            }
-            Console.Write(Repl.ColorBanner(trueColor: true));
-            Console.Out.Flush();
-            SetConsoleMode(handle, mode);
-            return;
+            nint handle = GetStdHandle(which);
+            if (!GetConsoleMode(handle, out uint mode))
+                return false;
+            if ((mode & VirtualTerminalProcessing) != 0)
+                return true;
+            if (!SetConsoleMode(handle, mode | VirtualTerminalProcessing))
+                return false;
+            restore.Add((handle, mode));
+            return true;
         }
 
         string? term = Environment.GetEnvironmentVariable("TERM");
-        if (string.IsNullOrEmpty(term) || term == "dumb")
+        return !string.IsNullOrEmpty(term) && term != "dumb";
+    }
+
+    public void Dispose()
+    {
+        Console.Out.Flush();
+        Console.Error.Flush();
+        if (!OperatingSystem.IsWindows())
+            return;
+        foreach ((nint handle, uint mode) in restore)
+            SetConsoleMode(handle, mode);
+        restore.Clear();
+    }
+
+    /// <summary>The REPL's banner: the mascot in colour where the terminal can show it, else as plain text.</summary>
+    public void WriteBanner()
+    {
+        if (!ColorOutput || !CanShow("▀▄"))
         {
             Console.Write(Repl.Banner);
             return;
         }
-        bool trueColor = Environment.GetEnvironmentVariable("COLORTERM") is "truecolor" or "24bit";
+
+        bool trueColor =
+            OperatingSystem.IsWindows()
+            || Environment.GetEnvironmentVariable("COLORTERM") is "truecolor" or "24bit";
         Console.Write(Repl.ColorBanner(trueColor));
     }
 
@@ -64,6 +91,7 @@ internal static class Terminal
     }
 
     private const int StandardOutput = -11;
+    private const int StandardError = -12;
     private const uint VirtualTerminalProcessing = 0x0004;
 
     [DllImport("kernel32.dll", SetLastError = true)]
