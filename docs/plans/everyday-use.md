@@ -157,6 +157,10 @@ lines are skipped. `CsvTests`.
 `Hash.sha256/sha1/md5(textOrBytes)` as hex, `Hash.hmac(algorithm, key, data)`, `Random.uuid()`
 and `Random.bytes(n)` (secure).
 
+Done: `HashModule` (in `Builtins.Safe`) with `sha384`/`sha512` too, a `form` argument ("hex",
+"base64", "bytes") instead of separate functions, and `Hash.same` for checking signatures.
+`Random.uuid`/`bytes` ignore `seed`, as they are for ids and secrets. `HashTests`.
+
 ## 9. Durations
 
 `date - date` is the seconds between them; `Date.duration(seconds)` formatting is left to
