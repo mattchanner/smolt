@@ -1394,7 +1394,15 @@ public class Parser
                     if (Match(TokenType.ELLIPSIS))
                         rest = RestAfterDots();
                     else
-                        items.Add(Pattern());
+                    {
+                        Pattern item = WithDefault(Pattern());
+                        if (item is not DefaultPattern && items.LastOrDefault() is DefaultPattern)
+                            Error(
+                                item.Token,
+                                "An item without a default can't follow one with a default."
+                            );
+                        items.Add(item);
+                    }
                 } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_SQUARE));
             }
 
@@ -1494,7 +1502,11 @@ public class Parser
                         "Expect ':' and a name after a quoted key, as in { \"a b\": name }."
                     );
                     entries.Add(
-                        new MapPatternEntry(key, key.Literal!.Value.GetString(), Pattern())
+                        new MapPatternEntry(
+                            key,
+                            key.Literal!.Value.GetString(),
+                            WithDefault(Pattern())
+                        )
                     );
                     continue;
                 }
@@ -1504,7 +1516,7 @@ public class Parser
                     new MapPatternEntry(
                         name,
                         name.Lexeme,
-                        Match(TokenType.COLON) ? Pattern() : new BindingPattern(name)
+                        WithDefault(Match(TokenType.COLON) ? Pattern() : new BindingPattern(name))
                     )
                 );
             } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE));
@@ -1513,6 +1525,12 @@ public class Parser
         ConsumeClosing(TokenType.RIGHT_BRACE, "Expect '}' after the map pattern.");
         return new MapPattern(brace, entries, rest);
     }
+
+    /// <summary>A pattern in a list or map pattern, with "= value" after it if there is one.</summary>
+    private Pattern WithDefault(Pattern pattern) =>
+        Match(TokenType.EQUAL)
+            ? new DefaultPattern(pattern, Previous(), Nested(Expression))
+            : pattern;
 
     /// <summary>The name or '_' after "..." in a list or map pattern.</summary>
     private Pattern RestAfterDots() =>

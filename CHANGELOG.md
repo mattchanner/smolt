@@ -16,6 +16,9 @@ together under one version. The heading of each release is what its GitHub Relea
 - A list or map built with `for` takes a position, or a map's key and value, as a `for` loop
   does: `{ for (let k, v in totals) if (v > 20) [k]: v }`.
 
+- A name in a list or map pattern may have a default, used when the value is `nil` or the list
+  is too short: `let { retries = 3, timeout = 30 } = options`, `let [w, h = w] = size`.
+
 ### Library
 
 - Strings have `trimStart`, `trimEnd`, `lastIndexOf`, `at`, `isEmpty`, `lines` and `dedent`.
