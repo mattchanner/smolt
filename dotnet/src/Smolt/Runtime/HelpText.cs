@@ -14,7 +14,11 @@ public static class HelpText
 
     /// <summary>What help() with no value prints: how to use it, and the built-ins there are.</summary>
     /// <param name="natives">The built-ins there are; the standard ones when null.</param>
-    public static IReadOnlyList<string> Overview(IReadOnlyList<Builtin>? natives = null)
+    public static IReadOnlyList<string> Overview(IReadOnlyList<Builtin>? natives = null) =>
+        OverviewLines(natives).Select(l => l.Text).ToList();
+
+    /// <summary>As <see cref="Overview"/>, with what each line is, for colouring.</summary>
+    public static IReadOnlyList<HelpLine> OverviewLines(IReadOnlyList<Builtin>? natives = null)
     {
         natives ??= Builtins.All;
         string modules = string.Join(
@@ -31,17 +35,20 @@ public static class HelpText
                 .Select(b => b.Name)
                 .Order(StringComparer.OrdinalIgnoreCase)
         );
-        return
-        [
-            "help(value) describes a module, class, function, instance or other value: what it is,",
-            "what it has and how to call it. dir(value) gives the names you can write after 'value.'.",
-            "",
-            "Built-in modules",
-            Indent + modules,
-            "",
-            "Built-in functions",
-            Indent + functions,
-        ];
+        HelpLines lines = new();
+        lines.Text(
+            "help(value) describes a module, class, function, instance or other value: what it is,"
+        );
+        lines.Text(
+            "what it has and how to call it. dir(value) gives the names you can write after 'value.'."
+        );
+        lines.Blank();
+        lines.Heading("Built-in modules");
+        lines.Code(Indent + modules);
+        lines.Blank();
+        lines.Heading("Built-in functions");
+        lines.Code(Indent + functions);
+        return lines;
     }
 
     /// <summary>What help(value) prints.</summary>
@@ -49,10 +56,16 @@ public static class HelpText
     public static IReadOnlyList<string> Describe(
         SmoltObject value,
         IReadOnlyList<Builtin>? natives = null
+    ) => DescribeLines(value, natives).Select(l => l.Text).ToList();
+
+    /// <summary>As <see cref="Describe"/>, with what each line is, for colouring.</summary>
+    public static IReadOnlyList<HelpLine> DescribeLines(
+        SmoltObject value,
+        IReadOnlyList<Builtin>? natives = null
     )
     {
         natives ??= Builtins.All;
-        List<string> lines = [];
+        HelpLines lines = new();
         switch (value.SmoltType)
         {
             case SmoltType.Module:
@@ -78,7 +91,7 @@ public static class HelpText
                 break;
             case SmoltType.Native:
                 NativeObject native = value.AsNative()!;
-                lines.Add($"{native.Type.Name} object");
+                lines.Heading($"{native.Type.Name} object");
                 Documentation(native.Type.Documentation, Indent, lines);
                 Members(native.Type, "", "Methods", lines);
                 break;
@@ -88,23 +101,23 @@ public static class HelpText
             case SmoltType.Set:
             case SmoltType.Map:
                 NativeType type = TypeOf(value)!;
-                lines.Add($"A {value.TypeName}: {Shorten(value.Repr())}");
+                lines.Heading($"A {value.TypeName}: {Shorten(value.Repr())}");
                 Documentation(type.Documentation, Indent, lines);
                 Members(type, value.TypeName + ".", "Methods", lines);
                 break;
             case SmoltType.Enum when value.AsScriptEnumMember() is { } member:
-                lines.Add($"A {member.Enum.Name} member: {member.Name} (value {member.Value})");
+                lines.Heading($"A {member.Enum.Name} member: {member.Name} (value {member.Value})");
                 Documentation(Library.ScriptEnumValue.Documentation, Indent, lines);
                 break;
             case SmoltType.Enum:
-                lines.Add($"A {value.AsEnum()!.GetType().Name} value: {value}");
+                lines.Heading($"A {value.AsEnum()!.GetType().Name} value: {value}");
                 Documentation(Library.Enum.Documentation, Indent, lines);
                 break;
             case SmoltType.Bool:
-                lines.Add($"A boolean: {value}");
+                lines.Heading($"A boolean: {value}");
                 break;
             default:
-                lines.Add("nil: no value.");
+                lines.Heading("nil: no value.");
                 break;
         }
 
@@ -194,9 +207,9 @@ public static class HelpText
 
     // ---- Modules ----
 
-    private static void DescribeModule(SmoltModule module, List<string> lines)
+    private static void DescribeModule(SmoltModule module, HelpLines lines)
     {
-        lines.Add($"Module {module.Name}");
+        lines.Heading($"Module {module.Name}");
         if (module.Type != null)
         {
             Documentation(module.Type.Documentation, Indent, lines);
@@ -253,9 +266,9 @@ public static class HelpText
         $"enum {scriptEnum.Name} {{ {string.Join(", ", scriptEnum.Members.Select(m => m.AsScriptEnumMember()!.Name))} }}";
 
     /// <summary>A trait: what a class taking it must have, and what it gives.</summary>
-    private static void DescribeTrait(ScriptTrait trait, List<string> lines)
+    private static void DescribeTrait(ScriptTrait trait, HelpLines lines)
     {
-        lines.Add($"trait {trait.Name}");
+        lines.Code($"trait {trait.Name}");
         Documentation(trait.Documentation, Indent, lines);
         Section(
             "Required methods",
@@ -275,9 +288,9 @@ public static class HelpText
         );
     }
 
-    private static void DescribeEnum(ScriptEnum scriptEnum, List<string> lines)
+    private static void DescribeEnum(ScriptEnum scriptEnum, HelpLines lines)
     {
-        lines.Add($"enum {scriptEnum.Name}");
+        lines.Code($"enum {scriptEnum.Name}");
         Documentation(scriptEnum.Documentation, Indent, lines);
         Section(
             "Members",
@@ -286,8 +299,8 @@ public static class HelpText
             _ => null,
             lines
         );
-        lines.Add("");
-        lines.Add("Functions");
+        lines.Blank();
+        lines.Heading("Functions");
         foreach (NativeMethod method in Library.ScriptEnumType.Methods)
             Method(method, scriptEnum.Name + ".", Indent, lines);
     }
@@ -297,7 +310,7 @@ public static class HelpText
         NativeType type,
         string prefix,
         string methodsHeading,
-        List<string> lines
+        HelpLines lines
     )
     {
         Section("Values", type.Properties, p => prefix + p.Signature, p => p.Documentation, lines);
@@ -305,22 +318,17 @@ public static class HelpText
         if (type.Methods.Count == 0)
             return;
 
-        lines.Add("");
-        lines.Add(methodsHeading);
+        lines.Blank();
+        lines.Heading(methodsHeading);
         foreach (NativeMethod method in type.Methods)
             Method(method, prefix, Indent, lines);
     }
 
     /// <param name="indent">Before each signature; the documentation goes one step further in.</param>
-    private static void Method(
-        NativeMethod method,
-        string prefix,
-        string indent,
-        List<string> lines
-    )
+    private static void Method(NativeMethod method, string prefix, string indent, HelpLines lines)
     {
         foreach (string signature in method.Signatures)
-            lines.Add(indent + prefix + signature);
+            lines.Code(indent + prefix + signature);
 
         Documentation(method.Documentation, indent + Indent, lines);
         // The documentation usually says what comes back; a .NET object's type is worth naming anyway.
@@ -331,27 +339,27 @@ public static class HelpText
                 || !method.Documentation.Contains("returns", StringComparison.OrdinalIgnoreCase)
             )
         )
-            lines.Add(indent + Indent + returns);
+            lines.Text(indent + Indent + returns);
     }
 
     // ---- Classes and instances ----
 
-    private static void DescribeClass(SmoltClass @class, List<string> lines)
+    private static void DescribeClass(SmoltClass @class, HelpLines lines)
     {
-        lines.Add(ClassHeading(@class));
+        lines.Code(ClassHeading(@class));
         Documentation(@class.Documentation, Indent, lines);
         ClassMembers(@class, lines);
     }
 
     /// <summary>A type the host added: how to make one, its static members, and what an instance has.</summary>
-    private static void DescribeHostType(HostType type, List<string> lines)
+    private static void DescribeHostType(HostType type, HelpLines lines)
     {
         // The standard library's own types (Error) don't name the .NET type behind them.
         string clr =
             type.ClrType.Assembly == typeof(HostType).Assembly
                 ? ""
                 : $" (.NET {type.ClrType.Name})";
-        lines.Add(type.ClrType.IsEnum ? $"enum {type.Name}{clr}" : $"class {type.Name}{clr}");
+        lines.Code(type.ClrType.IsEnum ? $"enum {type.Name}{clr}" : $"class {type.Name}{clr}");
         Documentation(type.Constructor?.Documentation ?? type.Statics.Documentation, Indent, lines);
         if (type.Constructor != null)
             Section("Constructors", type.Constructor.Signatures, s => s, _ => null, lines);
@@ -385,9 +393,9 @@ public static class HelpText
         }
     }
 
-    private static void DescribeInstance(SmoltInstance instance, List<string> lines)
+    private static void DescribeInstance(SmoltInstance instance, HelpLines lines)
     {
-        lines.Add($"An instance of {ClassHeading(instance.Class)}");
+        lines.Heading($"An instance of {ClassHeading(instance.Class)}");
         Documentation(instance.Class.Documentation, Indent, lines);
         Section(
             "Fields",
@@ -416,7 +424,7 @@ public static class HelpText
     /// Methods, getters, setters and static methods, with those inherited marked by the class
     /// they come from. A property is listed once, as "(getter and setter)" when it has both.
     /// </summary>
-    private static void ClassMembers(SmoltClass @class, List<string> lines)
+    private static void ClassMembers(SmoltClass @class, HelpLines lines)
     {
         Section(
             "Methods",
@@ -480,7 +488,7 @@ public static class HelpText
     private static void DescribeCallable(
         ISmoltCallable callable,
         IReadOnlyList<Builtin> natives,
-        List<string> lines
+        HelpLines lines
     )
     {
         if (callable is NativeMethod.Bound bound)
@@ -494,12 +502,12 @@ public static class HelpText
             { } builtin
         )
         {
-            lines.Add(builtin.Signature);
+            lines.Code(builtin.Signature);
             Documentation(builtin.Documentation, Indent, lines);
             return;
         }
 
-        lines.Add(Signature(callable, null));
+        lines.Code(Signature(callable, null));
         Documentation(DocumentationOf(callable), Indent, lines);
     }
 
@@ -561,7 +569,7 @@ public static class HelpText
         IEnumerable<T> items,
         Func<T, string> line,
         Func<T, string?> documentation,
-        List<string> lines
+        HelpLines lines
     )
     {
         bool first = true;
@@ -569,23 +577,28 @@ public static class HelpText
         {
             if (first)
             {
-                lines.Add("");
-                lines.Add(heading);
+                lines.Blank();
+                lines.Heading(heading);
                 first = false;
             }
 
-            lines.Add(Indent + line(item));
+            lines.Code(Indent + line(item));
             Documentation(documentation(item), Indent + Indent, lines);
         }
     }
 
-    private static void Documentation(string? text, string indent, List<string> lines)
+    private static void Documentation(string? text, string indent, HelpLines lines)
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
 
         foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
-            lines.Add(line.Length == 0 ? "" : indent + line);
+        {
+            if (line.Length == 0)
+                lines.Blank();
+            else
+                lines.Text(indent + line);
+        }
     }
 
     private static string Shorten(string text)
@@ -593,4 +606,36 @@ public static class HelpText
         text = text.Replace("\n", " ");
         return text.Length <= LongestValue ? text : text[..(LongestValue - 3)] + "...";
     }
+}
+
+/// <summary>What a line of help() is, for colouring it.</summary>
+public enum HelpLineKind
+{
+    Blank,
+
+    /// <summary>What a value is ("Module Math"), or a section ("Functions").</summary>
+    Heading,
+
+    /// <summary>A signature, a declaration or a value, written as Smolt: "Math.round(x, digits)".</summary>
+    Code,
+
+    /// <summary>Documentation and other prose.</summary>
+    Text,
+}
+
+/// <summary>A line help() prints, with its indent, and what it is.</summary>
+public readonly record struct HelpLine(string Text, HelpLineKind Kind)
+{
+    public override string ToString() => Text;
+}
+
+internal sealed class HelpLines : List<HelpLine>
+{
+    public void Blank() => Add(new HelpLine("", HelpLineKind.Blank));
+
+    public void Heading(string text) => Add(new HelpLine(text, HelpLineKind.Heading));
+
+    public void Code(string text) => Add(new HelpLine(text, HelpLineKind.Code));
+
+    public void Text(string text) => Add(new HelpLine(text, HelpLineKind.Text));
 }

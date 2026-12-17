@@ -6,7 +6,7 @@ namespace Smolt;
 public static partial class Repl
 {
     /// <summary>
-    /// Shown when the REPL starts, as plain text: the mascot, the language's name, and how to
+    /// Shown when the REPL starts, as plain text: the mascot, the language's name and version, and how to
     /// leave. <see cref="ColorBanner"/> draws the mascot in colour where the terminal allows.
     /// </summary>
     public static string Banner => $"""
@@ -14,7 +14,7 @@ public static partial class Repl
              o            /\
            O          _.-'  '-._
             o       .'          '.     __
-                   /   (o)  (o)   \   / /       smolt
+                   /   (o)  (o)   \   / /       smolt {SmoltLang.Version}
                   |  .   \__/   .  |-<  |       a small scripting language
                    \              /   \ \
                  _  '._        _.'  _  \_\      {QuitKeys} to quit
@@ -81,7 +81,7 @@ public static partial class Repl
         // Text beside the mascot, by row of character cells; the bubbles sit in its empty corner.
         Dictionary<int, string> right = new()
         {
-            [5] = "\e[1m" + Fore(teal) + "smolt" + Reset,
+            [5] = "\e[1m" + Fore(teal) + "smolt" + Reset + " \e[2m" + SmoltLang.Version + Reset,
             [6] = "a small scripting language",
             [8] = "\e[2m" + QuitKeys + " to quit" + Reset,
         };
@@ -121,6 +121,13 @@ public static partial class Repl
         }
         return text.Append('\n').ToString();
     }
+
+    /// <summary>
+    /// The ANSI escape that sets the text colour: 24-bit when <paramref name="trueColor"/>,
+    /// otherwise the nearest of the 256-colour palette.
+    /// </summary>
+    public static string ColorEscape(byte r, byte g, byte b, bool trueColor) =>
+        "\e[38;" + Code((r, g, b), trueColor) + "m";
 
     /// <summary>The colour part of an ANSI colour escape: "2;r;g;b", or "5;n" for the 256-colour palette.</summary>
     private static string Code((byte R, byte G, byte B) c, bool trueColor)
