@@ -100,6 +100,8 @@ public static class Program
     /// <param name="arguments">The arguments after the script's name, which the script reads as Env.args.</param>
     private static int RunFile(string path, string[] arguments)
     {
+        using Terminal terminal = new();
+        string source = File.ReadAllText(path);
         // Buffer stdout: Console's own writer flushes on every line, which dominates
         // the run time of print-heavy scripts.
         using StreamWriter output = new(
@@ -115,12 +117,19 @@ public static class Program
             Imports = ImportPolicy.DotNet,
         };
 
-        smolt.Run(File.ReadAllText(path));
+        Styles styles = Styles.ForTerminal();
+        if (terminal.ColorErrors)
+            ColorErrors(smolt, styles, file => file == null ? source : ReadOrNull(file));
+        if (terminal.ColorOutput)
+            smolt.FormatHelp = line => styles.Help(line, LineEditor.Width());
+
+        smolt.Run(source);
+        output.Flush();
 
         if (smolt.Diagnostics.LastOrDefault(d => d.Kind == DiagnosticKind.Runtime) is { } error)
         {
             foreach (string line in StackTraceLines(error))
-                Console.Error.WriteLine(line);
+                Console.Error.WriteLine(terminal.ColorErrors ? styles.StackLine(line) : line);
         }
 
         if (smolt.HasError)
@@ -194,9 +203,111 @@ public static class Program
 
     private static int RunPrompt()
     {
-        Terminal.WriteBanner();
+        using Terminal terminal = new();
+        terminal.WriteBanner();
         SmoltLang smolt = new() { Imports = ImportPolicy.DotNet };
-        Repl.Run(smolt, Console.In, Console.Out);
+        if (!terminal.CanEdit)
+        {
+            Repl.Run(smolt, Console.In, Console.Out);
+            return smolt.ExitCode ?? 0;
+        }
+
+        // The entry being run, for showing the line an error is on.
+        string entry = "";
+        Styles styles = Styles.ForTerminal();
+        if (terminal.ColorErrors)
+            ColorErrors(smolt, styles, file => file == null ? entry : ReadOrNull(file));
+        smolt.FormatValue = value => styles.Value(value, LineEditor.Width());
+        smolt.FormatHelp = line => styles.Help(line, LineEditor.Width());
+
+        LineEditor editor = LineEditor.ForConsole(styles);
+        editor.Remember(ReadHistory());
+
+        // Ctrl+C while an entry runs stops it rather than the REPL; while typing, the editor reads it.
+        CancellationTokenSource? running = null;
+        Console.CancelKeyPress += (_, e) =>
+        {
+            if (running is { } run)
+            {
+                e.Cancel = true;
+                run.Cancel();
+            }
+        };
+
+        try
+        {
+            Repl.Run(
+                smolt,
+                (prompt, earlier) =>
+                {
+                    Console.TreatControlCAsInput = true;
+                    try
+                    {
+                        string? line = editor.ReadLine(prompt, earlier);
+                        entry = earlier + line + "\n";
+                        return line;
+                    }
+                    finally
+                    {
+                        Console.TreatControlCAsInput = false;
+                    }
+                },
+                () =>
+                {
+                    running?.Dispose();
+                    running = new CancellationTokenSource();
+                    return running.Token;
+                }
+            );
+        }
+        finally
+        {
+            running = null;
+            WriteHistory(editor.History);
+        }
         return smolt.ExitCode ?? 0;
+    }
+
+    /// <summary>Errors, warnings and log messages written in colour, with the line each error is on.</summary>
+    private static void ColorErrors(SmoltLang smolt, Styles styles, Func<string?, string?> sourceOf)
+    {
+        smolt.FormatDiagnostic = diagnostic => styles.Diagnostic(diagnostic, sourceOf);
+        smolt.Log = entry => Console.Error.WriteLine(styles.LogEntry(entry));
+    }
+
+    private static string? ReadOrNull(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Where the REPL keeps the lines typed, between sessions: beside the user's modules folder.</summary>
+    private static string HistoryPath =>
+        Path.Combine(
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
+            "Smolt",
+            "history"
+        );
+
+    private static IEnumerable<string> ReadHistory() =>
+        ReadOrNull(HistoryPath)?.ReplaceLineEndings("\n").Split('\n') ?? [];
+
+    private static void WriteHistory(IReadOnlyList<string> lines)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(HistoryPath)!);
+            File.WriteAllText(HistoryPath, string.Join("\n", lines) + "\n");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The history is a convenience; a session goes on without it.
+        }
     }
 }

@@ -192,6 +192,12 @@ public sealed partial class Interpreter
     /// </summary>
     public bool ShowExpressionValues { get; set; }
 
+    /// <summary>Turns a shown value's printed form into the text written; null writes it as it is.</summary>
+    public Func<string, string>? FormatValue { get; set; }
+
+    /// <summary>Turns a line help() prints into the text written; null writes its text.</summary>
+    public Func<HelpLine, string>? FormatHelp { get; set; }
+
     /// <summary>The top-level expression statement running now whose value is to be shown.</summary>
     private ExpressionStmt? showing;
 
@@ -832,7 +838,10 @@ public sealed partial class Interpreter
     {
         SmoltObject value = Evaluate(expression.Expr);
         if (expression == showing && !value.IsNil)
-            output.WriteLine(value.Repr());
+        {
+            string text = value.Repr();
+            output.WriteLine(FormatValue == null ? text : FormatValue(text));
+        }
         return Completion.Normal;
     }
 
