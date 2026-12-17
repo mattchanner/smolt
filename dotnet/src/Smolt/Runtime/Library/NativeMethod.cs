@@ -80,7 +80,10 @@ public sealed class NativeMethod
         {
             if (arguments.Length < ArgumentCounts[0])
                 throw new RuntimeError(
-                    $"Expected at least {ArgumentCounts[0]} arguments but got {arguments.Length}."
+                    RuntimeError.WrongArgumentCount(
+                        $"at least {ArgumentCounts[0]}",
+                        arguments.Length
+                    )
                 )
                 {
                     Kind = ErrorKinds.Arguments,
@@ -92,7 +95,7 @@ public sealed class NativeMethod
                 ArgumentCounts.Count == 1
                     ? ArgumentCounts[0].ToString(CultureInfo.InvariantCulture)
                     : string.Join(", ", ArgumentCounts.SkipLast(1)) + " or " + ArgumentCounts[^1];
-            throw new RuntimeError($"Expected {expected} arguments but got {arguments.Length}.")
+            throw new RuntimeError(RuntimeError.WrongArgumentCount(expected, arguments.Length))
             {
                 Kind = ErrorKinds.Arguments,
             };
@@ -244,9 +247,7 @@ public sealed class NativeType
                 ?? (
                     SpelledAs(name.Lexeme) is { } spelled
                         ? $"{Name} has no '{name.Lexeme}': it's spelled '{spelled}'."
-                    : Properties.Count == 0
-                        ? $"{Name} does not contain a method named '{name.Lexeme}'."
-                    : $"{Name} has no '{name.Lexeme}'."
+                        : $"{Name} has no '{name.Lexeme}'."
                 )
         )
         {

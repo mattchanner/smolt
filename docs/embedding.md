@@ -54,6 +54,23 @@ Text after the last line break waits for the rest of its line, or for `Flush` or
 `LineWriter` can be shared by several `SmoltLang`s on different threads: each line goes out whole.
 The library has no logging dependency, so any logger will do.
 
+A script can also log at a level, with fields: `Log.warn("stock is low", { sku: "A1" })`, and
+`Log.debug`, `Log.info` and `Log.error`. Hand them to the host's logger with `Log`:
+
+```csharp
+smolt.Log = e => logger.Log(
+    e.Level == ScriptLogLevel.Error
+        ? LogLevel.Error
+        : LogLevel.Information,
+    "{Message} {@Fields}",
+    e.Message, e.Fields);
+```
+
+Each `ScriptLogEntry` has the `Level` (`Debug`, `Info`, `Warning`, `Error`), the `Message` as
+`print` would show it, and the `Fields`, a copy of the map converted as a module function's
+argument is. Without a `Log` of the host's, entries go to the error writer as `warn: stock is
+low sku=A1`; set it to null to drop them. `Log` is in `Builtins.Safe`.
+
 A `SmoltLang` keeps its globals between runs, as the REPL does, so a second `Run` sees what the
 first defined. `Reset()` clears them and keeps what the host added.
 
@@ -342,6 +359,35 @@ convert to a number type, `string`, `bool`, those interfaces, a typed collection
 (`GetGlobal<List<string>>`), a date type or the host's own type, and throw
 `InvalidCastException` saying what the value was: "'name' is a string, not a number."
 
+### Results as the host's own records
+
+A rule often answers with a map or a data class, and the host wants its own type. Ask for it:
+
+```csharp
+record Decision(decimal Percent,
+    string Reason, Level Level = Level.Low);
+
+smolt.Run("""
+    fun discount(order) {
+        return { percent: 10,
+            reason: "big order" }
+    }
+    """);
+Decision d = smolt.Call<Decision>(
+    "discount", order);
+```
+
+A map, or an instance's fields (not private ones; a data class's are its fields), becomes a new
+object of a class, record or struct of the host's: through the public constructor with the most
+parameters its keys can fill, matched by name without regard to case (a parameter with a
+default may be left out), then any public settable or `init` property a key is left for. Each
+value converts as an argument does, so records nest, `list<...>` becomes `IReadOnlyList<Line>`
+of records and a string becomes an enum. A key the type has no place for is ignored. A missing
+constructor parameter or `required` property throws `InvalidCastException`: "What discount
+returned isn't a Decision: no 'Reason' was given for Decision." The same goes for `GetGlobal<T>`,
+`Evaluate<T>`, and a host function's parameter of such a type, which a script can then call with
+a map: `apply({ percent: 3, reason: "r" })`.
+
 ### Numbers and money
 
 A script's numbers are exact decimals, so use `decimal` for money and other figures that must
@@ -493,8 +539,9 @@ smolt.Imports = ImportPolicy.Scripts;
 smolt.Locator = new ModuleLocator(null, []);
 ```
 
-`Builtins.Safe` is `clock`, `str`, `num`, `type`, `Set`, `Map`, `range`, `help`, `dir`,
-`assert`, `Math`, `Random`, `Path`, `Json`, `Regex` and `Date`, so it leaves out `File`, `Dir`, `Env`,
+`Builtins.Safe` is `print`, `clock`, `str`, `num`, `char`, `type`, `Set`, `Map`, `range`,
+`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Regex`, `Date`,
+`Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this
 script."
@@ -523,6 +570,36 @@ leads out) with "'../other/rules.smolt' is outside the folder scripts may import
 import, whichever file it is in. The tooling `LanguageServiceFor` gives finds imports with the
 same `Locator`, so the editor reports it too.
 
+### Files and web requests, within limits
+
+Rather than leave `File`, `Dir` or `Http` out, a host can give them back with limits:
+
+```csharp
+smolt.UseBuiltins([.. Builtins.Safe,
+    "File", "Dir", "Http"]);
+smolt.Files = ScriptFiles.Within(
+    dir, readOnly: true);
+smolt.Http = new ScriptHttp(
+    httpClient,
+    allow: uri =>
+        uri.Host == "api.example.com");
+```
+
+`ScriptFiles.Within(root, readOnly)` refuses any path outside `root`, after `..`, a full path or
+a link that leads out ("'../secret.txt' is outside the folder this script may use."), and with
+`readOnly` anything that writes, moves, copies to or deletes ("Can't change 'in.txt': this
+script may only read files."). It doesn't confine `Shell`, which runs other programs, so leave
+that out.
+
+`ScriptHttp(client, allow)` sends `Http` and `OAuth` requests through the host's own
+`HttpClient`, with its handlers, proxy and policies (or a stand-in in tests), and refuses a URL
+`allow` rejects: "This script may not send requests to 'http://...'". Either may be null. With
+`allow` and no client, Smolt's own client doesn't follow redirects: the script gets the 3xx
+response and its `location`, and a request there is checked like any other. A client of the
+host's follows redirects as its handler is set to, so the URL a response finally came from is
+checked as well and the response refused if it isn't allowed; set `AllowAutoRedirect = false`
+on its handler so no request is ever sent where it may not go.
+
 ### .NET namespaces
 
 `ImportPolicy.DotNet` lets scripts import a .NET namespace and use its public types as if each
@@ -548,6 +625,25 @@ rights, whatever built-ins it was given: `UseBuiltins(Builtins.Safe)` is no prot
 `DotNet` is on, and neither is withholding `File` or `Http`. It is off by default (`All` doesn't
 include it), and the `smolt` command, the debugger and the Smolt editor turn it on because the
 scripts they run are the user's own. Turn it on only for scripts you would run as a program.
+
+## Time and chance
+
+A script reads the time from the host's clock, so a host's tests can run a rule at a moment of
+their choosing ("is this a weekend order?"), and its random numbers from a seed the host can
+fix:
+
+```csharp
+smolt.Time = new FakeTimeProvider(
+    new DateTimeOffset(2026, 3, 7,
+        9, 0, 0, TimeSpan.Zero));
+smolt.Seed = 42;
+```
+
+`Time` is a `TimeProvider` (the system's by default): `Date.now()`, `Date.local()`,
+`Date.today()` (with its `LocalTimeZone`), `clock()` and `sleep` read it, and `sleep` waits for
+it to move on. A module written in .NET reads it as `IScriptContext.Time`. With `Seed` set,
+`Random` starts again from it at the start of each run, so a run repeats exactly; a script's own
+`Random.seed(n)` still replaces it for the rest of the run.
 
 ## Limits
 
@@ -1012,6 +1108,20 @@ its text changes. A few texts are kept for each path, so checking a draft doesn'
 the saved file compile it again, or the other way round, and checks of different drafts can run
 at the same time.
 
+## Scripts the host keeps
+
+Shared code a host keeps somewhere other than files, such as rules in a database, can be given
+to scripts by name:
+
+```csharp
+smolt.AddScript("common/tax", taxSource);
+```
+
+`import "common/tax" as tax` (or `"common/tax.smolt"`) then finds it before looking on disk,
+from the script or any file it imports, and even when `Locator` confines imports to a folder,
+since the host gave it; `ImportPolicy.None` still refuses it. Adding a name again replaces the
+script for the next run. Its errors name it as `[tax.smolt line 3]`, and `LanguageServiceFor`
+completes and checks its members as for a file.
 
 ## The sample host
 

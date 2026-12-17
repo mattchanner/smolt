@@ -9,6 +9,65 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.16.0
+
+Everyday scripting and embedding: CSV, hashes, date arithmetic, more string and list helpers,
+defaults in patterns and trailing commas for scripts; for hosts, results as their own records,
+confined files and web requests, their own clock and logger, and scripts kept in memory.
+
+### Language
+
+- A trailing comma is allowed in lists, maps, call arguments, parameter lists and patterns, so
+  a list written one item a line can end each item with a comma.
+- A list or map built with `for` takes a position, or a map's key and value, as a `for` loop
+  does: `{ for (let k, v in totals) if (v > 20) [k]: v }`.
+
+- A name in a list or map pattern may have a default, used when the value is `nil` or the list
+  is too short: `let { retries = 3, timeout = 30 } = options`, `let [w, h = w] = size`.
+
+### Library
+
+- Strings have `trimStart`, `trimEnd`, `lastIndexOf`, `at`, `isEmpty`, `lines` and `dedent`.
+- Lists have `first`, `last`, `take`, `skip`, `flatten`, `flatMap`, `groupBy`, `countBy` and
+  `partition`.
+- `Csv.parse` reads CSV text into a map per row (or a list with `header: false`), with quoted
+  fields, another `separator` and `numbers: true`; `Csv.stringify` writes rows back.
+- `Hash.sha256`, `sha384`, `sha512`, `sha1`, `md5` and `hmac` hash text or bytes, as hex, base64
+  or bytes, and `Hash.same` compares signatures in constant time. `Random.uuid()` and
+  `Random.bytes(count)` come from the secure generator.
+- Dates take operators: `later - earlier` is the seconds between them, `date + seconds` and
+  `date - seconds` give another date, `<`, `<=`, `>` and `>=` (and so `sort`, `min`, `max`)
+  order them, and `==` is true for the same moment, as `isSame` is.
+- `Env.os`, `Env.home` and `Env.temp` say where the script runs, and `File.temp(extension?)` makes
+  a new empty temporary file and returns its path.
+- `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
+  receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
+  command line, they go to standard error as `warn: message key=value`.
+
+### Hosting
+
+- A script's map, or an instance's fields, converts to the host's own class, record or struct:
+  `smolt.Call<Decision>("discount", order)` builds a `Decision` from the map the rule returns,
+  through its constructor and settable properties, nesting as deep as the type does. The same
+  works for `GetGlobal<T>`, `Evaluate<T>` and host function parameters.
+- `SmoltLang.Files = ScriptFiles.Within(folder, readOnly)` keeps a script's `File` and `Dir` in
+  one folder, and may forbid changing anything there.
+- `SmoltLang.Http = new ScriptHttp(client, allow)` sends a script's `Http` and `OAuth` requests
+  through the host's own `HttpClient`, and only to the URLs `allow` accepts.
+- `SmoltLang.Time` (a `TimeProvider`) is the clock `Date`, `clock()` and `sleep` read, so a
+  host's tests can set the time; .NET modules read it as `IScriptContext.Time`. `SmoltLang.Seed`
+  starts `Random` from a seed at each run.
+- `SmoltLang.AddScript(name, source)` gives scripts a script of the host's by name, such as
+  shared rules kept in a database, which `import "name"` finds before looking on disk.
+
+### Fixes
+
+- An error for a call with the wrong number of arguments says "Expected 1 argument" when one
+  is expected, not "1 arguments".
+- A missing member of a module such as `Bytes` reads "Bytes has no 'x'.", as for other modules.
+- Calling a method a map doesn't have, such as `m.nope()`, says the map has neither that method
+  nor that key, rather than that `nil` can't be called.
+
 ## 0.15.0
 
 `**` is now the only power operator: `^` is gone. The tour, tools pages and samples catch up

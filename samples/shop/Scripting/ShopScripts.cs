@@ -52,6 +52,22 @@ public sealed class ShopScripts(
             ),
             new LineWriter(line => logger.LogWarning("{Shop}/{File}: {Text}", shop.Id, file, line))
         );
+        // Log.info("...", { ... }) in a rule goes to the service's log at its own level.
+        smolt.Log = entry =>
+            logger.Log(
+                entry.Level switch
+                {
+                    ScriptLogLevel.Debug => LogLevel.Debug,
+                    ScriptLogLevel.Info => LogLevel.Information,
+                    ScriptLogLevel.Warning => LogLevel.Warning,
+                    _ => LogLevel.Error,
+                },
+                "{Shop}/{File}: {Message} {@Fields}",
+                shop.Id,
+                file,
+                entry.Message,
+                entry.Fields
+            );
         Prepare(smolt, shop, rules.FolderOf(shop), rules.FolderOf(shop));
         return smolt;
     }
