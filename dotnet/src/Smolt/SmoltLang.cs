@@ -1,3 +1,4 @@
+using System.Reflection;
 using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
@@ -94,6 +95,19 @@ public sealed partial class SmoltLang
         interpreter.MaxCallDepth = MaxCallDepth;
     }
 
+    /// <summary>
+    /// This library's version, "0.16.0": its informational version without the "+commit" the
+    /// SDK appends. The command line and the library are released together, with one version.
+    /// </summary>
+    public static string Version { get; } =
+        (
+            typeof(SmoltLang)
+                .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion
+            ?? typeof(SmoltLang).Assembly.GetName().Version?.ToString(3)
+            ?? "0.0.0"
+        ).Split('+')[0];
+
     /// <summary>The deepest a script may call on a script thread, unless <see cref="MaxCallDepth"/> is set.</summary>
     public const int DefaultMaxCallDepth = Interpreter.DefaultMaxCallDepth;
 
@@ -160,6 +174,33 @@ public sealed partial class SmoltLang
     {
         get => interpreter.ShowExpressionValues;
         set => interpreter.ShowExpressionValues = value;
+    }
+
+    /// <summary>
+    /// With <see cref="ShowExpressionValues"/>, turns a value's printed form ("[1, \"two\"]")
+    /// into the text written to the output: the command line colours it. Null writes it as it is.
+    /// </summary>
+    public Func<string, string>? FormatValue
+    {
+        get => interpreter.FormatValue;
+        set => interpreter.FormatValue = value;
+    }
+
+    /// <summary>
+    /// Turns each error or warning reported into the text written to the error writer: the
+    /// command line colours it and adds the line of source. Null writes
+    /// <see cref="Diagnostic.ToString"/>. <see cref="Diagnostics"/> is unaffected.
+    /// </summary>
+    public Func<Diagnostic, string>? FormatDiagnostic { get; set; }
+
+    /// <summary>
+    /// Turns each line help() prints, which says whether it is a heading, code or prose, into
+    /// the text written: the command line colours them. Null writes <see cref="HelpLine.Text"/>.
+    /// </summary>
+    public Func<HelpLine, string>? FormatHelp
+    {
+        get => interpreter.FormatHelp;
+        set => interpreter.FormatHelp = value;
     }
 
     /// <summary>The folder relative paths given to File start from; the current directory when null.</summary>
@@ -490,7 +531,7 @@ public sealed partial class SmoltLang
     private void Report(Diagnostic diagnostic)
     {
         diagnostics.Add(diagnostic);
-        Errors.WriteLine(diagnostic.ToString());
+        Errors.WriteLine(FormatDiagnostic?.Invoke(diagnostic) ?? diagnostic.ToString());
     }
 
     /// <summary>What a runtime error reports: an import's own errors first, then the error.</summary>

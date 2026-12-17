@@ -108,8 +108,8 @@ public static partial class Library
                 WriteLines(
                     i,
                     a.Length == 0
-                        ? HelpText.Overview(i.Natives)
-                        : HelpText.Describe(a[0], i.Natives)
+                        ? HelpText.OverviewLines(i.Natives)
+                        : HelpText.DescribeLines(a[0], i.Natives)
                 ),
             "help()",
             "help(value)"
@@ -180,10 +180,12 @@ public static partial class Library
         return SmoltObject.Nil;
     }
 
-    private static SmoltObject WriteLines(Interpreter interpreter, IEnumerable<string> lines)
+    private static SmoltObject WriteLines(Interpreter interpreter, IEnumerable<HelpLine> lines)
     {
-        foreach (string line in lines)
-            interpreter.Output.WriteLine(line);
+        foreach (HelpLine line in lines)
+            interpreter.Output.WriteLine(
+                interpreter.FormatHelp == null ? line.Text : interpreter.FormatHelp(line)
+            );
 
         return SmoltObject.Nil;
     }
