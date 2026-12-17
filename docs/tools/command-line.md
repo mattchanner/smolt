@@ -61,6 +61,24 @@ A function in an imported file shows the file's name (`in area (shapes.smolt lin
 run of the same call, as in a recursion that went too deep, is shown once with a count
 (`... 39 more times`). An error at the top level of the script has no trace: its line says it all.
 
+In a terminal, errors are in colour and show the line they are on, with a mark under the place:
+
+```text
+[line 2] Error at '*': Expect expression.
+ 2 | let total = a +* 2
+   |                ^
+```
+
+Colour is left out when the output goes to a file or another program, so what tools read is
+plain text, and when the `NO_COLOR` environment variable is set to anything. Log messages
+(`Log.warn(...)`) colour their level, and `help(x)` colours its headings, signatures and
+descriptions, wrapping the descriptions to the terminal's width.
+
+The colours are the Smolt editor's and the VS Code extension's Smolt Dark theme. On a light
+terminal, set `SMOLT_THEME=light` for Smolt Light; terminals that set `COLORFGBG` to a light
+background get it without asking. Where the terminal doesn't say it takes 24-bit colour
+(`COLORTERM`), the nearest of its 256 colours are used.
+
 Scripts use the `.smolt` extension. `.lox` files from before the language was renamed still run.
 
 On Linux and macOS, a script whose first line is `#!/usr/bin/env smolt` runs on its own once it
@@ -73,7 +91,7 @@ and the debug adapter.
 
 ## The REPL
 
-The REPL starts with a small fish and how to quit. Each entry runs as soon as it is complete, so
+The REPL starts with a small fish, the version, and how to quit. Each entry runs as soon as it is complete, so
 `1 + 2` runs at the first Enter. An entry left open, such as `fun double(n) {`, a list still
 waiting for its `]` or a line ending in `+`, carries on at a `...` prompt until it is complete. An
 empty line runs whatever has been typed. Because a line ending in `}` is complete, an `else` goes
@@ -83,6 +101,25 @@ An expression typed on its own shows its value, as in Python or Node: `1 + 2` sh
 `names.count` the count, and a string shows in quotes. Declarations and `print` work as in a
 script, and a value of `nil` shows nothing, so a call that gives nothing stays quiet. `help(x)`
 describes anything, and `dir(x)` lists what can follow `x.`.
+
+In a terminal, what you type is coloured as you type it, values are shown in colour, and errors
+show the line they are on. A value wider than the terminal, such as what `dir("")` gives, is laid
+out over lines, as many items to a line as fit. The keys:
+
+| Key | Does |
+|---|---|
+| Left, Right, Home, End | Move along the line; Ctrl+Left and Ctrl+Right move a word; Ctrl+A and Ctrl+E go to the start and end. |
+| Up, Down | Step through the lines typed before, in this session and earlier ones. |
+| Backspace, Delete | Remove a character; Ctrl+Backspace or Ctrl+W removes the word before. |
+| Ctrl+U, Ctrl+K, Escape | Remove everything before the cursor, after it, or the whole line. |
+| Tab | Puts in four spaces. |
+| Ctrl+L | Clears the screen. |
+| Ctrl+C | Drops the entry being typed; while an entry runs, stops it and goes back to the prompt. |
+| Ctrl+D (or Ctrl+Z on Windows) | On an empty line, quits. |
+
+The lines typed are kept in `Smolt/history` in your application data folder (`%AppData%` on
+Windows, `~/.config` elsewhere), the last 500. When input or output isn't a terminal, the REPL
+reads plain lines, with no colour.
 
 ## Tests
 
