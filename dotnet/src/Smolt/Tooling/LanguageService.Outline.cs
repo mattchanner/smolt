@@ -240,6 +240,7 @@ public sealed partial class LanguageService
                 .OfType<Pattern>()
                 .SelectMany(Bindings),
             ClassPattern @class => (@class.Fields ?? []).Append(@class.Inner).SelectMany(Bindings),
+            DefaultPattern withDefault => Bindings(withDefault.Inner),
             _ => [],
         };
 

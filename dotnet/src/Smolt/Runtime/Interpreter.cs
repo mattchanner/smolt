@@ -2033,16 +2033,13 @@ public sealed partial class Interpreter
             case ListPattern list:
                 if (
                     value.AsList() is not { } items
-                    || (
-                        list.Rest == null
-                            ? items.Items.Count != list.Items.Count
-                            : items.Items.Count < list.Items.Count
-                    )
+                    || items.Items.Count < list.Required
+                    || (list.Rest == null && items.Items.Count > list.Items.Count)
                 )
                     return false;
                 for (int i = 0; i < list.Items.Count; i++)
                 {
-                    if (!Matches(list.Items[i], items.Items[i]))
+                    if (!Matches(list.Items[i], i < items.Items.Count ? items.Items[i] : default))
                         return false;
                 }
 
@@ -2081,6 +2078,11 @@ public sealed partial class Interpreter
                 return Matches(@class.Inner, value);
             case ValuePattern expected:
                 return Evaluate(expected.Value) == value;
+            case DefaultPattern withDefault:
+                return Matches(
+                    withDefault.Inner,
+                    value.IsNil ? Evaluate(withDefault.Value) : value
+                );
             default:
                 throw new RuntimeError(pattern.Token, "Unknown pattern.");
         }
@@ -2159,6 +2161,8 @@ public sealed partial class Interpreter
         return rest;
     }
 
+    private static string Items(int count) => count == 1 ? "1 item" : $"{count} items";
+
     /// <summary>Binds a pattern in a for-in loop or "let [a, b] = ...", where it must match.</summary>
     private void Unpack(Pattern pattern, SmoltObject value)
     {
@@ -2179,8 +2183,9 @@ public sealed partial class Interpreter
         if (pattern is ListPattern list)
         {
             string expected =
-                (list.Rest == null ? "" : "at least ")
-                + (list.Items.Count == 1 ? "1 item" : $"{list.Items.Count} items");
+                list.Rest != null ? $"at least {Items(list.Required)}"
+                : list.Required < list.Items.Count ? $"{list.Required} to {Items(list.Items.Count)}"
+                : Items(list.Items.Count);
             throw new RuntimeError(
                 list.Token,
                 value.AsList() is { } items

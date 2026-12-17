@@ -763,6 +763,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
             case ValuePattern value:
                 Resolve(value.Value);
                 break;
+            case DefaultPattern withDefault:
+                DeclarePattern(withDefault.Inner);
+                break;
         }
     }
 
@@ -804,6 +807,11 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 foreach (Pattern field in @class.Fields ?? [])
                     DefinePattern(field);
                 DefinePattern(@class.Inner);
+                break;
+            case DefaultPattern withDefault:
+                // The names before it are bound by now, so the default may use them.
+                Resolve(withDefault.Value);
+                DefinePattern(withDefault.Inner);
                 break;
         }
     }
