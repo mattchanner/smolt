@@ -102,6 +102,7 @@
       <Word>Dir</Word>
       <Word>Path</Word>
       <Word>Json</Word>
+      <Word>Csv</Word>
       <Word>Regex</Word>
       <Word>Env</Word>
       <Word>Shell</Word>

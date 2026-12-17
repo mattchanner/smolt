@@ -166,6 +166,7 @@ public class ModulesPanelTests
             [
                 "Bytes",
                 "Compress",
+                "Csv",
                 "Date",
                 "Dir",
                 "Env",

@@ -148,6 +148,10 @@ Documented in `collections.md` and `values.md`.
 `Csv.parse(text, options)` (header row to maps by default, `header: false` for lists, a
 `separator`, quoted fields with commas and line breaks) and `Csv.stringify(rows, options)`.
 
+Done: `CsvModule`, in `Builtins.Safe`, with `numbers: true` too (fields stay strings unless
+asked, so codes like `007` survive). A long row is an error, a short one fills with nil, blank
+lines are skipped. `CsvTests`.
+
 ## 8. Hashes and ids
 
 `Hash.sha256/sha1/md5(textOrBytes)` as hex, `Hash.hmac(algorithm, key, data)`, `Random.uuid()`

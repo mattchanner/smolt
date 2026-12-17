@@ -21,6 +21,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - Strings have `trimStart`, `trimEnd`, `lastIndexOf`, `at`, `isEmpty`, `lines` and `dedent`.
 - Lists have `first`, `last`, `take`, `skip`, `flatten`, `flatMap`, `groupBy`, `countBy` and
   `partition`.
+- `Csv.parse` reads CSV text into a map per row (or a list with `header: false`), with quoted
+  fields, another `separator` and `numbers: true`; `Csv.stringify` writes rows back.
 - `Log.debug`, `info`, `warn` and `error` log a message with an optional map of fields. A host
   receives them through `SmoltLang.Log` (its logger, at the matching level); otherwise, as on the
   command line, they go to standard error as `warn: message key=value`.
