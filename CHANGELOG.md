@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.17.0
+
 The command line uses colour in a terminal, and the REPL colours code as you type it.
 
 - The REPL has a line editor: what you type is syntax-highlighted as you type it, values are
