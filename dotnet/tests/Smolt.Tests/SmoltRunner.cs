@@ -14,6 +14,8 @@ public sealed class SmoltRunner
         Smolt = new SmoltLang(output, errors, new StringReader(input ?? ""))
         {
             Locator = new Runtime.ModuleLocator(null, []),
+            // Tests send requests to local servers; HttpPolicyTests checks what a policy refuses.
+            Http = ScriptHttp.Unrestricted,
         };
     }
 

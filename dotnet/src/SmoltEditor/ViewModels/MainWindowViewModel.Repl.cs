@@ -148,6 +148,7 @@ public partial class MainWindowViewModel
         {
             ShowExpressionValues = true,
             Imports = Smolt.Runtime.ImportPolicy.DotNet,
+            Http = ScriptHttp.Unrestricted,
         };
     }
 

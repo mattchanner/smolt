@@ -293,8 +293,91 @@ ${html}
   ${toc}
 </div>`;
 
-    write(page, document({ page, title: title === "Smolt documentation" ? title : `${title} · Smolt`, description: firstParagraph, body, current, bodyClass: "docs-page" }));
+    const markdownCopy = `<link rel="alternate" type="text/markdown" href="${path.posix.basename(markdownOf(page))}">`;
+    write(page, document({ page, title: title === "Smolt documentation" ? title : `${title} · Smolt`, description: firstParagraph, body, current, bodyClass: "docs-page", head: markdownCopy }));
   }
+}
+
+// --- Markdown for tools and language models --------------------------------------------------
+// Each docs page is also served as Markdown beside its HTML (docs/tour.md beside docs/tour.html,
+// docs/index.md for the index), with links to other pages pointing at their Markdown and links to
+// the rest of the repository at GitHub. llms.txt (https://llmstxt.org) lists them from the docs
+// index, cheat sheet first, and llms-full.txt holds them all in the index's order. Plans aren't
+// documentation, so they are left out of both.
+
+function markdownOf(page) {
+  return page.replace(/\.html$/, ".md");
+}
+
+// A docs page's Markdown with its links made to work where it is served.
+function servedMarkdown(file) {
+  const link = linker(file);
+  const page = pageOf(file);
+  let inFence = false;
+  return fs.readFileSync(file, "utf8").split(/\r?\n/).map((line) => {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+    if (inFence) return line;
+    return line.replace(/\]\(([^)\s]+)\)/g, (whole, href) => {
+      const target = link(href);
+      if (target === href) return whole;
+      // A link to another docs page: its Markdown, not its HTML.
+      const [address, hash] = target.split("#");
+      const local = !/^https?:/.test(address) && address.endsWith(".html");
+      return `](${local ? markdownOf(address) + (hash ? `#${hash}` : "") : target})`;
+    });
+  }).join("\n");
+}
+
+function buildMarkdown() {
+  const isPlan = (file) => path.relative(docs, file).split(path.sep)[0] === "plans";
+  const files = docsPages().filter((file) => !isPlan(file));
+  for (const file of files) write(markdownOf(pageOf(file)), servedMarkdown(file));
+
+  // The index's own words for each page: "- [Title](file.md): what it covers", over one or more lines.
+  const index = fs.readFileSync(path.join(docs, "README.md"), "utf8");
+  const intro = /^# .+\r?\n\r?\n([\s\S]+?)\r?\n\r?\n/.exec(index)[1].replace(/\s*\r?\n\s*/g, " ")
+    .replace(/\s*To try it first[\s\S]*$/, "");
+  const entries = [];
+  let section = null;
+  const lines = index.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const heading = /^## (.+)/.exec(lines[i]);
+    if (heading) {
+      section = { title: heading[1], items: [] };
+      entries.push(section);
+      continue;
+    }
+    const item = /^- \[([^\]]+)\]\(([^)]+\.md)\)(?::\s*(.*))?/.exec(lines[i]);
+    if (!item || !section) continue;
+    let about = item[3] ?? "";
+    while (/^\s{2,}\S/.test(lines[i + 1] ?? "")) about += " " + lines[++i].trim();
+    const file = path.join(docs, item[2]);
+    section.items.push({ title: item[1].replace(/\.$/, ""), file, about: about.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim() });
+  }
+
+  const url = (file) => siteUrl + markdownOf(pageOf(file));
+  const cheatsheet = path.join(docs, "cheatsheet.md");
+  const listed = [
+    `# Smolt`,
+    ``,
+    `> ${intro}`,
+    ``,
+    `Every page below is Markdown. Start with the cheat sheet: the whole language and the hosting API`,
+    `on one page. Try code at ${siteUrl}play/ and see the source at ${repo}.`,
+    ``,
+    ...entries.flatMap((s) => [
+      `## ${s.title}`,
+      ``,
+      ...s.items.map((item) => `- [${item.title}](${url(item.file)})${item.about ? `: ${item.about}` : ""}`),
+      ``,
+    ]),
+  ].join("\n");
+  fs.writeFileSync(path.join(out, "llms.txt"), listed);
+
+  const ordered = [cheatsheet, ...entries.flatMap((s) => s.items.map((item) => item.file))]
+    .filter((file, i, all) => fs.existsSync(file) && all.indexOf(file) === i);
+  const full = ordered.map((file) => `<!-- ${url(file)} -->\n\n${servedMarkdown(file).trim()}\n`).join("\n---\n\n");
+  fs.writeFileSync(path.join(out, "llms-full.txt"), `# Smolt\n\n> ${intro}\n\n---\n\n${full}`);
 }
 
 // --- Home page ------------------------------------------------------------------------------
@@ -520,6 +603,7 @@ copyAssets();
 buildHome();
 buildPlay();
 buildDocs();
+buildMarkdown();
 build404();
 console.log(`Built the site into ${path.relative(process.cwd(), out) || "."}`);
 
@@ -527,6 +611,7 @@ if (process.argv.includes("--serve")) {
   const types = {
     ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml",
     ".png": "image/png", ".json": "application/json", ".wasm": "application/wasm",
+    ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8",
   };
   const port = 8321;
   http.createServer((request, response) => {
