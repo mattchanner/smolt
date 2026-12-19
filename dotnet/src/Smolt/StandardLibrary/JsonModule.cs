@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Collections;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -19,8 +21,7 @@ public static class JsonModule
     {
         try
         {
-            using JsonDocument document = JsonDocument.Parse(text);
-            return ToValue(document.RootElement);
+            return new Reading().Read(text);
         }
         catch (JsonException e)
         {
@@ -39,49 +40,225 @@ public static class JsonModule
         if (indent < 0)
             throw new ScriptError($"The indent can't be negative, but it is {indent}.");
 
-        using MemoryStream stream = new();
+        ArrayBufferWriter<byte> buffer = new();
         using (
             Utf8JsonWriter writer = new(
-                stream,
+                buffer,
                 new JsonWriterOptions
                 {
                     Indented = indent > 0,
                     IndentSize = Math.Max(indent, 1),
+                    // Text in JSON has its line breaks escaped, so these are the only ones.
+                    NewLine = "\n",
                     Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
                 }
             )
         )
         {
-            Write(writer, value, new HashSet<object>(ReferenceEqualityComparer.Instance));
+            WriteValue(
+                writer,
+                Interop.FromClr(value),
+                new HashSet<object>(ReferenceEqualityComparer.Instance)
+            );
         }
 
-        return Encoding.UTF8.GetString(stream.ToArray()).ReplaceLineEndings("\n");
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    // Smolt values made directly, so objects and arrays are the script's own maps and lists.
-    private static SmoltObject ToValue(JsonElement element) =>
-        element.ValueKind switch
+    /// <summary>
+    /// One parse: reads the text once, straight into Smolt values (the script's own maps and
+    /// lists), rather than building a JsonDocument first. Keys, and short strings, repeat in most
+    /// JSON, so each is made once per parse and shared, as strings are never changed.
+    /// </summary>
+    private sealed class Reading
+    {
+        private const int MostShared = 4096;
+        private const int LongestShared = 64;
+
+        private readonly Dictionary<string, SmoltObject> shared = [];
+        private readonly Dictionary<string, SmoltObject>.AlternateLookup<
+            ReadOnlySpan<char>
+        > sharedByText;
+
+        // The entries and items of the maps and lists being read, so each is made at its size.
+        private readonly List<KeyValuePair<SmoltObject, SmoltObject>> entries = [];
+        private readonly List<SmoltObject> items = [];
+
+        public Reading() => sharedByText = shared.GetAlternateLookup<ReadOnlySpan<char>>();
+
+        public SmoltObject Read(string text)
         {
-            JsonValueKind.Object => new SmoltObject(
-                element
-                    .EnumerateObject()
-                    .Aggregate(new SmoltMap(), (map, p) =>
+            Utf8JsonReader reader = new(Encoding.UTF8.GetBytes(text));
+            reader.Read(); // throws when the text holds no value
+            SmoltObject value = Value(ref reader);
+            reader.Read(); // throws if anything but white space follows the value
+            return value;
+        }
+
+        private SmoltObject Value(ref Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    int firstEntry = entries.Count;
+                    while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
-                        map.Set(new SmoltObject(p.Name), ToValue(p.Value));
-                        return map;
-                    })
-            ),
-            JsonValueKind.Array => new SmoltObject(
-                element.EnumerateArray().Select(ToValue).ToList()
-            ),
-            JsonValueKind.String => new SmoltObject(element.GetString()!),
-            // Exact where a decimal holds the number, as a number in a script is.
-            JsonValueKind.Number => SmoltObject.ParseNumber(element.GetRawText())
-                ?? SmoltObject.Nil,
-            JsonValueKind.True => SmoltObject.True,
-            JsonValueKind.False => SmoltObject.False,
-            _ => SmoltObject.Nil,
-        };
+                        SmoltObject key = Text(ref reader, key: true);
+                        reader.Read();
+                        entries.Add(new(key, Value(ref reader)));
+                    }
+
+                    SmoltMap map = new(entries.Count - firstEntry);
+                    for (int i = firstEntry; i < entries.Count; i++)
+                        map.Set(entries[i].Key, entries[i].Value); // a repeated key: the last wins
+                    entries.RemoveRange(firstEntry, entries.Count - firstEntry);
+                    return new SmoltObject(map);
+                case JsonTokenType.StartArray:
+                    int firstItem = items.Count;
+                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                        items.Add(Value(ref reader));
+
+                    List<SmoltObject> list = new(items.Count - firstItem);
+                    list.AddRange(CollectionsMarshal.AsSpan(items)[firstItem..]);
+                    items.RemoveRange(firstItem, items.Count - firstItem);
+                    return new SmoltObject(SmoltList.Owning(list));
+                case JsonTokenType.String:
+                    return Text(ref reader, key: false);
+                case JsonTokenType.Number:
+                    return Number(ref reader);
+                case JsonTokenType.True:
+                    return SmoltObject.True;
+                case JsonTokenType.False:
+                    return SmoltObject.False;
+                default:
+                    return SmoltObject.Nil;
+            }
+        }
+
+        private SmoltObject Text(ref Utf8JsonReader reader, bool key)
+        {
+            ReadOnlySpan<byte> raw = reader.ValueSpan;
+            if (reader.ValueIsEscaped || raw.Length > (key ? 256 : LongestShared))
+                return new SmoltObject(reader.GetString()!);
+
+            // The text came from a .NET string, so it is valid UTF-8 and no longer in chars.
+            Span<char> chars = stackalloc char[raw.Length];
+            chars = chars[..Encoding.UTF8.GetChars(raw, chars)];
+            if (sharedByText.TryGetValue(chars, out SmoltObject known))
+                return known;
+
+            string text = new(chars);
+            SmoltObject value = new(text);
+            if (shared.Count < MostShared)
+                shared[text] = value;
+            return value;
+        }
+
+        // Exact where a decimal holds the number, as a number in a script is; most are whole and small.
+        private static SmoltObject Number(ref Utf8JsonReader reader)
+        {
+            ReadOnlySpan<byte> raw = reader.ValueSpan;
+            if (raw.IndexOfAny(".eE"u8) < 0 && reader.TryGetInt64(out long whole))
+                return new SmoltObject(whole);
+
+            Span<char> text =
+                raw.Length <= 128 ? stackalloc char[raw.Length] : new char[raw.Length];
+            for (int i = 0; i < raw.Length; i++)
+                text[i] = (char)raw[i]; // a JSON number is ASCII
+            return SmoltObject.ParseNumber(text) ?? SmoltObject.Nil;
+        }
+    }
+
+    /// <summary>
+    /// Writes a Smolt value as it is, without converting each item for .NET first; anything but
+    /// a plain value, list, set or map goes through <see cref="Write"/>, as a module's value would.
+    /// </summary>
+    /// <param name="open">The lists and maps being written now, to catch one that holds itself.</param>
+    private static void WriteValue(Utf8JsonWriter writer, SmoltObject value, HashSet<object> open)
+    {
+        switch (value.SmoltType)
+        {
+            case SmoltType.Nil:
+                writer.WriteNullValue();
+                return;
+            case SmoltType.Bool:
+                writer.WriteBooleanValue(value.AsBool() == true);
+                return;
+            case SmoltType.Str:
+                writer.WriteStringValue(value.AsString());
+                return;
+            case SmoltType.Num:
+                WriteNumber(writer, value);
+                return;
+            case SmoltType.List:
+                SmoltList list = value.AsList()!;
+                Open(list, open);
+                writer.WriteStartArray();
+                foreach (SmoltObject item in list.Items)
+                    WriteValue(writer, item, open);
+                writer.WriteEndArray();
+                open.Remove(list);
+                return;
+            case SmoltType.Set:
+                writer.WriteStartArray();
+                foreach (SmoltObject item in value.AsSet()!.Items)
+                    WriteValue(writer, item, open);
+                writer.WriteEndArray();
+                return;
+            case SmoltType.Map:
+                SmoltMap map = value.AsMap()!;
+                Open(map, open);
+                writer.WriteStartObject();
+                foreach ((SmoltObject key, SmoltObject item) in map.Entries)
+                {
+                    writer.WritePropertyName(
+                        key.AsString()
+                            ?? throw new ScriptError(
+                                $"Expected a map with string keys but found the key {key.Repr()}."
+                            )
+                    );
+                    WriteValue(writer, item, open);
+                }
+                writer.WriteEndObject();
+                open.Remove(map);
+                return;
+            default:
+                Write(writer, Interop.ToObject(value), open);
+                return;
+        }
+    }
+
+    private static void Open(object collection, HashSet<object> open)
+    {
+        if (!open.Add(collection))
+            throw new ScriptError("A list or map that holds itself can't be written as JSON.");
+    }
+
+    private static void WriteNumber(Utf8JsonWriter writer, SmoltObject number)
+    {
+        if (number.AsDecimal() is { } exact)
+        {
+            // As Smolt prints it: 2.50 is written 2.5.
+            while (exact.Scale > 0)
+            {
+                decimal shorter = decimal.Round(exact, exact.Scale - 1);
+                if (shorter != exact)
+                    break;
+                exact = shorter;
+            }
+
+            writer.WriteNumberValue(exact);
+        }
+        else if (number.AsBigInteger() is { } big)
+            writer.WriteRawValue(big.ToString(CultureInfo.InvariantCulture));
+        else
+        {
+            double inexact = number.AsNumber()!.Value;
+            if (!double.IsFinite(inexact))
+                throw new ScriptError($"JSON has no way to write {inexact}.");
+            writer.WriteNumberValue(inexact);
+        }
+    }
 
     /// <param name="open">The lists and maps being written now, to catch one that holds itself.</param>
     private static void Write(Utf8JsonWriter writer, object? value, HashSet<object> open)
