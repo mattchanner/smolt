@@ -52,13 +52,15 @@ internal static partial class Interop
     /// A new object of the type from the values: through the public constructor with the most
     /// parameters that the values can fill (a parameter with a default may be left out), then any
     /// public settable or init property a value is left for. A value converts as an argument
-    /// does, so records nest. Values the type has no place for are ignored.
+    /// does, so records nest. A map's key the type has no place for is an error, as it is never
+    /// what the script meant (<paramref name="strict"/>); an instance's other fields are left.
     /// </summary>
     private static object Build(
         Dictionary<string, SmoltObject> values,
         Type target,
         string what,
-        Interpreter? interpreter
+        Interpreter? interpreter,
+        bool strict
     )
     {
         what = what.Trim('\'');
@@ -86,6 +88,9 @@ internal static partial class Interop
 
         if (chosen == null && !target.IsValueType)
             throw new ItemMismatch($"no '{lacking}' was given for {target.Name}.");
+
+        if (strict)
+            CheckAllTaken(values, target, chosen);
 
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
         object instance;
@@ -143,6 +148,33 @@ internal static partial class Interop
         }
 
         return instance;
+    }
+
+    /// <summary>Throws for the first key neither the constructor nor a settable property takes.</summary>
+    private static void CheckAllTaken(
+        Dictionary<string, SmoltObject> values,
+        Type target,
+        ConstructorInfo? constructor
+    )
+    {
+        HashSet<string> places = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ParameterInfo parameter in constructor?.GetParameters() ?? [])
+            if (parameter.Name != null)
+                places.Add(parameter.Name);
+        foreach (
+            PropertyInfo property in target.GetProperties(
+                BindingFlags.Public | BindingFlags.Instance
+            )
+        )
+            if (
+                property.SetMethod is { IsPublic: true }
+                && property.GetIndexParameters().Length == 0
+            )
+                places.Add(property.Name);
+
+        foreach (string key in values.Keys)
+            if (!places.Contains(key))
+                throw new ItemMismatch($"{target.Name} has no '{key}'.");
     }
 
     private static object Construct(
