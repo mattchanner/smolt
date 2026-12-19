@@ -97,6 +97,7 @@ public static class NativeModules
             {
                 ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(ObjectType(type) ?? type)),
                 Named = method?.Named,
+                Parameters = method?.Parameters ?? [],
             };
         });
 
@@ -120,6 +121,7 @@ public static class NativeModules
             {
                 ReturnsObject = method.ReturnsObject,
                 Named = method.Named,
+                Parameters = method.Parameters,
             };
     }
 
@@ -423,6 +425,7 @@ public static class NativeModules
         )
         {
             ReturnsObject = results is [var result] ? ObjectTypeOf(result) : null,
+            Parameters = ShapesOf(candidates),
             Named = (interpreter, self, positional, names, named, called) =>
                 CallNamed(
                     qualified,
@@ -435,6 +438,23 @@ public static class NativeModules
                     called
                 ),
         };
+    }
+
+    /// <summary>The shape at each position that every overload having it agrees on, else null.</summary>
+    private static HostShape?[] ShapesOf(List<Overload> candidates)
+    {
+        int width = candidates.Max(o => o.Parameters.Length);
+        HostShape?[] shapes = new HostShape?[width];
+        for (int i = 0; i < width; i++)
+        {
+            Type[] types = candidates
+                .Where(o => o.Parameters.Length > i)
+                .Select(o => o.Parameters[i].ParameterType)
+                .Distinct()
+                .ToArray();
+            shapes[i] = types is [var only] ? HostShape.Of(only) : null;
+        }
+        return shapes;
     }
 
     /// <summary>

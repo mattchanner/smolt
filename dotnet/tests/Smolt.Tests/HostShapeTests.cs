@@ -72,4 +72,34 @@ public class HostShapeTests
             HostShape.Of(typeof(Node))!.UnknownKeyMessage("x")
         );
     }
+
+    [Fact]
+    public void Host_methods_carry_their_parameter_shapes()
+    {
+        NativeType registry = NativeModules.TypeOfObject(typeof(Registry));
+
+        IReadOnlyList<HostShape?> monster = registry.Find("monster")!.Parameters;
+        Assert.Equal(2, monster.Count);
+        Assert.Null(monster[0]);
+        Assert.Equal("MonsterDefinition", monster[1]!.TypeName);
+        Assert.All(registry.Find("on")!.Parameters, Assert.Null);
+    }
+
+    [Fact]
+    public void A_delegate_function_and_a_constructor_carry_them_too()
+    {
+        Assert.NotNull(NativeModules.FunctionOf("f", (MonsterDefinition d) => 1).Parameters[0]);
+        Assert.NotNull(
+            NativeModules.FunctionOf("f", (MonsterDefinition d) => 1, "doc").Parameters[0]
+        );
+        Assert.NotNull(NativeModules.ConstructorOf(typeof(Holder), "Holder")!.Parameters[0]);
+    }
+
+    [Fact]
+    public void Overloads_that_disagree_give_no_shape()
+    {
+        NativeType adder = NativeModules.TypeOfObject(typeof(TwoAdds));
+
+        Assert.Equal(new HostShape?[] { null }, adder.Find("add")!.Parameters);
+    }
 }
