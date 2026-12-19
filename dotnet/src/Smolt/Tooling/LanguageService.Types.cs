@@ -331,6 +331,9 @@ public sealed partial class LanguageService
 
         switch (symbol.Kind)
         {
+            // A written hint wins, even "any" or one naming nothing.
+            case SymbolKind.Parameter when symbol.Hint != null:
+                return InferredType.Unknown;
             case SymbolKind.Parameter when inferring.Add(symbol):
                 try
                 {
