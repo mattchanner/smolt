@@ -1140,6 +1140,26 @@ since the host gave it; `ImportPolicy.None` still refuses it. Adding a name agai
 script for the next run. Its errors name it as `[tax.smolt line 3]`, and `LanguageServiceFor`
 completes and checks its members as for a file.
 
+### Several scripts, each with its own globals
+
+`Run` keeps the script's globals from one call to the next, as the REPL needs, so two files run
+in turn in one `SmoltLang` share them: a second file's `fun think()` replaces the first's. To
+give each file globals of its own, as a game does for its mods, add each as a host script and
+import it under a name of its own:
+
+```csharp
+smolt.AddScript("monsters/goblin", goblin);
+smolt.AddScript("monsters/rat", rat);
+smolt.Run("""
+    import "monsters/goblin" as goblin
+    import "monsters/rat" as rat
+    """);
+```
+
+Each file runs once with its own globals, and a function it hands the host (a callback it
+registers, say) keeps using them. After a file changes, `AddScript` it again and run its
+import again: the new version runs, and callbacks the old one gave the host can still be called.
+
 ## The sample host
 
 `samples/host/Program.cs` prices four orders with the rules in `samples/host/discounts.smolt`:
