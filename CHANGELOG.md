@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.18.0
+
+The editor helps with maps and lambdas passed to a host, and hosts get stricter, clearer
+checks on what scripts give them.
+
 - The editor helps with a map or a lambda passed to a host's function, method or constructor.
   Where the parameter is a record or class, completion offers the keys not yet written, hover
   shows each key's type and documentation, and an unknown key is a warning (only when the call
