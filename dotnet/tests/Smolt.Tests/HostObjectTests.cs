@@ -163,6 +163,44 @@ public class HostObjectTests
     }
 
     [Fact]
+    public void A_key_the_type_has_no_place_for_is_an_error()
+    {
+        SmoltLang smolt = Run("fun f() { return { percent: 1, reason: \"r\", percnt: 2 } }");
+
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            smolt.Call<Decision>("f")
+        );
+        Assert.Equal("What f returned isn't a Decision: Decision has no 'percnt'.", error.Message);
+    }
+
+    [Fact]
+    public void Keys_for_properties_are_not_left_over()
+    {
+        SmoltLang smolt = Run("let s = { name: \"shop\", retries: 5, region: \"eu\" }");
+
+        Assert.Equal(5, smolt.GetGlobal<Settings>("s").Retries);
+    }
+
+    [Fact]
+    public void An_instance_may_have_fields_the_type_has_no_place_for()
+    {
+        SmoltLang smolt = Run(
+            """
+            class Result {
+              init() {
+                self.percent = 1
+                self.reason = "r"
+                self.note = "kept by the script"
+              }
+            }
+            fun f() { return Result() }
+            """
+        );
+
+        Assert.Equal(1m, smolt.Call<Decision>("f").Percent);
+    }
+
+    [Fact]
     public void A_missing_constructor_parameter_is_an_error()
     {
         SmoltLang smolt = Run("fun f() { return { percent: 1 } }");

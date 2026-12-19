@@ -178,7 +178,9 @@ internal static partial class Interop
                 return new ScriptMap(value, map);
             if (HostCollections.ValueTypeOfMap(target) is { } valueType)
                 return CopyMap(map, valueType, what, interpreter);
-            return IsBuildable(target) ? Build(ValuesOf(map), target, what, interpreter) : null;
+            return IsBuildable(target)
+                ? Build(ValuesOf(map), target, what, interpreter, strict: true)
+                : null;
         }
 
         if (value.AsNative() is { } native)
@@ -189,7 +191,7 @@ internal static partial class Interop
         }
 
         if (value.AsSmoltInstance() is { } instance && IsBuildable(target))
-            return Build(ValuesOf(instance), target, what, interpreter);
+            return Build(ValuesOf(instance), target, what, interpreter, strict: false);
 
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
     }

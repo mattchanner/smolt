@@ -16,6 +16,9 @@ together under one version. The heading of each release is what its GitHub Relea
   instead of "Expect parameter name."
 - `ScriptValue.IsCallable` and `ScriptValue.TypeName` let a host check what a script gave it, such
   as a callback, when it is given rather than when it is called.
+- **Breaking for hosts:** a map made into a host's class or record must not have keys the type
+  has no place for. They were ignored, so a misspelt key was lost silently; now it is an error
+  ("Decision has no 'percnt'."). An instance's extra fields are still left alone.
 
 ## 0.17.0
 
