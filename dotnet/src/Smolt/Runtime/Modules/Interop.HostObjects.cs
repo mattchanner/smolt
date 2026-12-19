@@ -90,7 +90,7 @@ internal static partial class Interop
             throw new ItemMismatch($"no '{lacking}' was given for {target.Name}.");
 
         if (strict)
-            CheckAllTaken(values, target);
+            CheckAllTaken(values, target, chosen, lacking);
 
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
         object instance;
@@ -150,18 +150,45 @@ internal static partial class Interop
         return instance;
     }
 
-    /// <summary>Throws for the first key neither the constructor nor a settable property takes.</summary>
-    private static void CheckAllTaken(Dictionary<string, SmoltObject> values, Type target)
+    /// <summary>
+    /// Throws for the first key neither the chosen constructor nor a settable property takes: an
+    /// unknown key lists the type's keys, and a key only a wider constructor has says what that
+    /// constructor lacked, so no key is ever dropped silently.
+    /// </summary>
+    private static void CheckAllTaken(
+        Dictionary<string, SmoltObject> values,
+        Type target,
+        ConstructorInfo? chosen,
+        string? lacking
+    )
     {
         HostShape shape = HostShape.Of(target)!;
-        HashSet<string> places = new(
+        HashSet<string> known = new(
             shape.Keys.Select(k => k.Name),
             StringComparer.OrdinalIgnoreCase
         );
+        HashSet<string> places = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ParameterInfo parameter in chosen?.GetParameters() ?? [])
+            if (parameter.Name != null)
+                places.Add(parameter.Name);
+        foreach (
+            PropertyInfo property in target.GetProperties(
+                BindingFlags.Public | BindingFlags.Instance
+            )
+        )
+            if (
+                property.SetMethod is { IsPublic: true }
+                && property.GetIndexParameters().Length == 0
+            )
+                places.Add(property.Name);
 
         foreach (string key in values.Keys)
-            if (!places.Contains(key))
+        {
+            if (!known.Contains(key))
                 throw new ItemMismatch(shape.UnknownKeyMessage(key));
+            if (!places.Contains(key))
+                throw new ItemMismatch($"no '{lacking ?? key}' was given for {target.Name}.");
+        }
     }
 
     private static object Construct(
