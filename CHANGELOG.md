@@ -12,6 +12,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - `Timeout` stops a script in a browser. It never fired there, as the timer behind it waits for
   the event loop that a running script holds, so only `MaxSteps` could stop a runaway script,
   and nothing could stop `sleep`.
+- A keyword used as a parameter's name, such as `fun act(self, world)`, says it is a keyword
+  instead of "Expect parameter name."
 
 ## 0.17.0
 
