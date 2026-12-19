@@ -32,6 +32,16 @@ public sealed class ReflectionRefusalTests
         public string Name => "host";
 
         public void Each(Action<object> visit) => visit(typeof(File));
+
+        public Func<int, int> Twice => x => x * 2;
+
+        public List<Func<int>> Makers { get; } = [() => 7];
+
+        private Action<object>? kept;
+
+        public void Keep(Action<object> handler) => kept = handler;
+
+        public void Raise() => kept!(typeof(File));
     }
 
     private readonly StringWriter output = new(),
@@ -196,5 +206,76 @@ public sealed class ReflectionRefusalTests
         smolt.Run("fun name(k) { return k.name }");
 
         Assert.Equal("File", smolt.Call("name", typeof(File)));
+    }
+
+    [Fact]
+    public void A_delegate_is_a_function_and_hides_its_target()
+    {
+        SmoltLang smolt = Create();
+
+        smolt.Run(
+            """
+            print(host.twice(4))
+            print(host.makers[0]())
+            print(type(host.twice))
+            """
+        );
+
+        Assert.Empty(smolt.Diagnostics);
+        Assert.Equal("8\n7\nfunction\n", output.ToString().Replace("\r\n", "\n"));
+        Assert.NotEmpty(Failure("host.twice.target"));
+        Assert.DoesNotContain("reflection", Failure("print(host.twice.method)"));
+    }
+
+    [Fact]
+    public void A_trusted_script_running_doesnt_let_an_untrusted_one_be_given_reflection()
+    {
+        Host host = new();
+        StringWriter trustedOutput = new(),
+            untrustedOutput = new();
+        SmoltLang untrusted = new(untrustedOutput, untrustedOutput);
+        untrusted.UseBuiltins(Builtins.Safe);
+        untrusted.SetGlobal("host", host);
+        untrusted.Run("host.keep(k => print(k))");
+        Assert.Empty(untrusted.Diagnostics);
+        SmoltLang trusted = new(trustedOutput, trustedOutput) { Imports = ImportPolicy.DotNet };
+        trusted.SetGlobal("host", host);
+
+        trusted.Run("host.raise()");
+
+        Assert.Contains(
+            "A script can't be given a System.Type",
+            Assert.Single(trusted.Diagnostics).Message
+        );
+        Assert.Equal("", untrustedOutput.ToString());
+    }
+
+    [Fact]
+    public void A_refused_handler_argument_raised_off_the_script_goes_to_handler_failed()
+    {
+        Host host = new();
+        SmoltLang smolt = new(output, errors);
+        smolt.SetGlobal("host", host);
+        smolt.Run("host.keep(k => print(k))");
+        List<ScriptException> failures = [];
+        smolt.HandlerFailed += (_, e) => failures.Add(e.Error);
+
+        host.Raise();
+
+        Assert.Contains("A script can't be given a System.Type", Assert.Single(failures).Message);
+        Assert.Equal("", output.ToString());
+    }
+
+    [Fact]
+    public void A_refused_handler_argument_raised_off_the_script_throws_a_script_exception()
+    {
+        Host host = new();
+        SmoltLang smolt = new(output, errors);
+        smolt.SetGlobal("host", host);
+        smolt.Run("host.keep(k => print(k))");
+
+        ScriptException refused = Assert.Throws<ScriptException>(host.Raise);
+
+        Assert.Contains("A script can't be given a System.Type", refused.Message);
     }
 }

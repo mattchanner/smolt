@@ -125,6 +125,10 @@ public static class NativeModules
             };
     }
 
+    /// <summary>A delegate the host gave as a value, such as a property's, as a function that calls it.</summary>
+    internal static NativeMethod OfDelegate(Delegate function) =>
+        Method("", "function", [function.GetType().GetMethod("Invoke")!], function);
+
     public static string CamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
     /// <summary>toList() on a .NET object that holds items: a copy of them as a list.</summary>
