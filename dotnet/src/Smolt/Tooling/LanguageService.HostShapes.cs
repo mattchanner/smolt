@@ -1,3 +1,4 @@
+using Smolt.Ast;
 using Smolt.Parser;
 using Smolt.Runtime;
 
@@ -28,32 +29,64 @@ public sealed partial class LanguageService
     /// <summary>The shape expected for a value whose first token is at <paramref name="start"/>.</summary>
     private HostShape? ShapeOfValueAt(int start)
     {
+        // Only a value that starts an argument or follows a key is looked for, so each walk back
+        // stops at the call or map around it.
+        if (
+            start < 1
+            || start > tokens.Count
+            || tokens[start - 1].Type
+                is not (TokenType.LEFT_PAREN or TokenType.COMMA or TokenType.COLON)
+        )
+            return null;
+
         int open = EnclosingOpen(start - 1, out int segment, out int commas);
         if (open < 0)
             return null;
 
-        bool keyed =
-            start == segment + 2
-            && tokens[segment + 1].Type == TokenType.COLON
-            && KeyName(tokens[segment]) != null;
-
         if (tokens[open].Type == TokenType.LEFT_BRACE)
-        {
-            if (!keyed || ShapeOfValueAt(open) is not { } map)
-                return null;
+            return IsKeyed(segment, start) && ShapeOfValueAt(open) is { } map
+                ? KeyShape(map, segment)
+                : null;
 
-            string key = KeyName(tokens[segment])!;
-            return map
-                .Keys.FirstOrDefault(k =>
-                    string.Equals(k.Name, key, StringComparison.OrdinalIgnoreCase)
-                )
-                ?.Shape;
-        }
+        return ArgumentShape(open, segment, commas, start, certain: false);
+    }
 
+    /// <summary>True when the value at <paramref name="start"/> follows "key:" at the start of its part.</summary>
+    private bool IsKeyed(int segment, int start) =>
+        start == segment + 2
+        && tokens[segment + 1].Type == TokenType.COLON
+        && KeyName(tokens[segment]) != null;
+
+    /// <summary>The shape of the key written at <paramref name="segment"/> in a map of a known shape.</summary>
+    private HostShape? KeyShape(HostShape map, int segment)
+    {
+        string key = KeyName(tokens[segment])!;
+        return map
+            .Keys.FirstOrDefault(k =>
+                string.Equals(k.Name, key, StringComparison.OrdinalIgnoreCase)
+            )
+            ?.Shape;
+    }
+
+    /// <summary>
+    /// The host parameter a value starting at <paramref name="start"/> is given to, when
+    /// <paramref name="open"/> is a call's '(' and the value is a whole argument or a named one.
+    /// With <paramref name="certain"/>, a method's receiver must be certainly of its type, as a
+    /// warning needs; otherwise the best guess will do.
+    /// </summary>
+    private HostShape? ArgumentShape(int open, int segment, int commas, int start, bool certain)
+    {
         if (tokens[open].Type != TokenType.LEFT_PAREN || open < 1 || !IsCallParen(open))
             return null;
 
-        if (ParseChain(open - 1) is not { } callee || NativeCallee(callee, out _) is not { } method)
+        if (ParseChain(open - 1) is not { } callee)
+            return null;
+
+        NativeMethod? method =
+            certain && callee is GetExpr get
+                ? NativeMember(NativeTypeOf(KnownTypeOf(get.Object)), get.Name.Lexeme)
+                : NativeCallee(callee, out _);
+        if (method == null)
             return null;
 
         int index;
@@ -65,7 +98,7 @@ public sealed partial class LanguageService
             if (chainStart > 0 && tokens[chainStart - 1].Type == TokenType.PIPE)
                 index++;
         }
-        else if (keyed && tokens[segment].Type == TokenType.IDENTIFIER)
+        else if (IsKeyed(segment, start) && tokens[segment].Type == TokenType.IDENTIFIER)
             index = ParameterIndex(method, tokens[segment].Lexeme);
         else
             return null;
@@ -245,38 +278,88 @@ public sealed partial class LanguageService
         return key.Documentation.Length > 0 ? $"{key.Documentation}\n\n{what}" : what;
     }
 
-    /// <summary>A warning for each key of a map passed to the host that its type has no place for.</summary>
+    /// <summary>A bracket still open in <see cref="UnknownHostKeys"/>'s pass.</summary>
+    private sealed class OpenBracket(int index, HostShape? shape)
+    {
+        public int Index { get; } = index;
+        public HostShape? Shape { get; } = shape;
+        public int Segment { get; set; } = index + 1;
+        public int Commas { get; set; }
+    }
+
+    /// <summary>
+    /// A warning for each key of a map passed to the host that its type has no place for. One pass
+    /// forward with the open brackets on a stack, so a large literal costs no more than its length;
+    /// a method's receiver must certainly be of its type, so a guess never warns.
+    /// </summary>
     private IEnumerable<Diagnostic> UnknownHostKeys()
     {
-        for (int i = 1; i < tokens.Count; i++)
+        Stack<OpenBracket> open = new();
+        for (int i = 0; i < tokens.Count; i++)
         {
-            if (
-                tokens[i].Type != TokenType.LEFT_BRACE
-                || tokens[i - 1].Type
-                    is not (TokenType.LEFT_PAREN or TokenType.COMMA or TokenType.COLON)
-                || ShapeAt(i) is not { Keys.Count: > 0 } shape
-            )
-                continue;
-
-            foreach (Token key in KeyTokens(i))
+            switch (tokens[i].Type)
             {
-                string name = KeyName(key)!;
-                if (
-                    !shape.Keys.Any(k =>
-                        string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)
-                    )
-                )
-                    yield return new Diagnostic(
-                        DiagnosticKind.Semantic,
-                        key.Line,
-                        key.Column,
-                        key.Lexeme.Length,
-                        shape.UnknownKeyMessage(name)
-                    )
+                case TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE:
+                {
+                    HostShape? shape =
+                        tokens[i].Type == TokenType.LEFT_BRACE
+                        && i > 0
+                        && tokens[i - 1].Type
+                            is TokenType.LEFT_PAREN
+                                or TokenType.COMMA
+                                or TokenType.COLON
+                        && open.TryPeek(out OpenBracket? outer)
+                            ? tokens[outer.Index].Type == TokenType.LEFT_BRACE
+                                ? outer.Shape is { } map && IsKeyed(outer.Segment, i)
+                                    ? KeyShape(map, outer.Segment)
+                                    : null
+                                : ArgumentShape(outer.Index, outer.Segment, outer.Commas, i, true)
+                            : null;
+                    if (shape is { Keys.Count: > 0 })
                     {
-                        IsWarning = true,
-                    };
+                        foreach (Diagnostic unknown in UnknownKeys(i, shape))
+                            yield return unknown;
+                    }
+
+                    open.Push(new OpenBracket(i, shape));
+                    break;
+                }
+
+                case TokenType.RIGHT_PAREN
+                or TokenType.RIGHT_SQUARE
+                or TokenType.RIGHT_BRACE:
+                    open.TryPop(out _);
+                    break;
+
+                case TokenType.COMMA when open.TryPeek(out OpenBracket? top):
+                    top.Commas++;
+                    top.Segment = i + 1;
+                    break;
             }
+        }
+    }
+
+    /// <summary>A warning for each key written in the map a '{' opens that its shape doesn't have.</summary>
+    private IEnumerable<Diagnostic> UnknownKeys(int brace, HostShape shape)
+    {
+        foreach (Token key in KeyTokens(brace))
+        {
+            string name = KeyName(key)!;
+            if (
+                !shape.Keys.Any(k =>
+                    string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+                yield return new Diagnostic(
+                    DiagnosticKind.Semantic,
+                    key.Line,
+                    key.Column,
+                    key.Lexeme.Length,
+                    shape.UnknownKeyMessage(name)
+                )
+                {
+                    IsWarning = true,
+                };
         }
     }
 }
