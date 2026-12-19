@@ -833,6 +833,8 @@ can report a missing one as the user types.
   smaller, so `MaxCallDepth`, how deep a script's calls may go before "Stack overflow.", is then
   250 instead of 10,000. Set `MaxCallDepth` to choose another depth, but no deeper than the
   thread's stack holds: overflowing it ends the process.
+  In a browser `Timeout` still works, though no timer can fire while the script holds the
+  thread: the run reads the clock itself as it goes, and `sleep` ends when the time is up.
 - A `SmoltLang` given no input reads `Console.In`, or nothing where there is no console, as in a
   browser.
 
