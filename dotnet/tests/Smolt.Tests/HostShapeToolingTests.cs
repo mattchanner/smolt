@@ -6,7 +6,15 @@ namespace Smolt.Tests;
 /// <summary>The editor knows the keys of a map a script passes where the host takes a record or class.</summary>
 public class HostShapeToolingTests
 {
-    private static readonly string[] HostNames = ["monster", "world", "Node", "Holder", "each"];
+    private static readonly string[] HostNames =
+    [
+        "monster",
+        "world",
+        "Node",
+        "Holder",
+        "each",
+        "person",
+    ];
 
     internal static SmoltLang Host()
     {
@@ -16,6 +24,7 @@ public class HostShapeToolingTests
         smolt.AddType<Node>();
         smolt.AddType<Holder>();
         smolt.SetGlobal("each", (Func<Mob, object?> f) => { });
+        smolt.SetGlobal("person", (Person p) => { });
         return smolt;
     }
 
@@ -150,6 +159,33 @@ public class HostShapeToolingTests
     }
 
     [Fact]
+    public void A_key_a_narrower_constructor_takes_is_not_warned_about()
+    {
+        Assert.Empty(Host().LanguageServiceFor("person({ name: \"x\" })").GetNameDiagnostics());
+    }
+
+    [Fact]
+    public void A_named_argument_matches_its_parameter_in_any_case()
+    {
+        Assert.Equal(
+            ["glyph", "hp", "colour", "act", "speed"],
+            Labels("monster(id: \"g\", D: { |})")
+        );
+    }
+
+    [Fact]
+    public void An_any_hint_still_wins()
+    {
+        Assert.DoesNotContain("hp", Labels("each((m: any) => m.|)"));
+    }
+
+    [Fact]
+    public void A_rest_parameter_isnt_typed_by_the_delegate()
+    {
+        Assert.DoesNotContain("hp", Labels("each((...rest) => rest.|)"));
+    }
+
+    [Fact]
     public void A_hosts_method_warns_about_an_unknown_key()
     {
         string source = "world.monster(\"g\", { glyph: \"g\", hp: 1, foo: 2 })";
@@ -249,6 +285,13 @@ public class HostShapeToolingTests
         Assert.Equal(["name", "next"], LabelsOf("Node(\"a\", { next: { |} })"));
         Assert.Contains("hit", LabelsOf("monster(\"g\", { act: (me, arena) => arena.| })"));
         Assert.Contains("hp", LabelsOf("each(m => m.|)"));
+        Assert.Empty(Described("person({ name: \"x\" })").GetNameDiagnostics());
+
+        string hovered = "monster(\"g\", { act: (me, arena) => arena.hit() })";
+        HoverInfo? hover = Described(hovered)
+            .GetHover(1, hovered.IndexOf("arena)", StringComparison.Ordinal) + 2);
+        Assert.NotNull(hover);
+        Assert.Contains("arena: Arena", hover.Title);
 
         Diagnostic warning = Assert.Single(
             Described("monster(\"g\", { glyph: \"g\", hp: 1, atack: 2 })").GetNameDiagnostics()

@@ -64,6 +64,12 @@ internal static partial class Interop
     )
     {
         what = what.Trim('\'');
+        // A key no constructor or settable property takes is a mistake, however the rest go.
+        if (strict && HostShape.Of(target) is { } shape)
+            foreach (string key in values.Keys)
+                if (!shape.Takes(key))
+                    throw new ItemMismatch(shape.UnknownKeyMessage(key));
+
         ConstructorInfo? chosen = null;
         string? lacking = null;
         foreach (
@@ -151,9 +157,9 @@ internal static partial class Interop
     }
 
     /// <summary>
-    /// Throws for the first key neither the chosen constructor nor a settable property takes: an
-    /// unknown key lists the type's keys, and a key only a wider constructor has says what that
-    /// constructor lacked, so no key is ever dropped silently.
+    /// Throws for the first key neither the chosen constructor nor a settable property takes (so
+    /// only a constructor that wasn't chosen does), saying what that constructor lacked, so no key
+    /// is ever dropped silently.
     /// </summary>
     private static void CheckAllTaken(
         Dictionary<string, SmoltObject> values,
@@ -162,11 +168,6 @@ internal static partial class Interop
         string? lacking
     )
     {
-        HostShape shape = HostShape.Of(target)!;
-        HashSet<string> known = new(
-            shape.Keys.Select(k => k.Name),
-            StringComparer.OrdinalIgnoreCase
-        );
         HashSet<string> places = new(StringComparer.OrdinalIgnoreCase);
         foreach (ParameterInfo parameter in chosen?.GetParameters() ?? [])
             if (parameter.Name != null)
@@ -183,12 +184,12 @@ internal static partial class Interop
                 places.Add(property.Name);
 
         foreach (string key in values.Keys)
-        {
-            if (!known.Contains(key))
-                throw new ItemMismatch(shape.UnknownKeyMessage(key));
             if (!places.Contains(key))
-                throw new ItemMismatch($"no '{lacking ?? key}' was given for {target.Name}.");
-        }
+                throw new ItemMismatch(
+                    lacking != null
+                        ? $"no '{lacking}' was given for {target.Name}."
+                        : $"{target.Name} has no constructor that takes '{key}' with the other keys given."
+                );
     }
 
     private static object Construct(

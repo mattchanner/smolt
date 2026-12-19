@@ -36,6 +36,10 @@ public sealed partial class LanguageService
         if (parameter.Declaration is not { } name || IndexOf(name) is var at && at < 0)
             return InferredType.Unknown;
 
+        // "...rest" collects what is left over as a list, never one delegate parameter.
+        if (at > 0 && tokens[at - 1].Type == TokenType.ELLIPSIS)
+            return InferredType.Unknown;
+
         // "m => ...": the lambda starts at the name. "(a, b) => ..." or "lambda (a, b) { ... }":
         // at its '(', or the word before it.
         int start;
@@ -151,7 +155,9 @@ public sealed partial class LanguageService
         {
             int index = ParseSignature(signature, null)
                 .Parameters.ToList()
-                .FindIndex(p => ParameterName(p) == name);
+                .FindIndex(p =>
+                    string.Equals(ParameterName(p), name, StringComparison.OrdinalIgnoreCase)
+                );
             if (index >= 0)
                 return index;
         }
@@ -383,11 +389,7 @@ public sealed partial class LanguageService
         foreach (Token key in KeyTokens(brace))
         {
             string name = KeyName(key)!;
-            if (
-                !shape.Keys.Any(k =>
-                    string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)
-                )
-            )
+            if (!shape.Takes(name))
                 yield return new Diagnostic(
                     DiagnosticKind.Semantic,
                     key.Line,
