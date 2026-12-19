@@ -8,7 +8,7 @@ public class HostShapeToolingTests
 {
     private static readonly string[] HostNames = ["monster", "world", "Node", "Holder", "each"];
 
-    private static SmoltLang Host()
+    internal static SmoltLang Host()
     {
         SmoltLang smolt = new(new StringWriter(), new StringWriter());
         smolt.SetGlobal("monster", (string id, MonsterDefinition d) => { });
@@ -220,5 +220,43 @@ public class HostShapeToolingTests
 
         Assert.NotNull(hover);
         Assert.Contains("Arena", hover.Title + "\n" + hover.Documentation);
+    }
+
+    [Fact]
+    public void Keys_and_lambdas_work_through_a_description()
+    {
+        HostDescription description = HostDescription.Parse(Host().DescribeHost());
+        LanguageService Described(string source) =>
+            new(source, SmoltLang.Analyze(source), null, description.Files());
+        string[] LabelsOf(string marked)
+        {
+            int index = marked.LastIndexOf('|');
+            string before = marked[..index];
+            return Described(marked.Remove(index, 1))
+                .GetCompletions(
+                    before.Count(c => c == '\n') + 1,
+                    index - (before.LastIndexOf('\n') + 1) + 1
+                )
+                .Items.Select(i => i.Label)
+                .ToArray();
+        }
+
+        Assert.Equal(["glyph", "hp", "colour", "act", "speed"], LabelsOf("monster(\"g\", { |})"));
+        Assert.Equal(
+            ["glyph", "hp", "colour", "act", "speed"],
+            LabelsOf("world.monster(\"g\", { |})")
+        );
+        Assert.Equal(["name", "next"], LabelsOf("Node(\"a\", { next: { |} })"));
+        Assert.Contains("hit", LabelsOf("monster(\"g\", { act: (me, arena) => arena.| })"));
+        Assert.Contains("hp", LabelsOf("each(m => m.|)"));
+
+        Diagnostic warning = Assert.Single(
+            Described("monster(\"g\", { glyph: \"g\", hp: 1, atack: 2 })").GetNameDiagnostics()
+        );
+        Assert.True(warning.IsWarning);
+        Assert.Equal(
+            "MonsterDefinition has no 'atack'. Its keys: glyph, hp, colour, act, speed.",
+            warning.Message
+        );
     }
 }
