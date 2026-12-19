@@ -320,7 +320,8 @@ public sealed partial class LanguageService
         bool member = wordStart > 0 && text[wordStart - 1] == '.';
         IReadOnlyList<CompletionItem> items = member
             ? MemberCompletions(line, wordStart)
-            : ScopeCompletions(line, column, replaceStartColumn);
+            : HostKeyCompletions(line, replaceStartColumn)
+                ?? ScopeCompletions(line, column, replaceStartColumn);
         bool calls = !IsCalledAlready(text, caret) && !IsPiped(text, wordStart);
         return new CompletionResult(
             items
@@ -765,6 +766,9 @@ public sealed partial class LanguageService
             case TokenType.NUMBER:
                 return new HoverInfo($"number {token.Literal}", null);
 
+            case TokenType.STRING when HostKeyHover(token) is { } key:
+                return key;
+
             case TokenType.STRING:
                 int length = token.Literal?.AsString()?.Length ?? 0;
                 return new HoverInfo(
@@ -773,7 +777,7 @@ public sealed partial class LanguageService
                 );
 
             case TokenType.IDENTIFIER:
-                return IdentifierHover(token);
+                return HostKeyHover(token) ?? IdentifierHover(token);
 
             case TokenType.THIS when EnclosingClass(token) is { } owner:
                 return new HoverInfo($"self: {owner.Name} instance", KeywordDocs.For("self"));
