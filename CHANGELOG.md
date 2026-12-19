@@ -21,6 +21,9 @@ together under one version. The heading of each release is what its GitHub Relea
   ("Decision has no 'percnt'."). An instance's extra fields are still left alone.
 - `IScriptContext.Reserve(bytes)` lets host code stop a script before building something too
   big for `MaxMemory`, as the standard library's functions do.
+- Named arguments work for a host's .NET methods, functions and constructors:
+  `world.spawn("rat", near: player)`. A parameter left out before a named one takes its
+  default, as in C#.
 
 ## 0.17.0
 
