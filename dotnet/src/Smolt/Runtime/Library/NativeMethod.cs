@@ -75,16 +75,16 @@ public sealed class NativeMethod
     public bool IsVariadic { get; }
 
     /// <summary>
-    /// For a .NET method, constructor or delegate: calls it with arguments given by the names of
-    /// its parameters as well as by position. Null for the standard library's own methods.
-    /// </summary>
-    /// <summary>
     /// For a .NET method, constructor or delegate: the shape of each parameter by position (the
     /// widest signature's length), null where it takes no keyed map or callback, or where the
     /// overloads disagree about the type.
     /// </summary>
     public IReadOnlyList<HostShape?> Parameters { get; init; } = [];
 
+    /// <summary>
+    /// For a .NET method, constructor or delegate: calls it with arguments given by the names of
+    /// its parameters as well as by position. Null for the standard library's own methods.
+    /// </summary>
     internal NamedCall? Named { get; init; }
 
     /// <summary>A call with named arguments: those by position, then each name with its value.</summary>
