@@ -403,14 +403,16 @@ smolt.Timeout = TimeSpan.FromSeconds(2);
 smolt.MaxSteps = 1_000_000;
 // or writes too much
 smolt.MaxOutput = 100_000;
+// or allocates too much
+smolt.MaxMemory = 64 * 1024 * 1024;
 ```
 
 A script that reaches for something it wasn't given is stopped with a clear message, and the
 editor tooling reports it before the script runs. Each `SmoltLang` has its own globals and shares
 nothing with another, so scripts can't see each other. Limits can't be caught by the script.
-Memory isn't limited, so run code you don't trust at all in a separate process.
-[What scripts may use](docs/embedding.md#choosing-what-scripts-may-use) and
-[Limits](docs/embedding.md#limits)
+Everything else a script reaches is what you give it, so give it data and narrow objects, not
+your services. A script runs in your process, so run code you don't trust at all in a separate
+one. [Security](docs/security.md)
 
 ## Getting started
 
