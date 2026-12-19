@@ -491,6 +491,10 @@ public sealed partial class Interpreter
 
     internal static Interpreter? Running => running;
 
+    // The interpreter that was running on this thread when this one began (one running in place
+    // inside another's call), put back when this one ends.
+    private Interpreter? outerRunning;
+
     /// <summary>Calls one of an instance's methods for the runtime, as toString() and equals() are.</summary>
     internal SmoltObject CallMethod(
         SmoltInstance instance,
@@ -526,6 +530,7 @@ public sealed partial class Interpreter
     private void Begin(TextWriter output, CancellationToken cancellationToken)
     {
         scriptThread = Thread.CurrentThread;
+        outerRunning = running == this ? null : running;
         running = this;
         this.output = output;
         StartLimits(cancellationToken);
@@ -543,7 +548,8 @@ public sealed partial class Interpreter
     private void End()
     {
         scriptThread = null;
-        running = null;
+        running = outerRunning;
+        outerRunning = null;
         showing = null;
         environment = null;
         returnValue = SmoltObject.Nil;

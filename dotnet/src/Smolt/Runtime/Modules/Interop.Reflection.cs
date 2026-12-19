@@ -11,33 +11,37 @@ namespace Smolt.Runtime;
 /// </summary>
 internal static partial class Interop
 {
-    // Set while a host's values are converted for an interpreter that allows reflection, off
-    // the script's run (SetGlobal, the arguments of a call into the script).
+    // Whether the interpreter the host's values are being converted for, off its run (SetGlobal,
+    // the arguments of a call into the script, a callback's arguments), allows reflection; null
+    // when no such conversion is under way, so the running interpreter decides.
     [ThreadStatic]
-    private static bool reflectionAllowed;
-
-    /// <summary>Whether a value converted on this thread now may be a reflection object.</summary>
-    private static bool MayReflect =>
-        reflectionAllowed || Interpreter.Running?.Imports == ImportPolicy.DotNet;
+    private static bool? convertingAllows;
 
     /// <summary>
-    /// Lets the host's values converted on this thread, until disposed, be reflection objects
-    /// when the interpreter allows .NET namespaces.
+    /// Whether a value converted on this thread now may be a reflection object: as the
+    /// interpreter it is converted for says, else the one running a script here.
+    /// </summary>
+    private static bool MayReflect =>
+        convertingAllows ?? Interpreter.Running?.Imports == ImportPolicy.DotNet;
+
+    /// <summary>
+    /// Converts the host's values on this thread, until disposed, for the interpreter: its own
+    /// <see cref="ImportPolicy"/> decides, whichever interpreter is running here.
     /// </summary>
     internal static ReflectionScope ConvertingFor(Interpreter interpreter) =>
         new(interpreter.Imports == ImportPolicy.DotNet);
 
     internal readonly struct ReflectionScope : IDisposable
     {
-        private readonly bool before;
+        private readonly bool? before;
 
         public ReflectionScope(bool allow)
         {
-            before = reflectionAllowed;
-            reflectionAllowed = before || allow;
+            before = convertingAllows;
+            convertingAllows = allow;
         }
 
-        public void Dispose() => reflectionAllowed = before;
+        public void Dispose() => convertingAllows = before;
     }
 
     /// <summary>

@@ -379,6 +379,12 @@ internal static partial class Interop
         if (ReflectionName(type) is { } reflection)
             return ReflectionConverter(type, reflection);
 
+        // A function, not an object: as an object it would show its target and method.
+        if (typeof(Delegate).IsAssignableFrom(type))
+            return value => new SmoltObject(
+                NativeModules.OfDelegate((Delegate)value).Bind(SmoltObject.Nil)
+            );
+
         Func<object, SmoltObject> otherwise =
             typeof(IDictionary).IsAssignableFrom(type)
                 ? value => new SmoltObject(MapOf((IDictionary)value))
