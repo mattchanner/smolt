@@ -35,7 +35,9 @@ Decision d = smolt.Call<Decision>("discount", order);
   and imports of .NET assemblies. Lock it down for anything a user wrote.
 - **`Http` and `OAuth` send nothing until `smolt.Http` is set**: a `ScriptHttp` with the `Urls`
   (prefixes), `Methods` (GET by default) and `Headers` scripts may use, and size limits.
-  `ScriptHttp.Unrestricted` allows everything, for scripts that are the user's own.
+  `ScriptHttp.Unrestricted` allows everything, for scripts that are the user's own. A separate
+  host is a firmer boundary than a path prefix; with your own `HttpClient`, set
+  `AllowAutoRedirect = false`.
 - **Everything reachable through public members of what you give is the script's.** Give
   records, values and narrow façade classes; never an `IServiceProvider`, `DbContext`,
   `HttpClient` or `Stream` (reflection objects are refused for you, unless
