@@ -89,7 +89,11 @@ public static class OAuthModule
             options,
             [.. CommonOptions, "redirectUri", "timeout"]
         );
+        // Both addresses are checked before anything listens or opens: the browser is opened by
+        // the shell, which must never be handed anything but a web page the host allows.
         TokenRequest request = new(tokenUrl, clientId, settings, script);
+        Uri authorize = HttpModule.WebAddress(authorizeUrl);
+        HttpModule.CheckAllowed(script, HttpMethod.Get, authorize, authorizeUrl);
         double timeout = settings.GetValueOrDefault("timeout") switch
         {
             null => 300,
@@ -126,7 +130,8 @@ public static class OAuthModule
         foreach ((string name, string value) in request.ExtraParams)
             query[name] = value;
 
-        string signIn = AddQuery(authorizeUrl, query);
+        // The checked address, not the script's text, so the browser goes where the check looked.
+        string signIn = AddQuery(authorize.AbsoluteUri, query);
         script.Output.WriteLine(
             $"Opening the browser to sign in. If it doesn't open, go to {signIn}"
         );
@@ -204,6 +209,12 @@ public static class OAuthModule
             this.tokenUrl = tokenUrl;
             this.clientId = clientId;
             this.script = script;
+            HttpModule.CheckAllowed(
+                script,
+                HttpMethod.Post,
+                HttpModule.WebAddress(tokenUrl),
+                tokenUrl
+            );
             secret = options.GetValueOrDefault("secret") switch
             {
                 null => null,
@@ -257,9 +268,9 @@ public static class OAuthModule
             foreach ((string name, string value) in ExtraParams)
                 form[name] = value;
 
-            using HttpRequestMessage request = new(HttpMethod.Post, tokenUrl);
-            if (request.RequestUri != null)
-                HttpModule.CheckAllowed(script, request.RequestUri, tokenUrl);
+            Uri sent = HttpModule.WebAddress(tokenUrl);
+            using HttpRequestMessage request = new(HttpMethod.Post, sent);
+            ScriptHttp http = HttpModule.CheckAllowed(script, request.Method, sent, tokenUrl);
             if (basic)
             {
                 string pair =
@@ -284,13 +295,19 @@ public static class OAuthModule
             try
             {
                 using HttpResponseMessage response = HttpModule
-                    .ClientFor(script)
-                    .Send(request, script.Cancellation);
+                    .ClientFor(http)
+                    .Send(request, HttpCompletionOption.ResponseHeadersRead, script.Cancellation);
+                HttpModule.CheckRedirect(http, response, sent, tokenUrl);
                 status = response.StatusCode;
-                text = response
-                    .Content.ReadAsStringAsync(script.Cancellation)
-                    .GetAwaiter()
-                    .GetResult();
+                text = HttpResponse.Decode(
+                    HttpModule.ReadBody(
+                        response,
+                        http.MaxResponseBytes,
+                        tokenUrl,
+                        script.Cancellation
+                    ),
+                    response.Content.Headers.ContentType?.CharSet
+                );
             }
             catch (HttpRequestException e)
             {

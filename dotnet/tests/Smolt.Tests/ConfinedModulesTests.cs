@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace Smolt.Tests;
 
-/// <summary>File and Dir kept to a folder (<see cref="ScriptFiles"/>), and Http sent through the host's client to the URLs it allows (<see cref="ScriptHttp"/>).</summary>
+/// <summary>File and Dir kept to a folder (<see cref="ScriptFiles"/>), and Http sent through the host's client to the URLs it allows (<see cref="ScriptHttp"/>; <see cref="HttpPolicyTests"/> has the rest of the policy).</summary>
 public sealed class ConfinedModulesTests : IDisposable
 {
     private readonly string folder = Path.Combine(
@@ -125,6 +125,9 @@ public sealed class ConfinedModulesTests : IDisposable
         RunResult result = Run(
             "print(Http.get(url + \"/hello\").text)",
             http: new ScriptHttp(allow: uri => uri.AbsolutePath != "/private")
+            {
+                Urls = [ScriptHttp.Any],
+            }
         );
 
         Assert.Equal(["hello"], result.Output);
@@ -136,6 +139,9 @@ public sealed class ConfinedModulesTests : IDisposable
         RunResult result = Run(
             "Http.get(url + \"/private\")",
             http: new ScriptHttp(allow: uri => uri.AbsolutePath != "/private")
+            {
+                Urls = [ScriptHttp.Any],
+            }
         );
 
         Assert.Contains("This script may not send requests to", result.Errors);
@@ -152,6 +158,9 @@ public sealed class ConfinedModulesTests : IDisposable
             Http.get(url + r.headers["location"])
             """,
             http: new ScriptHttp(allow: uri => uri.AbsolutePath != "/private")
+            {
+                Urls = [ScriptHttp.Any],
+            }
         );
 
         Assert.Equal(["302", "/private"], result.Output);
@@ -165,6 +174,9 @@ public sealed class ConfinedModulesTests : IDisposable
         RunResult result = Run(
             "Http.get(url + \"/away\")",
             http: new ScriptHttp(client, uri => uri.AbsolutePath != "/private")
+            {
+                Urls = [ScriptHttp.Any],
+            }
         );
 
         Assert.Contains("was redirected to", result.Errors);
@@ -176,7 +188,7 @@ public sealed class ConfinedModulesTests : IDisposable
         using HttpClient client = new(new Answering("from the host"));
         RunResult result = Run(
             "print(Http.get(\"https://example.test/\").text)",
-            http: new ScriptHttp(client)
+            http: new ScriptHttp(client) { Urls = [ScriptHttp.Any] }
         );
 
         Assert.Equal(["from the host"], result.Output);

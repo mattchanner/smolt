@@ -29,7 +29,7 @@ The interpreter's own errors, such as an index past the end of a list or a call 
 | | |
 |---|---|
 | `e.message` | What went wrong: `"List index 5 is out of range (count 1)."` |
-| `e.kind` | What sort of error: `"type"` (the wrong type of value), `"name"` (an undefined name), `"member"` (a missing, private or read-only property or method), `"index"`, `"arguments"` (the wrong number), `"assertion"`, `"module"` (a module function failed, such as reading a missing file), `"import"`, or `"error"` for anything else. |
+| `e.kind` | What sort of error: `"type"` (the wrong type of value), `"name"` (an undefined name), `"member"` (a missing, private or read-only property or method), `"index"`, `"arguments"` (the wrong number), `"assertion"`, `"module"` (a module function failed, such as reading a missing file), `"import"`, `"refused"` (something the host doesn't allow, such as an Http request its policy refuses), or `"error"` for anything else. |
 | `e.line`, `e.column` | Where it happened, or `nil` if that isn't known. |
 | `e.file` | The full path of the imported file it happened in, or `nil` for the script being run. |
 | `e.stack` | The calls it passed out of on its way to the `catch`, innermost first: `["parse (line 3)", "load (line 9)"]`. |

@@ -113,6 +113,7 @@ smolt.SetGlobal("log",
 | an enum value | an [enum value](#enums) |
 | a `DateOnly`, `DateTime` or `DateTimeOffset` | a `Date` (see [Dates](#dates)) |
 | a delegate | a function; its parameters convert as a module function's do, and the documentation is what `help(log)` shows |
+| a `Type`, anything in `System.Reflection`, an `AssemblyLoadContext`, an `AppDomain` or a runtime handle | nothing: it would give the script .NET reflection, so `SetGlobal` throws and a member returning one is an error, unless `Imports` is `ImportPolicy.DotNet` (see [Security](security.md#no-reflection)) |
 | any other object | the object, through its public properties and methods in camelCase: `order.total`, `order.discounted(10)`, and `order.note = "gift"` for a property with a public setter (see [Setting properties](#setting-properties)) |
 
 A module groups functions and values under one name. Mark a static class with `[SmoltModule]`
@@ -542,7 +543,12 @@ raising the event), whose failure is the script's own error.
 
 ## Choosing what scripts may use
 
-A script can use every built-in and import any file unless the host says otherwise. For scripts
+[Security](security.md) sets out everything a script can reach and how to lock it down; this
+section and the next two are the settings.
+
+A script can use every built-in and import any file unless the host says otherwise, though `Http`
+and `OAuth` send nothing until the host sets a policy (see
+[Files and web requests, within limits](#files-and-web-requests-within-limits)). For scripts
 written by the application's users, keep to the built-ins that touch nothing outside the script,
 and decide what they may import:
 
@@ -553,8 +559,8 @@ smolt.Locator = new ModuleLocator(null, []);
 ```
 
 `Builtins.Safe` is `print`, `clock`, `str`, `num`, `char`, `type`, `Set`, `Map`, `range`,
-`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Regex`, `Date`,
-`Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`,
+`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Csv`, `Hash`,
+`Regex`, `Date`, `Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`, `Shell`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this
 script."
@@ -592,10 +598,17 @@ smolt.UseBuiltins([.. Builtins.Safe,
     "File", "Dir", "Http"]);
 smolt.Files = ScriptFiles.Within(
     dir, readOnly: true);
-smolt.Http = new ScriptHttp(
-    httpClient,
-    allow: uri =>
-        uri.Host == "api.example.com");
+smolt.Http = new ScriptHttp(httpClient)
+{
+    Urls = ["https://api.example.com/v2"],
+    Methods = ["GET", "POST"],
+    Headers = [
+        .. ScriptHttp.DefaultHeaders,
+        "Authorization",
+    ],
+    MaxRequestBytes = 64 * 1024,
+    MaxResponseBytes = 1024 * 1024,
+};
 ```
 
 `ScriptFiles.Within(root, readOnly)` refuses any path outside `root`, after `..`, a full path or
@@ -604,14 +617,60 @@ a link that leads out ("'../secret.txt' is outside the folder this script may us
 script may only read files."). It doesn't confine `Shell`, which runs other programs, so leave
 that out.
 
-`ScriptHttp(client, allow)` sends `Http` and `OAuth` requests through the host's own
-`HttpClient`, with its handlers, proxy and policies (or a stand-in in tests), and refuses a URL
-`allow` rejects: "This script may not send requests to 'http://...'". Either may be null. With
-`allow` and no client, Smolt's own client doesn't follow redirects: the script gets the 3xx
-response and its `location`, and a request there is checked like any other. A client of the
-host's follows redirects as its handler is set to, so the URL a response finally came from is
-checked as well and the response refused if it isn't allowed; set `AllowAutoRedirect = false`
-on its handler so no request is ever sent where it may not go.
+**`Http` and `OAuth` send nothing until the host sets `SmoltLang.Http`.** Without it, every
+request is refused: "Http isn't set up for this script: the host must set SmoltLang.Http to
+allow requests." A `ScriptHttp` says what a script may send:
+
+| Setting | Allows | Default |
+|---|---|---|
+| `Urls` | URLs under these prefixes | none |
+| `Methods` | these methods, ignoring case | `GET` |
+| `Headers` | these request headers, ignoring case | `ScriptHttp.DefaultHeaders` |
+| `MaxRequestBytes` | requests up to about this size: URL, headers and body | no limit |
+| `MaxResponseBytes` | response bodies up to this size | no limit |
+
+A prefix matches on the scheme, the host (exactly, ignoring case: `https://example.com` doesn't
+allow `https://api.example.com` or `https://evil-example.com`), the port and the path, a whole
+segment at a time: `https://api.example.com/v2` allows `/v2` and `/v2/orders?page=2` but not
+`/v2-admin`, and a prefix ending in `/` allows only what is under it. Under a path, a request whose
+path has an encoded separator or escape (`%2f`, `%5c`, `%25`) or a `;` is refused, as a server
+may resolve it outside the prefix (see [Security](security.md#web-requests)). A query or
+fragment in a prefix is ignored. Each prefix must be a full `http` or `https` URL, or
+`ScriptHttp.Any` (`"*"`), which allows every URL; `Any` works in `Methods` and `Headers` too, and
+`ScriptHttp.Unrestricted` is all three, which the `smolt` command, the debugger and the Smolt
+editor use.
+
+`ScriptHttp.DefaultHeaders` is `Accept`, `Accept-Language`, `Content-Type`, `If-None-Match`,
+`If-Modified-Since` and `User-Agent`. Anything else, `Authorization` and `Cookie` included, must
+be named, and the `token` and `auth` options need `Authorization`, as they set it. The headers
+Smolt sets itself (`Content-Type` for a `json` body, and those `OAuth` sends) aren't checked. A
+response larger than `MaxResponseBytes` is refused as it arrives, without reading the rest.
+`OAuth`'s token requests are checked like any other: its token URL must be allowed, and `POST`.
+
+A request the policy refuses is an error of kind `"refused"`, such as "This script may not send
+requests to 'https://evil.example/'.", "This script may not send POST requests." or "This script
+may not send the header Cookie.". `Http.all` checks every request before it sends any. A header
+name or value with a line break or other control character is refused under any policy, and
+Smolt's own client keeps no cookies: a response's `cookies` are there to read, and a script
+sends one only by naming `Cookie` in `headers`, which the policy must allow. `Methods` and
+`Headers` may be empty lists, which allow none, but not null.
+
+`ScriptHttp(client, allow)` takes two more things. `client` is the host's own `HttpClient`, with
+its handlers, proxy and policies (or a stand-in in tests); null sends through Smolt's own.
+`allow` is a last check of each URL the lists allow, for rules a prefix can't say. When the URLs
+are limited (anything but `Any`, or with `allow`) and there is no client, Smolt's own client
+doesn't follow redirects: the script gets the 3xx response and its `location`, and a request
+there is checked like any other. A client of the host's follows redirects as its handler is set
+to, so the URL a response finally came from is checked as well and the response refused if it
+isn't allowed, but by then the request has been sent; set `AllowAutoRedirect = false` on its
+handler so no request is ever sent where it may not go.
+
+`OAuth.authorizationCode` checks its sign-in and token URLs (GET and POST) before it listens for
+the browser or opens it, and refuses anything but a full `http` or `https` URL.
+
+A policy limits where data can go, not what is in it: a script may send whatever it can read to
+a URL it is allowed, in a body, a query or an allowed header. Allow only the hosts scripts need,
+and keep secrets they shouldn't send out of their reach.
 
 ### .NET namespaces
 
@@ -851,6 +910,80 @@ can report a missing one as the user types.
   browser.
 
 A web application keeps a pool of `SmoltLang`s per script: see [Pooling](#pooling).
+
+### Concurrency inside a script
+
+A script does one thing at a time. Smolt has no `async`, `await` or threads of its own: a call
+that waits, such as `Http.get`, `sleep` or a host function returning a `Task`, holds the script
+until it is done. It doesn't hold the host, as the script has a thread of its own and
+`RunAsync`/`CallAsync` await it, and the script's timeout and cancellation stop the wait.
+
+Work can still happen side by side in three ways:
+
+- **`Http.all`** sends many requests at once (8 at a time unless told otherwise) and gives back
+  the responses in order, for the script to go through.
+- **A host function** does the concurrent part in .NET and hands the script results. It can
+  call a function the script passed it as each result arrives, so the script works on one
+  result while others are still being fetched.
+- **Several `SmoltLang`s** run at once, sharing nothing, such as one per partition of an ETL
+  job, or a [pool](#pooling) serving web requests.
+
+A host function that fetches in parallel and calls the script back on the script's own thread,
+reading a `Channel` that the workers fill:
+
+```csharp
+public sealed class Fetcher(
+    HttpClient client)
+{
+    public void Each(
+        IScriptContext script,
+        List<string> urls,
+        Action<string, string> handle)
+    {
+        var done = Channel.CreateUnbounded<
+            (string Url, string Body)>();
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = 8,
+            CancellationToken =
+                script.Cancellation,
+        };
+        Parallel.ForEachAsync(urls, options,
+          async (url, ct) =>
+          {
+              var body = await client
+                  .GetStringAsync(url, ct);
+              await done.Writer.WriteAsync(
+                  (url, body), ct);
+          })
+          .ContinueWith(t => done.Writer
+              .Complete(t.Exception));
+
+        foreach (var (url, body) in done
+            .Reader.ReadAllAsync()
+            .ToBlockingEnumerable())
+            handle(url, body);
+    }
+}
+```
+
+```csharp
+smolt.AddModule(
+    new Fetcher(client), "Fetch");
+```
+
+```js
+let totals = []
+Fetch.each(urls, (url, body) => {
+    totals.add(Json.parse(body).total)
+})
+```
+
+Call the script's function on the thread the host function was called on, as `handle` is here.
+Called from a worker thread, it would wait for the `SmoltLang` to be free, which it isn't while
+the script waits for the host function to return. The host's own requests aren't the script's
+`Http`, so `SmoltLang.Http`'s policy doesn't cover them: decide in the host function which URLs
+it fetches.
 
 ## Pooling
 
