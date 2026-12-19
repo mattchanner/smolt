@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- `Timeout` stops a script in a browser. It never fired there, as the timer behind it waits for
+  the event loop that a running script holds, so only `MaxSteps` could stop a runaway script,
+  and nothing could stop `sleep`.
+
 ## 0.17.0
 
 The command line uses colour in a terminal, and the REPL colours code as you type it.
