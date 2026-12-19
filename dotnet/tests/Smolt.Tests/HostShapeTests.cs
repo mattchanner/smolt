@@ -52,4 +52,24 @@ public class HostShapeTests
         Assert.Null(HostShape.Of(typeof(ScriptValue)));
         Assert.Null(HostShape.Of(typeof(IDictionary<string, object?>)));
     }
+
+    public record Mixed(bool On, List<int> Items, Dictionary<string, int> Table);
+
+    [Fact]
+    public void Boolean_list_and_map_keys_have_their_type_names()
+    {
+        Assert.Equal(
+            ["boolean", "list", "map"],
+            HostShape.Of(typeof(Mixed))!.Keys.Select(k => k.TypeText)
+        );
+    }
+
+    [Fact]
+    public void The_unknown_key_message_lists_the_keys_in_order()
+    {
+        Assert.Equal(
+            "Node has no 'x'. Its keys: name, next.",
+            HostShape.Of(typeof(Node))!.UnknownKeyMessage("x")
+        );
+    }
 }
