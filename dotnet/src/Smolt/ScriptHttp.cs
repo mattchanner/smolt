@@ -79,14 +79,27 @@ public sealed class ScriptHttp(HttpClient? client = null, Func<Uri, bool>? allow
         }
     }
 
+    private readonly IReadOnlyList<string> methods = ["GET"];
+    private readonly IReadOnlyList<string> headers = DefaultHeaders;
+
     /// <summary>The methods a script may send, ignoring case; GET alone by default.</summary>
-    public IReadOnlyList<string> Methods { get; init; } = ["GET"];
+    /// <exception cref="ArgumentNullException">Given null; give an empty list to allow none.</exception>
+    public IReadOnlyList<string> Methods
+    {
+        get => methods;
+        init => methods = value ?? throw new ArgumentNullException(nameof(Methods));
+    }
 
     /// <summary>
     /// The request headers a script may set, ignoring case; <see cref="DefaultHeaders"/> by
     /// default. The <c>token</c> and <c>auth</c> options set Authorization, so they need it named.
     /// </summary>
-    public IReadOnlyList<string> Headers { get; init; } = DefaultHeaders;
+    /// <exception cref="ArgumentNullException">Given null; give an empty list to allow none.</exception>
+    public IReadOnlyList<string> Headers
+    {
+        get => headers;
+        init => headers = value ?? throw new ArgumentNullException(nameof(Headers));
+    }
 
     /// <summary>
     /// The most a request may come to, its URL, headers and body together, in bytes; null for
@@ -142,10 +155,21 @@ public sealed class ScriptHttp(HttpClient? client = null, Func<Uri, bool>? allow
             && url.Port == Port
             && UnderPath(url.AbsolutePath);
 
-        // On a segment boundary: /orders allows /orders and /orders/1, not /orders-admin.
+        // On a segment boundary: /orders allows /orders and /orders/1, not /orders-admin. Under
+        // a path, an encoded separator or escape, or a ';' (a parameter some servers drop before
+        // resolving '..'), is refused, as the server may read it as a path outside the prefix.
         private bool UnderPath(string path) =>
-            Path.EndsWith('/')
-                ? path.StartsWith(Path, StringComparison.Ordinal)
-                : path == Path || path.StartsWith(Path + "/", StringComparison.Ordinal);
+            (Path == "/" || !MayLeaveThePath(path))
+            && (
+                Path.EndsWith('/')
+                    ? path.StartsWith(Path, StringComparison.Ordinal)
+                    : path == Path || path.StartsWith(Path + "/", StringComparison.Ordinal)
+            );
+
+        private static bool MayLeaveThePath(string path) =>
+            path.Contains(';')
+            || path.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            || path.Contains("%5c", StringComparison.OrdinalIgnoreCase)
+            || path.Contains("%25", StringComparison.OrdinalIgnoreCase);
     }
 }

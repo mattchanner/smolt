@@ -36,7 +36,12 @@ public static class HttpModule
     ];
 
     internal static readonly HttpClient Client = new(
-        new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }
+        // No cookies are kept: one script's would otherwise go out with another's requests.
+        new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            UseCookies = false,
+        }
     )
     {
         Timeout = Timeout.InfiniteTimeSpan,
@@ -49,6 +54,7 @@ public static class HttpModule
         {
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             AllowAutoRedirect = false,
+            UseCookies = false,
         }
     )
     {
@@ -343,10 +349,9 @@ public static class HttpModule
                         "Give only one of the options token and auth: they each sign the request in."
                     );
                 CheckAuthorization(http, "token");
-                request.Headers.Authorization = new AuthenticationHeaderValue(
-                    "Bearer",
-                    Bearer(token, script.Cancellation)
-                );
+                string bearer = Bearer(token, script.Cancellation);
+                CheckHeaderText("Authorization", bearer);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             }
             else if (Option(options, "auth") is { } auth)
             {
@@ -367,6 +372,21 @@ public static class HttpModule
 
         return new Prepared(request, url, timeout, http);
     }
+
+    /// <summary>
+    /// Refuses a header name or value with a line break or other control character, whatever the
+    /// policy: written as it is, it would add headers of its own, or a request, to what is sent.
+    /// </summary>
+    private static void CheckHeaderText(string name, string text)
+    {
+        if (text.Any(c => char.IsControl(c) && c != '\t'))
+            throw Refused(
+                $"The header {Printable(name)} has a line break or other control character, which can't be sent."
+            );
+    }
+
+    private static string Printable(string text) =>
+        new(text.Select(c => char.IsControl(c) ? '?' : c).ToArray());
 
     private static void CheckAuthorization(ScriptHttp http, string option)
     {
@@ -433,14 +453,16 @@ public static class HttpModule
     private static object? Option(IDictionary<string, object?> options, string name) =>
         options.TryGetValue(name, out object? value) ? value : null;
 
+    /// <summary>A URL a script gave, which must be a full http or https one.</summary>
+    internal static Uri WebAddress(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? address)
+        && address.Scheme is "http" or "https"
+            ? address
+            : throw new ScriptError($"'{url}' isn't a full http or https URL.");
+
     private static Uri Address(string url, object? query)
     {
-        if (
-            !Uri.TryCreate(url, UriKind.Absolute, out Uri? address)
-            || address.Scheme is not ("http" or "https")
-        )
-            throw new ScriptError($"'{url}' isn't a full http or https URL.");
-
+        Uri address = WebAddress(url);
         if (query == null)
             return address;
 
@@ -486,6 +508,8 @@ public static class HttpModule
 
         foreach ((string name, string value) in Pairs(headers, "headers"))
         {
+            CheckHeaderText(name, name);
+            CheckHeaderText(name, value);
             if (!http.AllowsHeader(name))
                 throw Refused($"This script may not send the header {name}.");
 

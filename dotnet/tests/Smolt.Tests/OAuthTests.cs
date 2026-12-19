@@ -434,6 +434,115 @@ public sealed class OAuthTests : IDisposable
         );
     }
 
+    private List<string> RecordOpened()
+    {
+        List<string> opened = [];
+        OAuthModule.OpenBrowser = url =>
+        {
+            lock (opened)
+                opened.Add(url);
+        };
+        return opened;
+    }
+
+    /// <summary>
+    /// A sign-in whose redirect port this test holds: had Smolt started listening before
+    /// checking, it would fail on the port instead.
+    /// </summary>
+    private RunResult SignInHeld(string authorizeUrl, ScriptHttp? http, out List<string> opened)
+    {
+        opened = RecordOpened();
+        TcpListener held = new(IPAddress.Loopback, 0);
+        held.Start();
+        try
+        {
+            int port = ((IPEndPoint)held.LocalEndpoint).Port;
+            return Run(
+                $$"""
+                let options = { redirectUri: "http://127.0.0.1:{{port}}/callback", timeout: 1 }
+                OAuth.authorizationCode("{{authorizeUrl}}", server + "/token", "app", options)
+                """,
+                http
+            );
+        }
+        finally
+        {
+            held.Stop();
+        }
+    }
+
+    [Fact]
+    public void Without_an_http_policy_sign_in_opens_nothing()
+    {
+        RunResult result = SignInHeld(
+            "https://login.example.com/authorize",
+            http: null,
+            out List<string> opened
+        );
+
+        Assert.Contains("SmoltLang.Http", result.Errors);
+        Assert.Empty(opened);
+    }
+
+    [Fact]
+    public void A_sign_in_page_the_policy_doesnt_allow_is_never_opened()
+    {
+        ScriptHttp http = new() { Urls = [server.Url + "/token"], Methods = ["GET", "POST"] };
+
+        RunResult result = SignInHeld(
+            "https://login.example.com/authorize",
+            http,
+            out List<string> opened
+        );
+
+        Assert.Contains(
+            "This script may not send requests to 'https://login.example.com/authorize'.",
+            result.Errors
+        );
+        Assert.Empty(opened);
+    }
+
+    [Theory]
+    [InlineData("file:///C:/Windows/System32/calc.exe")]
+    [InlineData("calc:")]
+    [InlineData("login.example.com/authorize")]
+    public void A_sign_in_page_that_isnt_a_web_address_is_never_opened(string authorizeUrl)
+    {
+        RunResult result = SignInHeld(
+            authorizeUrl,
+            ScriptHttp.Unrestricted,
+            out List<string> opened
+        );
+
+        Assert.Contains("isn't a full http or https URL", result.Errors);
+        Assert.Empty(opened);
+    }
+
+    [Fact]
+    public void A_token_url_that_isnt_a_web_address_is_refused_before_signing_in()
+    {
+        List<string> opened = RecordOpened();
+
+        RunResult result = Run(
+            """OAuth.authorizationCode("https://login.example.com/a", "ftp://example.com/token", "app", { timeout: 1 })""",
+            ScriptHttp.Unrestricted
+        );
+
+        Assert.Contains("'ftp://example.com/token' isn't a full http or https URL.", result.Errors);
+        Assert.Empty(opened);
+    }
+
+    [Fact]
+    public void A_token_url_that_isnt_a_web_address_is_refused()
+    {
+        RunResult result = Run(
+            """OAuth.clientCredentials("ftp://example.com/token", "app", "s3cret")""",
+            ScriptHttp.Unrestricted
+        );
+
+        Assert.Contains("'ftp://example.com/token' isn't a full http or https URL.", result.Errors);
+    }
+
     private static int FreePort()
     {
         TcpListener listener = new(IPAddress.Loopback, 0);

@@ -89,7 +89,15 @@ public static class OAuthModule
             options,
             [.. CommonOptions, "redirectUri", "timeout"]
         );
+        // Both addresses are checked before anything listens or opens: the browser is opened by
+        // the shell, which must never be handed anything but a web page the host allows.
         TokenRequest request = new(tokenUrl, clientId, settings, script);
+        HttpModule.CheckAllowed(
+            script,
+            HttpMethod.Get,
+            HttpModule.WebAddress(authorizeUrl),
+            authorizeUrl
+        );
         double timeout = settings.GetValueOrDefault("timeout") switch
         {
             null => 300,
@@ -204,6 +212,12 @@ public static class OAuthModule
             this.tokenUrl = tokenUrl;
             this.clientId = clientId;
             this.script = script;
+            HttpModule.CheckAllowed(
+                script,
+                HttpMethod.Post,
+                HttpModule.WebAddress(tokenUrl),
+                tokenUrl
+            );
             secret = options.GetValueOrDefault("secret") switch
             {
                 null => null,
@@ -257,14 +271,9 @@ public static class OAuthModule
             foreach ((string name, string value) in ExtraParams)
                 form[name] = value;
 
-            using HttpRequestMessage request = new(HttpMethod.Post, tokenUrl);
-            Uri? sent = request.RequestUri;
-            ScriptHttp http = HttpModule.CheckAllowed(
-                script,
-                request.Method,
-                sent ?? throw new ScriptError($"'{tokenUrl}' isn't a URL."),
-                tokenUrl
-            );
+            Uri sent = HttpModule.WebAddress(tokenUrl);
+            using HttpRequestMessage request = new(HttpMethod.Post, sent);
+            ScriptHttp http = HttpModule.CheckAllowed(script, request.Method, sent, tokenUrl);
             if (basic)
             {
                 string pair =
