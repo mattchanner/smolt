@@ -54,6 +54,19 @@ public class MainWindowViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task A_run_may_send_requests_as_the_command_line_does()
+    {
+        // Nothing listens there; what matters is that the request was tried, not refused.
+        MainWindowViewModel vm = CreateWithScript(
+            "try {\n    Http.delete(\"http://127.0.0.1:9/\", { timeout: 0.5 })\n} catch (e) {\n    print(e.kind)\n}"
+        );
+
+        await vm.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(["module"], ProgramOutput(vm));
+    }
+
+    [AvaloniaFact]
     public async Task Runtime_error_is_shown_in_output_and_problems()
     {
         MainWindowViewModel vm = CreateWithScript("print(1);\nprint(missing);");

@@ -123,6 +123,12 @@ public static class ErrorKinds
 
     /// <summary>A file that couldn't be imported.</summary>
     public const string Import = "import";
+
+    /// <summary>
+    /// Something the host doesn't let the script do: a request its Http policy doesn't allow, or
+    /// a .NET value that would reach reflection.
+    /// </summary>
+    public const string Refused = "refused";
 }
 
 /// <summary>An imported file that has syntax or scope errors, so it can't run.</summary>

@@ -258,8 +258,13 @@ public static class OAuthModule
                 form[name] = value;
 
             using HttpRequestMessage request = new(HttpMethod.Post, tokenUrl);
-            if (request.RequestUri != null)
-                HttpModule.CheckAllowed(script, request.RequestUri, tokenUrl);
+            Uri? sent = request.RequestUri;
+            ScriptHttp http = HttpModule.CheckAllowed(
+                script,
+                request.Method,
+                sent ?? throw new ScriptError($"'{tokenUrl}' isn't a URL."),
+                tokenUrl
+            );
             if (basic)
             {
                 string pair =
@@ -284,13 +289,19 @@ public static class OAuthModule
             try
             {
                 using HttpResponseMessage response = HttpModule
-                    .ClientFor(script)
-                    .Send(request, script.Cancellation);
+                    .ClientFor(http)
+                    .Send(request, HttpCompletionOption.ResponseHeadersRead, script.Cancellation);
+                HttpModule.CheckRedirect(http, response, sent, tokenUrl);
                 status = response.StatusCode;
-                text = response
-                    .Content.ReadAsStringAsync(script.Cancellation)
-                    .GetAwaiter()
-                    .GetResult();
+                text = HttpResponse.Decode(
+                    HttpModule.ReadBody(
+                        response,
+                        http.MaxResponseBytes,
+                        tokenUrl,
+                        script.Cancellation
+                    ),
+                    response.Content.Headers.ContentType?.CharSet
+                );
             }
             catch (HttpRequestException e)
             {

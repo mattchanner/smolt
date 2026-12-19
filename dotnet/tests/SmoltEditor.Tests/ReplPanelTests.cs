@@ -48,6 +48,20 @@ public class ReplPanelTests
     }
 
     [AvaloniaFact]
+    public async Task Entries_may_send_requests_as_the_command_line_does()
+    {
+        MainWindowViewModel vm = Create();
+
+        // Nothing listens there; what matters is that the request was tried, not refused.
+        await Enter(
+            vm,
+            "try {\n    Http.delete(\"http://127.0.0.1:9/\", { timeout: 0.5 })\n} catch (e) {\n    print(e.kind)\n}"
+        );
+
+        Assert.Equal(["module"], Lines(vm, OutputKind.Program));
+    }
+
+    [AvaloniaFact]
     public async Task An_error_is_shown_and_the_session_carries_on()
     {
         MainWindowViewModel vm = Create();

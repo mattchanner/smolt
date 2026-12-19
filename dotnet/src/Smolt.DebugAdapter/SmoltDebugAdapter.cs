@@ -205,6 +205,7 @@ public sealed partial class SmoltDebugAdapter
             Arguments = arguments,
             // As on the command line, which this runs scripts for.
             Imports = ImportPolicy.DotNet,
+            Http = ScriptHttp.Unrestricted,
         };
         if (debugging)
             Attach(smolt);
@@ -282,6 +283,7 @@ public sealed partial class SmoltDebugAdapter
                     smolt =>
                     {
                         smolt.Imports = ImportPolicy.DotNet;
+                        smolt.Http = ScriptHttp.Unrestricted;
                         if (debugging)
                             Attach(smolt);
                     },

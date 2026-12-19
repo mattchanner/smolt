@@ -875,6 +875,7 @@ public partial class MainWindowViewModel : ObservableObject
             Debugger = StartDebugging(document, token),
             // As on the command line: the editor runs the user's own scripts.
             Imports = Smolt.Runtime.ImportPolicy.DotNet,
+            Http = ScriptHttp.Unrestricted,
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
         Exception? crash = null;
