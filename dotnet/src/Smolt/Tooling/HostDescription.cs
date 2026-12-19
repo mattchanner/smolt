@@ -189,6 +189,11 @@ public sealed class HostDescription
         private readonly HashSet<string> taken = [];
         private readonly Queue<NativeType> pending = [];
 
+        // The types a parameter or key builds from a map, whose entries get the keys.
+        private readonly Dictionary<NativeType, HostShape> keyed = new(
+            ReferenceEqualityComparer.Instance
+        );
+
         public JsonObject Global(Builtin builtin)
         {
             JsonObject global = new() { ["name"] = builtin.Name };
@@ -202,6 +207,7 @@ public sealed class HostDescription
                 {
                     JsonObject made = new() { ["signatures"] = Signatures(constructor) };
                     Doc(made, constructor.Documentation);
+                    Parameters(made, constructor.Parameters);
                     global["constructor"] = made;
                 }
 
@@ -236,12 +242,37 @@ public sealed class HostDescription
             return global;
         }
 
-        /// <summary>The types the globals named, and those their members return, by id in order.</summary>
+        /// <summary>
+        /// The types the globals named, those their members return and those their parameters
+        /// build, by id in order.
+        /// </summary>
         public JsonObject Types()
         {
             SortedDictionary<string, JsonObject> types = new(StringComparer.Ordinal);
-            while (pending.TryDequeue(out NativeType? type))
-                types[ids[type]] = Type(type);
+            // Writing a type's keys can name more types, and those more keys.
+            bool more;
+            do
+            {
+                while (pending.TryDequeue(out NativeType? type))
+                    types[ids[type]] = Type(type);
+
+                more = false;
+                foreach ((NativeType type, HostShape shape) in keyed.ToList())
+                {
+                    JsonObject entry = types[ids[type]];
+                    if (entry["keys"] == null)
+                    {
+                        entry["keys"] = new JsonArray([
+                            .. shape.Keys.Select(k => (JsonNode)Key(k)),
+                        ]);
+                        if (shape.OtherKeys.Count > 0)
+                            entry["otherKeys"] = new JsonArray([
+                                .. shape.OtherKeys.Select(k => JsonValue.Create(k)),
+                            ]);
+                        more = true;
+                    }
+                }
+            } while (more || pending.Count > 0);
 
             JsonObject result = [];
             foreach ((string id, JsonObject type) in types)
@@ -306,7 +337,60 @@ public sealed class HostDescription
                 Doc(target, method.Documentation);
             target["signatures"] = Signatures(method);
             Returns(target, method.Returns, method.ReturnsObject);
+            Parameters(target, method.Parameters);
             return target;
+        }
+
+        /// <summary>What each parameter builds from a map or calls back with, by position; left out when nothing is known.</summary>
+        private void Parameters(JsonObject target, IReadOnlyList<HostShape?> parameters)
+        {
+            JsonNode?[] shapes =
+            [
+                .. parameters.Select(p =>
+                {
+                    JsonObject shape = [];
+                    return Shape(shape, p) ? shape : null;
+                }),
+            ];
+            if (shapes.Any(s => s != null))
+                target["parameters"] = new JsonArray(shapes);
+        }
+
+        /// <summary>
+        /// Adds "type", the id of the record or class a map builds, or "callback", the ids of a
+        /// delegate's parameters (null where unknown), written inline so Func and Action need no
+        /// entry. False when there is nothing to say.
+        /// </summary>
+        private bool Shape(JsonObject target, HostShape? shape)
+        {
+            if (shape?.Callback is { } callback)
+            {
+                target["callback"] = new JsonArray([
+                    .. callback.Select(p => ObjectId(p) is { } id ? JsonValue.Create(id) : null),
+                ]);
+                return true;
+            }
+
+            if (shape?.ClrType is { } clr && !IsFramework(clr))
+            {
+                NativeType type = NativeModules.TypeOfObject(clr);
+                keyed.TryAdd(type, shape);
+                target["type"] = Id(type);
+                return true;
+            }
+
+            return false;
+        }
+
+        private JsonObject Key(HostKey key)
+        {
+            JsonObject entry = new() { ["name"] = key.Name };
+            if (key.Required)
+                entry["required"] = true;
+            Doc(entry, key.Documentation);
+            entry["text"] = key.TypeText;
+            Shape(entry, key.Shape);
+            return entry;
         }
 
         private static JsonArray Signatures(NativeMethod method) =>
@@ -334,14 +418,19 @@ public sealed class HostDescription
             if (kind != ResultKind.Unknown)
                 target["returns"] = kind.ToString().ToLowerInvariant();
 
-            // Framework types an object only returns, such as a Type or a Stream, are left out:
-            // following them would describe much of .NET.
-            if (
-                returnsObject?.Value is { } type
-                && !(type.ClrType is { IsEnum: false } clr && IsFramework(clr))
-            )
-                target["returnsType"] = Id(type);
+            if (ObjectId(returnsObject) is { } id)
+                target["returnsType"] = id;
         }
+
+        /// <summary>
+        /// The id of an object's or enum value's type. Framework types, such as a Type or a
+        /// Stream, are left out (null): following them would describe much of .NET.
+        /// </summary>
+        private string? ObjectId(Lazy<NativeType>? returnsObject) =>
+            returnsObject?.Value is { } type
+            && !(type.ClrType is { IsEnum: false } clr && IsFramework(clr))
+                ? Id(type)
+                : null;
 
         private static bool IsFramework(Type type) =>
             type.Assembly == typeof(object).Assembly
@@ -383,6 +472,10 @@ public sealed class HostDescription
         private readonly Dictionary<string, Lazy<NativeType>> types = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<string>> enums = new(StringComparer.Ordinal);
 
+        // The types with "keys": what a map passed for one may hold. Keys are read lazily, so
+        // a record that holds one of its own kind names itself without looping.
+        private readonly Dictionary<string, HostShape> shapes = new(StringComparer.Ordinal);
+
         public Reader(JsonObject? described)
         {
             foreach ((string id, JsonNode? node) in described ?? [])
@@ -410,6 +503,14 @@ public sealed class HostDescription
                         }
                     );
                 }
+
+                if (entry["keys"] is { } keys)
+                    shapes[id] = HostShape.Described(
+                        name,
+                        () => Keys(keys, id),
+                        null,
+                        () => Strings(entry["otherKeys"], $"The type \"{id}\"'s otherKeys")
+                    );
             }
         }
 
@@ -418,6 +519,11 @@ public sealed class HostDescription
         {
             foreach (Lazy<NativeType> type in types.Values)
                 _ = type.Value;
+            foreach (HostShape shape in shapes.Values)
+            {
+                _ = shape.Keys;
+                _ = shape.OtherKeys;
+            }
         }
 
         public Builtin Global(JsonNode? node)
@@ -467,6 +573,7 @@ public sealed class HostDescription
                         )
                         {
                             ReturnsObject = instances,
+                            Parameters = Parameters(made, name),
                         }
                         : null;
                     return new Builtin(
@@ -515,7 +622,63 @@ public sealed class HostDescription
             new(name, doc, Kind(method["returns"], name), Unavailable, Signatures(method, name))
             {
                 ReturnsObject = method["returnsType"] is { } returned ? Type(returned, name) : null,
+                Parameters = Parameters(method, name),
             };
+
+        private HostShape?[] Parameters(JsonObject method, string name) =>
+            [
+                .. Array(method["parameters"], $"{name}'s parameters")
+                    .Select(p =>
+                        p == null ? null
+                        : p is JsonObject shape ? Shape(shape, $"{name}'s parameter")
+                        : throw new InvalidDataException(
+                            $"Each of {name}'s parameters should be an object or null."
+                        )
+                    ),
+            ];
+
+        /// <summary>A parameter's or key's shape: the keyed type it names, or a callback's parameter types.</summary>
+        private HostShape? Shape(JsonObject owner, string user)
+        {
+            if (owner["callback"] is { } callback)
+                return HostShape.Described(
+                    "function",
+                    () => [],
+                    [
+                        .. Array(callback, $"{user}'s callback")
+                            .Select(id => id == null ? null : Type(id, user)),
+                    ]
+                );
+
+            if (owner["type"] is not { } reference)
+                return null;
+            _ = Type(reference, user);
+            return shapes.GetValueOrDefault(Text(reference, $"{user}'s type"));
+        }
+
+        private List<HostKey> Keys(JsonNode keys, string id) =>
+            [
+                .. Array(keys, $"The type \"{id}\"'s keys")
+                    .Select(k =>
+                        k as JsonObject
+                        ?? throw new InvalidDataException(
+                            $"Each of the type \"{id}\"'s keys should be an object."
+                        )
+                    )
+                    .Select(k =>
+                    {
+                        string name = Text(k["name"], $"A key of \"{id}\"'s name");
+                        return new HostKey(
+                            name,
+                            k["required"] is JsonValue required
+                                && required.TryGetValue(out bool yes)
+                                && yes,
+                            Doc(k),
+                            k["text"] is { } text ? Text(text, $"The key '{name}''s text") : "",
+                            Shape(k, $"The key '{name}'")
+                        );
+                    }),
+            ];
 
         private List<NativeProperty> Properties(JsonObject owner, string ownerName) =>
             [

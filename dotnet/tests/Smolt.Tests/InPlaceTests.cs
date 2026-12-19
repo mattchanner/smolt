@@ -179,4 +179,52 @@ public class InPlaceTests
 
         Assert.Equal(Run(inPlace: false), Run(inPlace: true));
     }
+
+    // A browser's timers wait for the event loop, which a script running in place never gives
+    // back, so these tests run with timers that never fire, as a browser's don't.
+    private SmoltLang WithoutTimers() =>
+        new(output, errors)
+        {
+            RunInPlace = true,
+            TimersFire = false,
+            Timeout = TimeSpan.FromMilliseconds(200),
+        };
+
+    [Fact]
+    public void The_timeout_stops_a_loop_when_timers_cannot_fire()
+    {
+        SmoltLang smolt = WithoutTimers();
+
+        System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        smolt.Run("while (true) {}");
+
+        Assert.InRange(clock.ElapsedMilliseconds, 150, 5000);
+        Assert.Equal("The script took longer than 200 ms.", smolt.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public void The_timeout_stops_a_sleep_when_timers_cannot_fire()
+    {
+        SmoltLang smolt = WithoutTimers();
+
+        System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        smolt.Run("sleep(30)");
+
+        Assert.InRange(clock.ElapsedMilliseconds, 150, 5000);
+        Assert.Equal("The script took longer than 200 ms.", smolt.Diagnostics.Single().Message);
+    }
+
+    [Fact]
+    public void The_timeout_applies_to_each_call_when_timers_cannot_fire()
+    {
+        SmoltLang smolt = WithoutTimers();
+        smolt.Run("fun spin() { while (true) {} }\nfun quick() { return 1 }");
+
+        Assert.Equal(1m, smolt.Call("quick"));
+        Assert.Equal(
+            "The script took longer than 200 ms.",
+            Assert.Throws<ScriptException>(() => smolt.Call("spin")).Diagnostics.Single().Message
+        );
+        Assert.Equal(1m, smolt.Call("quick"));
+    }
 }

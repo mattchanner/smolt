@@ -12,7 +12,7 @@ internal static partial class Interop
     /// Whether a map or instance may become a new object of the type: a concrete class or struct
     /// of the host's, not a collection, delegate, date, or a type of .NET's or Smolt's own.
     /// </summary>
-    private static bool IsBuildable(Type type) =>
+    internal static bool IsBuildable(Type type) =>
         !type.IsAbstract
         && !type.IsInterface
         && !type.IsPrimitive
@@ -52,16 +52,24 @@ internal static partial class Interop
     /// A new object of the type from the values: through the public constructor with the most
     /// parameters that the values can fill (a parameter with a default may be left out), then any
     /// public settable or init property a value is left for. A value converts as an argument
-    /// does, so records nest. Values the type has no place for are ignored.
+    /// does, so records nest. A map's key the type has no place for is an error, as it is never
+    /// what the script meant (<paramref name="strict"/>); an instance's other fields are left.
     /// </summary>
     private static object Build(
         Dictionary<string, SmoltObject> values,
         Type target,
         string what,
-        Interpreter? interpreter
+        Interpreter? interpreter,
+        bool strict
     )
     {
         what = what.Trim('\'');
+        // A key no constructor or settable property takes is a mistake, however the rest go.
+        if (strict && HostShape.Of(target) is { } shape)
+            foreach (string key in values.Keys)
+                if (!shape.Takes(key))
+                    throw new ItemMismatch(shape.UnknownKeyMessage(key));
+
         ConstructorInfo? chosen = null;
         string? lacking = null;
         foreach (
@@ -86,6 +94,9 @@ internal static partial class Interop
 
         if (chosen == null && !target.IsValueType)
             throw new ItemMismatch($"no '{lacking}' was given for {target.Name}.");
+
+        if (strict)
+            CheckAllTaken(values, target, chosen, lacking);
 
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
         object instance;
@@ -143,6 +154,42 @@ internal static partial class Interop
         }
 
         return instance;
+    }
+
+    /// <summary>
+    /// Throws for the first key neither the chosen constructor nor a settable property takes (so
+    /// only a constructor that wasn't chosen does), saying what that constructor lacked, so no key
+    /// is ever dropped silently.
+    /// </summary>
+    private static void CheckAllTaken(
+        Dictionary<string, SmoltObject> values,
+        Type target,
+        ConstructorInfo? chosen,
+        string? lacking
+    )
+    {
+        HashSet<string> places = new(StringComparer.OrdinalIgnoreCase);
+        foreach (ParameterInfo parameter in chosen?.GetParameters() ?? [])
+            if (parameter.Name != null)
+                places.Add(parameter.Name);
+        foreach (
+            PropertyInfo property in target.GetProperties(
+                BindingFlags.Public | BindingFlags.Instance
+            )
+        )
+            if (
+                property.SetMethod is { IsPublic: true }
+                && property.GetIndexParameters().Length == 0
+            )
+                places.Add(property.Name);
+
+        foreach (string key in values.Keys)
+            if (!places.Contains(key))
+                throw new ItemMismatch(
+                    lacking != null
+                        ? $"no '{lacking}' was given for {target.Name}."
+                        : $"{target.Name} has no constructor that takes '{key}' with the other keys given."
+                );
     }
 
     private static object Construct(

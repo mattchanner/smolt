@@ -34,6 +34,83 @@ public class HostObjectTests
             Count >= 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), "below 0");
     }
 
+    public sealed class Pair
+    {
+        public Pair(string a) => Text = a;
+
+        public Pair(string a, string b, string c) => Text = a + b + c;
+
+        public string Text { get; }
+    }
+
+    private static string PairOf(string map) =>
+        Run($"fun f() {{ return {map} }}").Call<Pair>("f").Text;
+
+    [Fact]
+    public void A_key_only_a_wider_constructor_takes_is_refused()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PairOf("{ a: \"1\", b: \"2\" }")
+        );
+        Assert.Contains("no 'c' was given for Pair.", error.Message);
+    }
+
+    [Fact]
+    public void Either_constructor_builds_when_its_keys_are_given()
+    {
+        Assert.Equal("1", PairOf("{ a: \"1\" }"));
+        Assert.Equal("123", PairOf("{ a: \"1\", b: \"2\", c: \"3\" }"));
+    }
+
+    [Fact]
+    public void An_unknown_key_lists_the_keys_of_the_widest_constructor()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PairOf("{ a: \"1\", z: \"2\" }")
+        );
+        Assert.Contains("Pair has no 'z'. Its keys: a, b, c.", error.Message);
+    }
+
+    private static string PersonOf(string map) =>
+        Run($"fun f() {{ return {map} }}").Call<Person>("f").Name;
+
+    [Fact]
+    public void A_key_only_a_narrower_constructor_takes_builds_through_it()
+    {
+        Assert.Equal("x", PersonOf("{ name: \"x\" }"));
+        Assert.Equal("a b", PersonOf("{ first: \"a\", last: \"b\" }"));
+    }
+
+    [Fact]
+    public void A_key_a_constructor_not_chosen_takes_says_what_was_lacking()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ name: \"x\", first: \"a\" }")
+        );
+        Assert.Contains("no 'last' was given for Person.", error.Message);
+    }
+
+    [Fact]
+    public void Keys_of_two_constructors_at_once_are_refused()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ first: \"a\", last: \"b\", name: \"x\" }")
+        );
+        Assert.Contains(
+            "Person has no constructor that takes 'name' with the other keys given.",
+            error.Message
+        );
+    }
+
+    [Fact]
+    public void A_key_no_constructor_takes_lists_the_keys()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ nmae: \"x\" }")
+        );
+        Assert.Contains("Person has no 'nmae'. Its keys: first, last.", error.Message);
+    }
+
     private static SmoltLang Run(string source)
     {
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
@@ -160,6 +237,47 @@ public class HostObjectTests
             smolt.GetGlobal<Settings>("s")
         );
         Assert.Equal("'s' isn't a Settings: no 'Region' was given for Settings.", error.Message);
+    }
+
+    [Fact]
+    public void A_key_the_type_has_no_place_for_is_an_error()
+    {
+        SmoltLang smolt = Run("fun f() { return { percent: 1, reason: \"r\", percnt: 2 } }");
+
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            smolt.Call<Decision>("f")
+        );
+        Assert.Equal(
+            "What f returned isn't a Decision: Decision has no 'percnt'. Its keys: percent, reason, level.",
+            error.Message
+        );
+    }
+
+    [Fact]
+    public void Keys_for_properties_are_not_left_over()
+    {
+        SmoltLang smolt = Run("let s = { name: \"shop\", retries: 5, region: \"eu\" }");
+
+        Assert.Equal(5, smolt.GetGlobal<Settings>("s").Retries);
+    }
+
+    [Fact]
+    public void An_instance_may_have_fields_the_type_has_no_place_for()
+    {
+        SmoltLang smolt = Run(
+            """
+            class Result {
+              init() {
+                self.percent = 1
+                self.reason = "r"
+                self.note = "kept by the script"
+              }
+            }
+            fun f() { return Result() }
+            """
+        );
+
+        Assert.Equal(1m, smolt.Call<Decision>("f").Percent);
     }
 
     [Fact]

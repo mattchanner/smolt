@@ -815,7 +815,12 @@ public class Parser
 
                 if (!Check(TokenType.IDENTIFIER))
                 {
-                    Error(Peek(), "Expect parameter name.");
+                    Error(
+                        Peek(),
+                        Scanner.Keywords.Contains(Peek().Lexeme)
+                            ? $"'{Peek().Lexeme}' is a keyword, so it can't name a parameter."
+                            : "Expect parameter name."
+                    );
                     break;
                 }
 

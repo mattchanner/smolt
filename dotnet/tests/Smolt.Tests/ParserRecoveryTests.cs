@@ -410,4 +410,19 @@ public class ParserRecoveryTests
             }
         }
     }
+
+    // ---- Parameters ----
+
+    [Theory]
+    [InlineData("fun act(self, world) { }", "self")]
+    [InlineData("class A { m(a, return) { } }", "return")]
+    public void A_keyword_as_a_parameter_says_it_is_a_keyword(string source, string keyword)
+    {
+        AnalysisResult analysis = Analyze(source);
+
+        Assert.Equal(
+            $"'{keyword}' is a keyword, so it can't name a parameter.",
+            analysis.Diagnostics.First().Message
+        );
+    }
 }

@@ -289,6 +289,21 @@ public sealed partial class Interpreter
             return;
         }
 
+        // Without timers nothing cancels the wait when the time is up, so it ends there itself.
+        bool cut = false;
+        if (deadline != 0)
+        {
+            TimeSpan untilDeadline = System.Diagnostics.Stopwatch.GetElapsedTime(
+                System.Diagnostics.Stopwatch.GetTimestamp(),
+                deadline
+            );
+            if (untilDeadline < wait)
+            {
+                wait = untilDeadline > TimeSpan.Zero ? untilDeadline : TimeSpan.Zero;
+                cut = true;
+            }
+        }
+
         System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
         while (waited.Elapsed < wait && !cancellation.IsCancellationRequested)
         {
@@ -300,6 +315,8 @@ public sealed partial class Interpreter
         }
 
         CheckCancelled(null);
+        if (cut)
+            Stop(TimeoutMessage);
     }
 
     private static readonly TimeSpan OneWait = TimeSpan.FromDays(1);
@@ -662,7 +679,29 @@ public sealed partial class Interpreter
 
         if (cancellation.IsCancellationRequested)
             Stop(StopMessage, at);
+
+        if (deadline != 0 && (++clockChecks & ClockCheckMask) == 0 && PastDeadline)
+            Stop(TimeoutMessage, at);
     }
+
+    /// <summary>
+    /// Whether a timer can fire while the script runs. In a browser it can't: a timer waits for
+    /// the event loop, which a script running on the only thread never gives back. Without
+    /// timers, <see cref="Timeout"/> is a deadline that <see cref="CheckCancelled"/> reads on a
+    /// clock instead. Tests turn it off to run as a browser does.
+    /// </summary>
+    internal bool TimersFire { get; set; } = !OperatingSystem.IsBrowser();
+
+    // When Timeout is checked on a clock: the Stopwatch timestamp it runs out at, else 0. The
+    // clock is read every ClockCheckMask + 1 steps, as reading it costs more than a step.
+    private long deadline;
+    private long clockChecks;
+    private const long ClockCheckMask = 255;
+
+    private bool PastDeadline =>
+        deadline != 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= deadline;
+
+    private string TimeoutMessage => $"The script took longer than {Describe(Timeout!.Value)}.";
 
     // ---- Limits ----
 
@@ -699,6 +738,9 @@ public sealed partial class Interpreter
         )
             Stop(MemoryMessage(most), at);
     }
+
+    /// <inheritdoc/>
+    void IScriptContext.Reserve(long bytes) => Reserve(bytes);
 
     /// <summary>Under a memory limit, reserves room for '+' joining two lists or two strings before it does.</summary>
     private void ReserveForPlus(SmoltObject left, SmoltObject right, Token at)
@@ -741,7 +783,7 @@ public sealed partial class Interpreter
         stopped
         ?? (
             timer?.IsCancellationRequested == true && !given.IsCancellationRequested
-                ? $"The script took longer than {Describe(Timeout!.Value)}."
+                ? TimeoutMessage
                 : "Execution cancelled."
         );
 
@@ -779,7 +821,11 @@ public sealed partial class Interpreter
         timer?.Dispose();
         timer = null;
         cancellation = cancellationToken;
-        if (Timeout is { } limit)
+        deadline = 0;
+        clockChecks = 0;
+        if (Timeout is { } clocked && !TimersFire)
+            deadline = DeadlineAfter(clocked);
+        else if (Timeout is { } limit)
         {
             timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timer.CancelAfter(limit);
@@ -788,6 +834,13 @@ public sealed partial class Interpreter
 
         if (MaxOutput is { } most)
             output = new LimitedWriter(output, most, this);
+    }
+
+    private static long DeadlineAfter(TimeSpan limit)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ticks = Math.Max(limit.TotalSeconds, 0) * System.Diagnostics.Stopwatch.Frequency;
+        return ticks >= long.MaxValue - now ? long.MaxValue : now + Math.Max((long)ticks, 1);
     }
 
     /// <summary>A module that gave up because the script ran out of time says "Execution cancelled."; say why.</summary>
@@ -2863,6 +2916,9 @@ public sealed partial class Interpreter
             GetExpr get => get.Name.Lexeme,
             _ => "The function",
         };
+        if (NativeOf(function) is ({ Named: { } namedCall }, var self))
+            return CallNativeNamed(namedCall, self, call, called);
+
         if (
             function is not IScriptCallable script
             || script.Declaration is not { HasRest: false } declaration
@@ -2872,7 +2928,7 @@ public sealed partial class Interpreter
                 call.Names!.First(n => n != null)!,
                 function is IScriptCallable { Declaration: null }
                     ? $"{called} takes no arguments."
-                    : $"{called} can't take named arguments: only functions written in Smolt without a '...' parameter can."
+                    : $"{called} can't take named arguments: only functions written in Smolt without a '...' parameter, and the host's .NET methods, can."
             )
             {
                 Kind = ErrorKinds.Arguments,
@@ -2931,6 +2987,49 @@ public sealed partial class Interpreter
         }
 
         return Invoke(script, call.Paren, scope, positional, named);
+    }
+
+    /// <summary>The .NET method behind a callable, with what it is called on; null for script code.</summary>
+    private static (NativeMethod? Method, SmoltObject Self) NativeOf(ISmoltCallable function) =>
+        function switch
+        {
+            NativeMethod.Bound bound => (bound.Method, bound.Self),
+            HostType type => (type.Constructor, SmoltObject.Nil),
+            _ => (null, SmoltObject.Nil),
+        };
+
+    /// <summary>A .NET method called with named arguments, evaluated in the order written.</summary>
+    private SmoltObject CallNativeNamed(
+        NativeMethod.NamedCall namedCall,
+        SmoltObject self,
+        CallExpr call,
+        string called
+    )
+    {
+        List<SmoltObject> positional = [];
+        List<Token> names = [];
+        List<SmoltObject> named = [];
+        for (int i = 0; i < call.Arguments.Count; i++)
+        {
+            SmoltObject value = Evaluate(call.Arguments[i]);
+            if (call.Names![i] is { } name)
+            {
+                names.Add(name);
+                named.Add(value);
+            }
+            else
+                positional.Add(value);
+        }
+
+        CheckCancelled(call.Paren);
+        try
+        {
+            return namedCall(this, self, [.. positional], names, [.. named], called);
+        }
+        catch (RuntimeError error) when (error.LeftCall(call.Paren))
+        {
+            throw; // never reached: the filter gives the error its place
+        }
     }
 
     /// <summary>As <see cref="Invoke(ISmoltCallable, Token, SmoltObject[])"/>, for a Smolt function whose arguments are already in its scope.</summary>

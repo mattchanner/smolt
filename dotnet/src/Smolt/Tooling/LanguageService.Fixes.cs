@@ -196,6 +196,7 @@ public sealed partial class LanguageService
         found.AddRange(ReadOnlyAssignments());
         found.AddRange(PrivateAccesses());
         found.AddRange(MethodNamedKeys());
+        found.AddRange(UnknownHostKeys());
         found.AddRange(HintDiagnostics());
         found.AddRange(UncoveredEnumMembers());
 

@@ -31,4 +31,12 @@ public interface IScriptContext
     /// values converted as a module function's results are, and returns what it gives back.
     /// </summary>
     object? Invoke(object function, params object?[] arguments);
+
+    /// <summary>
+    /// Stops the script if allocating about this many more bytes would take it past the host's
+    /// memory limit, before anything is allocated; does nothing when there is no limit. Call it
+    /// before building something whose size the script chose, such as a grid of its width and
+    /// height, as the limit is otherwise only checked between the script's steps.
+    /// </summary>
+    void Reserve(long bytes) { }
 }
