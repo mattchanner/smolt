@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
 
@@ -12,12 +13,25 @@ namespace Smolt;
 /// they never keep a process alive, and an idle one ends after <see cref="IdleTimeout"/>, so a burst
 /// of runs doesn't leave threads (and the stack they committed) behind.
 /// </summary>
+/// <remarks>
+/// A host calling a script function many times hands each call to a script thread and waits for
+/// it, so the handoff is on its hot path. Waking a sleeping thread costs microseconds, far more
+/// than a short call, so for a moment both sides spin instead (<see cref="SpinTime"/>): a thread
+/// that has just finished watches for more work, and a caller watches for its work to finish.
+/// Only then do they sleep. On a single processor spinning only delays the other thread, so it
+/// doesn't happen there.
+/// </remarks>
 internal static class ScriptThreads
 {
     public const int StackSize = 512 * 1024 * 1024;
 
     /// <summary>How long a thread waits for more work before it ends.</summary>
     public static TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long a thread spins for what it waits on before it sleeps.</summary>
+    public static TimeSpan SpinTime { get; set; } = TimeSpan.FromMicroseconds(50);
+
+    private static readonly bool canSpin = Environment.ProcessorCount > 1;
 
     private static readonly Lock gate = new();
 
@@ -46,21 +60,35 @@ internal static class ScriptThreads
     /// culture and any AsyncLocal values, as a new thread would have). Neither may throw: wrap the
     /// action to hand its failure back.
     /// </summary>
-    public static void Start(Action action, Action? then = null)
+    public static void Start(Action action, Action? then = null) => Hand(new Work(action, then));
+
+    /// <summary>Runs the action on a script thread and waits for it, rethrowing what it threw.</summary>
+    public static void Run(Action action)
     {
-        Work work = new(
-            action,
-            then,
-            ExecutionContext.Capture(),
-            CultureInfo.CurrentCulture,
-            CultureInfo.CurrentUICulture
-        );
+        Work work = new(action, null) { Waited = true };
+        Hand(work);
+        work.WaitUntilDone();
+    }
+
+    // The thread that last ran work this thread waited for, which spins a moment for more.
+    [ThreadStatic]
+    private static Worker? lastWorker;
+
+    private static void Hand(Work work)
+    {
+        if (lastWorker is { } held && held.TryTake())
+        {
+            held.Give(work);
+            return;
+        }
+
         lock (gate)
         {
             if (idle.Count > 0)
             {
                 Worker worker = idle[^1];
                 idle.RemoveAt(idle.Count - 1);
+                worker.Taken();
                 worker.Give(work);
                 return;
             }
@@ -78,41 +106,45 @@ internal static class ScriptThreads
         }
     }
 
-    /// <summary>Runs the action on a script thread and waits for it, rethrowing what it threw.</summary>
-    public static void Run(Action action)
+    /// <summary>Spins until <paramref name="ready"/> says so or <see cref="SpinTime"/> has passed.</summary>
+    private static bool SpinUntil<T>(T state, Func<T, bool> ready)
     {
-        ExceptionDispatchInfo? failure = null;
-        using ManualResetEventSlim done = new();
-        Start(
-            () =>
-            {
-                try
-                {
-                    action();
-                }
-                catch (Exception e)
-                {
-                    failure = ExceptionDispatchInfo.Capture(e);
-                }
-            },
-            done.Set
-        );
+        if (ready(state))
+            return true;
+        if (!canSpin)
+            return false;
 
-        done.Wait();
-        failure?.Throw();
+        long until = Stopwatch.GetTimestamp() + (long)(SpinTime.TotalSeconds * Stopwatch.Frequency);
+        do
+        {
+            Thread.SpinWait(1);
+            if (ready(state))
+                return true;
+        } while (Stopwatch.GetTimestamp() < until);
+
+        return false;
     }
 
-    private sealed record Work(
-        Action Action,
-        Action? Then,
-        ExecutionContext? Context,
-        CultureInfo Culture,
-        CultureInfo UICulture
-    )
+    private sealed class Work(Action action, Action? then)
     {
+        private const int Running = 0;
+        private const int Asleep = 1;
+        private const int Done = 2;
+
+        private readonly ExecutionContext? context = ExecutionContext.Capture();
+        private readonly CultureInfo culture = CultureInfo.CurrentCulture;
+        private readonly CultureInfo uiCulture = CultureInfo.CurrentUICulture;
+
+        // For Run: whether the caller waits, how far the work has got, and what it threw.
+        public bool Waited { get; init; }
+
+        private int state;
+        private ExceptionDispatchInfo? failure;
+        private Worker? ranOn;
+
         public void Run(Worker worker)
         {
-            if (Context == null)
+            if (context == null)
             {
                 RunInCulture(worker);
                 return;
@@ -121,7 +153,7 @@ internal static class ScriptThreads
             // Run restores the thread's own context afterwards, so nothing a run sets in an
             // AsyncLocal (the culture included) is left for the next run on this thread.
             ExecutionContext.Run(
-                Context,
+                context,
                 static state =>
                 {
                     (Work work, Worker worker) = ((Work, Worker))state!;
@@ -133,11 +165,70 @@ internal static class ScriptThreads
 
         private void RunInCulture(Worker worker)
         {
-            CultureInfo.CurrentCulture = Culture;
-            CultureInfo.CurrentUICulture = UICulture;
-            Action();
-            worker.Rejoin();
-            Then?.Invoke();
+            if (!ReferenceEquals(CultureInfo.CurrentCulture, culture))
+                CultureInfo.CurrentCulture = culture;
+            if (!ReferenceEquals(CultureInfo.CurrentUICulture, uiCulture))
+                CultureInfo.CurrentUICulture = uiCulture;
+
+            if (Waited)
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    failure = ExceptionDispatchInfo.Capture(e);
+                }
+            }
+            else
+            {
+                action();
+            }
+
+            if (Waited)
+            {
+                // Held for the caller rather than listed: its next call, likely soon, takes it
+                // straight back without the gate.
+                ranOn = worker;
+                worker.Hold();
+                Finish();
+            }
+            else
+            {
+                worker.Rejoin();
+            }
+
+            then?.Invoke();
+        }
+
+        private void Finish()
+        {
+            if (Interlocked.Exchange(ref state, Done) == Asleep)
+            {
+                lock (this)
+                    Monitor.Pulse(this);
+            }
+        }
+
+        public void WaitUntilDone()
+        {
+            if (!SpinUntil(this, static work => Volatile.Read(ref work.state) == Done))
+            {
+                lock (this)
+                {
+                    // Asleep is set under the lock, which Finish takes to pulse, so the pulse
+                    // can't come before the wait starts.
+                    if (Interlocked.CompareExchange(ref state, Asleep, Running) == Running)
+                    {
+                        while (Volatile.Read(ref state) != Done)
+                            Monitor.Wait(this);
+                    }
+                }
+            }
+
+            lastWorker = ranOn;
+            failure?.Throw();
         }
     }
 
@@ -146,6 +237,24 @@ internal static class ScriptThreads
         private readonly Thread thread;
         private readonly SemaphoreSlim signal = new(0, 1);
         private Work? next;
+
+        // 1 while the thread sleeps on the signal, so Give knows to release it.
+        private int sleeping;
+
+        private const int Working = 0;
+        private const int Held = 1;
+        private const int Listed = 2;
+
+        // Where the thread is: running work, held for the caller it last ran work for, or listed as idle.
+        private int place;
+
+        /// <summary>Takes a held worker for its caller's next work, unless it has listed itself as idle.</summary>
+        public bool TryTake() => Interlocked.CompareExchange(ref place, Working, Held) == Held;
+
+        /// <summary>Marks a worker taken off the idle list; called under the gate.</summary>
+        public void Taken() => Volatile.Write(ref place, Working);
+
+        public void Hold() => Volatile.Write(ref place, Held);
 
         public Worker(Work first)
         {
@@ -158,13 +267,15 @@ internal static class ScriptThreads
         /// <summary>Hands an idle worker its next work; called under the gate, after taking it off the idle list.</summary>
         public void Give(Work work)
         {
-            next = work;
-            signal.Release();
+            Volatile.Write(ref next, work);
+            if (Interlocked.Exchange(ref sleeping, 0) == 1)
+                signal.Release();
         }
 
         /// <summary>Goes back on the idle list, before the caller hears the work is done.</summary>
         public void Rejoin()
         {
+            Volatile.Write(ref place, Listed);
             lock (gate)
                 idle.Add(this);
         }
@@ -175,9 +286,37 @@ internal static class ScriptThreads
             {
                 while (true)
                 {
-                    Work work = next!;
+                    Work work = Volatile.Read(ref next)!;
                     next = null;
                     work.Run(this);
+
+                    if (SpinUntil(this, static worker => Volatile.Read(ref worker.next) != null))
+                        continue;
+
+                    if (Volatile.Read(ref place) == Held)
+                    {
+                        if (Interlocked.CompareExchange(ref place, Listed, Held) != Held)
+                        {
+                            // Its caller took it just now: the work is a moment away.
+                            SpinWait wait = default;
+                            while (Volatile.Read(ref next) == null)
+                                wait.SpinOnce();
+                            continue;
+                        }
+
+                        lock (gate)
+                            idle.Add(this);
+                    }
+
+                    Interlocked.Exchange(ref sleeping, 1);
+                    if (Volatile.Read(ref next) != null)
+                    {
+                        // Given work just as it went to sleep: if the giver saw it sleeping, the
+                        // giver released the signal, which must be taken so it isn't left set.
+                        if (Interlocked.Exchange(ref sleeping, 0) == 0)
+                            signal.Wait();
+                        continue;
+                    }
 
                     if (!signal.Wait(IdleTimeout))
                     {
