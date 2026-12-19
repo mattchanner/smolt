@@ -27,6 +27,14 @@ public class SmoltList
         Items = items;
     }
 
+    private SmoltList(List<SmoltObject> items)
+    {
+        Items = items;
+    }
+
+    /// <summary>A list that takes the given items as its own, without copying: nothing else may keep them.</summary>
+    internal static SmoltList Owning(List<SmoltObject> items) => new(items);
+
     /// <summary>A .NET list used in place, through a view that converts its items.</summary>
     internal SmoltList(IList<SmoltObject> view, object host)
     {
