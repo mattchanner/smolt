@@ -28,8 +28,14 @@ These are the boundaries a host can rely on, and so what counts as a vulnerabili
 - **Imports follow `Imports`.** `ImportPolicy.None` imports nothing and `ImportPolicy.Scripts`
   only scripts, and a locator made with `ModuleLocator.Within(root)` refuses any file outside the
   root, through `..` or links.
+- **Http sends only what its policy allows.** With no `SmoltLang.Http`, `Http` and `OAuth` send
+  no request at all; with a `ScriptHttp`, only to its URLs, with its methods and headers, and
+  within its sizes, redirects included.
 - **A script can only touch what it was given**: the host's values, types and modules, and their
-  public members. Private members, and types reached only through reflection, are out of reach.
+  public members. Private members, and types reached only through reflection, are out of reach:
+  a `Type`, anything in `System.Reflection`, an `AssemblyLoadContext`, an `AppDomain` or a
+  runtime handle is refused on its way to a script, unless the host turned on
+  `ImportPolicy.DotNet`.
 - **Limits stop a script.** `Timeout`, `MaxSteps`, `MaxOutput` and `MaxMemory` stop a script
   that goes past them, and a script can't catch the error or run `finally` code after it.
 - **A script can't crash the host process**: deep recursion is a "Stack overflow." error, not a
@@ -48,6 +54,8 @@ These are by design, and are the host's to decide:
   whatever built-ins were withheld.
 - **The standard library's own reach.** `File`, `Dir`, `Shell`, `Env`, `Http` and `OAuth` do what
   they say. Leave them out (`Builtins.Safe` does) for scripts you don't trust.
+- **What a script sends where it is allowed to.** An Http policy limits where requests go, not
+  what is in them: a script may send anything it can read to a URL the host allowed.
 - **Limits are counted, not exact.** `MaxMemory` counts what the run allocates on its thread,
   not what it holds; a limit stops a script, not host code it calls that never returns; and a
   script can use up to a limit's worth of time, steps or memory before it stops. Run scripts

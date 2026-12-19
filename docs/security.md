@@ -7,9 +7,10 @@ lock it down, and where the boundaries are. [Embedding Smolt](embedding.md) has 
 each setting.
 
 **A new `SmoltLang` trusts its scripts.** By default a script gets every built-in, including
-`File`, `Shell`, `Env` and `Http`, and may import .NET assemblies, as the `smolt` command gives
-the scripts you write yourself. Nothing is locked down until the host says so. For scripts you
-didn't write, start from the setup below.
+`File`, `Shell` and `Env`, and may import .NET assemblies, as the `smolt` command gives the
+scripts you write yourself. Nothing is locked down until the host says so. The exception is the
+network: `Http` and `OAuth` send nothing until the host sets a [policy](#web-requests). For
+scripts you didn't write, start from the setup below.
 
 ## A locked-down setup
 
@@ -53,7 +54,8 @@ opt-in for a locked-down host:
 
 A script can't declare a .NET type, call into .NET by name, or reach the process in any way not
 on this list. The standard library has no `eval` of .NET code, no reflection, and no way to read
-a host object's private members.
+a host object's private members, and a reflection object the host hands over by mistake is
+refused (see [No reflection](#no-reflection)).
 
 ## Threats and the settings that stop them
 
@@ -62,9 +64,11 @@ a host object's private members.
 | read environment variables (secrets, connection strings) | leaving out `Env`, as `Builtins.Safe` does |
 | read or write files | leaving out `File` and `Dir`, or `ScriptFiles.Within(root, readOnly: true)` |
 | run another program | leaving out `Shell`, which can't be confined |
-| call the network or exfiltrate data | leaving out `Http` and `OAuth`, or `ScriptHttp(client, allow)` |
+| call the network or exfiltrate data | leaving out `Http` and `OAuth`, or setting no `SmoltLang.Http` (every request is refused), or a `ScriptHttp` allowing only the URLs, methods and headers scripts need (see [Web requests](#web-requests)) |
+| send a large upload, or fetch a huge download | `MaxRequestBytes` and `MaxResponseBytes` on the `ScriptHttp` |
 | read the host's console | leaving out `input`, or giving `SmoltLang` an input of your own |
 | load .NET code | `ImportPolicy.Scripts` or `None`; never `ImportPolicy.DotNet` |
+| reach .NET reflection through a host object | nothing to set: a `Type`, `MethodInfo`, `Assembly` or other reflection object is refused unless `ImportPolicy.DotNet` |
 | import another tenant's scripts | `ModuleLocator.Within(root)`, which refuses `..`, full paths and links that lead out |
 | loop forever | `MaxSteps` (the same on every machine) or `Timeout` |
 | recurse without end | `MaxCallDepth`, on by default: "Stack overflow." is a script error, not a crashed process |
@@ -80,6 +84,41 @@ a host object's private members.
 though `Path.full` shows a script the full path of its base folder. A script that uses a name left out stops with "'Env' isn't available to this script.",
 and the editor reports the same as the script is written.
 
+## Web requests
+
+`Http` and `OAuth` are refused until the host sets `SmoltLang.Http`: a script with `Http` in its
+built-ins and no policy stops with "Http isn't set up for this script: the host must set
+SmoltLang.Http to allow requests." A `ScriptHttp` allows only what it names:
+
+```csharp
+smolt.UseBuiltins(
+    [.. Builtins.Safe, "Http"]);
+smolt.Http = new ScriptHttp
+{
+    // Prefixes: this host, under /v2.
+    Urls = ["https://api.example.com/v2"],
+    // GET unless others are named.
+    Methods = ["GET"],
+    // Accept, Content-Type and a few more
+    // unless others are named.
+    Headers = ScriptHttp.DefaultHeaders,
+    MaxRequestBytes = 16 * 1024,
+    MaxResponseBytes = 1024 * 1024,
+};
+```
+
+A URL must match a prefix on scheme, exact host, port and whole path segments, so
+`https://api.example.com/v2` allows neither `https://api.example.com.evil.test/` nor `/v2-admin`.
+Every URL, method or header takes an explicit `ScriptHttp.Any`. `Authorization` and `Cookie`
+must be named, so a script can't sign a request in with `token` or `auth` unless the host lets
+it. `OAuth`'s token requests are checked the same way. [Embedding
+Smolt](embedding.md#files-and-web-requests-within-limits) has every setting.
+
+An allow-list limits where data can go, not what is in it. A script may send whatever it can
+read to a URL it is allowed, in a body, a query or an allowed header, and an allowed host may
+pass it on. Allow only the hosts and methods scripts need, keep `MaxRequestBytes` small when
+they only fetch, and keep secrets they shouldn't send out of their reach.
+
 ## The host's objects are part of the sandbox
 
 Whatever the host gives a script, the script can use all of it: every public method and property
@@ -89,10 +128,7 @@ is everything that can be got to through public members from what it was given.
 
 Smolt leaves out `object`'s own methods (`GetType`, `Equals`, `GetHashCode`, `ToString`), so a
 script can't ask an object for its type. But a member that *returns* something powerful hands
-that power over. A property returning a `System.Type` gives the script .NET reflection, and
-through it any public method in the process: a script limited to `Builtins.Safe`, with no
-imports, called `System.IO.File.Exists` from a property declared as
-`public Type Kind => typeof(File)`.
+that power over: a `DbContext` returned by a property gives the script the database.
 
 So design what you give scripts the way you would design a public API:
 
@@ -101,8 +137,8 @@ So design what you give scripts the way you would design a public API:
   the script everything they can do.
 - **Write a narrow façade.** A class with the three methods a rule needs, rather than the
   domain object that has thirty.
-- **Never return** a `Type`, `Assembly`, `MethodInfo` or other reflection object, a delegate the
-  script didn't make, an `AppDomain`, or a `Process`.
+- **Never return** a delegate the script didn't make or a `Process`. Reflection objects are
+  refused for you (see [No reflection](#no-reflection)).
 - **Make properties read-only** where scripts shouldn't change them: a script can set any public
   property with a public, non-`init` setter. Use `get` or `init`.
 - **Check what comes back.** A script's result is converted to the type you ask for, and a map
@@ -111,6 +147,22 @@ So design what you give scripts the way you would design a public API:
 
 Callbacks a script passes to the host (an event handler, a `Func<...>` argument) run as script
 code, with the same built-ins and limits as the rest of the script.
+
+### No reflection
+
+A `System.Type` would give a script .NET reflection, and through it any public method in the
+process: a script limited to `Builtins.Safe`, with no imports, could call `System.IO.File.Exists`
+from a property declared as `public Type Kind => typeof(File)`. So Smolt refuses any value that
+reaches reflection on its way to a script: a `Type`, anything in `System.Reflection` or below
+(`Assembly`, `MethodInfo`, `PropertyInfo`, `Module`, `System.Reflection.Emit`, ...), an
+`AssemblyLoadContext`, an `AppDomain`, or a runtime handle (`RuntimeTypeHandle` and the like).
+Reading such a member is an error of kind `"refused"`: "A script can't be given a System.Type:
+it would reach .NET reflection, which only ImportPolicy.DotNet allows." The same goes for an item
+of a list, an argument to a script's callback or function, `SetGlobal` (which throws), and
+`AddType` and `AddModule` of such a type.
+
+`ImportPolicy.DotNet` allows them, as a script that may import .NET namespaces can reach
+anything already.
 
 ## Limits are not a process boundary
 
@@ -125,8 +177,9 @@ as well as Smolt's own.
 
 ## Tools run scripts as their author
 
-The `smolt` command, `smolt test`, the debugger and the Smolt editor give scripts every built-in
-and turn on `ImportPolicy.DotNet`, since the scripts they run are the user's own. Don't run a
+The `smolt` command, `smolt test`, the debugger and the Smolt editor give scripts every built-in,
+`ScriptHttp.Unrestricted` (any URL, method and header) and `ImportPolicy.DotNet`, since the
+scripts they run are the user's own. Don't run a
 script you haven't read with them, any more than you would a program.
 
 The editor's checks (in VS Code, other editors and the Smolt editor) don't run scripts. A
