@@ -26,6 +26,16 @@ together under one version. The heading of each release is what its GitHub Relea
   script can't be given a System.Type: it would reach .NET reflection, which only
   ImportPolicy.DotNet allows." `SetGlobal`, `AddType` and `AddModule` throw for one. Under
   `ImportPolicy.DotNet` they are allowed, as before.
+- The docs have a [Security](docs/security.md) page: what a script can reach, a locked-down
+  setup, and why the objects a host gives scripts are part of the sandbox.
+- The website serves every docs page as Markdown beside its HTML, with `llms.txt` and
+  `llms-full.txt` for language models, and a new [cheat sheet](docs/cheatsheet.md) puts the
+  language and the hosting API on one page.
+- Two agent skills, for writing Smolt and for embedding it, install in Claude Code from this
+  repository (`/plugin marketplace add mattchanner/smolt`). [AI assistants](docs/tools/ai-assistants.md)
+- The embedding guide explains how a script waits for `Http` and how work runs side by side:
+  `Http.all`, a host function that fetches in parallel and calls the script back, and several
+  `SmoltLang`s.
 
 ## 0.18.1
 

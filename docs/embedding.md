@@ -902,6 +902,80 @@ can report a missing one as the user types.
 
 A web application keeps a pool of `SmoltLang`s per script: see [Pooling](#pooling).
 
+### Concurrency inside a script
+
+A script does one thing at a time. Smolt has no `async`, `await` or threads of its own: a call
+that waits, such as `Http.get`, `sleep` or a host function returning a `Task`, holds the script
+until it is done. It doesn't hold the host, as the script has a thread of its own and
+`RunAsync`/`CallAsync` await it, and the script's timeout and cancellation stop the wait.
+
+Work can still happen side by side in three ways:
+
+- **`Http.all`** sends many requests at once (8 at a time unless told otherwise) and gives back
+  the responses in order, for the script to go through.
+- **A host function** does the concurrent part in .NET and hands the script results. It can
+  call a function the script passed it as each result arrives, so the script works on one
+  result while others are still being fetched.
+- **Several `SmoltLang`s** run at once, sharing nothing, such as one per partition of an ETL
+  job, or a [pool](#pooling) serving web requests.
+
+A host function that fetches in parallel and calls the script back on the script's own thread,
+reading a `Channel` that the workers fill:
+
+```csharp
+public sealed class Fetcher(
+    HttpClient client)
+{
+    public void Each(
+        IScriptContext script,
+        List<string> urls,
+        Action<string, string> handle)
+    {
+        var done = Channel.CreateUnbounded<
+            (string Url, string Body)>();
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = 8,
+            CancellationToken =
+                script.Cancellation,
+        };
+        Parallel.ForEachAsync(urls, options,
+          async (url, ct) =>
+          {
+              var body = await client
+                  .GetStringAsync(url, ct);
+              await done.Writer.WriteAsync(
+                  (url, body), ct);
+          })
+          .ContinueWith(t => done.Writer
+              .Complete(t.Exception));
+
+        foreach (var (url, body) in done
+            .Reader.ReadAllAsync()
+            .ToBlockingEnumerable())
+            handle(url, body);
+    }
+}
+```
+
+```csharp
+smolt.AddModule(
+    new Fetcher(client), "Fetch");
+```
+
+```js
+let totals = []
+Fetch.each(urls, (url, body) => {
+    totals.add(Json.parse(body).total)
+})
+```
+
+Call the script's function on the thread the host function was called on, as `handle` is here.
+Called from a worker thread, it would wait for the `SmoltLang` to be free, which it isn't while
+the script waits for the host function to return. The host's own requests aren't the script's
+`Http`, so `SmoltLang.Http`'s policy doesn't cover them: decide in the host function which URLs
+it fetches.
+
 ## Pooling
 
 A web request can't wait for a script to be set up and run before calling it, and one
