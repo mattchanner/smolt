@@ -9,6 +9,24 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- **Breaking for hosts:** `Http` and `OAuth` send nothing until the host sets `SmoltLang.Http`;
+  a request without one is an error saying so. `ScriptHttp` now says what a script may send:
+  `Urls` (prefixes matched on scheme, exact host, port and whole path segments, so
+  `https://example.com` doesn't allow `https://evil-example.com`; `ScriptHttp.Any` for every
+  URL), `Methods` (`GET` unless others are named), `Headers` (`ScriptHttp.DefaultHeaders` unless
+  others are named; `token` and `auth` need `Authorization`), `MaxRequestBytes` and
+  `MaxResponseBytes` (a larger response is refused as it arrives). A host that set
+  `ScriptHttp(client, allow)` must add `Urls = [ScriptHttp.Any]` to keep sending where `allow`
+  accepts, and name any other methods and headers. OAuth's token requests are checked the same
+  way. A refused request is an error of the new kind `"refused"`. The `smolt` command, the
+  debugger and the Smolt editor use `ScriptHttp.Unrestricted`.
+- A host value that would give a script .NET reflection is refused on its way in: a `Type`,
+  anything in `System.Reflection`, an `AssemblyLoadContext`, an `AppDomain` or a runtime handle,
+  whether a member returns it, a list holds it or it is passed to a script's function, with "A
+  script can't be given a System.Type: it would reach .NET reflection, which only
+  ImportPolicy.DotNet allows." `SetGlobal`, `AddType` and `AddModule` throw for one. Under
+  `ImportPolicy.DotNet` they are allowed, as before.
+
 ## 0.18.1
 
 - Errors about a map made into a host's class or record name its keys as a script writes them:

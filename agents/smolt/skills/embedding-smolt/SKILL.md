@@ -31,11 +31,15 @@ Decision d = smolt.Call<Decision>("discount", order);
 
 ## Rules that matter
 
-- **A new `SmoltLang` trusts its scripts**: every built-in, including `File`, `Shell`, `Env` and
-  `Http`, and imports of .NET assemblies. Lock it down for anything a user wrote.
+- **A new `SmoltLang` trusts its scripts**: every built-in, including `File`, `Shell` and `Env`,
+  and imports of .NET assemblies. Lock it down for anything a user wrote.
+- **`Http` and `OAuth` send nothing until `smolt.Http` is set**: a `ScriptHttp` with the `Urls`
+  (prefixes), `Methods` (GET by default) and `Headers` scripts may use, and size limits.
+  `ScriptHttp.Unrestricted` allows everything, for scripts that are the user's own.
 - **Everything reachable through public members of what you give is the script's.** Give
   records, values and narrow façade classes; never an `IServiceProvider`, `DbContext`,
-  `HttpClient`, `Stream`, or anything returning reflection objects. Make properties `get` or
+  `HttpClient` or `Stream` (reflection objects are refused for you, unless
+  `ImportPolicy.DotNet`). Make properties `get` or
   `init` unless scripts should set them.
 - **`ImportPolicy.DotNet` undoes sandboxing**; only for scripts you'd run as a program.
 - Errors from runs and calls are `ScriptException` with `Diagnostics` and `ScriptStackTrace`;
