@@ -331,6 +331,15 @@ public sealed partial class LanguageService
 
         switch (symbol.Kind)
         {
+            case SymbolKind.Parameter when inferring.Add(symbol):
+                try
+                {
+                    return CallbackParameterType(symbol);
+                }
+                finally
+                {
+                    inferring.Remove(symbol);
+                }
             case SymbolKind.Module when symbol.DotNetNamespace != null:
                 return ImportedNamespace(symbol) is { } names
                     ? new InferredType(TypeKind.Module, Module: names)

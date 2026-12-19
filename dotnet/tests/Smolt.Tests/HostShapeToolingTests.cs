@@ -6,7 +6,7 @@ namespace Smolt.Tests;
 /// <summary>The editor knows the keys of a map a script passes where the host takes a record or class.</summary>
 public class HostShapeToolingTests
 {
-    private static readonly string[] HostNames = ["monster", "world", "Node", "Holder"];
+    private static readonly string[] HostNames = ["monster", "world", "Node", "Holder", "each"];
 
     private static SmoltLang Host()
     {
@@ -15,6 +15,7 @@ public class HostShapeToolingTests
         smolt.SetGlobal("world", new Registry());
         smolt.AddType<Node>();
         smolt.AddType<Holder>();
+        smolt.SetGlobal("each", (Func<Mob, object?> f) => { });
         return smolt;
     }
 
@@ -173,5 +174,51 @@ public class HostShapeToolingTests
 
         Assert.Contains("monster", labels);
         Assert.DoesNotContain("glyph", labels);
+    }
+
+    [Fact]
+    public void A_lambda_key_gets_the_delegates_parameter_types()
+    {
+        Assert.Contains("hit", Labels("monster(\"g\", { act: (me, arena) => arena.| })"));
+    }
+
+    [Fact]
+    public void A_lambda_argument_gets_them_too()
+    {
+        Assert.Contains("hp", Labels("each(m => m.|)"));
+    }
+
+    [Fact]
+    public void A_hint_wins()
+    {
+        // Arena is a host type here, so the hint names it.
+        string source = "monster(\"g\", { act: (me: Arena, arena) => me. })";
+        SmoltLang smolt = Host();
+        smolt.AddType<Arena>();
+        string[] labels = smolt
+            .LanguageServiceFor(source)
+            .GetCompletions(1, source.LastIndexOf('.') + 2)
+            .Items.Select(i => i.Label)
+            .ToArray();
+
+        Assert.Contains("hit", labels);
+        Assert.DoesNotContain("hp", labels);
+    }
+
+    [Fact]
+    public void Extra_parameters_stay_unknown()
+    {
+        Assert.Empty(Labels("monster(\"g\", { act: (me, arena, extra) => extra.| })"));
+    }
+
+    [Fact]
+    public void Hover_shows_the_type()
+    {
+        var (service, line, column) = At("monster(\"g\", { act: (me, arena) => are|na.hit() })");
+
+        HoverInfo? hover = service.GetHover(line, column);
+
+        Assert.NotNull(hover);
+        Assert.Contains("Arena", hover.Title + "\n" + hover.Documentation);
     }
 }
