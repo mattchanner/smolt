@@ -109,7 +109,19 @@ smolt.Http = new ScriptHttp
 
 A URL must match a prefix on scheme, exact host, port and whole path segments, so
 `https://api.example.com/v2` allows neither `https://api.example.com.evil.test/` nor `/v2-admin`.
-Every URL, method or header takes an explicit `ScriptHttp.Any`. `Authorization` and `Cookie`
+A host written with a trailing dot (`api.example.com.`) is refused, and so is a path cased
+differently from the prefix (`/V2`). Every URL, method or header takes an explicit
+`ScriptHttp.Any`.
+
+A path prefix depends on the server reading the path as Smolt does. Under one, Smolt refuses a
+path with an encoded separator or escape (`%2f`, `%5c`, `%25`) or a `;`, which some servers turn
+into a path outside the prefix (`/v2/..%2fadmin`, `/v2/..;/admin`), but a server, proxy or
+framework with rules of its own may still differ. A separate host for what scripts may reach is
+the dependable boundary.
+
+A header name or value with a line break or other control character is refused whatever the
+policy, as it would add headers, or a whole request, of the script's own. Smolt's own client keeps
+no cookies, so one script's never go out with another's requests. `Authorization` and `Cookie`
 must be named, so a script can't sign a request in with `token` or `auth` unless the host lets
 it. `OAuth`'s token requests are checked the same way. [Embedding
 Smolt](embedding.md#files-and-web-requests-within-limits) has every setting.
@@ -117,7 +129,18 @@ Smolt](embedding.md#files-and-web-requests-within-limits) has every setting.
 An allow-list limits where data can go, not what is in it. A script may send whatever it can
 read to a URL it is allowed, in a body, a query or an allowed header, and an allowed host may
 pass it on. Allow only the hosts and methods scripts need, keep `MaxRequestBytes` small when
-they only fetch, and keep secrets they shouldn't send out of their reach.
+they only fetch (it counts about what is sent: the URL, the headers and the body), and keep
+secrets they shouldn't send out of their reach.
+
+Redirects: when the URLs are limited and the host gives no client, Smolt's own client doesn't
+follow them, so a request only ever goes where the policy allows. A client of the host's
+follows redirects as its handler is set to, and Smolt sees only the URL the response finally
+came from, after the request went there: it refuses the response, but the request was sent. Set
+`AllowAutoRedirect = false` on the handler for the same guarantee as Smolt's own client.
+
+`OAuth.authorizationCode` opens the sign-in page in the user's browser only when it is a full
+`http` or `https` URL the policy allows as a GET (and the token URL as a POST); nothing else is
+ever handed to the system to open.
 
 ## The host's objects are part of the sandbox
 
@@ -163,6 +186,14 @@ of a list, an argument to a script's callback or function, `SetGlobal` (which th
 
 `ImportPolicy.DotNet` allows them, as a script that may import .NET namespaces can reach
 anything already.
+
+The list is by type, so it stops the usual routes, not every one: other objects can do
+reflection's work, such as a `PropertyDescriptor`, an expression from `System.Linq.Expressions`
+or an `ObjectHandle`. The objects a host exposes remain the boundary. A delegate the host gives
+as a value becomes a function the script can call, never an object showing its target.
+
+`SetGlobal`, `AddType` and `AddModule` check `Imports` when they are called, so set `Imports`
+first.
 
 ## Limits are not a process boundary
 

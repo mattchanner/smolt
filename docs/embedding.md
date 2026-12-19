@@ -626,15 +626,17 @@ allow requests." A `ScriptHttp` says what a script may send:
 | `Urls` | URLs under these prefixes | none |
 | `Methods` | these methods, ignoring case | `GET` |
 | `Headers` | these request headers, ignoring case | `ScriptHttp.DefaultHeaders` |
-| `MaxRequestBytes` | requests up to this size: URL, headers and body | no limit |
+| `MaxRequestBytes` | requests up to about this size: URL, headers and body | no limit |
 | `MaxResponseBytes` | response bodies up to this size | no limit |
 
 A prefix matches on the scheme, the host (exactly, ignoring case: `https://example.com` doesn't
 allow `https://api.example.com` or `https://evil-example.com`), the port and the path, a whole
 segment at a time: `https://api.example.com/v2` allows `/v2` and `/v2/orders?page=2` but not
-`/v2-admin`, and a prefix ending in `/` allows only what is under it. A query or fragment in a
-prefix is ignored. Each prefix must be a full `http` or `https` URL, or `ScriptHttp.Any` (`"*"`),
-which allows every URL; `Any` works in `Methods` and `Headers` too, and
+`/v2-admin`, and a prefix ending in `/` allows only what is under it. Under a path, a request whose
+path has an encoded separator or escape (`%2f`, `%5c`, `%25`) or a `;` is refused, as a server
+may resolve it outside the prefix (see [Security](security.md#web-requests)). A query or
+fragment in a prefix is ignored. Each prefix must be a full `http` or `https` URL, or
+`ScriptHttp.Any` (`"*"`), which allows every URL; `Any` works in `Methods` and `Headers` too, and
 `ScriptHttp.Unrestricted` is all three, which the `smolt` command, the debugger and the Smolt
 editor use.
 
@@ -647,7 +649,11 @@ response larger than `MaxResponseBytes` is refused as it arrives, without readin
 
 A request the policy refuses is an error of kind `"refused"`, such as "This script may not send
 requests to 'https://evil.example/'.", "This script may not send POST requests." or "This script
-may not send the header Cookie.". `Http.all` checks every request before it sends any.
+may not send the header Cookie.". `Http.all` checks every request before it sends any. A header
+name or value with a line break or other control character is refused under any policy, and
+Smolt's own client keeps no cookies: a response's `cookies` are there to read, and a script
+sends one only by naming `Cookie` in `headers`, which the policy must allow. `Methods` and
+`Headers` may be empty lists, which allow none, but not null.
 
 `ScriptHttp(client, allow)` takes two more things. `client` is the host's own `HttpClient`, with
 its handlers, proxy and policies (or a stand-in in tests); null sends through Smolt's own.
@@ -656,8 +662,11 @@ are limited (anything but `Any`, or with `allow`) and there is no client, Smolt'
 doesn't follow redirects: the script gets the 3xx response and its `location`, and a request
 there is checked like any other. A client of the host's follows redirects as its handler is set
 to, so the URL a response finally came from is checked as well and the response refused if it
-isn't allowed; set `AllowAutoRedirect = false` on its handler so no request is ever sent where
-it may not go.
+isn't allowed, but by then the request has been sent; set `AllowAutoRedirect = false` on its
+handler so no request is ever sent where it may not go.
+
+`OAuth.authorizationCode` checks its sign-in and token URLs (GET and POST) before it listens for
+the browser or opens it, and refuses anything but a full `http` or `https` URL.
 
 A policy limits where data can go, not what is in it: a script may send whatever it can read to
 a URL it is allowed, in a body, a query or an allowed header. Allow only the hosts scripts need,
