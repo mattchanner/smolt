@@ -975,6 +975,36 @@ it is null for everything else and wherever parentheses would be wrong (before a
 there, or after `|>`), so insert the `Label` then. An editor without snippets can remove the
 `$0` and put the caret there.
 
+When a host function, method or constructor takes a record or class, the editor knows what a map
+passed for it may hold. A record with a callback shows it:
+
+```csharp
+public record MonsterDefinition(
+    string Glyph,
+    int Hp,
+    Func<Monster, World, int> Act,
+    int Speed = 1);
+
+smolt.SetGlobal("defineMonster",
+    (string name, MonsterDefinition m) =>
+        game.Define(name, m));
+```
+
+```js
+defineMonster("rat", {
+    glyph: "r",
+    hp: 4,
+    act: (me, world) => world.
+})
+```
+
+Inside the braces, completion offers the keys not yet written (`glyph`, `hp`, `act`, `speed`),
+and hover on a key shows its type and documentation. The lambda's parameters take the types the
+delegate gives them, so `world.` completes `World`'s members; a hint written in the script wins.
+A key the type has no place for is a warning, but only when the call is certain (a guess about a
+receiver never warns). At run time such a key is an error that lists the keys the type has:
+"MonsterDefinition has no 'atack'. Its keys: glyph, hp, act, speed."
+
 ### Editor help outside the host
 
 Developers who write the host's scripts in VS Code, or another editor with the Smolt language
@@ -999,6 +1029,8 @@ the setup changes, at start-up or as a build step. It describes, without values:
   methods with their signatures and documentation, the types they in turn return (so
   `order.customer.` completes), the types it derives from (so a hint naming a base type fits),
   and each enum's names;
+- what a method's or constructor's parameters take, as a record's keys or a callback's parameter
+  types (`parameters` and `keys`), so keys and lambda parameters complete there as well;
 - the standard built-ins the host withheld with `UseBuiltins`, and its `Imports` policy.
 
 The language server looks for `smolt-host.json` in each script's folder and the folders above
