@@ -198,6 +198,8 @@ if (response.ok) {
 
 The options are `headers`, `query`, a body as `json` (any value, sent as JSON), `form` (a map, sent as a form) or `body` (a string), `timeout` in seconds (100 if not given), `token`, and `auth`, a user name and password sent as basic authentication: `{ auth: ["ada", Env.get("PASSWORD")] }`. A response has `status`, `ok` (true for 200 to 299), `headers` (a map by lower case name), `cookies` (the cookies it sets, by name), `text` (decoded with the character set the response names, or as UTF-8), `bytes` (the body as a list of bytes, for pictures, archives and other files that aren't text) and `json()`. A status that isn't a success is returned, not thrown, so a test can check for a 404; a server that can't be reached, or a request that takes longer than its timeout, is an error that `try` can catch.
 
+A script embedded in an application may send only what its host allows: some URLs, GET alone unless other methods are allowed, a few headers (`token` and `auth` need `Authorization` allowed), and responses up to a size. A request the host doesn't allow is an error of kind `"refused"`, and with no policy at all every request is refused. The `smolt` command, the debugger and the Smolt editor allow everything. [Embedding Smolt](../embedding.md#files-and-web-requests-within-limits) has how a host sets this up.
+
 `Http.all(requests)` sends several requests at once and returns their responses in the same order. Each request is a URL, sent as a GET, or a map with `url` and, optionally, `method` and the options above. At most 8 are in flight at a time; `Http.all(requests, { limit: 3 })` changes that. When any fail, the first failure's error is raised after the rest have finished.
 
 ```js
@@ -211,6 +213,8 @@ for (let page in pages) {
     }
 }
 ```
+
+Every `Http` call waits for its response before the script goes on: Smolt has no `async` or `await`, and a script does one thing at a time. `Http.all` is how a script has several requests in flight; it goes on once they have all finished. To work on responses while others are still coming, a host can give scripts a function that fetches in parallel and calls the script back with each one: [Concurrency inside a script](../embedding.md#concurrency-inside-a-script).
 
 `OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
 
