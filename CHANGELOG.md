@@ -35,8 +35,9 @@ together under one version. The heading of each release is what its GitHub Relea
   ImportPolicy.DotNet allows." `SetGlobal`, `AddType` and `AddModule` throw for one. Under
   `ImportPolicy.DotNet` they are allowed, as before; the interpreter a value is converted for
   decides, not another one running on the thread.
-- A delegate a host gives as a value (a property's, a list's item) is a function the script can
-  call, no longer an object showing its `target` and `method`.
+- **Breaking for hosts:** a delegate a host gives as a value (a property's, a list's item) is a
+  function the script can call, no longer an object showing its `target` and `method`, which
+  handed a script the object behind a method group.
 - The docs have a [Security](https://smolt-lang.org/docs/security.html) page: what a script can reach, a locked-down
   setup, and why the objects a host gives scripts are part of the sandbox.
 - The website serves every docs page as Markdown beside its HTML, with `llms.txt` and
