@@ -147,4 +147,31 @@ public class HostShapeToolingTests
 
         Assert.Empty(Host().LanguageServiceFor(source).GetNameDiagnostics());
     }
+
+    [Fact]
+    public void A_hosts_method_warns_about_an_unknown_key()
+    {
+        string source = "world.monster(\"g\", { glyph: \"g\", hp: 1, foo: 2 })";
+
+        Diagnostic warning = Assert.Single(Host().LanguageServiceFor(source).GetNameDiagnostics());
+
+        Assert.StartsWith("MonsterDefinition has no 'foo'.", warning.Message);
+    }
+
+    [Fact]
+    public void A_receiver_that_may_have_changed_gives_no_warning()
+    {
+        string source = "let w = world\nw = 1\nw.monster(\"g\", { glyph: \"g\", hp: 1, foo: 2 })";
+
+        Assert.Empty(Host().LanguageServiceFor(source).GetNameDiagnostics());
+    }
+
+    [Fact]
+    public void A_lambdas_block_in_a_host_call_completes_as_a_block()
+    {
+        string[] labels = Labels("monster(\"g\", x => { | })");
+
+        Assert.Contains("monster", labels);
+        Assert.DoesNotContain("glyph", labels);
+    }
 }
