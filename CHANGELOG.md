@@ -18,14 +18,25 @@ together under one version. The heading of each release is what its GitHub Relea
   `MaxResponseBytes` (a larger response is refused as it arrives). A host that set
   `ScriptHttp(client, allow)` must add `Urls = [ScriptHttp.Any]` to keep sending where `allow`
   accepts, and name any other methods and headers. OAuth's token requests are checked the same
-  way. A refused request is an error of the new kind `"refused"`. The `smolt` command, the
-  debugger and the Smolt editor use `ScriptHttp.Unrestricted`.
+  way, and `OAuth.authorizationCode` checks its sign-in URL (as a GET) before it listens or opens
+  the browser, opening nothing but a full `http` or `https` URL. Under a path prefix, a path with
+  `%2f`, `%5c`, `%25` or `;` is refused. A refused request is an error of the new kind
+  `"refused"`. The `smolt` command, the debugger and the Smolt editor use
+  `ScriptHttp.Unrestricted`.
+- A header name or value with a line break or other control character is refused, under any
+  policy: it could add headers of the script's own, or split the request.
+- Smolt's own Http client keeps no cookies. A cookie one response set went out with later
+  requests, from any script in the process; now a script sends a cookie only by naming it in
+  `headers`. A response's `cookies` are still there to read.
 - A host value that would give a script .NET reflection is refused on its way in: a `Type`,
   anything in `System.Reflection`, an `AssemblyLoadContext`, an `AppDomain` or a runtime handle,
   whether a member returns it, a list holds it or it is passed to a script's function, with "A
   script can't be given a System.Type: it would reach .NET reflection, which only
   ImportPolicy.DotNet allows." `SetGlobal`, `AddType` and `AddModule` throw for one. Under
-  `ImportPolicy.DotNet` they are allowed, as before.
+  `ImportPolicy.DotNet` they are allowed, as before; the interpreter a value is converted for
+  decides, not another one running on the thread.
+- A delegate a host gives as a value (a property's, a list's item) is a function the script can
+  call, no longer an object showing its `target` and `method`.
 - The docs have a [Security](https://smolt-lang.org/docs/security.html) page: what a script can reach, a locked-down
   setup, and why the objects a host gives scripts are part of the sandbox.
 - The website serves every docs page as Markdown beside its HTML, with `llms.txt` and

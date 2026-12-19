@@ -30,7 +30,11 @@ These are the boundaries a host can rely on, and so what counts as a vulnerabili
   root, through `..` or links.
 - **Http sends only what its policy allows.** With no `SmoltLang.Http`, `Http` and `OAuth` send
   no request at all; with a `ScriptHttp`, only to its URLs, with its methods and headers, and
-  within its sizes, redirects included.
+  within its sizes. Under a URL list, Smolt's own client doesn't follow redirects, so no request
+  goes anywhere else. A host's own client that follows redirects has sent the request before
+  Smolt sees where it ended; Smolt then refuses the response, and the host should set
+  `AllowAutoRedirect = false` for the same guarantee. A header can't carry a line break, and
+  Smolt's clients keep no cookies between requests.
 - **A script can only touch what it was given**: the host's values, types and modules, and their
   public members. Private members, and types reached only through reflection, are out of reach:
   a `Type`, anything in `System.Reflection`, an `AssemblyLoadContext`, an `AppDomain` or a
