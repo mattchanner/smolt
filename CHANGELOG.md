@@ -9,6 +9,16 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- The editor helps with a map or a lambda passed to a host's function, method or constructor.
+  Where the parameter is a record or class, completion offers the keys not yet written, hover
+  shows each key's type and documentation, and an unknown key is a warning (only when the call
+  is certain). A lambda with no hints, where the host expects a delegate such as
+  `Func<Monster, World, int>`, has its parameters typed from it, so `act: (me, world) => world.`
+  completes. `smolt-host.json` carries this as optional `parameters` and `keys` (`smoltHost`
+  stays 1; older files still load).
+- The error for a map key a host type has no place for lists the keys it has ("MonsterDefinition
+  has no 'atack'. Its keys: glyph, hp, act, speed."), and a key only a wider constructor takes is
+  refused ("no 'x' was given for T.") instead of dropped.
 - `Timeout` stops a script in a browser. It never fired there, as the timer behind it waits for
   the event loop that a running script holds, so only `MaxSteps` could stop a runaway script,
   and nothing could stop `sleep`.
