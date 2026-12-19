@@ -214,6 +214,8 @@ for (let page in pages) {
 }
 ```
 
+Every `Http` call waits for its response before the script goes on: Smolt has no `async` or `await`, and a script does one thing at a time. `Http.all` is how a script has several requests in flight; it goes on once they have all finished. To work on responses while others are still coming, a host can give scripts a function that fetches in parallel and calls the script back with each one: [Concurrency inside a script](../embedding.md#concurrency-inside-a-script).
+
 `OAuth` gets access tokens. Each function returns a token to pass to `Http` as `token`; when the access token expires it fetches a new one by itself, with the refresh token if the server gave one, or else by asking again.
 
 ```js
