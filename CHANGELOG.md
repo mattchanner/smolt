@@ -9,6 +9,12 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.18.1
+
+- Errors about a map made into a host's class or record name its keys as a script writes them:
+  "no 'hp' was given for MonsterDefinition." and "definition.hp is a string.", not `Hp`.
+- A host type whose name starts with a vowel reads "expects an ItemDefinition", not "a".
+
 ## 0.18.0
 
 The editor helps with maps and lambdas passed to a host, and hosts get stricter, clearer

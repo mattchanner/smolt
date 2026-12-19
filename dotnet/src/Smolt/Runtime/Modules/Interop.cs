@@ -275,8 +275,12 @@ internal static partial class Interop
             value.AsNative() is { } native ? native.Type.Name
             : value.AsSmoltInstance() is { } instance ? instance.Class.Name
             : value.TypeName;
-        return ("aeiouAEIOU".Contains(name[0]) ? "an " : "a ") + name;
+        return WithArticle(name);
     }
+
+    /// <summary>A type's name after "a" or "an": "a Line", "an Order".</summary>
+    private static string WithArticle(string name) =>
+        ("aeiouAEIOU".Contains(name[0]) ? "an " : "a ") + name;
 
     /// <summary>
     /// An item of a collection that doesn't fit the collection's item type, said of the item:
@@ -581,7 +585,7 @@ internal static partial class Interop
             ResultKind.List => "a list",
             ResultKind.Map => "a map",
             ResultKind.Set => "a set",
-            _ => type == typeof(object) ? "a value" : $"a {type.Name}",
+            _ => type == typeof(object) ? "a value" : WithArticle(type.Name),
         };
 
     /// <summary>The kind of Smolt value a .NET type becomes, for the editor.</summary>
