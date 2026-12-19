@@ -389,9 +389,10 @@ object of a class, record or struct of the host's: through the public constructo
 parameters its keys can fill, matched by name without regard to case (a parameter with a
 default may be left out), then any public settable or `init` property a key is left for. Each
 value converts as an argument does, so records nest, `list<...>` becomes `IReadOnlyList<Line>`
-of records and a string becomes an enum. A key the type has no place for is ignored. A missing
-constructor parameter or `required` property throws `InvalidCastException`: "What discount
-returned isn't a Decision: no 'Reason' was given for Decision." The same goes for `GetGlobal<T>`,
+of records and a string becomes an enum. A missing constructor parameter or `required` property
+throws `InvalidCastException`: "What discount returned isn't a Decision: no 'Reason' was given
+for Decision." So does a map's key the type has no place for, as it is most likely a misspelling
+("Decision has no 'percnt'."); an instance's other fields are left alone. The same goes for `GetGlobal<T>`,
 `Evaluate<T>`, and a host function's parameter of such a type, which a script can then call with
 a map: `apply({ percent: 3, reason: "r" })`.
 
