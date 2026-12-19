@@ -36,3 +36,10 @@ public class Registry
 }
 
 public record Holder(MonsterDefinition Definition);
+
+public class TwoAdds
+{
+    public void Add(MonsterDefinition d) { }
+
+    public void Add(Node n) { }
+}
