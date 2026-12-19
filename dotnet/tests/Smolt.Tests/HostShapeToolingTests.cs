@@ -1,0 +1,150 @@
+using Smolt.Runtime;
+using Smolt.Tooling;
+
+namespace Smolt.Tests;
+
+/// <summary>The editor knows the keys of a map a script passes where the host takes a record or class.</summary>
+public class HostShapeToolingTests
+{
+    private static readonly string[] HostNames = ["monster", "world", "Node", "Holder"];
+
+    private static SmoltLang Host()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.SetGlobal("monster", (string id, MonsterDefinition d) => { });
+        smolt.SetGlobal("world", new Registry());
+        smolt.AddType<Node>();
+        smolt.AddType<Holder>();
+        return smolt;
+    }
+
+    private static (LanguageService Service, int Line, int Column) At(string marked)
+    {
+        // The last '|', so a '|>' before it stays.
+        int index = marked.LastIndexOf('|');
+        string before = marked[..index];
+        int line = before.Count(c => c == '\n') + 1;
+        int column = index - (before.LastIndexOf('\n') + 1) + 1;
+        return (Host().LanguageServiceFor(marked.Remove(index, 1)), line, column);
+    }
+
+    private static IReadOnlyList<CompletionItem> Complete(string marked)
+    {
+        var (service, line, column) = At(marked);
+        return service.GetCompletions(line, column).Items;
+    }
+
+    private static string[] Labels(string marked) =>
+        Complete(marked).Select(i => i.Label).ToArray();
+
+    [Fact]
+    public void Keys_complete_in_a_map_passed_to_a_host_function()
+    {
+        IReadOnlyList<CompletionItem> items = Complete("monster(\"g\", { |})");
+
+        Assert.Equal(["glyph", "hp", "colour", "act", "speed"], items.Select(i => i.Label));
+        Assert.All(items, i => Assert.Equal(CompletionKind.Constant, i.Kind));
+    }
+
+    [Fact]
+    public void Keys_already_written_are_left_out()
+    {
+        Assert.Equal(["glyph", "colour", "act", "speed"], Labels("monster(\"g\", { hp: 1, | })"));
+    }
+
+    [Fact]
+    public void Keys_complete_for_methods_and_constructors()
+    {
+        string[] keys = ["glyph", "hp", "colour", "act", "speed"];
+
+        Assert.Equal(keys, Labels("world.monster(\"g\", { |})"));
+        Assert.Equal(keys, Labels("Holder({ |})"));
+    }
+
+    [Fact]
+    public void Nested_records_complete_their_own_keys()
+    {
+        Assert.Equal(["name", "next"], Labels("Node(\"a\", { |})"));
+    }
+
+    [Theory]
+    [InlineData("let m = { |}")]
+    [InlineData("fun f(x) {}\nf({ |})")]
+    public void A_map_that_isnt_a_host_argument_completes_as_before(string marked)
+    {
+        int index = marked.LastIndexOf('|');
+        string before = marked[..index];
+        int line = before.Count(c => c == '\n') + 1;
+        int column = index - (before.LastIndexOf('\n') + 1) + 1;
+        string[] plain = LanguageService
+            .Create(marked.Remove(index, 1))
+            .GetCompletions(line, column)
+            .Items.Select(i => i.Label)
+            .ToArray();
+
+        // The host's own globals are offered too; everything else is as without a host.
+        Assert.Equal(plain, Labels(marked).Except(HostNames));
+    }
+
+    [Fact]
+    public void After_a_keys_colon_values_complete()
+    {
+        string[] labels = Labels("monster(\"g\", { act: |})");
+
+        Assert.Contains("monster", labels);
+        Assert.DoesNotContain("glyph", labels);
+    }
+
+    [Fact]
+    public void A_named_argument_finds_its_parameter()
+    {
+        Assert.Equal(
+            ["glyph", "hp", "colour", "act", "speed"],
+            Labels("monster(id: \"g\", d: { |})")
+        );
+    }
+
+    [Fact]
+    public void A_piped_call_counts_the_piped_value()
+    {
+        Assert.Equal(["glyph", "hp", "colour", "act", "speed"], Labels("\"g\" |> monster({ |})"));
+    }
+
+    [Fact]
+    public void Hover_on_a_key_shows_its_type_and_doc()
+    {
+        var (service, line, column) = At("monster(\"g\", { spe|ed: 2 })");
+
+        HoverInfo? hover = service.GetHover(line, column);
+
+        Assert.NotNull(hover);
+        string text = hover.Title + "\n" + hover.Documentation;
+        Assert.Contains("speed: number", text);
+        Assert.Contains("How fast.", text);
+    }
+
+    [Fact]
+    public void An_unknown_key_is_a_warning()
+    {
+        string source = "monster(\"g\", { glyph: \"g\", hp: 1, atack: 2 })";
+
+        Diagnostic warning = Assert.Single(Host().LanguageServiceFor(source).GetNameDiagnostics());
+
+        Assert.True(warning.IsWarning);
+        Assert.Equal(
+            "MonsterDefinition has no 'atack'. Its keys: glyph, hp, colour, act, speed.",
+            warning.Message
+        );
+        Assert.Equal(1, warning.Line);
+        Assert.Equal(source.IndexOf("atack", StringComparison.Ordinal) + 1, warning.Column);
+        Assert.Equal(5, warning.Length);
+    }
+
+    [Fact]
+    public void Known_keys_in_any_case_are_not_warned_about()
+    {
+        string source = "monster(\"g\", { Glyph: \"g\", hp: 1, \"speed\": 2 })";
+
+        Assert.Empty(Host().LanguageServiceFor(source).GetNameDiagnostics());
+    }
+}
