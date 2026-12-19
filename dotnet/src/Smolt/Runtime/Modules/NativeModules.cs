@@ -363,7 +363,7 @@ public static class NativeModules
     }
 
     /// <summary>A member's [Doc] text, with lines run together, since a long one is often written over several.</summary>
-    private static string DocOf(MemberInfo member) =>
+    internal static string DocOf(MemberInfo member) =>
         member.GetCustomAttribute<DocAttribute>()?.Text is { } text
             ? string.Join(
                 " ",
@@ -537,7 +537,7 @@ public static class NativeModules
     /// other types. Lazy, as an
     /// object's members can be of its own type.
     /// </summary>
-    private static Lazy<NativeType>? ObjectTypeOf(Type type)
+    internal static Lazy<NativeType>? ObjectTypeOf(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (Dates.Is(type))

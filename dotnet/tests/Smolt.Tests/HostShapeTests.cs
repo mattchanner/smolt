@@ -1,0 +1,55 @@
+using Smolt.Runtime;
+
+namespace Smolt.Tests;
+
+public class HostShapeTests
+{
+    [Fact]
+    public void Keys_follow_the_constructor_then_properties_required_first()
+    {
+        HostShape shape = HostShape.Of(typeof(MonsterDefinition))!;
+
+        Assert.Equal(
+            [("glyph", true), ("hp", true), ("colour", false), ("act", false), ("speed", false)],
+            shape.Keys.Select(k => (k.Name, k.Required))
+        );
+        Assert.Equal(
+            ["string", "number", "string", "function", "number"],
+            shape.Keys.Select(k => k.TypeText)
+        );
+        Assert.Equal("How fast.", shape.Keys[4].Documentation);
+    }
+
+    [Fact]
+    public void A_callback_shape_has_the_delegates_parameter_types()
+    {
+        HostShape act = HostShape.Of(typeof(MonsterDefinition))!.Keys[3].Shape!;
+
+        Assert.Equal(2, act.Callback!.Count);
+        Assert.Same(NativeModules.TypeOfObject(typeof(Mob)), act.Callback[0]!.Value);
+        Assert.Same(NativeModules.TypeOfObject(typeof(Arena)), act.Callback[1]!.Value);
+        Assert.Equal(2, HostShape.Of(typeof(ItemUse))!.Callback!.Count);
+    }
+
+    [Fact]
+    public void Nullable_delegates_and_records_unwrap()
+    {
+        Assert.NotNull(HostShape.Of(typeof(Func<Mob, object?>)));
+        Assert.NotNull(HostShape.Of(typeof(Node))!.Keys[1].Shape);
+    }
+
+    [Fact]
+    public void A_record_that_contains_itself_has_a_shape()
+    {
+        Assert.Equal("name", HostShape.Of(typeof(Node))!.Keys[1].Shape!.Keys[0].Name);
+    }
+
+    [Fact]
+    public void Other_types_have_no_shape()
+    {
+        Assert.Null(HostShape.Of(typeof(string)));
+        Assert.Null(HostShape.Of(typeof(int)));
+        Assert.Null(HostShape.Of(typeof(ScriptValue)));
+        Assert.Null(HostShape.Of(typeof(IDictionary<string, object?>)));
+    }
+}

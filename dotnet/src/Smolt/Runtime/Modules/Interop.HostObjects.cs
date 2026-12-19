@@ -12,7 +12,7 @@ internal static partial class Interop
     /// Whether a map or instance may become a new object of the type: a concrete class or struct
     /// of the host's, not a collection, delegate, date, or a type of .NET's or Smolt's own.
     /// </summary>
-    private static bool IsBuildable(Type type) =>
+    internal static bool IsBuildable(Type type) =>
         !type.IsAbstract
         && !type.IsInterface
         && !type.IsPrimitive
@@ -90,7 +90,7 @@ internal static partial class Interop
             throw new ItemMismatch($"no '{lacking}' was given for {target.Name}.");
 
         if (strict)
-            CheckAllTaken(values, target, chosen);
+            CheckAllTaken(values, target);
 
         HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
         object instance;
@@ -151,30 +151,17 @@ internal static partial class Interop
     }
 
     /// <summary>Throws for the first key neither the constructor nor a settable property takes.</summary>
-    private static void CheckAllTaken(
-        Dictionary<string, SmoltObject> values,
-        Type target,
-        ConstructorInfo? constructor
-    )
+    private static void CheckAllTaken(Dictionary<string, SmoltObject> values, Type target)
     {
-        HashSet<string> places = new(StringComparer.OrdinalIgnoreCase);
-        foreach (ParameterInfo parameter in constructor?.GetParameters() ?? [])
-            if (parameter.Name != null)
-                places.Add(parameter.Name);
-        foreach (
-            PropertyInfo property in target.GetProperties(
-                BindingFlags.Public | BindingFlags.Instance
-            )
-        )
-            if (
-                property.SetMethod is { IsPublic: true }
-                && property.GetIndexParameters().Length == 0
-            )
-                places.Add(property.Name);
+        HostShape shape = HostShape.Of(target)!;
+        HashSet<string> places = new(
+            shape.Keys.Select(k => k.Name),
+            StringComparer.OrdinalIgnoreCase
+        );
 
         foreach (string key in values.Keys)
             if (!places.Contains(key))
-                throw new ItemMismatch($"{target.Name} has no '{key}'.");
+                throw new ItemMismatch(shape.UnknownKeyMessage(key));
     }
 
     private static object Construct(
