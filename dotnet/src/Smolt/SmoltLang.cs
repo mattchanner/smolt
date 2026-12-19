@@ -590,8 +590,16 @@ public sealed partial class SmoltLang
     {
         lock (idle)
         {
-            while (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
-                Monitor.Wait(idle, 50);
+            Interlocked.Increment(ref waiting);
+            try
+            {
+                while (Interlocked.CompareExchange(ref busy, 1, 0) != 0)
+                    Monitor.Wait(idle, 50);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref waiting);
+            }
         }
 
         try
@@ -604,11 +612,19 @@ public sealed partial class SmoltLang
         }
     }
 
+    // How many callbacks wait in WhenIdle, so Release only takes the lock to wake one.
+    private int waiting;
+
     private void Release()
     {
-        Volatile.Write(ref busy, 0);
-        lock (idle)
-            Monitor.PulseAll(idle);
+        // Both are full fences: a waiter counts itself before it tries busy, and this frees busy
+        // before it reads the count, so either the waiter sees it free or this sees the waiter.
+        Interlocked.Exchange(ref busy, 0);
+        if (Volatile.Read(ref waiting) > 0)
+        {
+            lock (idle)
+                Monitor.PulseAll(idle);
+        }
     }
 
     /// <summary>As <see cref="Exclusively"/>, but completes a task instead of blocking the caller.</summary>
