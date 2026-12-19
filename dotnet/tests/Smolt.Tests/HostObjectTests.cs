@@ -34,6 +34,43 @@ public class HostObjectTests
             Count >= 0 ? Count : throw new ArgumentOutOfRangeException(nameof(Count), "below 0");
     }
 
+    public sealed class Pair
+    {
+        public Pair(string a) => Text = a;
+
+        public Pair(string a, string b, string c) => Text = a + b + c;
+
+        public string Text { get; }
+    }
+
+    private static string PairOf(string map) =>
+        Run($"fun f() {{ return {map} }}").Call<Pair>("f").Text;
+
+    [Fact]
+    public void A_key_only_a_wider_constructor_takes_is_refused()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PairOf("{ a: \"1\", b: \"2\" }")
+        );
+        Assert.Contains("no 'c' was given for Pair.", error.Message);
+    }
+
+    [Fact]
+    public void Either_constructor_builds_when_its_keys_are_given()
+    {
+        Assert.Equal("1", PairOf("{ a: \"1\" }"));
+        Assert.Equal("123", PairOf("{ a: \"1\", b: \"2\", c: \"3\" }"));
+    }
+
+    [Fact]
+    public void An_unknown_key_lists_the_keys_of_the_widest_constructor()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PairOf("{ a: \"1\", z: \"2\" }")
+        );
+        Assert.Contains("Pair has no 'z'. Its keys: a, b, c.", error.Message);
+    }
+
     private static SmoltLang Run(string source)
     {
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);
