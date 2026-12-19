@@ -43,3 +43,12 @@ public class TwoAdds
 
     public void Add(Node n) { }
 }
+
+public class Person
+{
+    public Person(string name) => Name = name;
+
+    public Person(string first, string last) => Name = first + " " + last;
+
+    public string Name { get; }
+}

@@ -265,6 +265,10 @@ public sealed class HostDescription
                         entry["keys"] = new JsonArray([
                             .. shape.Keys.Select(k => (JsonNode)Key(k)),
                         ]);
+                        if (shape.OtherKeys.Count > 0)
+                            entry["otherKeys"] = new JsonArray([
+                                .. shape.OtherKeys.Select(k => JsonValue.Create(k)),
+                            ]);
                         more = true;
                     }
                 }
@@ -501,7 +505,12 @@ public sealed class HostDescription
                 }
 
                 if (entry["keys"] is { } keys)
-                    shapes[id] = HostShape.Described(name, () => Keys(keys, id), null);
+                    shapes[id] = HostShape.Described(
+                        name,
+                        () => Keys(keys, id),
+                        null,
+                        () => Strings(entry["otherKeys"], $"The type \"{id}\"'s otherKeys")
+                    );
             }
         }
 
@@ -511,7 +520,10 @@ public sealed class HostDescription
             foreach (Lazy<NativeType> type in types.Values)
                 _ = type.Value;
             foreach (HostShape shape in shapes.Values)
+            {
                 _ = shape.Keys;
+                _ = shape.OtherKeys;
+            }
         }
 
         public Builtin Global(JsonNode? node)

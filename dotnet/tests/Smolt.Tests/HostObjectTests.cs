@@ -71,6 +71,46 @@ public class HostObjectTests
         Assert.Contains("Pair has no 'z'. Its keys: a, b, c.", error.Message);
     }
 
+    private static string PersonOf(string map) =>
+        Run($"fun f() {{ return {map} }}").Call<Person>("f").Name;
+
+    [Fact]
+    public void A_key_only_a_narrower_constructor_takes_builds_through_it()
+    {
+        Assert.Equal("x", PersonOf("{ name: \"x\" }"));
+        Assert.Equal("a b", PersonOf("{ first: \"a\", last: \"b\" }"));
+    }
+
+    [Fact]
+    public void A_key_a_constructor_not_chosen_takes_says_what_was_lacking()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ name: \"x\", first: \"a\" }")
+        );
+        Assert.Contains("no 'last' was given for Person.", error.Message);
+    }
+
+    [Fact]
+    public void Keys_of_two_constructors_at_once_are_refused()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ first: \"a\", last: \"b\", name: \"x\" }")
+        );
+        Assert.Contains(
+            "Person has no constructor that takes 'name' with the other keys given.",
+            error.Message
+        );
+    }
+
+    [Fact]
+    public void A_key_no_constructor_takes_lists_the_keys()
+    {
+        InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
+            PersonOf("{ nmae: \"x\" }")
+        );
+        Assert.Contains("Person has no 'nmae'. Its keys: first, last.", error.Message);
+    }
+
     private static SmoltLang Run(string source)
     {
         SmoltLang smolt = new(TextWriter.Null, TextWriter.Null);

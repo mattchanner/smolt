@@ -138,7 +138,8 @@
             "doc": { "$ref": "#/definitions/doc" },
             "bases": { "description": "The names of the types it derives from or implements, so a hint naming one of them fits.", "type": "array", "items": { "type": "string" } },
             "enum": { "description": "For an enum: its names, in order.", "type": "array", "items": { "type": "string" } },
-            "keys": { "description": "For a record or class a parameter builds from a map: the keys it takes, required first.", "type": "array", "items": { "$ref": "#/definitions/key" } }
+            "keys": { "description": "For a record or class a parameter builds from a map: the keys it takes, required first.", "type": "array", "items": { "$ref": "#/definitions/key" } },
+            "otherKeys": { "description": "Keys only a narrower constructor than the one keys lists takes: accepted, not offered.", "type": "array", "items": { "type": "string" } }
           }
         }
       ]

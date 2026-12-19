@@ -24,16 +24,19 @@ public sealed class HostShape
     private static readonly ConcurrentDictionary<Type, HostShape?> Shapes = new();
 
     private readonly Lazy<IReadOnlyList<HostKey>> keys;
+    private readonly Lazy<IReadOnlyList<string>> otherKeys;
 
     private HostShape(
         string typeName,
         Func<IReadOnlyList<HostKey>> keys,
         IReadOnlyList<Lazy<NativeType>?>? callback,
-        Type? clrType = null
+        Type? clrType = null,
+        Func<IReadOnlyList<string>>? otherKeys = null
     )
     {
         TypeName = typeName;
         this.keys = new Lazy<IReadOnlyList<HostKey>>(keys);
+        this.otherKeys = new Lazy<IReadOnlyList<string>>(otherKeys ?? (() => []));
         Callback = callback;
         ClrType = clrType;
     }
@@ -43,6 +46,17 @@ public sealed class HostShape
 
     /// <summary>The keys in the order a map is written, required first; empty unless buildable.</summary>
     public IReadOnlyList<HostKey> Keys => keys.Value;
+
+    /// <summary>
+    /// Keys only a narrower constructor takes, camelCase: accepted, but not offered, since a map
+    /// giving one builds through that constructor.
+    /// </summary>
+    internal IReadOnlyList<string> OtherKeys => otherKeys.Value;
+
+    /// <summary>Whether a map may give the key (in any case): one of <see cref="Keys"/> or <see cref="OtherKeys"/>.</summary>
+    internal bool Takes(string key) =>
+        Keys.Any(k => string.Equals(k.Name, key, StringComparison.OrdinalIgnoreCase))
+        || OtherKeys.Any(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What each parameter of a delegate is, for the editor; null unless a delegate.</summary>
     public IReadOnlyList<Lazy<NativeType>?>? Callback { get; }
@@ -60,8 +74,9 @@ public sealed class HostShape
     internal static HostShape Described(
         string typeName,
         Func<IReadOnlyList<HostKey>> keys,
-        IReadOnlyList<Lazy<NativeType>?>? callback
-    ) => new(typeName, keys, callback);
+        IReadOnlyList<Lazy<NativeType>?>? callback,
+        Func<IReadOnlyList<string>>? otherKeys = null
+    ) => new(typeName, keys, callback, otherKeys: otherKeys);
 
     /// <summary>The error for a key the type has no place for, listing those it has.</summary>
     public string UnknownKeyMessage(string key) =>
@@ -83,8 +98,23 @@ public sealed class HostShape
         }
 
         return Interop.IsBuildable(type)
-            ? new HostShape(type.Name, () => KeysOf(type), null, type)
+            ? new HostShape(type.Name, () => KeysOf(type), null, type, () => OtherKeysOf(type))
             : null;
+    }
+
+    /// <summary>The parameters of a public constructor other than the widest that no key in <see cref="KeysOf"/> has.</summary>
+    private static IReadOnlyList<string> OtherKeysOf(Type type)
+    {
+        HashSet<string> seen = new(
+            KeysOf(type).Select(k => k.Name),
+            StringComparer.OrdinalIgnoreCase
+        );
+        List<string> others = [];
+        foreach (ConstructorInfo constructor in type.GetConstructors())
+        foreach (ParameterInfo parameter in constructor.GetParameters())
+            if (parameter.Name != null && seen.Add(parameter.Name))
+                others.Add(NativeModules.CamelCase(parameter.Name));
+        return others;
     }
 
     /// <summary>
