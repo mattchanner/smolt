@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.19.0
+
+Security: `Http` sends nothing until the host gives it a policy, scripts can no longer be handed
+.NET reflection, and the docs gain a Security page, a cheat sheet and Markdown for language models.
+
 - **Breaking for hosts:** `Http` and `OAuth` send nothing until the host sets `SmoltLang.Http`;
   a request without one is an error saying so. `ScriptHttp` now says what a script may send:
   `Urls` (prefixes matched on scheme, exact host, port and whole path segments, so
