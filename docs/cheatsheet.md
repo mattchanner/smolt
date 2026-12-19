@@ -12,7 +12,7 @@ of its line; `;` is only needed between two statements on one line. Comments are
 ## Values
 
 ```js
-let n = 3            // numbers are exact decimals
+let n = 3        // an exact decimal
 let x = 0.1 + 0.2    // 0.3 exactly
 let big = 2 ** 100   // whole numbers grow
 let s = "a ${n} b"   // interpolation
@@ -114,8 +114,8 @@ is called. Closures capture variables. `print(...)` is a function, not a stateme
 
 ```js
 class Account < Base with Comparable {
-    balance = 0          // a field
-    _secret: string      // private: _ prefix
+    balance = 0      // a field
+    _secret: string  // private
 
     init(owner) {
         base.init()
@@ -126,7 +126,8 @@ class Account < Base with Comparable {
         self.balance += amount
     }
 
-    total { return self.balance }   // getter
+    // a getter and its setter
+    total { return self.balance }
     set total(v) { self.balance = v }
     static open() { return Account("x") }
     toString() { return self.owner }
@@ -136,7 +137,7 @@ data class Line(sku: string, qty = 1)
 let l = Line("A1").with({ qty: 2 })
 
 trait Comparable {
-    compare(other)                   // required
+    compare(other)   // required
     less(other) {
         return self.compare(other) < 0
     }
