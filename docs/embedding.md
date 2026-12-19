@@ -888,18 +888,26 @@ can report a missing one as the user types.
   `SmoltLang` is busy like any other call.
 - Scripts run on threads with a 512 MB stack, so deep recursion stops with "Stack overflow."
   rather than ending the process. The threads are shared by every `SmoltLang` and kept between
-  runs, so a short run costs about a microsecond rather than the hundred it takes to start a
-  thread. Each run gets one of its own (a run that waits, in `input()`, a debugger pause or a
-  host function, never holds up another), and it sees the culture and `AsyncLocal` values of the
-  code that started it, as a new thread would, and leaves none behind for the next run. They are
-  background threads, so they never keep a process from ending, and one left idle for ten
-  seconds ends, so a `SmoltLang` needs no disposing: make and drop as many as you like.
+  runs, so handing a run or call to one and back costs about half a microsecond rather than the
+  hundred it takes to start a thread: both sides spin for a moment before they sleep, and a
+  thread stays with the caller it last ran for, so a host calling a script function in a loop
+  keeps getting the same, already running thread. Each run gets one of its own (a run that
+  waits, in `input()`, a debugger pause or a host function, never holds up another), and it
+  sees the culture and `AsyncLocal` values of the code that started it, as a new thread would,
+  and leaves none behind for the next run. They are background threads, so they never keep a
+  process from ending, and one left idle for ten seconds ends, so a `SmoltLang` needs no
+  disposing: make and drop as many as you like.
 - `RunInPlace` runs everything on the calling thread instead, which waits for it, and the async
   methods have finished when they return. It is on in a browser, which has only the one thread
   (the [playground](https://smolt-lang.org/play/) runs Smolt there). That thread's stack is far
   smaller, so `MaxCallDepth`, how deep a script's calls may go before "Stack overflow.", is then
   250 instead of 10,000. Set `MaxCallDepth` to choose another depth, but no deeper than the
   thread's stack holds: overflowing it ends the process.
+  Outside a browser it saves the handoff to a script thread, about half a microsecond a call,
+  which matters only to a host calling a short function very many times. Use it there only for
+  scripts you trust: `MaxCallDepth` counts calls, but printing, comparing or writing as JSON a
+  list nested thousands deep also goes deep in .NET, which a script thread's stack holds and a
+  normal one may not. [Performance](performance.md) has the measurements.
   In a browser `Timeout` still works, though no timer can fire while the script holds the
   thread: the run reads the clock itself as it goes, and `sleep` ends when the time is up.
   `IScriptContext.Cancellation` isn't cancelled by the timeout there, so a host module that

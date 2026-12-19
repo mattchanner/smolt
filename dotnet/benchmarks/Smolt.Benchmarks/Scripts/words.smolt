@@ -1,0 +1,13 @@
+// Word counting: lower-casing, splitting and a map of counts, over 40,000 words.
+const text = "The quick brown fox jumps over the lazy dog while the cat sleeps and the bird sings "
+    + "a song about a fox a dog and a very lazy afternoon in the quiet green garden "
+
+fun run() {
+    let counts = {}
+    for (let round = 0; round < 1000; round++) {
+        for (let word in text.lower().trim().split(" ")) {
+            counts[word] = (counts[word] ?? 0) + 1
+        }
+    }
+    return counts.count * 100000 + counts["the"]
+}

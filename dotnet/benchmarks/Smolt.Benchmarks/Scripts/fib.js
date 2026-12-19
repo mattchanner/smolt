@@ -1,0 +1,9 @@
+// Recursive calls: fib(25), about 250,000 calls.
+function fib(n) {
+    if (n < 2) return n;
+    return fib(n - 1) + fib(n - 2);
+}
+
+function run() {
+    return fib(25);
+}

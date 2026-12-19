@@ -1,0 +1,24 @@
+// Classes: 300,000 instances made, with field reads and method calls.
+class Vec {
+    init(x, y) {
+        self.x = x
+        self.y = y
+    }
+
+    add(other) {
+        return Vec(self.x + other.x, self.y + other.y)
+    }
+
+    lengthSquared() {
+        return self.x * self.x + self.y * self.y
+    }
+}
+
+fun run() {
+    let v = Vec(0, 0)
+    let step = Vec(1, 2)
+    for (let i = 0; i < 300000; i++) {
+        v = v.add(step)
+    }
+    return v.lengthSquared()
+}

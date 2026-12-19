@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 398" width="760" height="398" font-family='system-ui, -apple-system, "Segoe UI", sans-serif' role="img" aria-label="Where the host and the script meet">
+<rect width="760" height="398" rx="8" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Where the host and the script meet</text>
+<text x="20.0" y="50.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Smolt's time relative to Jint's through each engine's hosting API, one run; the tables give the spread</text>
+<rect x="20" y="62" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="38.0" y="72.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Smolt faster</text>
+<rect x="130" y="62" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="148.0" y="72.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Jint faster</text>
+<line x1="250.0" y1="86" x2="250.0" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="250.0" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">1/8</text>
+<line x1="323.3" y1="86" x2="323.3" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="323.3" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">1/4</text>
+<line x1="396.7" y1="86" x2="396.7" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="396.7" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">1/2</text>
+<line x1="470.0" y1="86" x2="470.0" y2="352" stroke="#c2c2c2" stroke-width="1"/>
+<text x="470.0" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">1x</text>
+<line x1="543.3" y1="86" x2="543.3" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="543.3" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">2x</text>
+<line x1="616.7" y1="86" x2="616.7" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="616.7" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">4x</text>
+<line x1="690.0" y1="86" x2="690.0" y2="352" stroke="#e7e7e7" stroke-width="1"/>
+<text x="690.0" y="370.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">8x</text>
+<text x="470.0" y="388.0" font-size="11" fill="#666666" text-anchor="middle" font-weight="normal">Smolt's time ÷ Jint's (log scale): left of 1x Smolt is faster, right of it Jint is</text>
+<text x="238.0" y="109.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Host calls a function</text>
+<path d="M470.0,98.0 H638.9 Q642.9,98.0 642.9,102.0 V108.0 Q642.9,112.0 638.9,112.0 H470.0 Z" fill="#f47230"/>
+<text x="648.9" y="109.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">5.13x</text>
+<text x="238.0" y="135.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">  …with RunInPlace</text>
+<path d="M470.0,124.0 H533.6 Q537.6,124.0 537.6,128.0 V134.0 Q537.6,138.0 533.6,138.0 H470.0 Z" fill="#f47230"/>
+<text x="543.6" y="135.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.90x</text>
+<text x="238.0" y="161.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Host calls a pricing rule</text>
+<path d="M470.0,150.0 H540.2 Q544.2,150.0 544.2,154.0 V160.0 Q544.2,164.0 540.2,164.0 H470.0 Z" fill="#f47230"/>
+<text x="550.2" y="161.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">2.02x</text>
+<text x="238.0" y="187.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">  …with RunInPlace</text>
+<path d="M470.0,176.0 H501.1 Q505.1,176.0 505.1,180.0 V186.0 Q505.1,190.0 501.1,190.0 H470.0 Z" fill="#f47230"/>
+<text x="511.1" y="187.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.39x</text>
+<text x="238.0" y="213.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Script reads a .NET property</text>
+<path d="M470.0,202.0 H538.8 Q542.8,202.0 542.8,206.0 V212.0 Q542.8,216.0 538.8,216.0 H470.0 Z" fill="#f47230"/>
+<text x="548.8" y="213.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.99x</text>
+<text x="238.0" y="239.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Script calls a .NET delegate</text>
+<path d="M470.0,228.0 H481.2 Q485.2,228.0 485.2,232.0 V238.0 Q485.2,242.0 481.2,242.0 H470.0 Z" fill="#f47230"/>
+<text x="491.2" y="239.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.15x</text>
+<text x="238.0" y="265.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Script loops over a .NET list</text>
+<path d="M470.0,254.0 H441.7 Q437.7,254.0 437.7,258.0 V264.0 Q437.7,268.0 441.7,268.0 H470.0 Z" fill="#257de0"/>
+<text x="431.7" y="265.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0.74x</text>
+<text x="238.0" y="291.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Parse a 360-line script</text>
+<path d="M470.0,280.0 H461.4 Q457.4,280.0 457.4,284.0 V290.0 Q457.4,294.0 461.4,294.0 H470.0 Z" fill="#257de0"/>
+<text x="451.4" y="291.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0.89x</text>
+<text x="238.0" y="317.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">New limited engine + run</text>
+<path d="M470.0,306.0 H525.3 Q529.3,306.0 529.3,310.0 V316.0 Q529.3,320.0 525.3,320.0 H470.0 Z" fill="#f47230"/>
+<text x="535.3" y="317.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.75x</text>
+<text x="238.0" y="343.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">  …Smolt from a pool</text>
+<path d="M470.0,332.0 H400.1 Q396.1,332.0 396.1,336.0 V342.0 Q396.1,346.0 400.1,346.0 H470.0 Z" fill="#257de0"/>
+<text x="390.1" y="343.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0.50x</text>
+</svg>
