@@ -197,6 +197,42 @@ public class LimitTests
     }
 
     [Fact]
+    public void A_host_function_can_reserve_memory_before_it_allocates()
+    {
+        SmoltLang smolt = Create();
+        smolt.MaxMemory = 20 * MB;
+        int allocated = 0;
+        smolt.SetGlobal("grid", (Smolt.Modules.IScriptContext script, int width, int height) =>
+        {
+            script.Reserve((long)width * height * sizeof(int));
+            allocated++;
+            return width * height;
+        });
+
+        smolt.Run("print(grid(10, 10))\ngrid(20000, 20000)");
+
+        Assert.Equal(1, allocated);
+        Diagnostic error = smolt.Diagnostics.Single();
+        Assert.Equal("The script used more than 20 MB.", error.Message);
+        Assert.Equal(2, error.Line);
+    }
+
+    [Fact]
+    public void Reserving_without_a_memory_limit_does_nothing()
+    {
+        SmoltLang smolt = Create();
+        smolt.SetGlobal("big", (Smolt.Modules.IScriptContext script) =>
+        {
+            script.Reserve(long.MaxValue);
+            return 1;
+        });
+
+        smolt.Run("print(big())");
+
+        Assert.Empty(smolt.Diagnostics);
+    }
+
+    [Fact]
     public void Memory_allocated_step_by_step_stops_the_script_and_cant_be_caught()
     {
         SmoltLang smolt = Create();
