@@ -185,6 +185,36 @@ public sealed class DebugAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_launched_script_and_its_tests_may_send_any_request()
+    {
+        using WebServer server = WebServer.Start(app =>
+            Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.Map(
+                app,
+                "/echo",
+                (Microsoft.AspNetCore.Http.HttpContext context) => context.Request.Method
+            )
+        );
+        string program = Script(
+            "web.smolt",
+            $"fun sent() {{ return Http.put(\"{server.Url}/echo\").text }}\n"
+                + "fun testSends() { assert(sent() == \"PUT\") }\n"
+                + "print(sent())\n"
+        );
+
+        Client run = await new Client().Launched(program);
+        Client tests = await new Client().Launched(
+            program,
+            new JsonObject { ["tests"] = new JsonArray() }
+        );
+
+        Assert.Equal("PUT\n", run.Output());
+        Assert.Equal(0, tests.ExitCode());
+        Assert.Contains(tests.Events("smoltTest"), e =>
+            $"{e["body"]!["test"]} {e["body"]!["state"]}" == "testSends passed"
+        );
+    }
+
+    [Fact]
     public async Task The_script_reads_its_arguments_and_imports_from_its_own_folder()
     {
         Script("lib.smolt", "fun greet(name) { return \"hi \" + name }\n");

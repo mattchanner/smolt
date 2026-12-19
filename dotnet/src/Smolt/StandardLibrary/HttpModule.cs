@@ -55,17 +55,95 @@ public static class HttpModule
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
-    /// <summary>The client a script's requests go through: the host's, or one of Smolt's own.</summary>
-    internal static HttpClient ClientFor(IScriptContext script) =>
-        script is Interpreter { Http: { } http }
-            ? http.Client ?? (http.Allow != null ? Unredirected : Client)
-            : Client;
+    /// <summary>What a script is told when its host set no <see cref="ScriptHttp"/>.</summary>
+    internal const string NotSetUp =
+        "Http isn't set up for this script: the host must set SmoltLang.Http to allow requests.";
 
-    /// <summary>Refuses a URL the host's <see cref="ScriptHttp.Allow"/> doesn't accept.</summary>
-    internal static void CheckAllowed(IScriptContext script, Uri address, string written)
+    /// <summary>The client a script's requests go through: the host's, or one of Smolt's own.</summary>
+    internal static HttpClient ClientFor(ScriptHttp http) =>
+        http.Client ?? (http.LimitsUrls ? Unredirected : Client);
+
+    /// <summary>
+    /// The host's policy for the script's requests, having checked it allows this one's URL and
+    /// method; refuses the request when it doesn't, or when there is no policy.
+    /// </summary>
+    internal static ScriptHttp CheckAllowed(
+        IScriptContext script,
+        HttpMethod method,
+        Uri address,
+        string written
+    )
     {
-        if (script is Interpreter { Http.Allow: { } allow } && !allow(address))
-            throw new ScriptError($"This script may not send requests to '{written}'.");
+        if (script is not Interpreter { Http: { } http })
+            throw Refused(NotSetUp);
+        if (!http.AllowsUrl(address))
+            throw Refused($"This script may not send requests to '{written}'.");
+        if (!http.AllowsMethod(method.Method))
+            throw Refused($"This script may not send {method.Method} requests.");
+        if (http.Allow is { } allow && !allow(address))
+            throw Refused($"This script may not send requests to '{written}'.");
+        return http;
+    }
+
+    /// <summary>An error for a request the host doesn't allow.</summary>
+    internal static RuntimeError Refused(string message) =>
+        new(message) { Kind = ErrorKinds.Refused };
+
+    /// <summary>Refuses a response that a client of the host's followed a redirect to a URL that isn't allowed.</summary>
+    internal static void CheckRedirect(
+        ScriptHttp http,
+        HttpResponseMessage response,
+        Uri? sent,
+        string url
+    )
+    {
+        if (
+            response.RequestMessage?.RequestUri is { } final
+            && final != sent
+            && !http.Permits(final)
+        )
+            throw Refused(
+                $"The request to {url} was redirected to '{final}', where this script may not send requests."
+            );
+    }
+
+    /// <summary>
+    /// A response's body, refused as soon as it comes to more than the most the script may
+    /// receive, without reading the rest.
+    /// </summary>
+    internal static byte[] ReadBody(
+        HttpResponseMessage response,
+        long? most,
+        string url,
+        CancellationToken cancellation
+    )
+    {
+        if (most is not { } limit)
+            return response.Content.ReadAsByteArrayAsync(cancellation).GetAwaiter().GetResult();
+
+        RuntimeError tooLarge = Refused(
+            $"The response from {url} is more than the {limit} bytes this script may receive."
+        );
+        if (response.Content.Headers.ContentLength > limit)
+            throw tooLarge;
+
+        using Stream stream = response
+            .Content.ReadAsStreamAsync(cancellation)
+            .GetAwaiter()
+            .GetResult();
+        using MemoryStream body = new();
+        byte[] buffer = new byte[16 * 1024];
+        int read;
+        while (
+            (read = stream.ReadAsync(buffer, cancellation).AsTask().GetAwaiter().GetResult()) > 0
+        )
+        {
+            if (body.Length + read > limit)
+                throw tooLarge;
+            body.Write(buffer, 0, read);
+        }
+
+        return body.ToArray();
     }
 
     [Doc("Sends a GET request and returns the response.")]
@@ -220,8 +298,13 @@ public static class HttpModule
         IDictionary<string, object?>? options
     ) => Execute(script, Prepare(script, method, url, options));
 
-    /// <summary>A request ready to send, with what is needed to report it.</summary>
-    private sealed record Prepared(HttpRequestMessage Request, string Url, double Timeout);
+    /// <summary>A request ready to send, with what is needed to report it and the policy it was checked against.</summary>
+    private sealed record Prepared(
+        HttpRequestMessage Request,
+        string Url,
+        double Timeout,
+        ScriptHttp Policy
+    );
 
     private static Prepared Prepare(
         IScriptContext script,
@@ -247,25 +330,34 @@ public static class HttpModule
         };
 
         Uri address = Address(url, Option(options, "query"));
-        CheckAllowed(script, address, url);
+        ScriptHttp http = CheckAllowed(script, method, address, url);
         HttpRequestMessage request = new(method, address);
         try
         {
             request.Content = Body(options);
-            AddHeaders(request, Option(options, "headers"));
+            AddHeaders(request, Option(options, "headers"), http);
             if (Option(options, "token") is { } token)
             {
                 if (Option(options, "auth") != null)
                     throw new ScriptError(
                         "Give only one of the options token and auth: they each sign the request in."
                     );
+                CheckAuthorization(http, "token");
                 request.Headers.Authorization = new AuthenticationHeaderValue(
                     "Bearer",
                     Bearer(token, script.Cancellation)
                 );
             }
             else if (Option(options, "auth") is { } auth)
+            {
+                CheckAuthorization(http, "auth");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Basic(auth));
+            }
+
+            if (http.MaxRequestBytes is { } most && SizeOf(request) is var size && size > most)
+                throw Refused(
+                    $"The request to {url} comes to {size} bytes, more than the {most} this script may send."
+                );
         }
         catch
         {
@@ -273,12 +365,41 @@ public static class HttpModule
             throw;
         }
 
-        return new Prepared(request, url, timeout);
+        return new Prepared(request, url, timeout, http);
+    }
+
+    private static void CheckAuthorization(ScriptHttp http, string option)
+    {
+        if (!http.AllowsHeader("Authorization"))
+            throw Refused(
+                $"This script may not send the header Authorization, which the {option} option sets."
+            );
+    }
+
+    /// <summary>What a request comes to: its method and URL, its headers and its body, in bytes.</summary>
+    private static long SizeOf(HttpRequestMessage request)
+    {
+        long size =
+            request.Method.Method.Length
+            + Encoding.UTF8.GetByteCount(request.RequestUri?.AbsoluteUri ?? "");
+        long body = request.Content?.Headers.ContentLength ?? 0;
+        IEnumerable<KeyValuePair<string, HeaderStringValues>> headers = request
+            .Headers
+            .NonValidated;
+        if (request.Content != null)
+            headers = headers.Concat(request.Content.Headers.NonValidated);
+        foreach ((string name, HeaderStringValues values) in headers)
+        {
+            foreach (string value in values)
+                size += name.Length + 2 + Encoding.UTF8.GetByteCount(value);
+        }
+
+        return size + body;
     }
 
     private static HttpResponse Execute(IScriptContext script, Prepared prepared)
     {
-        (HttpRequestMessage request, string url, double timeout) = prepared;
+        (HttpRequestMessage request, string url, double timeout, ScriptHttp http) = prepared;
         using HttpRequestMessage _ = request;
         using CancellationTokenSource timer = CancellationTokenSource.CreateLinkedTokenSource(
             script.Cancellation
@@ -287,20 +408,10 @@ public static class HttpModule
         try
         {
             Uri? sent = request.RequestUri; // a redirect the client follows changes the request's
-            using HttpResponseMessage response = ClientFor(script).Send(request, timer.Token);
-            if (
-                response.RequestMessage?.RequestUri is { } final
-                && final != sent
-                && script is Interpreter { Http.Allow: { } allow }
-                && !allow(final)
-            )
-                throw new ScriptError(
-                    $"The request to {url} was redirected to '{final}', where this script may not send requests."
-                );
-            byte[] body = response
-                .Content.ReadAsByteArrayAsync(timer.Token)
-                .GetAwaiter()
-                .GetResult();
+            using HttpResponseMessage response = ClientFor(http)
+                .Send(request, HttpCompletionOption.ResponseHeadersRead, timer.Token);
+            CheckRedirect(http, response, sent, url);
+            byte[] body = ReadBody(response, http.MaxResponseBytes, url, timer.Token);
             return new HttpResponse(
                 (int)response.StatusCode,
                 Headers(response),
@@ -368,13 +479,16 @@ public static class HttpModule
         return null;
     }
 
-    private static void AddHeaders(HttpRequestMessage request, object? headers)
+    private static void AddHeaders(HttpRequestMessage request, object? headers, ScriptHttp http)
     {
         if (headers == null)
             return;
 
         foreach ((string name, string value) in Pairs(headers, "headers"))
         {
+            if (!http.AllowsHeader(name))
+                throw Refused($"This script may not send the header {name}.");
+
             if (request.Headers.TryAddWithoutValidation(name, value))
                 continue;
 
@@ -504,7 +618,7 @@ public sealed class HttpResponse
     public override string ToString() => $"<Response {Status}>";
 
     /// <summary>As HttpContent.ReadAsStringAsync does: the charset, else a byte order mark, else UTF-8.</summary>
-    private static string Decode(byte[] body, string? charset)
+    internal static string Decode(byte[] body, string? charset)
     {
         Encoding? encoding = null;
         if (charset != null)
