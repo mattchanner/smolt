@@ -19,6 +19,8 @@ together under one version. The heading of each release is what its GitHub Relea
 - **Breaking for hosts:** a map made into a host's class or record must not have keys the type
   has no place for. They were ignored, so a misspelt key was lost silently; now it is an error
   ("Decision has no 'percnt'."). An instance's extra fields are still left alone.
+- `IScriptContext.Reserve(bytes)` lets host code stop a script before building something too
+  big for `MaxMemory`, as the standard library's functions do.
 
 ## 0.17.0
 

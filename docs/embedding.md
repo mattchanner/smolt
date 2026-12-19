@@ -695,7 +695,9 @@ that only counts or computes uses almost none, and an endless empty loop meets `
 timeout, not `MaxMemory`: set one of those with it. One step can build a large value in one go, so
 the natives that do (`range`, `repeat`, `padStart` and `padEnd`, `join`, `+` on lists or
 strings, `...` spread, and `File.read` and `File.lines`) work out the size first and stop the
-script before allocating it. Setting a limit costs about 1% on loop-heavy scripts; without one
+script before allocating it. Host code should do the same when a script chooses a size: take an
+`IScriptContext` and call `Reserve(bytes)` first, so `grid(20000, 20000)` stops the script
+instead of allocating 1.6 GB. Setting a limit costs about 1% on loop-heavy scripts; without one
 the check costs nothing measurable.
 
 Run scripts you don't trust at all in a separate process: the limits stop a script, not host
