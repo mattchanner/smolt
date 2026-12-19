@@ -391,10 +391,10 @@ default may be left out), then any public settable or `init` property a key is l
 value converts as an argument does, so records nest, `list<...>` becomes `IReadOnlyList<Line>`
 of records and a string becomes an enum. A missing constructor parameter or `required` property
 throws `InvalidCastException`: "What discount returned isn't a Decision: no 'Reason' was given
-for Decision." So does a map's key the type has no place for, as it is most likely a misspelling
-("Decision has no 'percnt'."); an instance's other fields are left alone. The same goes for `GetGlobal<T>`,
-`Evaluate<T>`, and a host function's parameter of such a type, which a script can then call with
-a map: `apply({ percent: 3, reason: "r" })`.
+for Decision." So does a map's key that no public constructor or settable property takes, as it
+is most likely a misspelling ("Decision has no 'percnt'."); an instance's other fields are left
+alone. The same goes for `GetGlobal<T>`, `Evaluate<T>`, and a host function's parameter of such
+a type, which a script can then call with a map: `apply({ percent: 3, reason: "r" })`.
 
 ### Numbers and money
 
@@ -843,6 +843,10 @@ can report a missing one as the user types.
   thread's stack holds: overflowing it ends the process.
   In a browser `Timeout` still works, though no timer can fire while the script holds the
   thread: the run reads the clock itself as it goes, and `sleep` ends when the time is up.
+  `IScriptContext.Cancellation` isn't cancelled by the timeout there, so a host module that
+  polls it in a long loop won't stop: the clock is only read between the script's own steps, so
+  return to the script (or call back into it with `IScriptContext.Invoke`) for the limit to
+  apply.
 - A `SmoltLang` given no input reads `Console.In`, or nothing where there is no console, as in a
   browser.
 

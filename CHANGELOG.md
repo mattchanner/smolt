@@ -16,9 +16,12 @@ together under one version. The heading of each release is what its GitHub Relea
   `Func<Monster, World, int>`, has its parameters typed from it, so `act: (me, world) => world.`
   completes. `smolt-host.json` carries this as optional `parameters` and `keys` (`smoltHost`
   stays 1; older files still load).
-- The error for a map key a host type has no place for lists the keys it has ("MonsterDefinition
-  has no 'atack'. Its keys: glyph, hp, act, speed."), and a key only a wider constructor takes is
-  refused ("no 'x' was given for T.") instead of dropped.
+- **Breaking for hosts:** a map made into a host's class or record must not have keys the type
+  has no place for. They were ignored, so a misspelt key was lost silently; now it is an error
+  that lists the keys the type has ("MonsterDefinition has no 'atack'. Its keys: glyph, hp, act,
+  speed."). A key any public constructor or settable property takes is accepted, and one only a
+  constructor that wasn't chosen takes is refused ("no 'x' was given for T.") instead of dropped.
+  An instance's extra fields are still left alone.
 - `Timeout` stops a script in a browser. It never fired there, as the timer behind it waits for
   the event loop that a running script holds, so only `MaxSteps` could stop a runaway script,
   and nothing could stop `sleep`.
@@ -26,9 +29,6 @@ together under one version. The heading of each release is what its GitHub Relea
   instead of "Expect parameter name."
 - `ScriptValue.IsCallable` and `ScriptValue.TypeName` let a host check what a script gave it, such
   as a callback, when it is given rather than when it is called.
-- **Breaking for hosts:** a map made into a host's class or record must not have keys the type
-  has no place for. They were ignored, so a misspelt key was lost silently; now it is an error
-  ("Decision has no 'percnt'."). An instance's extra fields are still left alone.
 - `IScriptContext.Reserve(bytes)` lets host code stop a script before building something too
   big for `MaxMemory`, as the standard library's functions do.
 - Named arguments work for a host's .NET methods, functions and constructors:

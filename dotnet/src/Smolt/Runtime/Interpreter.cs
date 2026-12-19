@@ -739,9 +739,10 @@ public sealed partial class Interpreter
             Stop(MemoryMessage(most), at);
     }
 
-    /// <summary>Under a memory limit, reserves room for '+' joining two lists or two strings before it does.</summary>
+    /// <inheritdoc/>
     void IScriptContext.Reserve(long bytes) => Reserve(bytes);
 
+    /// <summary>Under a memory limit, reserves room for '+' joining two lists or two strings before it does.</summary>
     private void ReserveForPlus(SmoltObject left, SmoltObject right, Token at)
     {
         if (left.AsList() is { } list)
