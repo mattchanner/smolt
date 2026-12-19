@@ -887,6 +887,12 @@ public sealed partial class LanguageService
                 && TypeOfSymbol(symbol).Description is { } type
             )
                 title += $": {type}";
+            // A lambda's parameter typed by the delegate the host expects: "parameter arena: Arena".
+            else if (
+                symbol is { Kind: SymbolKind.Parameter, Hint: null }
+                && TypeOfSymbol(symbol) is { Kind: TypeKind.Module, Module.ClrType: not null } host
+            )
+                title += $": {host.Module!.Name}";
 
             return new HoverInfo(title, Describe(symbol));
         }
