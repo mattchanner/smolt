@@ -28,12 +28,14 @@ public sealed class HostShape
     private HostShape(
         string typeName,
         Func<IReadOnlyList<HostKey>> keys,
-        IReadOnlyList<Lazy<NativeType>?>? callback
+        IReadOnlyList<Lazy<NativeType>?>? callback,
+        Type? clrType = null
     )
     {
         TypeName = typeName;
         this.keys = new Lazy<IReadOnlyList<HostKey>>(keys);
         Callback = callback;
+        ClrType = clrType;
     }
 
     /// <summary>"MonsterDefinition", or "function" for a delegate.</summary>
@@ -44,6 +46,9 @@ public sealed class HostShape
 
     /// <summary>What each parameter of a delegate is, for the editor; null unless a delegate.</summary>
     public IReadOnlyList<Lazy<NativeType>?>? Callback { get; }
+
+    /// <summary>The buildable .NET type, so a description can name it; null for a delegate or a described shape.</summary>
+    internal Type? ClrType { get; }
 
     /// <summary>The shape of a buildable type or a delegate; null for anything else.</summary>
     public static HostShape? Of(Type type)
@@ -78,7 +83,7 @@ public sealed class HostShape
         }
 
         return Interop.IsBuildable(type)
-            ? new HostShape(type.Name, () => KeysOf(type), null)
+            ? new HostShape(type.Name, () => KeysOf(type), null, type)
             : null;
     }
 
