@@ -14,6 +14,8 @@ together under one version. The heading of each release is what its GitHub Relea
   and nothing could stop `sleep`.
 - A keyword used as a parameter's name, such as `fun act(self, world)`, says it is a keyword
   instead of "Expect parameter name."
+- `ScriptValue.IsCallable` and `ScriptValue.TypeName` let a host check what a script gave it, such
+  as a callback, when it is given rather than when it is called.
 
 ## 0.17.0
 

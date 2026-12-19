@@ -622,6 +622,21 @@ public sealed class ScriptValue(SmoltObject value)
 {
     internal SmoltObject Value { get; } = value;
 
+    /// <summary>
+    /// Whether the value can be called: a function, a method or a class (which makes an
+    /// instance), but not an enum or a trait. A host can check a callback when it is given rather than when it is called.
+    /// </summary>
+    public bool IsCallable =>
+        Value.AsCallable() switch
+        {
+            null or ScriptEnum or ScriptTrait => false,
+            HostType type => !type.ClrType.IsEnum,
+            _ => true,
+        };
+
+    /// <summary>The name type() gives the value: "function", "class", "instance", "enum" and so on.</summary>
+    public string TypeName => Value.TypeName;
+
     public override string ToString() => Value.ToString();
 }
 

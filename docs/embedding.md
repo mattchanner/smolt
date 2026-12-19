@@ -440,6 +440,11 @@ ScriptValue onLate =
 smolt.Call(onLate, order);
 ```
 
+A `ScriptValue` can hold any value the host can't look into, not only a function. Check it when
+it is given rather than when it is called: `IsCallable` is true for a function, a method or a
+class (calling one makes an instance), and `TypeName` is what `type()` says (`"function"`,
+`"instance"` and so on).
+
 A module function or delegate that is called while the script runs can call back into it with
 `IScriptContext.Invoke`; take an `IScriptContext` parameter to get it:
 
