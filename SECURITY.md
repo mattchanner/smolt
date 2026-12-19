@@ -57,5 +57,6 @@ These are by design, and are the host's to decide:
 - **The playground** at smolt-lang.org runs scripts in your own browser, with no server behind
   it.
 
-See [Choosing what scripts may use](docs/embedding.md#choosing-what-scripts-may-use) and
+See [Security](docs/security.md) for a locked-down setup and what to give scripts, and
+[Choosing what scripts may use](docs/embedding.md#choosing-what-scripts-may-use) and
 [Limits](docs/embedding.md#limits) for how to set these up.

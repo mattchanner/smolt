@@ -45,6 +45,8 @@ application. To try it first, with nothing to install,
 
 - [Embedding Smolt in an application](embedding.md): give scripts your objects, call the
   functions they define, decide what they may touch, and stop them when they run too long.
+- [Security](security.md): what a script can reach, a locked-down setup, and why the objects
+  you give scripts are part of the sandbox.
 - [A showcase: rules your users write](showcase.md): a web service whose shops write their own
   rules as scripts, check them before they go live, and edit them in a browser.
 

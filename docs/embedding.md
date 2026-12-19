@@ -542,6 +542,9 @@ raising the event), whose failure is the script's own error.
 
 ## Choosing what scripts may use
 
+[Security](security.md) sets out everything a script can reach and how to lock it down; this
+section and the next two are the settings.
+
 A script can use every built-in and import any file unless the host says otherwise. For scripts
 written by the application's users, keep to the built-ins that touch nothing outside the script,
 and decide what they may import:
@@ -553,8 +556,8 @@ smolt.Locator = new ModuleLocator(null, []);
 ```
 
 `Builtins.Safe` is `print`, `clock`, `str`, `num`, `char`, `type`, `Set`, `Map`, `range`,
-`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Regex`, `Date`,
-`Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`,
+`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Csv`, `Hash`,
+`Regex`, `Date`, `Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`, `Shell`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this
 script."
