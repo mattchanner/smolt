@@ -101,8 +101,25 @@ public sealed class ScriptCallback
                 ? callable.Arity
                 : arguments.Length;
         SmoltObject[] values;
-        using (Interop.ConvertingFor(interpreter))
-            values = arguments.Take(count).Select(Interop.FromClr).ToArray();
+        try
+        {
+            using (Interop.ConvertingFor(interpreter))
+                values = arguments.Take(count).Select(Interop.FromClr).ToArray();
+        }
+        catch (RuntimeError error) when (!interpreter.IsRunningOnCurrentThread)
+        {
+            // Raised from outside the script, an argument the script may not have (a reflection
+            // object) fails as the handler itself would.
+            ScriptException failure = new([
+                new Diagnostic(DiagnosticKind.Runtime, 0, 0, 0, error.Message),
+            ]);
+            if (
+                returns == typeof(void)
+                && interpreter.ReportHandlerFailure?.Invoke(failure, eventName) == true
+            )
+                return null;
+            throw failure;
+        }
 
         if (interpreter.IsRunningOnCurrentThread)
         {
