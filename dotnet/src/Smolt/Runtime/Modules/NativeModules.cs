@@ -96,6 +96,7 @@ public static class NativeModules
             )
             {
                 ReturnsObject = new Lazy<NativeType>(() => TypeOfObject(ObjectType(type) ?? type)),
+                Named = method?.Named,
             };
         });
 
@@ -118,6 +119,7 @@ public static class NativeModules
             )
             {
                 ReturnsObject = method.ReturnsObject,
+                Named = method.Named,
             };
     }
 
@@ -421,8 +423,113 @@ public static class NativeModules
         )
         {
             ReturnsObject = results is [var result] ? ObjectTypeOf(result) : null,
+            Named = (interpreter, self, positional, names, named, called) =>
+                CallNamed(
+                    qualified,
+                    candidates,
+                    interpreter,
+                    self,
+                    positional,
+                    names,
+                    named,
+                    called
+                ),
         };
     }
+
+    /// <summary>
+    /// A call with named arguments: the first overload whose parameters take every name, and
+    /// that is given every parameter it needs, is called. A parameter left out before the last
+    /// one given takes its default, as it would in C#.
+    /// </summary>
+    private static SmoltObject CallNamed(
+        string function,
+        List<Overload> candidates,
+        Interpreter interpreter,
+        SmoltObject self,
+        SmoltObject[] positional,
+        IReadOnlyList<Parser.Token> names,
+        SmoltObject[] named,
+        string called
+    )
+    {
+        for (int i = 1; i < names.Count; i++)
+        for (int j = 0; j < i; j++)
+            if (string.Equals(names[i].Lexeme, names[j].Lexeme, StringComparison.OrdinalIgnoreCase))
+                throw Mistake(names[i], $"'{names[i].Lexeme}' is given more than once.");
+
+        Parser.Token? unknown = null;
+        string? missing = null;
+        foreach (Overload overload in candidates)
+        {
+            ParameterInfo[] parameters = overload.Parameters;
+            if (positional.Length > parameters.Length)
+                continue;
+
+            SmoltObject[] arguments = new SmoltObject[parameters.Length];
+            bool[] given = new bool[parameters.Length];
+            positional.CopyTo(arguments, 0);
+            Array.Fill(given, true, 0, positional.Length);
+
+            bool fits = true;
+            for (int k = 0; k < names.Count && fits; k++)
+            {
+                int slot = Array.FindIndex(parameters, p =>
+                    string.Equals(p.Name, names[k].Lexeme, StringComparison.OrdinalIgnoreCase)
+                );
+                if (slot < 0)
+                {
+                    unknown ??= names[k];
+                    fits = false;
+                }
+                else if (given[slot])
+                    throw Mistake(names[k], $"'{names[k].Lexeme}' is given more than once.");
+                else
+                {
+                    arguments[slot] = named[k];
+                    given[slot] = true;
+                }
+            }
+
+            ParameterInfo? lacking = parameters
+                .Where((p, i) => !given[i] && !p.IsOptional)
+                .FirstOrDefault();
+            if (fits && lacking != null)
+            {
+                missing ??= lacking.Name;
+                fits = false;
+            }
+
+            if (!fits)
+                continue;
+
+            int count = Array.LastIndexOf(given, true) + 1;
+            bool[] skipped = given[..count].Select(g => !g).ToArray();
+            return overload.Invoke(
+                function,
+                interpreter,
+                self,
+                overload.Convert(arguments[..count], interpreter, function, skipped)
+            );
+        }
+
+        if (missing != null)
+            throw new RuntimeError($"{called} was given no argument for '{missing}'.")
+            {
+                Kind = ErrorKinds.Arguments,
+            };
+        if (unknown != null)
+            throw Mistake(unknown, $"{called} has no parameter named '{unknown.Lexeme}'.");
+        throw new RuntimeError(
+            $"{called} can't take {positional.Length} arguments before the named ones."
+        )
+        {
+            Kind = ErrorKinds.Arguments,
+        };
+    }
+
+    private static RuntimeError Mistake(Parser.Token at, string message) =>
+        new(at, message) { Kind = ErrorKinds.Arguments };
 
     /// <summary>
     /// What a value of a .NET type has, when a script sees it as an object (a class other than
@@ -657,7 +764,12 @@ public static class NativeModules
             return invoke(target, values);
         };
 
-        public object?[] Convert(SmoltObject[] arguments, Interpreter interpreter, string function)
+        public object?[] Convert(
+            SmoltObject[] arguments,
+            Interpreter interpreter,
+            string function,
+            bool[]? skipped = null
+        )
         {
             Prepared ready = Ready;
             int offset = takesContext ? 1 : 0;
@@ -668,7 +780,7 @@ public static class NativeModules
             for (int i = 0; i < Parameters.Length; i++)
             {
                 values[i + offset] =
-                    i < arguments.Length
+                    i < arguments.Length && skipped?[i] != true
                         ? Interop.ToClr(
                             arguments[i],
                             Parameters[i].ParameterType,

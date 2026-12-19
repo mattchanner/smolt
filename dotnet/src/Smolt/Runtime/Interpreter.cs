@@ -2915,6 +2915,9 @@ public sealed partial class Interpreter
             GetExpr get => get.Name.Lexeme,
             _ => "The function",
         };
+        if (NativeOf(function) is ({ Named: { } namedCall }, var self))
+            return CallNativeNamed(namedCall, self, call, called);
+
         if (
             function is not IScriptCallable script
             || script.Declaration is not { HasRest: false } declaration
@@ -2924,7 +2927,7 @@ public sealed partial class Interpreter
                 call.Names!.First(n => n != null)!,
                 function is IScriptCallable { Declaration: null }
                     ? $"{called} takes no arguments."
-                    : $"{called} can't take named arguments: only functions written in Smolt without a '...' parameter can."
+                    : $"{called} can't take named arguments: only functions written in Smolt without a '...' parameter, and the host's .NET methods, can."
             )
             {
                 Kind = ErrorKinds.Arguments,
@@ -2983,6 +2986,49 @@ public sealed partial class Interpreter
         }
 
         return Invoke(script, call.Paren, scope, positional, named);
+    }
+
+    /// <summary>The .NET method behind a callable, with what it is called on; null for script code.</summary>
+    private static (NativeMethod? Method, SmoltObject Self) NativeOf(ISmoltCallable function) =>
+        function switch
+        {
+            NativeMethod.Bound bound => (bound.Method, bound.Self),
+            HostType type => (type.Constructor, SmoltObject.Nil),
+            _ => (null, SmoltObject.Nil),
+        };
+
+    /// <summary>A .NET method called with named arguments, evaluated in the order written.</summary>
+    private SmoltObject CallNativeNamed(
+        NativeMethod.NamedCall namedCall,
+        SmoltObject self,
+        CallExpr call,
+        string called
+    )
+    {
+        List<SmoltObject> positional = [];
+        List<Token> names = [];
+        List<SmoltObject> named = [];
+        for (int i = 0; i < call.Arguments.Count; i++)
+        {
+            SmoltObject value = Evaluate(call.Arguments[i]);
+            if (call.Names![i] is { } name)
+            {
+                names.Add(name);
+                named.Add(value);
+            }
+            else
+                positional.Add(value);
+        }
+
+        CheckCancelled(call.Paren);
+        try
+        {
+            return namedCall(this, self, [.. positional], names, [.. named], called);
+        }
+        catch (RuntimeError error) when (error.LeftCall(call.Paren))
+        {
+            throw; // never reached: the filter gives the error its place
+        }
     }
 
     /// <summary>As <see cref="Invoke(ISmoltCallable, Token, SmoltObject[])"/>, for a Smolt function whose arguments are already in its scope.</summary>
