@@ -13,6 +13,8 @@ public class HostObjectTests
 
     public sealed record Line(string Sku, int Quantity);
 
+    public sealed record Invoice(string Number, int TotalPence);
+
     public sealed record Basket(string Id, IReadOnlyList<Line> Lines, Decision? Decision);
 
     public sealed class Settings
@@ -236,7 +238,7 @@ public class HostObjectTests
         InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
             smolt.GetGlobal<Settings>("s")
         );
-        Assert.Equal("'s' isn't a Settings: no 'Region' was given for Settings.", error.Message);
+        Assert.Equal("'s' isn't a Settings: no 'region' was given for Settings.", error.Message);
     }
 
     [Fact]
@@ -289,7 +291,7 @@ public class HostObjectTests
             smolt.Call<Decision>("f")
         );
         Assert.Equal(
-            "What f returned isn't a Decision: no 'Reason' was given for Decision.",
+            "What f returned isn't a Decision: no 'reason' was given for Decision.",
             error.Message
         );
     }
@@ -302,7 +304,7 @@ public class HostObjectTests
         InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
             smolt.GetGlobal<Decision>("d")
         );
-        Assert.Equal("'d' isn't a Decision: d.Percent is a string.", error.Message);
+        Assert.Equal("'d' isn't a Decision: d.percent is a string.", error.Message);
     }
 
     [Fact]
@@ -348,6 +350,32 @@ public class HostObjectTests
 
         smolt.Run("apply({ percent: 3 })");
 
-        Assert.Contains("no 'Reason' was given for Decision.", errors.ToString());
+        Assert.Contains("no 'reason' was given for Decision.", errors.ToString());
+    }
+
+    [Fact]
+    public void Key_names_in_errors_are_written_as_scripts_write_them()
+    {
+        StringWriter errors = new();
+        SmoltLang smolt = new(TextWriter.Null, errors);
+        smolt.SetGlobal("bill", (Action<Invoice>)(_ => { }));
+
+        smolt.Run("bill({ number: \"7\" })");
+        smolt.Run("bill({ number: \"7\", totalPence: \"ten\" })");
+
+        Assert.Contains("no 'totalPence' was given for Invoice.", errors.ToString());
+        Assert.Contains("_.totalPence is a string.", errors.ToString());
+    }
+
+    [Fact]
+    public void A_type_whose_name_starts_with_a_vowel_takes_an()
+    {
+        StringWriter errors = new();
+        SmoltLang smolt = new(TextWriter.Null, errors);
+        smolt.SetGlobal("bill", (Action<Invoice>)(_ => { }));
+
+        smolt.Run("bill(3)");
+
+        Assert.Contains("expects an Invoice", errors.ToString());
     }
 }
