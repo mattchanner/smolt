@@ -355,8 +355,59 @@ public class HostDescriptionTests
             }
         }
         Check(JsonNode.Parse(Host().DescribeHost()));
+        Check(JsonNode.Parse(HostShapeToolingTests.Host().DescribeHost()));
 
         Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public void Parameter_shapes_are_described()
+    {
+        JsonObject description = JsonNode
+            .Parse(HostShapeToolingTests.Host().DescribeHost())!
+            .AsObject();
+        JsonObject types = description["types"]!.AsObject();
+        JsonObject monster = description["globals"]!
+            .AsArray()
+            .Single(g => g!["name"]!.GetValue<string>() == "monster")!
+            .AsObject();
+
+        JsonArray parameters = monster["parameters"]!.AsArray();
+        Assert.Null(parameters[0]);
+        JsonObject definition = types[parameters[1]!["type"]!.GetValue<string>()]!.AsObject();
+        JsonArray keys = definition["keys"]!.AsArray();
+        Assert.Equal(
+            ["glyph", "hp", "colour", "act", "speed"],
+            keys.Select(k => k!["name"]!.GetValue<string>())
+        );
+        JsonObject act = keys.Single(k => k!["name"]!.GetValue<string>() == "act")!.AsObject();
+        JsonArray callback = act["callback"]!.AsArray();
+        Assert.Equal(2, callback.Count);
+        Assert.All(callback, id => Assert.True(types.ContainsKey(id!.GetValue<string>())));
+    }
+
+    [Fact]
+    public void Old_descriptions_still_load()
+    {
+        const string json = """
+            {
+              "smoltHost": 1,
+              "globals": [
+                { "name": "greet", "kind": "function", "signatures": ["greet(options)"] }
+              ]
+            }
+            """;
+        const string source = "greet({ })";
+
+        HostDescription description = HostDescription.Parse(json);
+        LanguageService service = new(source, SmoltLang.Analyze(source), null, description.Files());
+
+        Assert.Empty(description.Natives.Single(b => b.Name == "greet").Function!.Parameters);
+        Assert.Equal(
+            LanguageService.Create(source).GetCompletions(1, 9).Items.Select(i => i.Label),
+            service.GetCompletions(1, 9).Items.Select(i => i.Label).Where(l => l != "greet")
+        );
+        Assert.Empty(service.GetNameDiagnostics());
     }
 
     [Fact]
