@@ -23,8 +23,36 @@ public sealed partial class SmoltLang
         interpreter.AddNative(
             value is Delegate function
                 ? Builtin.For(NativeModules.FunctionOf(name, function, documentation))
-                : new Builtin(name, name, documentation ?? "", Interop.FromClr(value))
+                : new Builtin(name, name, documentation ?? "", HostValue(value, nameof(value)))
         );
+    }
+
+    /// <summary>A host's value as a script's, refusing one that would reach reflection.</summary>
+    private SmoltObject HostValue(object? value, string parameter)
+    {
+        using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
+        try
+        {
+            return Interop.FromClr(value);
+        }
+        catch (RuntimeError error) when (error.Kind == ErrorKinds.Refused)
+        {
+            throw new ArgumentException(error.Message, parameter, error);
+        }
+    }
+
+    /// <summary>Refuses a type or object that would give scripts reflection, unless they may import .NET namespaces.</summary>
+    private void CheckNotReflection(Type type, string parameter)
+    {
+        if (Interop.ReflectionName(type) is { } name && Imports != ImportPolicy.DotNet)
+            throw new ArgumentException(Interop.ReflectionRefusal(name), parameter);
+    }
+
+    /// <summary>Converts the host's arguments to a call into the script.</summary>
+    private SmoltObject[] HostArguments(object?[] arguments)
+    {
+        using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
+        return arguments.Select(Interop.FromClr).ToArray();
     }
 
     /// <summary>
@@ -51,6 +79,7 @@ public sealed partial class SmoltLang
     public void AddModule(object module, string? name = null)
     {
         Type type = module.GetType();
+        CheckNotReflection(type, nameof(module));
         name ??= type.GetCustomAttribute<SmoltModuleAttribute>()?.Name
             ?? throw new ArgumentException(
                 $"Give a name for the module, or mark {type.Name} with [SmoltModule].",
@@ -82,6 +111,7 @@ public sealed partial class SmoltLang
                 nameof(type)
             );
 
+        CheckNotReflection(type, nameof(type));
         name ??= type.IsGenericType
             ? throw new ArgumentException(
                 $"Give a name for the generic type {type.Name}.",
@@ -372,12 +402,7 @@ public sealed partial class SmoltLang
         SmoltObject result = SmoltObject.Nil;
         await HostRunAsync(
             cancellation =>
-                result = interpreter.Call(
-                    function,
-                    arguments.Select(Interop.FromClr).ToArray(),
-                    Output,
-                    cancellation
-                ),
+                result = interpreter.Call(function, HostArguments(arguments), Output, cancellation),
             cancellationToken
         );
         return result;
@@ -428,12 +453,7 @@ public sealed partial class SmoltLang
         CheckCallable(function, name);
         SmoltObject result = SmoltObject.Nil;
         HostRun(cancellation =>
-            result = interpreter.Call(
-                function,
-                arguments.Select(Interop.FromClr).ToArray(),
-                Output,
-                cancellation
-            )
+            result = interpreter.Call(function, HostArguments(arguments), Output, cancellation)
         );
         return result;
     }

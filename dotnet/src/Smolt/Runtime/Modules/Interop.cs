@@ -376,6 +376,9 @@ internal static partial class Interop
     /// </summary>
     private static Func<object, SmoltObject> ConverterFor(Type type)
     {
+        if (ReflectionName(type) is { } reflection)
+            return ReflectionConverter(type, reflection);
+
         Func<object, SmoltObject> otherwise =
             typeof(IDictionary).IsAssignableFrom(type)
                 ? value => new SmoltObject(MapOf((IDictionary)value))

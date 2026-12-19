@@ -237,8 +237,8 @@ public static class NativeModules
                     continue;
 
                 string signature =
-                    field.IsLiteral || field.IsInitOnly
-                        ? $"{fieldName} = {Interop.FromClr(field.GetValue(null))}"
+                    (field.IsLiteral || field.IsInitOnly) && ShownValue(field) is { } shown
+                        ? $"{fieldName} = {shown}"
                         : fieldName;
                 properties.Add(
                     new NativeProperty(
@@ -649,6 +649,19 @@ public static class NativeModules
         }
 
         return mismatches;
+    }
+
+    /// <summary>A constant's or read-only field's value as the editor shows it; null for one a script can't be given, such as a Type.</summary>
+    private static string? ShownValue(FieldInfo field)
+    {
+        try
+        {
+            return Interop.FromClr(field.GetValue(null)).ToString();
+        }
+        catch (RuntimeError error) when (error.Kind == ErrorKinds.Refused)
+        {
+            return null;
+        }
     }
 
     /// <summary>Runs module code on a target, turning what it throws into errors the script can catch.</summary>

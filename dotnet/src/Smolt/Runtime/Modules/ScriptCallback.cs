@@ -100,7 +100,9 @@ public sealed class ScriptCallback
             callable.Arity != ISmoltCallable.Variadic && callable.Arity < arguments.Length
                 ? callable.Arity
                 : arguments.Length;
-        SmoltObject[] values = arguments.Take(count).Select(Interop.FromClr).ToArray();
+        SmoltObject[] values;
+        using (Interop.ConvertingFor(interpreter))
+            values = arguments.Take(count).Select(Interop.FromClr).ToArray();
 
         if (interpreter.IsRunningOnCurrentThread)
         {
