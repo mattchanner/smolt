@@ -26,6 +26,44 @@ public sealed partial class LanguageService
         );
     }
 
+    /// <summary>
+    /// The type of a lambda's parameter where the host expects a delegate: "(me, arena) => ..." as
+    /// a key's value or an argument takes the delegate's parameter types in order. Unknown for any
+    /// other parameter, or one past the delegate's.
+    /// </summary>
+    private InferredType CallbackParameterType(Symbol parameter)
+    {
+        if (parameter.Declaration is not { } name || IndexOf(name) is var at && at < 0)
+            return InferredType.Unknown;
+
+        // "m => ...": the lambda starts at the name. "(a, b) => ..." or "lambda (a, b) { ... }":
+        // at its '(', or the word before it.
+        int start;
+        int index;
+        if (at + 1 < tokens.Count && tokens[at + 1].Type == TokenType.ARROW)
+        {
+            start = at;
+            index = 0;
+        }
+        else
+        {
+            start = EnclosingOpen(at - 1, out _, out index);
+            if (start < 0 || tokens[start].Type != TokenType.LEFT_PAREN)
+                return InferredType.Unknown;
+
+            if (start > 0 && tokens[start - 1] is { Type: TokenType.IDENTIFIER, Lexeme: "lambda" })
+                start--;
+        }
+
+        // A function's or method's '(' follows its name, so only a lambda's value position finds a shape.
+        return
+            ShapeAt(start - 1) is { Callback: { } callback }
+            && index < callback.Count
+            && callback[index] is { } type
+            ? new InferredType(TypeKind.Module, Module: type.Value)
+            : InferredType.Unknown;
+    }
+
     /// <summary>The shape expected for a value whose first token is at <paramref name="start"/>.</summary>
     private HostShape? ShapeOfValueAt(int start)
     {
