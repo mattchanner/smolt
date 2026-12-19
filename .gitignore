@@ -272,3 +272,6 @@ site/_site/
 site/.playground/
 # Written by site/examples/5-files.smolt when it is run in place
 site/examples/settings.json
+
+# BenchmarkDotNet results (dotnet/benchmarks)
+BenchmarkDotNet.Artifacts/

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Smolt against Jint, the JavaScript interpreter for .NET: see docs/performance.md. Run it
+       in Release, as that page says. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <!-- Pinned, so results name the version they measured. -->
+    <PackageReference Include="Jint" Version="4.18.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Smolt\Smolt.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Scripts\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

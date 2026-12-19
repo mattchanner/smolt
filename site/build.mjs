@@ -582,6 +582,10 @@ function copyAssets() {
   fs.mkdirSync(path.join(out, "assets"), { recursive: true });
   for (const name of fs.readdirSync(path.join(here, "assets"))) fs.copyFileSync(path.join(here, "assets", name), path.join(out, "assets", name));
   for (const name of ["smolt-mark.svg", "smolt-mascot-no-tile.svg"]) fs.copyFileSync(path.join(root, "logo", name), path.join(out, "assets", name));
+  // Pictures the docs show (docs/images), at the same place beside the pages, so a page's
+  // relative src works on the site as it does on GitHub.
+  const images = path.join(docs, "images");
+  if (fs.existsSync(images)) fs.cpSync(images, path.join(out, "docs", "images"), { recursive: true });
   fs.writeFileSync(path.join(out, ".nojekyll"), "");
 }
 

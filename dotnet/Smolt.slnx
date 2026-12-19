@@ -13,6 +13,9 @@
     <Project Path="tests/Smolt.Tests.Modules/Smolt.Tests.Modules.csproj" />
     <Project Path="tests/SmoltEditor.Tests/SmoltEditor.Tests.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Smolt.Benchmarks/Smolt.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="../samples/host/PricingHost.csproj" />
     <Project Path="../samples/shop/ShopRules.csproj" />

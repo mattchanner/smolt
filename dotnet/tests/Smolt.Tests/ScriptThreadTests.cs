@@ -105,6 +105,64 @@ public sealed class ScriptThreadTests
     }
 
     [Fact]
+    public async Task Many_callers_at_once_each_get_their_own_answers()
+    {
+        // Each caller hands calls to a script thread that spins a moment for its next call,
+        // so mix waiting calls with async ones from the same callers and check none go astray.
+        const int callers = 16,
+            calls = 2000;
+        Task[] work = Enumerable
+            .Range(0, callers)
+            .Select(caller =>
+                Task.Factory.StartNew(
+                        async () =>
+                        {
+                            SmoltLang smolt = Create();
+                            smolt.Run("fun twice(n) { return n * 2 }");
+                            for (int i = 0; i < calls; i++)
+                            {
+                                int n = caller * calls + i;
+                                Assert.Equal(n * 2, smolt.Call<int>("twice", n));
+                                if (i % 50 == 0)
+                                    Assert.Equal(n * 2, await smolt.CallAsync<int>("twice", n));
+                            }
+                        },
+                        TaskCreationOptions.LongRunning
+                    )
+                    .Unwrap()
+            )
+            .ToArray();
+
+        await Task.WhenAll(work).WaitAsync(TimeSpan.FromMinutes(2));
+    }
+
+    [Fact]
+    public async Task A_thread_held_for_its_caller_still_ends_when_idle()
+    {
+        TimeSpan idleTimeout = ScriptThreads.IdleTimeout;
+        ScriptThreads.IdleTimeout = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            Thread? used = null;
+            SmoltLang smolt = Create();
+            smolt.SetGlobal("note", () => used = Thread.CurrentThread);
+            smolt.Run("fun f() { note(); return 1 }");
+            smolt.Call("f");
+
+            Stopwatch clock = Stopwatch.StartNew();
+            while (used!.IsAlive && clock.Elapsed < TimeSpan.FromSeconds(10))
+                await Task.Delay(50);
+
+            Assert.False(used.IsAlive);
+            Assert.Equal(1, smolt.Call<int>("f"));
+        }
+        finally
+        {
+            ScriptThreads.IdleTimeout = idleTimeout;
+        }
+    }
+
+    [Fact]
     public void Deep_recursion_is_still_a_stack_overflow_on_a_reused_thread()
     {
         HashSet<Thread> threads = [];

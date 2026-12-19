@@ -148,9 +148,18 @@ public readonly partial struct SmoltObject
     public static SmoltObject? ParseNumber(ReadOnlySpan<char> text)
     {
         if (IsWholeText(text))
-            return new SmoltObject(
-                BigInteger.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture)
-            );
+            return text.Length <= 18
+                // At most 18 digits always fits a long, which is far quicker than a BigInteger.
+                ? new SmoltObject(
+                    long.Parse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture)
+                )
+                : new SmoltObject(
+                    BigInteger.Parse(
+                        text,
+                        NumberStyles.AllowLeadingSign,
+                        CultureInfo.InvariantCulture
+                    )
+                );
 
         if (
             !double.TryParse(

@@ -14,6 +14,12 @@ public sealed class SmoltMap
         entries = new OrderedDictionary<SmoltObject, SmoltObject>();
     }
 
+    /// <summary>An empty map with room for this many entries.</summary>
+    internal SmoltMap(int capacity)
+    {
+        entries = new OrderedDictionary<SmoltObject, SmoltObject>(capacity);
+    }
+
     /// <summary>A .NET dictionary used in place.</summary>
     internal SmoltMap(HostEntries host)
     {
