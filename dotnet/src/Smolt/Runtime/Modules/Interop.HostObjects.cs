@@ -89,7 +89,7 @@ internal static partial class Interop
                 break;
             }
 
-            lacking ??= missing.Name;
+            lacking ??= missing.Name is { } name ? NativeModules.CamelCase(name) : null;
         }
 
         if (chosen == null && !target.IsValueType)
@@ -114,7 +114,7 @@ internal static partial class Interop
                     arguments[i] = ItemOf(
                         value,
                         parameter.ParameterType,
-                        $"{what}.{parameter.Name}",
+                        $"{what}.{NativeModules.CamelCase(parameter.Name!)}",
                         interpreter
                     );
                     used.Add(parameter.Name!);
@@ -147,10 +147,17 @@ internal static partial class Interop
             if (values.TryGetValue(property.Name, out SmoltObject value))
                 property.SetValue(
                     instance,
-                    ItemOf(value, property.PropertyType, $"{what}.{property.Name}", interpreter)
+                    ItemOf(
+                        value,
+                        property.PropertyType,
+                        $"{what}.{NativeModules.CamelCase(property.Name)}",
+                        interpreter
+                    )
                 );
             else if (property.IsDefined(typeof(RequiredMemberAttribute), inherit: false))
-                throw new ItemMismatch($"no '{property.Name}' was given for {target.Name}.");
+                throw new ItemMismatch(
+                    $"no '{NativeModules.CamelCase(property.Name)}' was given for {target.Name}."
+                );
         }
 
         return instance;
