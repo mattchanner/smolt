@@ -170,7 +170,10 @@ public class HostObjectTests
         InvalidCastException error = Assert.Throws<InvalidCastException>(() =>
             smolt.Call<Decision>("f")
         );
-        Assert.Equal("What f returned isn't a Decision: Decision has no 'percnt'.", error.Message);
+        Assert.Equal(
+            "What f returned isn't a Decision: Decision has no 'percnt'. Its keys: percent, reason, level.",
+            error.Message
+        );
     }
 
     [Fact]
