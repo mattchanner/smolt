@@ -92,12 +92,8 @@ public static class OAuthModule
         // Both addresses are checked before anything listens or opens: the browser is opened by
         // the shell, which must never be handed anything but a web page the host allows.
         TokenRequest request = new(tokenUrl, clientId, settings, script);
-        HttpModule.CheckAllowed(
-            script,
-            HttpMethod.Get,
-            HttpModule.WebAddress(authorizeUrl),
-            authorizeUrl
-        );
+        Uri authorize = HttpModule.WebAddress(authorizeUrl);
+        HttpModule.CheckAllowed(script, HttpMethod.Get, authorize, authorizeUrl);
         double timeout = settings.GetValueOrDefault("timeout") switch
         {
             null => 300,
@@ -134,7 +130,8 @@ public static class OAuthModule
         foreach ((string name, string value) in request.ExtraParams)
             query[name] = value;
 
-        string signIn = AddQuery(authorizeUrl, query);
+        // The checked address, not the script's text, so the browser goes where the check looked.
+        string signIn = AddQuery(authorize.AbsoluteUri, query);
         script.Output.WriteLine(
             $"Opening the browser to sign in. If it doesn't open, go to {signIn}"
         );
