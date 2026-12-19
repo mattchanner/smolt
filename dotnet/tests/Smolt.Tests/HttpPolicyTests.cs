@@ -12,6 +12,9 @@ public sealed class HttpPolicyTests : IDisposable
 {
     private readonly WebServer server;
 
+    // Requests that reached /seen, which header injection must never send.
+    private int seen;
+
     public HttpPolicyTests() =>
         server = WebServer.Start(app =>
         {
@@ -22,6 +25,19 @@ public sealed class HttpPolicyTests : IDisposable
             app.MapGet("/private", () => "private");
             app.MapGet("/away", () => Results.Redirect("/private"));
             app.Map("/echo", (HttpContext context) => context.Request.Method);
+            app.Map("/seen", () =>
+            {
+                Interlocked.Increment(ref seen);
+                return "seen";
+            });
+            app.MapGet("/set-cookie", (HttpContext context) =>
+            {
+                context.Response.Cookies.Append("session", "abc");
+                return "set";
+            });
+            app.MapGet("/cookie", (HttpContext context) =>
+                context.Request.Headers.Cookie.ToString()
+            );
             app.MapGet("/big", () => Results.Text(new string('x', 10_000)));
             // Sends a little at a time and then waits: a limit must not wait for the end.
             app.MapGet("/stream", async (HttpContext context) =>
@@ -389,5 +405,91 @@ public sealed class HttpPolicyTests : IDisposable
                 ScriptHttp.Unrestricted
             )
         );
+    }
+
+    [Theory]
+    [InlineData("{ headers: { Accept: \"x\\r\\nAuthorization: Bearer s\" } }")]
+    [InlineData("{ headers: { Accept: \"x\\nCookie: a=b\" } }")]
+    [InlineData("{ headers: { [\"X-A\\r\\nX-B\"]: \"1\" } }")]
+    [InlineData("{ headers: { Accept: \"a${char(0)}b\" } }")]
+    [InlineData("{ body: \"x\", headers: { \"Content-Type\": \"text/plain\\r\\nX-Evil: 1\" } }")]
+    [InlineData("{ body: \"x\", headers: { \"Content-Language\": \"en\\r\\nX-Evil: 1\" } }")]
+    [InlineData("{ token: \"abc\\r\\nX-Evil: 1\" }")]
+    public void A_header_with_a_line_break_or_control_character_is_never_sent(string options)
+    {
+        RunResult result = Run(
+            $$"""
+            try {
+                Http.post(url + "/seen", {{options}})
+            } catch (e) {
+                print(e.kind)
+                print(e.message)
+            }
+            """,
+            ScriptHttp.Unrestricted
+        );
+
+        Assert.False(result.HasError, result.Errors);
+        Assert.Equal("refused", result.Output[0]);
+        Assert.Contains("line break or other control character", result.Output[1]);
+        Assert.Equal(0, seen);
+    }
+
+    [Fact]
+    public void Cookies_a_response_sets_arent_sent_on_later_requests()
+    {
+        Assert.Equal(
+            ["abc", "[]"],
+            Output(
+                """
+                print(Http.get(url + "/set-cookie").cookies.session)
+                print("[${Http.get(url + "/cookie").text}]")
+                """,
+                ScriptHttp.Unrestricted
+            )
+        );
+        Assert.Equal(
+            ["abc", "[]"],
+            Output(
+                """
+                print(Http.get(url + "/set-cookie").cookies.session)
+                print("[${Http.get(url + "/cookie").text}]")
+                """,
+                Under("/set-cookie", "/cookie")
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData("https://example.com/orders", "https://example.com/orders/..%2fadmin")]
+    [InlineData("https://example.com/orders", "https://example.com/orders/..%2Fadmin")]
+    [InlineData("https://example.com/orders", "https://example.com/orders/..%5cadmin")]
+    [InlineData("https://example.com/orders", "https://example.com/orders/%252e%252e/admin")]
+    [InlineData("https://example.com/orders", "https://example.com/orders/..;/admin")]
+    [InlineData("https://example.com/orders/", "https://example.com/orders/a;b")]
+    [InlineData("https://example.com", "https://example.com./")]
+    public void Under_a_path_prefix_encoded_separators_and_semicolons_are_refused(
+        string prefix,
+        string url
+    )
+    {
+        ScriptHttp http = new() { Urls = [prefix] };
+
+        Assert.False(http.AllowsUrl(new Uri(url)));
+    }
+
+    [Fact]
+    public void Under_a_whole_host_encoded_characters_are_the_servers_business()
+    {
+        ScriptHttp http = new() { Urls = ["https://example.com"] };
+
+        Assert.True(http.AllowsUrl(new Uri("https://example.com/a%2fb;c")));
+    }
+
+    [Fact]
+    public void Methods_and_headers_may_not_be_null()
+    {
+        Assert.Throws<ArgumentNullException>(() => new ScriptHttp { Methods = null! });
+        Assert.Throws<ArgumentNullException>(() => new ScriptHttp { Headers = null! });
     }
 }
