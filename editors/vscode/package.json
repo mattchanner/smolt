@@ -2,7 +2,7 @@
   "name": "smolt",
   "displayName": "Smolt",
   "description": "Smolt scripts: colouring, completion, problems, navigation, rename and formatting from the Smolt language server, debugging, and tests in the Test Explorer.",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "preview": true,
   "publisher": "smolt",
   "license": "Apache-2.0",

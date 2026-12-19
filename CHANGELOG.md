@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.19.1
+
+Scripts and hosts run faster: host calls take half the time, JSON is read and written 1.7 to
+1.8 times as fast, and a new page compares Smolt with Jint.
+
 - A host's calls into a script are about twice as fast: handing each call to the script's thread
   and back now costs 0.3 to 0.5 microseconds instead of about 1, as the threads spin for a moment
   before sleeping and a thread stays with the caller it last ran for. A `Call` to a function
