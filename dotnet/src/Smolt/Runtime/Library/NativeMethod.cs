@@ -74,6 +74,29 @@ public sealed class NativeMethod
     /// <summary>Whether a signature ends in a "...values" parameter, which takes any number of arguments.</summary>
     public bool IsVariadic { get; }
 
+    /// <summary>
+    /// For a .NET method, constructor or delegate: the shape of each parameter by position (the
+    /// widest signature's length), null where it takes no keyed map or callback, or where the
+    /// overloads disagree about the type.
+    /// </summary>
+    public IReadOnlyList<HostShape?> Parameters { get; init; } = [];
+
+    /// <summary>
+    /// For a .NET method, constructor or delegate: calls it with arguments given by the names of
+    /// its parameters as well as by position. Null for the standard library's own methods.
+    /// </summary>
+    internal NamedCall? Named { get; init; }
+
+    /// <summary>A call with named arguments: those by position, then each name with its value.</summary>
+    internal delegate SmoltObject NamedCall(
+        Interpreter interpreter,
+        SmoltObject self,
+        SmoltObject[] positional,
+        IReadOnlyList<Token> names,
+        SmoltObject[] named,
+        string called
+    );
+
     public SmoltObject Invoke(Interpreter interpreter, SmoltObject self, SmoltObject[] arguments)
     {
         if (IsVariadic)

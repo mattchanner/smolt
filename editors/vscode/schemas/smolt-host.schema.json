@@ -49,6 +49,39 @@
       "minItems": 1,
       "items": { "type": "string", "pattern": "^[^(]+\\(.*\\)$" }
     },
+    "shape": {
+      "description": "What a parameter or key takes beyond its kind: type, a record or class a map builds, or callback, a function's parameters.",
+      "type": "object",
+      "properties": {
+        "type": { "description": "The id in types of the record or class a map builds; its keys are what the map may hold.", "type": "string" },
+        "callback": {
+          "description": "For a function: the id in types of each parameter it is called with, null where unknown.",
+          "type": "array",
+          "items": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "parameters": {
+      "description": "Each parameter's shape by position, null where nothing more is known.",
+      "type": "array",
+      "items": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/shape" }] }
+    },
+    "key": {
+      "description": "A key a map may give when it builds the type.",
+      "allOf": [
+        { "$ref": "#/definitions/shape" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "required": { "description": "Whether the map must give it; false when left out.", "type": "boolean" },
+            "doc": { "$ref": "#/definitions/doc" },
+            "text": { "description": "Its type as the editor shows it: string, number, function, Node.", "type": "string" }
+          }
+        }
+      ]
+    },
     "method": {
       "type": "object",
       "required": ["name", "signatures"],
@@ -57,7 +90,8 @@
         "doc": { "$ref": "#/definitions/doc" },
         "signatures": { "$ref": "#/definitions/signatures" },
         "returns": { "$ref": "#/definitions/returns" },
-        "returnsType": { "$ref": "#/definitions/returnsType" }
+        "returnsType": { "$ref": "#/definitions/returnsType" },
+        "parameters": { "$ref": "#/definitions/parameters" }
       }
     },
     "property": {
@@ -103,7 +137,9 @@
             "name": { "description": "The name scripts see, as in hints: Order.", "type": "string" },
             "doc": { "$ref": "#/definitions/doc" },
             "bases": { "description": "The names of the types it derives from or implements, so a hint naming one of them fits.", "type": "array", "items": { "type": "string" } },
-            "enum": { "description": "For an enum: its names, in order.", "type": "array", "items": { "type": "string" } }
+            "enum": { "description": "For an enum: its names, in order.", "type": "array", "items": { "type": "string" } },
+            "keys": { "description": "For a record or class a parameter builds from a map: the keys it takes, required first.", "type": "array", "items": { "$ref": "#/definitions/key" } },
+            "otherKeys": { "description": "Keys only a narrower constructor than the one keys lists takes: accepted, not offered.", "type": "array", "items": { "type": "string" } }
           }
         }
       ]
@@ -121,6 +157,7 @@
         "signatures": { "$ref": "#/definitions/signatures" },
         "returns": { "$ref": "#/definitions/returns" },
         "returnsType": { "$ref": "#/definitions/returnsType" },
+        "parameters": { "$ref": "#/definitions/parameters" },
         "methods": { "type": "array", "items": { "$ref": "#/definitions/method" } },
         "properties": { "type": "array", "items": { "$ref": "#/definitions/property" } },
         "type": { "description": "The id in types of the object's type, or of the type's instances.", "type": "string" },
@@ -130,7 +167,8 @@
           "required": ["signatures"],
           "properties": {
             "doc": { "$ref": "#/definitions/doc" },
-            "signatures": { "$ref": "#/definitions/signatures" }
+            "signatures": { "$ref": "#/definitions/signatures" },
+            "parameters": { "$ref": "#/definitions/parameters" }
           }
         },
         "statics": { "description": "For a type other than an enum: its public static members.", "$ref": "#/definitions/members" }
