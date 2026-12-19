@@ -93,6 +93,7 @@ public static class Program
             Only = testArguments[1..],
             Json = args[1..].Contains("--json"),
             Imports = ImportPolicy.DotNet,
+            Prepare = smolt => smolt.Http = ScriptHttp.Unrestricted,
         };
         return TestRunner.Run(script, Console.Out, Console.Error, options);
     }
@@ -113,8 +114,10 @@ public static class Program
         {
             BaseDirectory = Path.GetDirectoryName(Path.GetFullPath(path)),
             Arguments = arguments,
-            // Scripts run from the command line may use .NET namespaces: the user runs them as programs.
+            // Scripts run from the command line may use .NET namespaces and send any request:
+            // the user runs them as programs.
             Imports = ImportPolicy.DotNet,
+            Http = ScriptHttp.Unrestricted,
         };
 
         Styles styles = Styles.ForTerminal();
@@ -205,7 +208,7 @@ public static class Program
     {
         using Terminal terminal = new();
         terminal.WriteBanner();
-        SmoltLang smolt = new() { Imports = ImportPolicy.DotNet };
+        SmoltLang smolt = new() { Imports = ImportPolicy.DotNet, Http = ScriptHttp.Unrestricted };
         if (!terminal.CanEdit)
         {
             Repl.Run(smolt, Console.In, Console.Out);

@@ -130,6 +130,60 @@ public sealed class OAuthTests : IDisposable
     private RunResult Run(string source) =>
         SmoltRunner.RunOnce($"let server = \"{server.Url}\";\n" + source.Replace("\r\n", "\n"));
 
+    private RunResult Run(string source, ScriptHttp? http)
+    {
+        SmoltRunner runner = new();
+        runner.Smolt.Http = http;
+        return runner.Run($"let server = \"{server.Url}\";\n" + source);
+    }
+
+    private const string ClientCredentials =
+        "print(OAuth.clientCredentials(server + \"/token\", \"app\", \"s3cret\").accessToken)";
+
+    [Fact]
+    public void Without_an_http_policy_a_token_request_is_refused()
+    {
+        RunResult result = Run(ClientCredentials, http: null);
+
+        Assert.Contains("SmoltLang.Http", result.Errors);
+        Assert.Empty(forms);
+    }
+
+    [Fact]
+    public void The_token_endpoint_must_be_among_the_allowed_urls()
+    {
+        ScriptHttp http = new() { Urls = [server.Url + "/api"], Methods = ["GET", "POST"] };
+
+        Assert.Contains(
+            "This script may not send requests to",
+            Run(ClientCredentials, http).Errors
+        );
+        Assert.Empty(forms);
+    }
+
+    [Fact]
+    public void The_token_request_needs_post_allowed()
+    {
+        ScriptHttp http = new() { Urls = [server.Url + "/token"] };
+
+        Assert.Contains(
+            "This script may not send POST requests.",
+            Run(ClientCredentials, http).Errors
+        );
+        Assert.Empty(forms);
+    }
+
+    [Fact]
+    public void A_policy_allowing_the_token_endpoint_and_post_gets_a_token()
+    {
+        ScriptHttp http = new() { Urls = [server.Url + "/token"], Methods = ["POST"] };
+
+        RunResult result = Run(ClientCredentials, http);
+
+        Assert.False(result.HasError, result.Errors);
+        Assert.Equal(["cc-1"], result.Output);
+    }
+
     private string[] Output(string source)
     {
         RunResult result = Run(source);

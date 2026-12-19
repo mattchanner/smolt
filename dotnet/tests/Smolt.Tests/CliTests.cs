@@ -203,6 +203,46 @@ public class CliTests
     }
 
     [Fact]
+    public void Scripts_and_tests_run_from_the_command_line_may_send_any_request()
+    {
+        using WebServer server = WebServer.Start(app =>
+            Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.Map(
+                app,
+                "/echo",
+                (Microsoft.AspNetCore.Http.HttpContext context) => context.Request.Method
+            )
+        );
+        string folder = TempFolder();
+        try
+        {
+            string script = Path.Combine(folder, "web.smolt");
+            File.WriteAllText(
+                script,
+                $$"""
+                fun sent() {
+                    let options = { headers: { "X-Custom": "1" } }
+                    return Http.delete("{{server.Url}}/echo", options).text
+                }
+                fun testSends() {
+                    assert(sent() == "DELETE")
+                }
+                assert(sent() == "DELETE")
+                """
+            );
+
+            (int runCode, _, string runErrors) = RunCli(script);
+            (int testCode, string testOutput, _) = RunCli("test", script);
+
+            Assert.True(runCode == 0, runErrors);
+            Assert.True(testCode == 0, testOutput);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void A_runtime_error_is_followed_by_the_script_stack_trace()
     {
         string folder = TempFolder();
