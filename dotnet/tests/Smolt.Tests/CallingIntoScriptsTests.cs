@@ -151,6 +151,44 @@ public class CallingIntoScriptsTests
     }
 
     [Fact]
+    public void The_host_can_tell_what_a_script_value_holds()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        List<ScriptValue> given = [];
+        smolt.SetGlobal("give", (ScriptValue value) => given.Add(value));
+
+        smolt.Run(
+            """
+            class Goblin { act() { } }
+            enum Mood { Calm, Angry }
+            fun think() { }
+            give(think)
+            give((me) => me)
+            give(Goblin)
+            give(Goblin())
+            give(Mood)
+            give(Mood.Angry)
+            trait Loud { shout() }
+            give(Loud)
+            """
+        );
+
+        Assert.False(smolt.HasRuntimeError, string.Join("\n", smolt.Diagnostics));
+        Assert.Equal(
+            [
+                (true, "function"),
+                (true, "function"),
+                (true, "class"),
+                (false, "instance"),
+                (false, "class"),
+                (false, "enum"),
+                (false, "class"),
+            ],
+            given.Select(v => (v.IsCallable, v.TypeName))
+        );
+    }
+
+    [Fact]
     public void A_script_can_only_do_one_thing_at_a_time()
     {
         SmoltLang smolt = new(new StringWriter(), new StringWriter());

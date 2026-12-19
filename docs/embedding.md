@@ -389,11 +389,12 @@ object of a class, record or struct of the host's: through the public constructo
 parameters its keys can fill, matched by name without regard to case (a parameter with a
 default may be left out), then any public settable or `init` property a key is left for. Each
 value converts as an argument does, so records nest, `list<...>` becomes `IReadOnlyList<Line>`
-of records and a string becomes an enum. A key the type has no place for is ignored. A missing
-constructor parameter or `required` property throws `InvalidCastException`: "What discount
-returned isn't a Decision: no 'Reason' was given for Decision." The same goes for `GetGlobal<T>`,
-`Evaluate<T>`, and a host function's parameter of such a type, which a script can then call with
-a map: `apply({ percent: 3, reason: "r" })`.
+of records and a string becomes an enum. A missing constructor parameter or `required` property
+throws `InvalidCastException`: "What discount returned isn't a Decision: no 'Reason' was given
+for Decision." So does a map's key that no public constructor or settable property takes, as it
+is most likely a misspelling ("Decision has no 'percnt'."); an instance's other fields are left
+alone. The same goes for `GetGlobal<T>`, `Evaluate<T>`, and a host function's parameter of such
+a type, which a script can then call with a map: `apply({ percent: 3, reason: "r" })`.
 
 ### Numbers and money
 
@@ -439,6 +440,11 @@ ScriptValue onLate =
     smolt.GetGlobal<ScriptValue>("onLate");
 smolt.Call(onLate, order);
 ```
+
+A `ScriptValue` can hold any value the host can't look into, not only a function. Check it when
+it is given rather than when it is called: `IsCallable` is true for a function, a method or a
+class (calling one makes an instance), and `TypeName` is what `type()` says (`"function"`,
+`"instance"` and so on).
 
 A module function or delegate that is called while the script runs can call back into it with
 `IScriptContext.Invoke`; take an `IScriptContext` parameter to get it:
@@ -689,7 +695,9 @@ that only counts or computes uses almost none, and an endless empty loop meets `
 timeout, not `MaxMemory`: set one of those with it. One step can build a large value in one go, so
 the natives that do (`range`, `repeat`, `padStart` and `padEnd`, `join`, `+` on lists or
 strings, `...` spread, and `File.read` and `File.lines`) work out the size first and stop the
-script before allocating it. Setting a limit costs about 1% on loop-heavy scripts; without one
+script before allocating it. Host code should do the same when a script chooses a size: take an
+`IScriptContext` and call `Reserve(bytes)` first, so `grid(20000, 20000)` stops the script
+instead of allocating 1.6 GB. Setting a limit costs about 1% on loop-heavy scripts; without one
 the check costs nothing measurable.
 
 Run scripts you don't trust at all in a separate process: the limits stop a script, not host
@@ -833,6 +841,12 @@ can report a missing one as the user types.
   smaller, so `MaxCallDepth`, how deep a script's calls may go before "Stack overflow.", is then
   250 instead of 10,000. Set `MaxCallDepth` to choose another depth, but no deeper than the
   thread's stack holds: overflowing it ends the process.
+  In a browser `Timeout` still works, though no timer can fire while the script holds the
+  thread: the run reads the clock itself as it goes, and `sleep` ends when the time is up.
+  `IScriptContext.Cancellation` isn't cancelled by the timeout there, so a host module that
+  polls it in a long loop won't stop: the clock is only read between the script's own steps, so
+  return to the script (or call back into it with `IScriptContext.Invoke`) for the limit to
+  apply.
 - A `SmoltLang` given no input reads `Console.In`, or nothing where there is no console, as in a
   browser.
 
@@ -965,6 +979,36 @@ it is null for everything else and wherever parentheses would be wrong (before a
 there, or after `|>`), so insert the `Label` then. An editor without snippets can remove the
 `$0` and put the caret there.
 
+When a host function, method or constructor takes a record or class, the editor knows what a map
+passed for it may hold. A record with a callback shows it:
+
+```csharp
+public record MonsterDefinition(
+    string Glyph,
+    int Hp,
+    Func<Monster, World, int> Act,
+    int Speed = 1);
+
+smolt.SetGlobal("defineMonster",
+    (string name, MonsterDefinition m) =>
+        game.Define(name, m));
+```
+
+```js
+defineMonster("rat", {
+    glyph: "r",
+    hp: 4,
+    act: (me, world) => world.
+})
+```
+
+Inside the braces, completion offers the keys not yet written (`glyph`, `hp`, `act`, `speed`),
+and hover on a key shows its type and documentation. The lambda's parameters take the types the
+delegate gives them, so `world.` completes `World`'s members; a hint written in the script wins.
+A key the type has no place for is a warning, but only when the call is certain (a guess about a
+receiver never warns). At run time such a key is an error that lists the keys the type has:
+"MonsterDefinition has no 'atack'. Its keys: glyph, hp, act, speed."
+
 ### Editor help outside the host
 
 Developers who write the host's scripts in VS Code, or another editor with the Smolt language
@@ -989,6 +1033,8 @@ the setup changes, at start-up or as a build step. It describes, without values:
   methods with their signatures and documentation, the types they in turn return (so
   `order.customer.` completes), the types it derives from (so a hint naming a base type fits),
   and each enum's names;
+- what a method's or constructor's parameters take, as a record's keys or a callback's parameter
+  types (`parameters` and `keys`), so keys and lambda parameters complete there as well;
 - the standard built-ins the host withheld with `UseBuiltins`, and its `Imports` policy.
 
 The language server looks for `smolt-host.json` in each script's folder and the folders above
@@ -1129,6 +1175,26 @@ from the script or any file it imports, and even when `Locator` confines imports
 since the host gave it; `ImportPolicy.None` still refuses it. Adding a name again replaces the
 script for the next run. Its errors name it as `[tax.smolt line 3]`, and `LanguageServiceFor`
 completes and checks its members as for a file.
+
+### Several scripts, each with its own globals
+
+`Run` keeps the script's globals from one call to the next, as the REPL needs, so two files run
+in turn in one `SmoltLang` share them: a second file's `fun think()` replaces the first's. To
+give each file globals of its own, as a game does for its mods, add each as a host script and
+import it under a name of its own:
+
+```csharp
+smolt.AddScript("monsters/goblin", goblin);
+smolt.AddScript("monsters/rat", rat);
+smolt.Run("""
+    import "monsters/goblin" as goblin
+    import "monsters/rat" as rat
+    """);
+```
+
+Each file runs once with its own globals, and a function it hands the host (a callback it
+registers, say) keeps using them. After a file changes, `AddScript` it again and run its
+import again: the new version runs, and callbacks the old one gave the host can still be called.
 
 ## The sample host
 

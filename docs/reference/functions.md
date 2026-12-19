@@ -32,7 +32,7 @@ let area = (w, h = w) => w * h
 print(area(3))  // 9
 ```
 
-An argument can name its parameter, `name: value`, after any given by position. Parameters left out take their defaults, so a call can skip some of them. Named arguments work for functions, methods, lambdas and classes written in Smolt (not built-in functions, nor one with a `...` parameter); naming a parameter that isn't there, giving one twice or leaving out one without a default is an error:
+An argument can name its parameter, `name: value`, after any given by position. Parameters left out take their defaults, so a call can skip some of them. Named arguments work for functions, methods, lambdas and classes written in Smolt (not one with a `...` parameter), and for the methods, functions and constructors a host gives from .NET, by their parameters' names in any case, which includes the standard library's modules such as `Math`; not for the methods of strings, lists, sets and maps, or for `print` and the other global functions; naming a parameter that isn't there, giving one twice or leaving out one without a default is an error:
 
 ```js
 fun fetch(url, timeout = 30, tries = 3) {

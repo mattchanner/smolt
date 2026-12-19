@@ -44,8 +44,9 @@ such as its `Order` type or a `shop` module. When the application writes a `smol
 beside its scripts (see [Editor help outside the host](../embedding.md#editor-help-outside-the-host)),
 the extension uses the nearest one in the script's folder or a folder above it: completion,
 hover, signature help, type hint warnings and undeclared names then know the application's
-names, built-ins it took away are reported as "'File' isn't available to this script.", and
-imports it refuses are problems. When the file changes, open scripts are checked again. VS Code
+names (including the keys of a map it takes and the types of a callback's parameters),
+built-ins it took away are reported as "'File' isn't available to this script.", and imports
+it refuses are problems. When the file changes, open scripts are checked again. VS Code
 checks the file itself against its schema, and if the language server can't read it, it says so
 once and uses the standard built-ins.
 

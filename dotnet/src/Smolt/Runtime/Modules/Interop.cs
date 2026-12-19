@@ -178,7 +178,9 @@ internal static partial class Interop
                 return new ScriptMap(value, map);
             if (HostCollections.ValueTypeOfMap(target) is { } valueType)
                 return CopyMap(map, valueType, what, interpreter);
-            return IsBuildable(target) ? Build(ValuesOf(map), target, what, interpreter) : null;
+            return IsBuildable(target)
+                ? Build(ValuesOf(map), target, what, interpreter, strict: true)
+                : null;
         }
 
         if (value.AsNative() is { } native)
@@ -189,7 +191,7 @@ internal static partial class Interop
         }
 
         if (value.AsSmoltInstance() is { } instance && IsBuildable(target))
-            return Build(ValuesOf(instance), target, what, interpreter);
+            return Build(ValuesOf(instance), target, what, interpreter, strict: false);
 
         return target.IsAssignableFrom(typeof(ScriptValue)) ? new ScriptValue(value) : null;
     }
@@ -621,6 +623,21 @@ internal static partial class Interop
 public sealed class ScriptValue(SmoltObject value)
 {
     internal SmoltObject Value { get; } = value;
+
+    /// <summary>
+    /// Whether the value can be called: a function, a method or a class (which makes an
+    /// instance), but not an enum or a trait. A host can check a callback when it is given rather than when it is called.
+    /// </summary>
+    public bool IsCallable =>
+        Value.AsCallable() switch
+        {
+            null or ScriptEnum or ScriptTrait => false,
+            HostType type => !type.ClrType.IsEnum,
+            _ => true,
+        };
+
+    /// <summary>The name type() gives the value: "function", "class", "instance", "enum" and so on.</summary>
+    public string TypeName => Value.TypeName;
 
     public override string ToString() => Value.ToString();
 }

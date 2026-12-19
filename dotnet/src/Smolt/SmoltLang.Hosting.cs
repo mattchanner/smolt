@@ -177,6 +177,13 @@ public sealed partial class SmoltLang
         set => interpreter.Timeout = value;
     }
 
+    /// <summary>For tests: whether timers fire during a run, which in a browser they don't.</summary>
+    internal bool TimersFire
+    {
+        get => interpreter.TimersFire;
+        set => interpreter.TimersFire = value;
+    }
+
     /// <summary>
     /// The most loop passes and function calls a run, call or evaluation may make, which stops a
     /// runaway loop however fast the machine is; no limit when null.
