@@ -17,6 +17,12 @@ dotnet test dotnet/Smolt.slnx
 dotnet run -c Release \
     --project dotnet/src/Smolt.Cli \
     -- benchmarks/fib.smolt
+# Smolt against Jint (see Performance);
+# --check only compares the answers
+dotnet run -c Release \
+    --project \
+    dotnet/benchmarks/Smolt.Benchmarks \
+    -- --filter '*'
 ```
 
 `CLAUDE.md` describes the architecture in depth.
@@ -73,6 +79,7 @@ the extension, not for building it.
 | `dotnet/tests/SmoltEditor.Tests/` | Headless UI tests of the editor. |
 | `editors/vscode/` | The VS Code extension: a grammar for colouring, and clients for the language server and the debug adapter. |
 | `benchmarks/` | Scripts that print their own timings. Run them with `-c Release`. |
+| `dotnet/benchmarks/Smolt.Benchmarks/` | Smolt against Jint under BenchmarkDotNet, with each script in both languages in `Scripts/`. See [Performance](performance.md). |
 | `samples/` | Larger programs that do a real job: a spending report from a CSV export, an on-call rota planner with a JSON reader and writer, a critical path project schedule, a maze maker and solver, a calculator, a weather forecast and an OAuth API client over HTTP, a folder size and duplicate report, and a command-line to-do list, plus `samples/features/` with a short file for each newer language feature and `samples/host/`, an application that embeds Smolt. See `samples/README.md`. |
 | `docs/` | This documentation, and `plans/`, the plans features were built from. |
 | `site/` | The website, which publishes this documentation with a home page and the playground. See [The website](#the-website). |

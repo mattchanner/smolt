@@ -1,0 +1,16 @@
+// JSON: parse 2,000 orders (the host sets `input`), total the larger lines, and write the
+// larger orders back out.
+fun run() {
+    let orders = Json.parse(input)
+    let total = 0
+    let large = []
+    for (let order in orders) {
+        let sum = 0
+        for (let line in order.lines) {
+            if (line.qty > 2) sum += line.price * line.qty
+        }
+        if (sum > 500) large.add({ id: order.id, customer: order.customer, sum: sum })
+        total += sum
+    }
+    return total + Json.stringify(large).length
+}
