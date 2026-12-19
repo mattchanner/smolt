@@ -51,6 +51,8 @@ application. To try it first, with nothing to install,
   functions they define, decide what they may touch, and stop them when they run too long.
 - [Security](security.md): what a script can reach, a locked-down setup, and why the objects
   you give scripts are part of the sandbox.
+- [Performance](performance.md): Smolt measured against Jint, the JavaScript interpreter for
+  .NET, on the same work, and what each is faster at.
 - [A showcase: rules your users write](showcase.md): a web service whose shops write their own
   rules as scripts, check them before they go live, and edit them in a browser.
 

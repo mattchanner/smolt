@@ -9,6 +9,20 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- A host's calls into a script are about twice as fast: handing each call to the script's thread
+  and back now costs 0.3 to 0.5 microseconds instead of about 1, as the threads spin for a moment
+  before sleeping and a thread stays with the caller it last ran for. A `Call` to a function
+  that returns its argument went from 1.13 to 0.51 microseconds.
+- `Json.parse` is about 1.8 times faster and allocates 40% less: it reads the text once with
+  `Utf8JsonReader`, straight into maps and lists of the right size, and shares repeated keys and
+  short strings. `Json.stringify` is about 1.7 times faster, writing Smolt values directly. The
+  output of both is unchanged.
+- Whole numbers of up to 18 digits are read as `long`s, not through `BigInteger`, in
+  `Json.parse`, `num` and number literals.
+- Smolt is compared with Jint, the JavaScript interpreter for .NET, on the same work:
+  [Performance](https://smolt-lang.org/docs/performance.html) has the results and how to run the benchmarks
+  (`dotnet/benchmarks/Smolt.Benchmarks`).
+
 ## 0.19.0
 
 Security: `Http` sends nothing until the host gives it a policy, scripts can no longer be handed
