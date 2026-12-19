@@ -12,6 +12,8 @@ application. To try it first, with nothing to install,
 - [Getting started](getting-started.md): your first script, running it, the REPL, and working
   in VS Code.
 - [A tour of the language](tour.md): everything Smolt has, one short example at a time.
+- [Cheat sheet](cheatsheet.md): the language, its built-ins and embedding on one page, for a
+  quick reminder or for a language model to read first.
 
 ## Language reference
 
@@ -40,6 +42,8 @@ application. To try it first, with nothing to install,
 - [Other editors](tools/other-editors.md): the language server and debug adapter for any editor
   that speaks LSP and DAP.
 - [The Smolt editor](tools/smolt-editor.md): the desktop editor that comes with Smolt.
+- [AI assistants](tools/ai-assistants.md): the docs as Markdown and `llms.txt`, and skills that
+  teach an assistant to write and embed Smolt.
 
 ## Using Smolt from .NET
 

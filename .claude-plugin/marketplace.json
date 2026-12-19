@@ -1,0 +1,11 @@
+{
+  "name": "smolt",
+  "owner": { "name": "Smolt" },
+  "plugins": [
+    {
+      "name": "smolt",
+      "source": "./agents/smolt",
+      "description": "Skills for writing Smolt scripts and embedding Smolt in .NET applications."
+    }
+  ]
+}
