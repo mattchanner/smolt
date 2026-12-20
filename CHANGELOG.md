@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.19.3
+
+Faster calls of functions given to list methods, and of .NET methods with overloads.
+
 - Lambdas and functions given to `map`, `filter`, `reduce`, `sort` and the other list methods are
   called with no argument array: about five times faster per item.
 - A .NET method with several overloads, such as `Math.abs`, works out the order to try them in once
