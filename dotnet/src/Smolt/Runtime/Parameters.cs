@@ -26,7 +26,7 @@ internal static class Parameters
     {
         if (!hasRest)
         {
-            Array.Copy(arguments, env.Values, arguments.Length);
+            arguments.AsSpan().CopyTo(env.Values);
             if (arguments.Length < count)
                 interpreter.ApplyDefaults(defaults, arguments.Length, env, globals);
             return;
@@ -44,7 +44,7 @@ internal static class Parameters
         }
 
         int given = Math.Min(arguments.Length, fixedCount);
-        Array.Copy(arguments, env.Values, given);
+        arguments.AsSpan(0, given).CopyTo(env.Values);
         env.Values[fixedCount] = new SmoltObject(new SmoltList(arguments.Skip(fixedCount)));
         if (given < fixedCount)
             interpreter.ApplyDefaults(defaults, given, env, globals);

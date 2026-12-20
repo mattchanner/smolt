@@ -306,6 +306,40 @@ public class StandardLibraryTests
         Assert.Contains("must take 1 parameter", Error("[1].map((a, b) => a);"));
     }
 
+    [Theory]
+    [InlineData("[1, 2].map((x, y = 10) => x + y)", "[11, 12]")]
+    [InlineData("[1, 2].map((...xs) => xs)", "[[1], [2]]")]
+    [InlineData("[1, 2].map(Box)", "[Box(v: 1), Box(v: 2)]")]
+    [InlineData("[1, 2].map(double)", "[2, 4]")]
+    [InlineData("[1, 2].map(str)", "[\"1\", \"2\"]")]
+    [InlineData("[1, 2].map(b.add)", "[101, 102]")]
+    [InlineData("[3, 1, 2].reduce((a, x) => a + x, 0)", "6")]
+    [InlineData("[3, 1, 2].reduce((a, x, z = 1) => a + x * z, 0)", "6")]
+    [InlineData("[1, 2].map((x) => [x, x].map((y) => y * x))", "[[1, 1], [4, 4]]")]
+    public void Callbacks_take_every_kind_of_function(string expression, string expected)
+    {
+        string source = $$"""
+            data class Box(v)
+            fun double(x) { return x * 2; }
+            class Adder { init(n) { self.n = n; } add(x) { return x + self.n; } }
+            let b = Adder(100);
+            print({{expression}});
+            """;
+        Assert.Equal(expected, Assert.Single(Run(source)));
+    }
+
+    [Fact]
+    public void A_callback_with_a_hinted_parameter_checks_it()
+    {
+        Assert.Contains("was given a string", Error("[\"a\"].map((x: number) => x);"));
+    }
+
+    [Fact]
+    public void A_callback_calling_its_own_method_runs_out_of_stack_cleanly()
+    {
+        Assert.Contains("Stack overflow.", Error("fun f(x) { return [x].map(f); }\nf(1);"));
+    }
+
     [Fact]
     public void Callback_that_is_not_a_function_is_a_runtime_error()
     {

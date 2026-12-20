@@ -163,6 +163,20 @@ public class ExactNumberTests
         Assert.Equal(expected, Print(expression));
 
     [Fact]
+    public void One_call_picks_the_overload_for_each_calls_numbers()
+    {
+        Assert.Equal(
+            ["true", "false", "true", "false"],
+            Run(
+                """
+                for (let x in [-0.1, Math.double(-0.1), -0.2, Math.sqrt(2)])
+                    print(Math.abs(x).isExact())
+                """
+            )
+        );
+    }
+
+    [Fact]
     public void Exact_steps_make_an_exact_range()
     {
         Assert.Equal(
