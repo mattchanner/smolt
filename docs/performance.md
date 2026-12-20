@@ -11,9 +11,9 @@ In short:
 
 - **Inside a script the two are close.** On ordinary work (calls, loops, classes, text, keyed
   lookups, sorting) each is within about 1.5 times of the other, sometimes one ahead and
-  sometimes the other. Jint is clearly faster at `map`/`filter`/`reduce` with lambdas (about 2
-  times) and at fractional arithmetic (about 3 times), where Smolt's numbers are exact decimals
-  rather than doubles.
+  sometimes the other. Jint is clearly faster only at fractional arithmetic (about 3 times),
+  where most of the gap is the cost of interpreting each step rather than Smolt's exact
+  decimals.
 - **Jint is faster where the host calls in.** A host calling a script function pays about half
   a microsecond more in Smolt, which hands each call to a thread with a large stack. `RunInPlace`
   removes most of that. Scripts reading .NET properties are about 2 times
@@ -78,19 +78,19 @@ Each script defines `run()`, which the host calls once per measurement, so the c
 | Building and splitting text | 50,000 lines made with interpolation, joined, split | 46.2 ms | 42.1 ms | 1.10–1.15 |
 | Word counting | lower-case, split and count 40,000 words | 5.58 ms | 4.54 ms | 0.93–1.23 |
 | Keyed lookups | 100,000 string keys set and read | 49.1 ms | 59.8 ms | 0.77–0.82 |
-| Sorting records | 50,000 records by a field, stable | 84.7 ms | 79.2 ms | 0.78–1.07 |
-| `map`, `filter`, `reduce` | lambdas over 100,000 items, five times | 232 ms | 106 ms | 1.97–2.23 |
+| Sorting records | 50,000 records by a field, stable | 75.1 ms | 84.8 ms | 0.85–1.01 |
+| `map`, `filter`, `reduce` | lambdas over 100,000 items, five times | 115 ms | 105 ms | 1.04–1.16 |
 | Fractional arithmetic | Mandelbrot set, 100 × 100 points | 109 ms | 31.7 ms | 2.93–3.45 |
 | JSON | parse 2,000 orders (620 KB), total them, write some back | 14.0 ms | 6.8 ms | 2.07–2.17 |
 
 What explains the larger gaps, as far as it has been looked into:
 
-- **Fractional arithmetic** is the price of exact numbers. In Smolt `0.1 + 0.2 == 0.3`, because
-  `2.0` and `0.5` are exact decimals and arithmetic on them stays exact; .NET's `decimal` is far
-  slower than a double, which is all JavaScript has. A script doing heavy floating-point work
-  pays for that. See [Values and types](reference/values.md).
-- **`map`, `filter` and `reduce`** call a Smolt lambda from library code once per item, and
-  Smolt allocates 3.6 times what Jint does here. This hasn't been profiled yet.
+- **Fractional arithmetic** is only partly the price of exact numbers. In Smolt
+  `0.1 + 0.2 == 0.3`, because `2.0` and `0.5` are exact decimals and arithmetic on them stays
+  exact; a step in .NET's `decimal` takes about 160 ns where a double takes 2. But the same
+  Mandelbrot script with doubles (`Math.double`) takes 82 ms instead of 109, still 2.5 times
+  Jint: most of the time goes on walking the syntax tree for each operation, which Jint does
+  more cheaply. See [Values and types](reference/values.md).
 - **Arithmetic loops**: Jint is about 1.4 times faster, though it allocates 128 MB doing it and
   Smolt allocates nothing.
 - **JSON** was 3.4 to 4.3 times slower until this round of work (see
@@ -164,7 +164,7 @@ Bytes allocated per operation, in the last run:
 | Word counting | 7.4 MB | 3.5 MB |
 | Keyed lookups | 32 MB | 39 MB |
 | Sorting records | 74 MB | 24 MB |
-| `map`, `filter`, `reduce` | 245 MB | 68 MB |
+| `map`, `filter`, `reduce` | 185 MB | 68 MB |
 | Fractional arithmetic | 72 MB | 54 MB |
 | JSON | 12.0 MB | 5.3 MB |
 | Host calls a function | 872 B | 136 B |
@@ -206,6 +206,18 @@ These are Smolt 0.18.1 against the same benchmarks now, on the same machine.
   out and read it back, and copied the result three times. It now writes Smolt values directly
   into one buffer: 10.6 ms to 6.1 ms, 9.1 MB to 4.8 MB. The output of both is unchanged, which
   a test checks against what 0.18.1 wrote.
+
+After 0.19.2, two more:
+
+- **Lambdas given to list methods** went through the general call path: an array of arguments,
+  then copied into the lambda's scope. `map`, `filter`, `reduce`, `sort` and the rest now put
+  their one or two arguments straight into the scope, as a call in a script does. Each item
+  costs about 28 ns instead of 140, and the `map`, `filter`, `reduce` script went from 232 ms to
+  115 ms, level with Jint.
+- **.NET methods with overloads**, such as `Math.abs`, sorted their overloads by how well they
+  fit the arguments on every call. The order is now worked out once for each pattern of
+  arguments (how many, and which are exact numbers or doubles) and kept: a loop calling `Math.abs(i)`
+  went from about 336 ns a pass to 118.
 
 ## What these numbers don't say
 

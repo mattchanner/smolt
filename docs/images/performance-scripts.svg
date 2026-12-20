@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 398" width="760" height="398" font-family='system-ui, -apple-system, "Segoe UI", sans-serif' role="img" aria-label="Work inside the script">
 <rect width="760" height="398" rx="8" fill="#ffffff"/>
 <text x="20.0" y="30.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">Work inside the script</text>
-<text x="20.0" y="50.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Smolt's time relative to Jint's for the same script, one run; the tables give the spread over three</text>
+<text x="20.0" y="50.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Smolt's time relative to Jint's for the same script, the middle of three runs; the tables give the spread</text>
 <rect x="20" y="62" width="12" height="12" rx="2" fill="#257de0"/>
 <text x="38.0" y="72.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal">Smolt faster</text>
 <rect x="130" y="62" width="12" height="12" rx="2" fill="#f47230"/>
@@ -40,11 +40,11 @@
 <path d="M470.0,228.0 H453.2 Q449.2,228.0 449.2,232.0 V238.0 Q449.2,242.0 453.2,242.0 H470.0 Z" fill="#257de0"/>
 <text x="443.2" y="239.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0.82x</text>
 <text x="238.0" y="265.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Sorting records</text>
-<path d="M470.0,254.0 H473.6 Q477.2,254.0 477.2,257.6 V264.4 Q477.2,268.0 473.6,268.0 H470.0 Z" fill="#f47230"/>
-<text x="483.2" y="265.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.07x</text>
+<path d="M470.0,254.0 H462.9 Q458.9,254.0 458.9,258.0 V264.0 Q458.9,268.0 462.9,268.0 H470.0 Z" fill="#257de0"/>
+<text x="452.9" y="265.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal">0.90x</text>
 <text x="238.0" y="291.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">map, filter, reduce</text>
-<path d="M470.0,280.0 H548.3 Q552.3,280.0 552.3,284.0 V290.0 Q552.3,294.0 548.3,294.0 H470.0 Z" fill="#f47230"/>
-<text x="558.3" y="291.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">2.18x</text>
+<path d="M470.0,280.0 H473.6 Q477.2,280.0 477.2,283.6 V290.4 Q477.2,294.0 473.6,294.0 H470.0 Z" fill="#f47230"/>
+<text x="483.2" y="291.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">1.07x</text>
 <text x="238.0" y="317.0" font-size="12" fill="#191919" text-anchor="end" font-weight="normal">Fractional arithmetic</text>
 <path d="M470.0,306.0 H596.9 Q600.9,306.0 600.9,310.0 V316.0 Q600.9,320.0 596.9,320.0 H470.0 Z" fill="#f47230"/>
 <text x="606.9" y="317.0" font-size="11" fill="#666666" text-anchor="start" font-weight="normal">3.45x</text>

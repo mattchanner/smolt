@@ -9,6 +9,11 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Lambdas and functions given to `map`, `filter`, `reduce`, `sort` and the other list methods are
+  called with no argument array: about five times faster per item.
+- A .NET method with several overloads, such as `Math.abs`, works out the order to try them in once
+  per pattern of arguments instead of on every call: about three times faster.
+
 ## 0.19.2
 
 A list, set or map that holds itself, or is nested very deep, can no longer end the process.

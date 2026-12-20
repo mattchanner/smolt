@@ -339,13 +339,50 @@ internal static class Native
         return Math.Clamp(position < 0 ? position + count : position, 0, count);
     }
 
-    /// <summary>Calls a Smolt function passed to a native method, checking it takes the right arguments.</summary>
+    /// <summary>
+    /// Calls a function passed to a native method with one argument, as map, filter and the like
+    /// do for each item, checking it takes one: a function written in Smolt gets the argument
+    /// straight in its scope, as a call in a script does, with no array.
+    /// </summary>
     public static SmoltObject Callback(
         Interpreter interpreter,
         SmoltObject function,
         string method,
-        params SmoltObject[] arguments
+        SmoltObject argument
     )
+    {
+        ISmoltCallable callable = Checked(function, method, 1);
+        if (callable is IScriptCallable script && script.NewScope() is { } scope)
+        {
+            scope.Values[0] = argument;
+            return script.Run(interpreter, scope, 1);
+        }
+
+        return callable.Call(interpreter, [argument]);
+    }
+
+    /// <summary>The same with two arguments, as reduce and sort call it.</summary>
+    public static SmoltObject Callback(
+        Interpreter interpreter,
+        SmoltObject function,
+        string method,
+        SmoltObject first,
+        SmoltObject second
+    )
+    {
+        ISmoltCallable callable = Checked(function, method, 2);
+        if (callable is IScriptCallable script && script.NewScope() is { } scope)
+        {
+            scope.Values[0] = first;
+            scope.Values[1] = second;
+            return script.Run(interpreter, scope, 2);
+        }
+
+        return callable.Call(interpreter, [first, second]);
+    }
+
+    /// <summary>The function, once it is known to take that many arguments.</summary>
+    private static ISmoltCallable Checked(SmoltObject function, string method, int count)
     {
         ISmoltCallable callable = function.AsCallable()
             ?? throw new RuntimeError($"{method} expects a function but got {function.Described}.")
@@ -355,17 +392,16 @@ internal static class Native
 
         if (
             callable.Arity != ISmoltCallable.Variadic
-            && (arguments.Length < callable.MinArity || arguments.Length > callable.Arity)
+            && (count < callable.MinArity || count > callable.Arity)
         )
         {
-            string parameters =
-                arguments.Length == 1 ? "1 parameter" : $"{arguments.Length} parameters";
+            string parameters = count == 1 ? "1 parameter" : $"{count} parameters";
             throw new RuntimeError(
                 $"The function given to {method} must take {parameters}, but it takes {callable.Arity}."
             );
         }
 
-        return callable.Call(interpreter, arguments);
+        return callable;
     }
 
     /// <summary>The items of a list or set.</summary>
