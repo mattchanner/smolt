@@ -284,6 +284,26 @@ public static class NativeModules
         bool instance
     )
     {
+        if (Invokers.IsPlain(property.PropertyType))
+        {
+            // A number, string or the like: read straight into a Smolt value, with no boxing.
+            Tiered<Func<object?, SmoltObject>>? value = null;
+            return (_, self) =>
+            {
+                Func<object?, SmoltObject> read = (
+                    value ??= Invokers.ValueGetter(property)
+                ).Current;
+                try
+                {
+                    return read(Target(self, instance));
+                }
+                catch (Exception e) when (e is not RuntimeError)
+                {
+                    throw Failed(qualified, e);
+                }
+            };
+        }
+
         Tiered<Func<object?, object?>>? getter = null;
         return (interpreter, self) =>
             Guarded(
@@ -741,20 +761,21 @@ public static class NativeModules
         }
         catch (Exception e) when (e is not RuntimeError)
         {
-            throw e switch
-            {
-                ScriptError => new RuntimeError(e.Message) { Kind = ErrorKinds.Module },
-                // Module code that gives up because the script was stopped.
-                OperationCanceledException => new RuntimeError("Execution cancelled."),
-                _ => new RuntimeError($"{function} failed: {e.Message}")
-                {
-                    Kind = ErrorKinds.Module,
-                },
-            };
+            throw Failed(function, e);
         }
 
         return Interop.FromClr(result);
     }
+
+    /// <summary>The error for an exception a .NET member threw.</summary>
+    private static RuntimeError Failed(string function, Exception e) =>
+        e switch
+        {
+            ScriptError => new RuntimeError(e.Message) { Kind = ErrorKinds.Module },
+            // Module code that gives up because the script was stopped.
+            OperationCanceledException => new RuntimeError("Execution cancelled."),
+            _ => new RuntimeError($"{function} failed: {e.Message}") { Kind = ErrorKinds.Module },
+        };
 
     /// <summary>
     /// What a function gives once awaited: T for Task&lt;T&gt;, void for Task, and the type itself
