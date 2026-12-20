@@ -16,7 +16,7 @@ In short:
   rather than doubles.
 - **Jint is faster where the host calls in.** A host calling a script function pays about half
   a microsecond more in Smolt, which hands each call to a thread with a large stack. `RunInPlace`
-  removes most of that, for trusted scripts. Scripts reading .NET properties are about 2 times
+  removes most of that. Scripts reading .NET properties are about 2 times
   slower in Smolt.
 - **Smolt is faster to start again and again.** A pooled `SmoltLang` runs a short script in
   about half the time Jint takes with a fresh engine, and Smolt's limits on time, steps and
@@ -122,10 +122,9 @@ and scripts reading the host's objects and calling its code.
   scripts on threads with a 512 MB stack, so deep recursion ends in "Stack overflow." rather
   than ending the process, and each call is handed to such a thread and back. That costs about
   0.3 to 0.5 microseconds, which this round of work brought down from about 1
-  ([Threads](embedding.md#threads) explains how). `RunInPlace` skips the handoff, but on the
-  caller's ordinary stack: use it only for scripts you trust, as a script nesting a list
-  thousands deep and printing it can overflow that stack, which ends the process. It matters
-  only to a host calling a short function very many times; a rule doing real work, or a call
+  ([Threads](embedding.md#threads) explains how). `RunInPlace` skips the handoff, running on
+  the caller's ordinary stack, where calls (and the levels of nested values) may go 250 deep
+  rather than 10,000. It matters only to a host calling a short function very many times; a rule doing real work, or a call
   made once per web request, hardly notices half a microsecond.
 - **Reading .NET properties**: a pass of the loop that reads `order.total` takes Smolt about
   96 ns against Jint's 48. This hasn't been profiled yet.

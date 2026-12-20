@@ -72,6 +72,7 @@ refused (see [No reflection](#no-reflection)).
 | import another tenant's scripts | `ModuleLocator.Within(root)`, which refuses `..`, full paths and links that lead out |
 | loop forever | `MaxSteps` (the same on every machine) or `Timeout` |
 | recurse without end | `MaxCallDepth`, on by default: "Stack overflow." is a script error, not a crashed process |
+| crash the process with a value nested very deep, or holding itself | nothing to set: printing, comparing, hashing, JSON and handing values to .NET count each level towards `MaxCallDepth`, and a value inside itself prints as `[...]` |
 | allocate without end, or unpack a zip bomb | `MaxMemory`, checked before large values are built |
 | flood the output | `MaxOutput`, which counts what `print` and modules write |
 | flood the log | `SmoltLang.Log`: `Log` entries go to the handler the host sets, which can drop or count them; `MaxOutput` doesn't count them |

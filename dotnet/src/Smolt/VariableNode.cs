@@ -21,6 +21,13 @@ public sealed record VariableNode(
     public const int MaxChildren = 100;
 
     /// <summary>
+    /// How many levels of lists, maps, sets and instances get children. A value nested deeper
+    /// shows only its printed form there, so a snapshot of one nested thousands deep is quick
+    /// and stays within any thread's stack.
+    /// </summary>
+    public const int MaxDepth = 100;
+
+    /// <summary>
     /// The child that 'value.name' reads: a field of an instance, or the key "name" of a map,
     /// whose children are named as keys are printed (quoted).
     /// </summary>
@@ -52,7 +59,12 @@ public sealed record VariableNode(
 
         try
         {
-            return new VariableNode(name, Preview(value), TypeOf(value), ChildrenOf(value, path));
+            return new VariableNode(
+                name,
+                Preview(value),
+                TypeOf(value),
+                path.Count > MaxDepth ? [] : ChildrenOf(value, path)
+            );
         }
         finally
         {

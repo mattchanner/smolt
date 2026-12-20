@@ -93,14 +93,19 @@ public class SmoltInstance(SmoltClass @class)
         : @class.IsData ? DataText
         : PlainText;
 
-    /// <summary>A data class's instance as 'Line(product: "tea", qty: 2)'.</summary>
+    /// <summary>
+    /// A data class's instance as 'Line(product: "tea", qty: 2)', and inside itself as
+    /// 'Line(...)'.
+    /// </summary>
     private string DataText =>
-        $"{@class.Name}("
-        + string.Join(
-            ", ",
-            @class.DataFields!.Select(f => $"{f}: {fields.GetValueOrDefault(f).Repr()}")
-        )
-        + ")";
+        Nesting.Print(this, $"{@class.Name}(...)", () =>
+            $"{@class.Name}("
+            + string.Join(
+                ", ",
+                @class.DataFields!.Select(f => $"{f}: {fields.GetValueOrDefault(f).Repr()}")
+            )
+            + ")"
+        );
 
     /// <summary>
     /// ==: the class's equals(other), when it has one and a script runs on this thread (its
@@ -116,11 +121,16 @@ public class SmoltInstance(SmoltClass @class)
             return interpreter.CallMethod(this, method, [new SmoltObject(other)]).IsTruthy();
 
         if (@class.IsData)
-            return ReferenceEquals(this, other)
-                || other.Class == @class
-                    && @class.DataFields!.All(f =>
-                        fields.GetValueOrDefault(f) == other.fields.GetValueOrDefault(f)
-                    );
+        {
+            if (ReferenceEquals(this, other))
+                return true;
+
+            using Nesting level = Nesting.Enter("compare");
+            return other.Class == @class
+                && @class.DataFields!.All(f =>
+                    fields.GetValueOrDefault(f) == other.fields.GetValueOrDefault(f)
+                );
+        }
 
         return ReferenceEquals(this, other);
     }
@@ -157,7 +167,7 @@ public class SmoltInstance(SmoltClass @class)
     /// instance's identity for a class without equals. A class with equals but no hash can't be
     /// hashed, as equal instances would land in different places.
     /// </summary>
-    internal int HashCode()
+    internal int HashCode(int depth)
     {
         SmoltFunction? hash = @class.FindMethod("hash");
         if (hash is { IsGetter: false, MinArity: 0 } && Interpreter.Running is { } interpreter)
@@ -174,8 +184,12 @@ public class SmoltInstance(SmoltClass @class)
         {
             HashCode hashed = new();
             hashed.Add(@class);
+            // Deep enough (see SmoltObject.Hash): the class, which equal instances share.
+            if (depth >= SmoltObject.HashDepth)
+                return hashed.ToHashCode();
+
             foreach (string field in @class.DataFields!)
-                hashed.Add(fields.GetValueOrDefault(field));
+                hashed.Add(fields.GetValueOrDefault(field).Hash(depth + 1));
             return hashed.ToHashCode();
         }
 

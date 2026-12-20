@@ -9,6 +9,17 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- A list, set or map that holds itself no longer crashes the process when it is printed,
+  compared or used as a set item or map key: it prints `[1, [...]]`, hashes, and comparing two
+  such values is an error. Any process running scripts could be ended by three lines of one.
+- Printing, comparing, `Json.stringify`, and handing values to .NET or taking them from it count
+  each level of a nested list, set or map as a call, towards `MaxCallDepth`. A value nested
+  deeper is the error "The value is nested too deeply to print." (or compare, write as JSON,
+  pass to .NET), not a stack overflow, which with `RunInPlace` came much sooner. JSON nested
+  past 1,000 levels gives the same error instead of `System.Text.Json`'s.
+- `InspectGlobals` and the debugger's variables show children only 100 levels deep
+  (`VariableNode.MaxDepth`), so a snapshot of a deeply nested value is quick.
+
 ## 0.19.1
 
 Scripts and hosts run faster: host calls take half the time, JSON is read and written 1.7 to

@@ -22,6 +22,8 @@
 
 **Equality.** `==` compares numbers, strings, booleans and `nil` by value, and lists, sets and maps by their contents (`[1, [2]] == [1, [2]]` is true). Instances, functions and classes are equal only to themselves. An enum member is equal only to the same member of the same enum, never to a string. Numbers compare by value, so `0.1 + 0.2 == 0.3` is true and `Math.sqrt(4) == 2` is true.
 
+**Values that hold themselves.** A list, set or map can hold itself (`xs.add(xs)`). It prints `[...]`, `Set {...}` or `Map {...}` where it would repeat, so `[1, [...]]`, and it can still be a set item or a map key. Each level of a list, set or map counts as a call does, so comparing two different values that hold themselves, or printing or comparing a value nested deeper than calls may go (10,000 levels, 250 in a browser), is an error: "The value is nested too deeply to compare." `Json.stringify` writes at most 1,000 levels.
+
 **Text and `+`.** `+` adds numbers. If either side is a string, the other side is converted to its printed form, so `"total: " + 3` is `"total: 3"`. With a list on the left, `+` joins two lists or appends an item. With two sets, it's their union.
 
 ## Numbers
