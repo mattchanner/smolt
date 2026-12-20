@@ -37,6 +37,47 @@ internal static class Invokers
     }
 
     /// <summary>
+    /// Reads a property whose type is a plain value (<see cref="IsPlain"/>) straight into a Smolt
+    /// value, as <see cref="Interop.FromClr"/> would make it, without boxing it on the way.
+    /// </summary>
+    public static Tiered<Func<object?, SmoltObject>> ValueGetter(PropertyInfo property)
+    {
+        MethodInfo get = property.GetMethod!;
+        MethodInfo convert = PlainValues.Converters[property.PropertyType];
+        return new Tiered<Func<object?, SmoltObject>>(
+            target =>
+                Interop.FromClr(
+                    get.Invoke(
+                        target,
+                        BindingFlags.DoNotWrapExceptions,
+                        null,
+                        null,
+                        CultureInfo.InvariantCulture
+                    )
+                ),
+            () =>
+                get.ContainsGenericParameters
+                    ? null
+                    : Try(() =>
+                    {
+                        ParameterExpression target = Expression.Parameter(typeof(object), "target");
+                        return Expression
+                            .Lambda<Func<object?, SmoltObject>>(
+                                Expression.Call(
+                                    convert,
+                                    Expression.Property(Instance(get, target), property)
+                                ),
+                                target
+                            )
+                            .Compile();
+                    })
+        );
+    }
+
+    /// <summary>Whether <see cref="ValueGetter"/> can read a property of this type.</summary>
+    public static bool IsPlain(Type type) => PlainValues.Converters.ContainsKey(type);
+
+    /// <summary>
     /// Sets a property of an object. Always through reflection for a struct, since a compiled
     /// setter would set a copy rather than the boxed value.
     /// </summary>
@@ -201,4 +242,46 @@ internal sealed class Tiered<T>(T reflected, Func<T?> compile)
 
         return compiled = compile() ?? reflected;
     }
+}
+
+/// <summary>
+/// The plain .NET values a compiled getter turns into Smolt values directly, each as
+/// <see cref="Interop.FromClr"/> converts it, so the two never differ.
+/// </summary>
+internal static class PlainValues
+{
+    /// <summary>The method that converts each type, by the type.</summary>
+    public static readonly IReadOnlyDictionary<Type, MethodInfo> Converters = typeof(PlainValues)
+        .GetMethods(BindingFlags.Public | BindingFlags.Static)
+        .Where(method => method.Name == nameof(Of))
+        .ToDictionary(method => method.GetParameters()[0].ParameterType);
+
+    public static SmoltObject Of(string? value) =>
+        value == null ? SmoltObject.Nil : new SmoltObject(value);
+
+    public static SmoltObject Of(char value) => new(value.ToString());
+
+    public static SmoltObject Of(bool value) => SmoltObject.FromBool(value);
+
+    public static SmoltObject Of(double value) => new(value);
+
+    public static SmoltObject Of(float value) => new((double)value);
+
+    public static SmoltObject Of(decimal value) => new(value);
+
+    public static SmoltObject Of(int value) => new(value);
+
+    public static SmoltObject Of(long value) => new(value);
+
+    public static SmoltObject Of(short value) => new((decimal)value);
+
+    public static SmoltObject Of(byte value) => new((decimal)value);
+
+    public static SmoltObject Of(sbyte value) => new((decimal)value);
+
+    public static SmoltObject Of(ushort value) => new((decimal)value);
+
+    public static SmoltObject Of(uint value) => new((decimal)value);
+
+    public static SmoltObject Of(ulong value) => new((decimal)value);
 }
