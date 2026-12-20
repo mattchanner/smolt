@@ -295,7 +295,17 @@ internal static class ScriptThreads
 
                     if (Volatile.Read(ref place) == Held)
                     {
-                        if (Interlocked.CompareExchange(ref place, Listed, Held) != Held)
+                        bool listed;
+                        // Under the gate, so a caller that finds it no longer held finds it on
+                        // the list, rather than taking another idle thread in between.
+                        lock (gate)
+                        {
+                            listed = Interlocked.CompareExchange(ref place, Listed, Held) == Held;
+                            if (listed)
+                                idle.Add(this);
+                        }
+
+                        if (!listed)
                         {
                             // Its caller took it just now: the work is a moment away.
                             SpinWait wait = default;
@@ -303,9 +313,6 @@ internal static class ScriptThreads
                                 wait.SpinOnce();
                             continue;
                         }
-
-                        lock (gate)
-                            idle.Add(this);
                     }
 
                     Interlocked.Exchange(ref sleeping, 1);
