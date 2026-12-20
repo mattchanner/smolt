@@ -139,8 +139,11 @@ public sealed partial class SmoltLang
     /// <summary>
     /// How deep a script's calls may go before it stops with "Stack overflow.":
     /// <see cref="DefaultMaxCallDepth"/> (10,000) unless it runs in place, where it is
-    /// <see cref="InPlaceMaxCallDepth"/>. A deeper limit than the thread's stack holds ends the
-    /// process instead of the script, so raise it in place only on a thread with a larger stack.
+    /// <see cref="InPlaceMaxCallDepth"/>. Each level of a list, set or map that printing, ==,
+    /// Json.stringify or a conversion to .NET goes into counts as a call too, so a value nested
+    /// deeper, or one that holds itself, is an error ("The value is nested too deeply to
+    /// print."). A deeper limit than the thread's stack holds ends the process instead of the
+    /// script, so raise it in place only on a thread with a larger stack.
     /// </summary>
     public int MaxCallDepth
     {

@@ -208,6 +208,7 @@ internal static partial class Interop
         Interpreter? interpreter
     )
     {
+        using Nesting level = Nesting.Enter(ToDotNet);
         what = what.Trim('\''); // A host's "'names'" names items names[1].
         IList<SmoltObject> items = list.Items;
         if (target.IsArray)
@@ -233,6 +234,7 @@ internal static partial class Interop
         Interpreter? interpreter
     )
     {
+        using Nesting level = Nesting.Enter(ToDotNet);
         what = what.Trim('\'');
         IDictionary copy = (IDictionary)
             Activator.CreateInstance(
@@ -336,7 +338,10 @@ internal static partial class Interop
         if (value.AsMap() is { } map)
             return new ScriptMap(value, map);
         if (value.AsSet() is { } set)
+        {
+            using Nesting level = Nesting.Enter(ToDotNet);
             return set.Items.Select(ToObject).ToHashSet();
+        }
         if (value.AsNative() is { } native)
             return native.Value;
         if (value.AsEnum() is { } member)
@@ -398,14 +403,9 @@ internal static partial class Interop
                         )
                     )
                 )
-            : IsSet(type)
-                ? value => new SmoltObject(
-                    new SmoltSet(((IEnumerable)value).Cast<object?>().Select(FromClr))
-                )
+            : IsSet(type) ? value => new SmoltObject(SetOf((IEnumerable)value))
             : typeof(IEnumerable).IsAssignableFrom(type) && !HasMembersOfItsOwn(type)
-                ? value => new SmoltObject(
-                    new SmoltList(((IEnumerable)value).Cast<object?>().Select(FromClr).ToList())
-                )
+                ? value => new SmoltObject(ListOf((IEnumerable)value))
             : NativeObjectOf(type);
 
         // A collection that can be changed is used in place; one that can't, at the time, is copied.
@@ -457,8 +457,27 @@ internal static partial class Interop
         );
     }
 
+    /// <summary>What a walk over a value going to .NET is doing, for <see cref="Nesting"/>.</summary>
+    private const string ToDotNet = "pass to .NET";
+
+    /// <summary>The same for a .NET value being copied into a script's list, set or map.</summary>
+    private const string FromDotNet = "take from .NET";
+
+    private static SmoltSet SetOf(IEnumerable items)
+    {
+        using Nesting level = Nesting.Enter(FromDotNet);
+        return new SmoltSet(items.Cast<object?>().Select(FromClr).ToList());
+    }
+
+    private static SmoltList ListOf(IEnumerable items)
+    {
+        using Nesting level = Nesting.Enter(FromDotNet);
+        return new SmoltList(items.Cast<object?>().Select(FromClr).ToList());
+    }
+
     private static SmoltMap MapOf(IDictionary dictionary)
     {
+        using Nesting level = Nesting.Enter(FromDotNet);
         SmoltMap map = new();
         foreach (DictionaryEntry entry in dictionary)
             map.Set(FromClr(entry.Key), FromClr(entry.Value));
@@ -467,6 +486,7 @@ internal static partial class Interop
 
     private static SmoltMap MapOf(IEnumerable<KeyValuePair<string, object?>> pairs)
     {
+        using Nesting level = Nesting.Enter(FromDotNet);
         SmoltMap map = new();
         foreach ((string key, object? item) in pairs)
             map.Set(new SmoltObject(key), FromClr(item));

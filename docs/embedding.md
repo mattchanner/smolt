@@ -904,10 +904,11 @@ can report a missing one as the user types.
   250 instead of 10,000. Set `MaxCallDepth` to choose another depth, but no deeper than the
   thread's stack holds: overflowing it ends the process.
   Outside a browser it saves the handoff to a script thread, about half a microsecond a call,
-  which matters only to a host calling a short function very many times. Use it there only for
-  scripts you trust: `MaxCallDepth` counts calls, but printing, comparing or writing as JSON a
-  list nested thousands deep also goes deep in .NET, which a script thread's stack holds and a
-  normal one may not. [Performance](performance.md) has the measurements.
+  which matters only to a host calling a short function very many times
+  ([Performance](performance.md) has the measurements). `MaxCallDepth` also limits values:
+  printing, comparing, writing as JSON or handing to .NET a list, map or set counts each level
+  it goes into as a call, so a value nested deeper, or one that holds itself, is an error, not
+  a stack overflow.
   In a browser `Timeout` still works, though no timer can fire while the script holds the
   thread: the run reads the clock itself as it goes, and `sleep` ends when the time is up.
   `IScriptContext.Cancellation` isn't cancelled by the timeout there, so a host module that
