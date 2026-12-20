@@ -393,6 +393,7 @@ public static class NativeModules
     )
     {
         List<Overload> candidates = overloads.Select(m => new Overload(m, target)).ToList();
+        OverloadOrders orders = new(candidates);
 
         string[] signatures = candidates
             .SelectMany(o =>
@@ -424,7 +425,7 @@ public static class NativeModules
             documentation,
             kinds.Length == 1 ? kinds[0] : ResultKind.Unknown,
             (interpreter, self, arguments) =>
-                Call(qualified, candidates, interpreter, self, arguments),
+                Call(qualified, candidates, orders, interpreter, self, arguments),
             signatures
         )
         {
@@ -587,6 +588,7 @@ public static class NativeModules
     private static SmoltObject Call(
         string function,
         List<Overload> candidates,
+        OverloadOrders orders,
         Interpreter interpreter,
         SmoltObject self,
         SmoltObject[] arguments
@@ -601,19 +603,7 @@ public static class NativeModules
         }
 
         RuntimeError? firstError = null;
-        IEnumerable<Overload> fitting = candidates
-            .Where(o => arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length)
-            .OrderBy(o => o.Parameters.Length == arguments.Length ? 0 : 1)
-            .ThenBy(o =>
-                o.Parameters.All(p =>
-                    p.ParameterType != typeof(int) && p.ParameterType != typeof(long)
-                )
-                    ? 0
-                    : 1
-            )
-            .ThenBy(o => NumberMismatches(o.Parameters, arguments));
-
-        foreach (Overload overload in fitting)
+        foreach (Overload overload in orders.For(arguments))
         {
             object?[] values;
             try
@@ -631,6 +621,72 @@ public static class NativeModules
 
         throw firstError
             ?? new RuntimeError($"{function} can't take {arguments.Length} arguments.");
+    }
+
+    /// <summary>
+    /// The order <see cref="Call"/> tries a method's overloads in, kept for each shape of
+    /// arguments. The order depends only on how many arguments there are and which are exact
+    /// numbers, doubles or neither, so each shape is sorted once rather than at every call.
+    /// </summary>
+    private sealed class OverloadOrders(List<Overload> candidates)
+    {
+        // Enough for every shape a script is likely to call one method with.
+        private const int MostKept = 64;
+
+        private readonly ConcurrentDictionary<ulong, Overload[]> orders = new();
+
+        public Overload[] For(SmoltObject[] arguments)
+        {
+            if (ShapeOf(arguments) is not { } shape)
+                return Ordered(candidates, arguments);
+            if (orders.TryGetValue(shape, out Overload[]? order))
+                return order;
+
+            order = Ordered(candidates, arguments);
+            if (orders.Count < MostKept)
+                orders.TryAdd(shape, order);
+            return order;
+        }
+
+        /// <summary>The count in the low bits, then two bits an argument; null past what a ulong holds.</summary>
+        private static ulong? ShapeOf(SmoltObject[] arguments)
+        {
+            if (arguments.Length > 29)
+                return null;
+
+            ulong shape = (ulong)arguments.Length;
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                ulong form =
+                    !arguments[i].IsNumber ? 0UL
+                    : arguments[i].IsExact ? 1UL
+                    : 2UL;
+                shape |= form << (5 + 2 * i);
+            }
+
+            return shape;
+        }
+
+        /// <summary>
+        /// Those that take this many arguments: first those with exactly that many parameters,
+        /// then those without int or long parameters, then those whose number types fit the
+        /// arguments.
+        /// </summary>
+        private static Overload[] Ordered(List<Overload> candidates, SmoltObject[] arguments) =>
+            candidates
+                .Where(o =>
+                    arguments.Length >= o.Required && arguments.Length <= o.Parameters.Length
+                )
+                .OrderBy(o => o.Parameters.Length == arguments.Length ? 0 : 1)
+                .ThenBy(o =>
+                    o.Parameters.All(p =>
+                        p.ParameterType != typeof(int) && p.ParameterType != typeof(long)
+                    )
+                        ? 0
+                        : 1
+                )
+                .ThenBy(o => NumberMismatches(o.Parameters, arguments))
+                .ToArray();
     }
 
     /// <summary>How many number arguments go to a parameter of the other form: an exact number to a double, a double to a decimal.</summary>
