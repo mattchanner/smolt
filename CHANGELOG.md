@@ -9,6 +9,9 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Reading a .NET property that holds a number, string, boolean or character no longer allocates,
+  and finds the member in one lookup instead of two.
+
 ## 0.19.3
 
 Faster calls of functions given to list methods, and of .NET methods with overloads.
