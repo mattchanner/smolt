@@ -190,6 +190,32 @@ public static class JsonModule
             case SmoltType.Num:
                 WriteNumber(writer, value);
                 return;
+            case SmoltType.List or SmoltType.Set or SmoltType.Map:
+                WriteCollection(writer, value, open);
+                return;
+            default:
+                Write(writer, Interop.ToObject(value), open);
+                return;
+        }
+    }
+
+    /// <summary>How deep <see cref="Utf8JsonWriter"/> writes when its options don't say.</summary>
+    private const int JsonWriterDepth = 1000;
+
+    /// <summary>A list, set or map, a level deeper (<see cref="Nesting"/>).</summary>
+    private static void WriteCollection(
+        Utf8JsonWriter writer,
+        SmoltObject value,
+        HashSet<object> open
+    )
+    {
+        using Nesting level = Nesting.Enter("write as JSON");
+        // The writer's own limit, 1,000 levels, which a script thread's depth goes past.
+        if (writer.CurrentDepth >= JsonWriterDepth)
+            throw Nesting.TooDeep("write as JSON");
+
+        switch (value.SmoltType)
+        {
             case SmoltType.List:
                 SmoltList list = value.AsList()!;
                 Open(list, open);
@@ -205,7 +231,7 @@ public static class JsonModule
                     WriteValue(writer, item, open);
                 writer.WriteEndArray();
                 return;
-            case SmoltType.Map:
+            default:
                 SmoltMap map = value.AsMap()!;
                 Open(map, open);
                 writer.WriteStartObject();
@@ -221,9 +247,6 @@ public static class JsonModule
                 }
                 writer.WriteEndObject();
                 open.Remove(map);
-                return;
-            default:
-                Write(writer, Interop.ToObject(value), open);
                 return;
         }
     }

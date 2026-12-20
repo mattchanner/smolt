@@ -104,4 +104,4 @@ using (let reader = io.StreamReader(path)) {
 
 The value the name held at the start is the one disposed of. A .NET object is disposed of even when the script is stopped; an instance's `dispose()` isn't, as no script code runs after a stop. `using` is a keyword only there, so a variable may still be called `using`.
 
-Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works.
+Deep recursion gives a "Stack overflow." error rather than crashing, and Smolt runs on a thread with a large stack, so recursion several thousand calls deep works. A list, set or map nested deeper than that gives "The value is nested too deeply to print." (or to compare, write as JSON or pass to .NET), as each level counts as a call; see [Values and types](values.md).
