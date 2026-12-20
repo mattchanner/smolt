@@ -347,9 +347,7 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
             SmoltType.Num => NumbersEqual(left, right),
             SmoltType.Bool => left.number == right.number,
             SmoltType.Str => (string)left.reference! == (string)right.reference!,
-            SmoltType.List => left.GetList().ContentEquals(right.GetList()),
-            SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
-            SmoltType.Map => left.GetMap().ContentEquals(right.GetMap()),
+            SmoltType.List or SmoltType.Set or SmoltType.Map => ContentsEqual(left, right),
             SmoltType.Enum => left.reference!.Equals(right.reference),
             // By the class's equals(other) when it has one, otherwise the same instance.
             SmoltType.Instance => ((SmoltInstance)left.reference!).IsEqualTo(
@@ -365,6 +363,21 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     }
 
     public static bool operator !=(SmoltObject left, SmoltObject right) => !(left == right);
+
+    /// <summary>Two lists, sets or maps of one type compared item by item, a level deeper each time.</summary>
+    private static bool ContentsEqual(SmoltObject left, SmoltObject right)
+    {
+        if (ReferenceEquals(left.reference, right.reference))
+            return true;
+
+        using Nesting level = Nesting.Enter("compare");
+        return left.SmoltType switch
+        {
+            SmoltType.List => left.GetList().ContentEquals(right.GetList()),
+            SmoltType.Set => left.GetSet().ContentEquals(right.GetSet()),
+            _ => left.GetMap().ContentEquals(right.GetMap()),
+        };
+    }
 
     public bool Equals(SmoltObject other) => this == other;
 
@@ -395,23 +408,56 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
     /// by content: changing one after using it as a key means it can no longer be found. A number
     /// hashes as its double, so an exact number and a double that are equal hash alike.
     /// </summary>
-    public override int GetHashCode() =>
+    public override int GetHashCode() => Hash(0);
+
+    /// <summary>
+    /// How many levels of lists, sets, maps and data instances a hash looks into. Below that a
+    /// collection hashes by its type and size, which equal values share, so the hash still
+    /// agrees with ==, and a value that holds itself, or nests deeply, hashes in a few steps.
+    /// </summary>
+    internal const int HashDepth = 4;
+
+    internal int Hash(int depth) =>
         SmoltType switch
         {
             SmoltType.Nil or SmoltType.Bool => HashCode.Combine(SmoltType, number),
             SmoltType.Num => HashCode.Combine(SmoltType, DoubleValue == 0 ? 0.0 : DoubleValue),
             SmoltType.Str => HashCode.Combine(SmoltType, (string)reference!),
-            SmoltType.List => GetList().Items.Aggregate((int)SmoltType, HashCode.Combine),
-            SmoltType.Set => GetSet()
-                .Items.Aggregate((int)SmoltType, (hash, item) => hash ^ item.GetHashCode()),
-            SmoltType.Map => GetMap()
-                .Entries.Aggregate((int)SmoltType, (hash, e) =>
-                    hash ^ HashCode.Combine(e.Key, e.Value)
-                ),
+            SmoltType.List or SmoltType.Set or SmoltType.Map => ContentsHash(depth),
             SmoltType.Native => HashCode.Combine(SmoltType, ((NativeObject)reference!).Value),
-            SmoltType.Instance => ((SmoltInstance)reference!).HashCode(),
+            SmoltType.Instance => ((SmoltInstance)reference!).HashCode(depth),
             _ => HashCode.Combine(SmoltType, reference),
         };
+
+    // Loops, not LINQ: a lambda capturing depth would allocate on every hash, even a string's.
+    private int ContentsHash(int depth)
+    {
+        int hash = (int)SmoltType;
+        switch (SmoltType)
+        {
+            case SmoltType.List:
+                IList<SmoltObject> items = GetList().Items;
+                if (depth >= HashDepth)
+                    return HashCode.Combine(hash, items.Count);
+                foreach (SmoltObject item in items)
+                    hash = HashCode.Combine(hash, item.Hash(depth + 1));
+                return hash;
+            case SmoltType.Set:
+                SmoltSet set = GetSet();
+                if (depth >= HashDepth)
+                    return HashCode.Combine(hash, set.Count);
+                foreach (SmoltObject item in set.Items)
+                    hash ^= item.Hash(depth + 1);
+                return hash;
+            default:
+                SmoltMap map = GetMap();
+                if (depth >= HashDepth)
+                    return HashCode.Combine(hash, map.Count);
+                foreach ((SmoltObject key, SmoltObject value) in map.Entries)
+                    hash ^= HashCode.Combine(key.Hash(depth + 1), value.Hash(depth + 1));
+                return hash;
+        }
+    }
 
     /// <summary>How the value appears inside a list, set or map: strings are quoted and escaped.</summary>
     public string Repr() =>

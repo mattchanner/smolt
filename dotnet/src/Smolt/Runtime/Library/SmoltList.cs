@@ -91,7 +91,12 @@ public class SmoltList
     public bool ContentEquals(SmoltList other) =>
         ReferenceEquals(this, other) || Items.SequenceEqual(other.Items);
 
-    /// <summary>Prints as <c>[1, "two", nil]</c>: strings inside a list are quoted.</summary>
+    /// <summary>
+    /// Prints as <c>[1, "two", nil]</c>: strings inside a list are quoted, and the list inside
+    /// itself is <c>[...]</c>.
+    /// </summary>
     public override string ToString() =>
-        "[" + string.Join(", ", Items.Select(item => item.Repr())) + "]";
+        Nesting.Print(this, "[...]", () =>
+            "[" + string.Join(", ", Items.Select(item => item.Repr())) + "]"
+        );
 }

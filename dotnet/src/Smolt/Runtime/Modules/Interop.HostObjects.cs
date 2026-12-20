@@ -63,6 +63,7 @@ internal static partial class Interop
         bool strict
     )
     {
+        using Nesting level = Nesting.Enter(ToDotNet);
         what = what.Trim('\'');
         // A key no constructor or settable property takes is a mistake, however the rest go.
         if (strict && HostShape.Of(target) is { } shape)
