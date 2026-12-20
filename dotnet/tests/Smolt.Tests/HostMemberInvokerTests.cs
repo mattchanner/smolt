@@ -44,6 +44,27 @@ public class HostMemberInvokerTests
         public static Gauge Make(int level) => new() { Level = level };
     }
 
+    public sealed class Readings
+    {
+        public string? Name => "Ada";
+        public string? Missing => null;
+        public char Initial => 'A';
+        public bool On => true;
+        public double Ratio => 0.5;
+        public float Small => 0.25f;
+        public decimal Price => 12.50m;
+        public decimal Whole => 3.000m;
+        public int Count => -7;
+        public long Big => 9_007_199_254_740_993;
+        public short Short => -2;
+        public byte Byte => 255;
+        public sbyte Signed => -128;
+        public ushort UShort => 65535;
+        public uint UInt => 4_294_967_295;
+        public ulong ULong => ulong.MaxValue;
+        public int? Maybe => null;
+    }
+
     public struct Counter
     {
         public int Count { get; set; }
@@ -72,6 +93,43 @@ public class HostMemberInvokerTests
         runner.Smolt.AddType<Counter>();
         runner.Smolt.SetGlobal("gauge", new Gauge());
         return runner;
+    }
+
+    [Theory]
+    [InlineData("name", "Ada string")]
+    [InlineData("missing", "nil nil")]
+    [InlineData("initial", "A string")]
+    [InlineData("on", "true boolean")]
+    [InlineData("ratio", "0.5 number false")]
+    [InlineData("small", "0.25 number false")]
+    [InlineData("price", "12.5 number true")]
+    [InlineData("whole", "3 number true")]
+    [InlineData("count", "-7 number true")]
+    [InlineData("big", "9007199254740993 number true")]
+    [InlineData("short", "-2 number true")]
+    [InlineData("byte", "255 number true")]
+    [InlineData("signed", "-128 number true")]
+    [InlineData("uShort", "65535 number true")]
+    [InlineData("uInt", "4294967295 number true")]
+    [InlineData("uLong", "18446744073709551615 number true")]
+    [InlineData("maybe", "nil nil")]
+    public void Each_kind_of_value_reads_the_same_compiled_as_through_reflection(
+        string property,
+        string expected
+    )
+    {
+        SmoltRunner runner = new();
+        runner.Smolt.SetGlobal("r", new Readings());
+        RunResult result = runner.Run(
+            $$"""
+            for (let i = 0; i < 3; i++) {
+                let v = r.{{property}}
+                print(v is number ? "${v} ${type(v)} ${v.isExact()}" : "${v} ${type(v)}")
+            }
+            """
+        );
+        Assert.False(result.HasError || result.HasRuntimeError, result.Errors);
+        Assert.Equal([expected, expected, expected], result.Output);
     }
 
     [Fact]
