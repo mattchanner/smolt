@@ -207,6 +207,9 @@ public sealed class NativeType
     private readonly Dictionary<string, NativeMethod> byName;
     private readonly Dictionary<string, NativeProperty> propertiesByName;
 
+    /// <summary>Each name's method, or else its property, for <see cref="Get"/> to find in one lookup.</summary>
+    private readonly Dictionary<string, object> members;
+
     public NativeType(
         string name,
         string documentation,
@@ -222,6 +225,11 @@ public sealed class NativeType
             .ToList();
         byName = Methods.ToDictionary(m => m.Name);
         propertiesByName = Properties.ToDictionary(p => p.Name);
+        members = new Dictionary<string, object>(propertiesByName.Count + byName.Count);
+        foreach (NativeProperty property in Properties)
+            members[property.Name] = property;
+        foreach (NativeMethod method in Methods)
+            members[method.Name] = method;
     }
 
     /// <summary>For an enum's type: the names of its values in order (by value), which completion keeps; null otherwise.</summary>
@@ -258,11 +266,14 @@ public sealed class NativeType
 
     public SmoltObject Get(SmoltObject self, Token name, Interpreter? interpreter = null)
     {
-        if (Find(name.Lexeme) is { } method)
-            return new SmoltObject(method.Bind(self));
+        if (members.TryGetValue(name.Lexeme, out object? member))
+        {
+            if (member is NativeMethod method)
+                return new SmoltObject(method.Bind(self));
 
-        if (FindProperty(name.Lexeme) is { } property && interpreter != null)
-            return property.Get(interpreter, self);
+            if (interpreter != null)
+                return ((NativeProperty)member).Get(interpreter, self);
+        }
 
         throw new RuntimeError(
             name,
