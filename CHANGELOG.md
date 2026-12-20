@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+## 0.19.2
+
+A list, set or map that holds itself, or is nested very deep, can no longer end the process.
+
 - A list, set or map that holds itself no longer crashes the process when it is printed,
   compared or used as a set item or map key: it prints `[1, [...]]`, hashes, and comparing two
   such values is an error. Any process running scripts could be ended by three lines of one.
