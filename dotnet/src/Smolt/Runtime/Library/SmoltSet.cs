@@ -61,6 +61,9 @@ public sealed class SmoltSet
     public bool ContentEquals(SmoltSet other) =>
         ReferenceEquals(this, other) || Count == other.Count && Items.All(other.Contains);
 
+    /// <summary>Prints as <c>Set {1, 2}</c>, and the set inside itself as <c>Set {...}</c>.</summary>
     public override string ToString() =>
-        "Set {" + string.Join(", ", Items.Select(i => i.Repr())) + "}";
+        Nesting.Print(this, "Set {...}", () =>
+            "Set {" + string.Join(", ", Items.Select(i => i.Repr())) + "}"
+        );
 }

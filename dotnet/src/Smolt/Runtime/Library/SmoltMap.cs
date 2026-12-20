@@ -116,8 +116,13 @@ public sealed class SmoltMap
         || Count == other.Count
             && Entries.All(e => other.Has(e.Key) && other.Get(e.Key) == e.Value);
 
+    /// <summary>Prints as <c>Map {"a": 1}</c>, and the map inside itself as <c>Map {...}</c>.</summary>
     public override string ToString() =>
-        "Map {" + string.Join(", ", Entries.Select(e => $"{e.Key.Repr()}: {e.Value.Repr()}")) + "}";
+        Nesting.Print(this, "Map {...}", () =>
+            "Map {"
+            + string.Join(", ", Entries.Select(e => $"{e.Key.Repr()}: {e.Value.Repr()}"))
+            + "}"
+        );
 }
 
 /// <summary>A .NET dictionary with string keys as a map sees it, converting values in and out.</summary>

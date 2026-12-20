@@ -516,6 +516,17 @@ public sealed partial class Interpreter
         }
     }
 
+    /// <summary>A level of a walk over a nested value (<see cref="Nesting"/>), counted as a call is.</summary>
+    internal void EnterLevel(string doing)
+    {
+        if (callDepth >= MaxCallDepth)
+            throw Nesting.TooDeep(doing);
+
+        callDepth++;
+    }
+
+    internal void LeaveLevel() => callDepth--;
+
     /// <summary>Calls an instance's toString(), which must return a string.</summary>
     internal string TextOf(SmoltInstance instance, SmoltFunction method)
     {
