@@ -33,11 +33,26 @@ public sealed partial class SmoltLang
         using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
         try
         {
-            return Interop.FromClr(value);
+            return InNumberMode(() => Interop.FromClr(value));
         }
         catch (RuntimeError error) when (error.Kind == ErrorKinds.Refused)
         {
             throw new ArgumentException(error.Message, parameter, error);
+        }
+    }
+
+    /// <summary>The conversion done with this SmoltLang's <see cref="Numbers"/> in force, as scripts see them.</summary>
+    private T InNumberMode<T>(Func<T> convert)
+    {
+        bool before = SmoltObject.DoublesOnly;
+        SmoltObject.DoublesOnly = interpreter.DoublesOnly;
+        try
+        {
+            return convert();
+        }
+        finally
+        {
+            SmoltObject.DoublesOnly = before;
         }
     }
 
@@ -52,7 +67,7 @@ public sealed partial class SmoltLang
     private SmoltObject[] HostArguments(object?[] arguments)
     {
         using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
-        return arguments.Select(Interop.FromClr).ToArray();
+        return InNumberMode(() => arguments.Select(Interop.FromClr).ToArray());
     }
 
     /// <summary>

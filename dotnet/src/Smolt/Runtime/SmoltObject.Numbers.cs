@@ -164,6 +164,12 @@ public readonly partial struct SmoltObject
     /// </summary>
     public static SmoltObject? ParseNumber(ReadOnlySpan<char> text)
     {
+        SmoltObject? parsed = ParseExactNumber(text);
+        return DoublesOnly ? parsed?.AsDoubleForm() : parsed;
+    }
+
+    private static SmoltObject? ParseExactNumber(ReadOnlySpan<char> text)
+    {
         if (IsWholeText(text))
             return text.Length <= 18
                 // At most 18 digits always fits a long, which is far quicker than a BigInteger.

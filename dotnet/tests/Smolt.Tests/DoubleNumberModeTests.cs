@@ -140,4 +140,37 @@ public class DoubleNumberModeTests
         smolt.Numbers = NumberMode.Double;
         Assert.Equal(NumberMode.Double, smolt.Numbers);
     }
+
+    [Theory]
+    [InlineData("num(\"0.1\").isExact()", "false")]
+    [InlineData("Json.parse(\"[0.1]\")[0].isExact()", "false")]
+    [InlineData("Csv.parse(\"a\\n0.1\", { numbers: true })[0].a.isExact()", "false")]
+    public void Parsed_numbers_are_double(string expression, string expected) =>
+        Assert.Equal([expected], Double($"print({expression})"));
+
+    [Fact]
+    public void Host_decimals_and_whole_numbers_arrive_as_doubles()
+    {
+        StringWriter output = new();
+        SmoltLang smolt = new(output, new StringWriter()) { Numbers = NumberMode.Double };
+        smolt.SetGlobal("rate", 0.1m);
+        smolt.SetGlobal("n", 3);
+        smolt.Run("print(rate + 0.2)\nprint((n).isExact())");
+        Assert.Equal(
+            ["0.30000000000000004", "false"],
+            output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
+        );
+    }
+
+    [Fact]
+    public void Parsing_stays_exact_by_default() =>
+        Assert.Equal(["true"], Exact("print(num(\"0.1\").isExact())"));
+
+    [Fact]
+    public void Negative_zero_prints_as_an_exact_mode_double_does() =>
+        Assert.Equal(Exact("print(Math.double(0) * -1)"), Double("print(0 * -1)"));
+
+    [Fact]
+    public void Negative_zero_literal_prints_as_an_exact_mode_double_does() =>
+        Assert.Equal(Exact("print(Math.double(0) * -1)"), Double("print(-0)"));
 }

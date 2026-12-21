@@ -407,6 +407,14 @@ Asking for a `double` or `int` (`Call<double>`, a module parameter of type `doub
 either form; an `int` or `long` must be whole. A module function with both a `decimal` and a
 `double` overload gets the `decimal` one for an exact number and the `double` one for a double.
 
+A scientific or statistical host can set `smolt.Numbers = NumberMode.Double` (before running
+anything; it can't change while a script runs) so scripts compute as in JavaScript: every number
+a script writes, reads from text (`num`, `Json.parse`, `Csv.parse`) or is given (`decimal`, `int`
+and `long` from `SetGlobal` and `Call`) is an IEEE double, and arithmetic gives doubles, so
+`0.1 + 0.2` is `0.30000000000000004`. Don't use it for money. The one exception is that counts,
+lengths and indexes built-ins return (`list.count`) may stay exact and report `isExact()`; any
+arithmetic on them gives a double. Compiled scripts run in either mode.
+
 A script that fails during a call throws `ScriptException`, whose `Diagnostics` say what and
 where, as `Run` would have reported them. So does asking for a global the script doesn't have
 ("The script has no global named 'discount'.") or calling one that isn't a function;
