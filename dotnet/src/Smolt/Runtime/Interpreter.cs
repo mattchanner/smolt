@@ -585,7 +585,13 @@ public sealed partial class Interpreter
     {
         // Blocks aren't stopping points: the statements in them are.
         if (Debugger == null)
-            return stmt.Compiled is { } compiled ? compiled(this) : stmt.Run(this);
+            return stmt.Compiled is { } compiled
+                ? (
+                    DoublesOnly
+                        ? stmt.CompiledDoubles ?? ClosureCompiler.ForDoubles(stmt)
+                        : compiled
+                )(this)
+                : stmt.Run(this);
         if (stmt is BlockStmt || stmt.Line == 0)
             return stmt.Run(this);
 
@@ -679,7 +685,11 @@ public sealed partial class Interpreter
     }
 
     internal SmoltObject Evaluate(Expr expr) =>
-        expr.Compiled is { } compiled ? compiled(this) : expr.Evaluate(this);
+        expr.Compiled is { } compiled
+            ? (DoublesOnly ? expr.CompiledDoubles ?? ClosureCompiler.ForDoubles(expr) : compiled)(
+                this
+            )
+            : expr.Evaluate(this);
 
     /// <summary>
     /// Counts a step against <see cref="MaxSteps"/>, checks <see cref="MaxMemory"/>, and stops if
@@ -711,6 +721,12 @@ public sealed partial class Interpreter
     /// clock instead. Tests turn it off to run as a browser does.
     /// </summary>
     internal bool TimersFire { get; set; } = !OperatingSystem.IsBrowser();
+
+    /// <summary>
+    /// Whether this interpreter's scripts work out numbers as doubles (<see cref="NumberMode.Double"/>),
+    /// which code running them puts in <see cref="SmoltObject.DoublesOnly"/> for its thread.
+    /// </summary>
+    internal bool DoublesOnly { get; set; }
 
     // When Timeout is checked on a clock: the Stopwatch timestamp it runs out at, else 0. The
     // clock is read every ClockCheckMask + 1 steps, as reading it costs more than a step.
@@ -2322,7 +2338,8 @@ public sealed partial class Interpreter
 
     // ---- Expressions ----
 
-    public SmoltObject VisitLiteral(LiteralExpr literal) => literal.Value;
+    public SmoltObject VisitLiteral(LiteralExpr literal) =>
+        literal.Value.IsExact && DoublesOnly ? literal.Value.AsDoubleForm() : literal.Value;
 
     public SmoltObject VisitGrouping(GroupingExpr grouping) => Evaluate(grouping.Expression);
 

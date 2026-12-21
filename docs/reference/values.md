@@ -54,6 +54,16 @@ may be written with an exponent, `6.02e23`, `2.5e-3` or `1E-05`. An exact number
 doubles, and a set or map finds either form of an equal value, so `Set([2, Math.sqrt(4)])` holds
 one item. Numbers' methods (`fixed`, `round`, `floor`, `ceiling`, `abs`, `isWhole`) work on both, and `isExact()` tells them apart: `(0.1 + 0.2).isExact()` is true, `Math.sqrt(2).isExact()` false. Nothing warns when a number becomes a double, so where exactness matters, as for money, `assert(total.isExact())` catches a double that has crept in.
 
+A host can instead choose `NumberMode.Double` (scientific and statistical programs), which makes
+numbers behave as in JavaScript: (1) a number written in a script is a double; (2) arithmetic on
+numbers gives doubles, so `0.1 + 0.2` is `0.30000000000000004` and `1 / 3` is
+`0.3333333333333333`; (3) numbers read from text (`num`, `Json.parse`, `Csv.parse` with
+`numbers: true`) are doubles; (4) decimals and whole numbers passed in from .NET are doubles;
+(5) the exception: whole numbers that built-ins make (counts, lengths, indexes, `range` items
+and the like: `list.count`, `str.length`, `indexOf`) may stay exact and still report
+`isExact()`, but any arithmetic on them gives a double. Whole numbers a double holds exactly (up to 2^53) print without a decimal point, as in
+JavaScript.
+
 Whole numbers can also be written in hexadecimal, `0xff`, or binary, `0b1010`, up to 64 bits;
 both are exact. `str(n, base)` writes a whole number in a base from 2 to 36 (`str(255, 16)` is
 `"ff"`, `str(5, 2)` is `"101"`) and `num(text, base)` reads one back (`num("ff", 16)` is `255`;

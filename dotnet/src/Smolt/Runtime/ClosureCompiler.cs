@@ -32,28 +32,67 @@ internal static class ClosureCompiler
         }
     }
 
+    // Set while compiling the forms for NumberMode.Double (CompiledDoubles), in which number
+    // literals are doubles: a closure fixes its literal when compiled, as asking the mode each
+    // time a literal is read costs tight loops a fifth of their time.
+    [ThreadStatic]
+    private static bool doubles;
+
+    /// <summary>The statement's closure for scripts that work in doubles, compiling it the first time.</summary>
+    /// <remarks>Only for a statement compiled already: the doubles form compiles the same nodes.</remarks>
+    internal static Func<Interpreter, Completion> ForDoubles(Stmt stmt)
+    {
+        bool before = doubles;
+        doubles = true;
+        try
+        {
+            return Statement(stmt);
+        }
+        finally
+        {
+            doubles = before;
+        }
+    }
+
+    /// <summary>The expression's closure for scripts that work in doubles, compiling it the first time.</summary>
+    internal static Func<Interpreter, SmoltObject> ForDoubles(Expr expr)
+    {
+        bool before = doubles;
+        doubles = true;
+        try
+        {
+            return Expression(expr);
+        }
+        finally
+        {
+            doubles = before;
+        }
+    }
+
     /// <summary>
     /// The statement's closure: its compiled form, or for one this doesn't handle (or that holds
     /// a yield, which a generator steps through) one that runs it by visiting.
     /// </summary>
     private static Func<Interpreter, Completion> Statement(Stmt stmt)
     {
-        if (stmt.Compiled is { } done)
+        if ((doubles ? stmt.CompiledDoubles : stmt.Compiled) is { } done)
             return done;
 
+        // CompiledDoubles may be set during a run, by several threads: benign (an atomic write of equivalent closures).
         if (!stmt.HasYield && TryStatement(stmt) is { } compiled)
-            return stmt.Compiled = compiled;
+            return doubles ? stmt.CompiledDoubles = compiled : stmt.Compiled = compiled;
 
         return i => i.Execute(stmt);
     }
 
     private static Func<Interpreter, SmoltObject> Expression(Expr expr)
     {
-        if (expr.Compiled is { } done)
+        if ((doubles ? expr.CompiledDoubles : expr.Compiled) is { } done)
             return done;
 
+        // CompiledDoubles may be set during a run, by several threads: benign (an atomic write of equivalent closures).
         if (TryExpression(expr) is { } compiled)
-            return expr.Compiled = compiled;
+            return doubles ? expr.CompiledDoubles = compiled : expr.Compiled = compiled;
 
         return i => i.Evaluate(expr);
     }
@@ -269,7 +308,12 @@ internal static class ClosureCompiler
             _ => null,
         };
 
-    private static Func<Interpreter, SmoltObject> Literal(SmoltObject value) => _ => value;
+    /// <summary>A literal: in the doubles form, an exact number is its double.</summary>
+    private static Func<Interpreter, SmoltObject> Literal(SmoltObject value)
+    {
+        SmoltObject literal = doubles ? value.AsDoubleForm() : value;
+        return _ => literal;
+    }
 
     private static Func<Interpreter, SmoltObject> Variable(VariableReference reference, Token name)
     {

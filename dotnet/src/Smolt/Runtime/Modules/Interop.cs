@@ -349,6 +349,10 @@ internal static partial class Interop
         return new ScriptValue(value);
     }
 
+    /// <summary>An exact number from the host: a double instead when the script works in doubles.</summary>
+    internal static SmoltObject HostNumber(SmoltObject number) =>
+        SmoltObject.DoublesOnly ? number.AsDoubleForm() : number;
+
     /// <summary>A .NET value as a Smolt value.</summary>
     public static SmoltObject FromClr(object? value) =>
         value switch
@@ -363,12 +367,12 @@ internal static partial class Interop
             bool flag => SmoltObject.FromBool(flag),
             double number => new SmoltObject(number),
             float number => new SmoltObject((double)number),
-            decimal number => new SmoltObject(number),
-            System.Numerics.BigInteger number => new SmoltObject(number),
-            int number => new SmoltObject(number),
-            long number => new SmoltObject(number),
-            short or byte or sbyte or ushort or uint or ulong => new SmoltObject(
-                System.Convert.ToDecimal(value, CultureInfo.InvariantCulture)
+            decimal number => HostNumber(new SmoltObject(number)),
+            System.Numerics.BigInteger number => HostNumber(new SmoltObject(number)),
+            int number => HostNumber(new SmoltObject(number)),
+            long number => HostNumber(new SmoltObject(number)),
+            short or byte or sbyte or ushort or uint or ulong => HostNumber(
+                new SmoltObject(System.Convert.ToDecimal(value, CultureInfo.InvariantCulture))
             ),
             Enum e => new SmoltObject(e),
             DateTimeOffset or DateTime or DateOnly => Interop.FromClr(Dates.From(value)),

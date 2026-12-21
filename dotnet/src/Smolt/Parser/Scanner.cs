@@ -351,7 +351,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         }
 
         if (
-            SmoltObject.ParseNumber(source.AsSpan(start, current - start)) is not { } number
+            SmoltObject.ParseExactNumber(source.AsSpan(start, current - start)) is not { } number
             || !number.IsExact && double.IsInfinity(number.GetNumber())
         )
         {
