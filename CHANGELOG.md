@@ -9,6 +9,10 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+- Scripts run faster: each function is turned into closures once, before it runs, instead of its
+  syntax tree being walked each time. Arithmetic loops take about half the time, function calls
+  and classes about two thirds.
+
 - Reading a .NET property that holds a number, string, boolean or character no longer allocates,
   and finds the member in one lookup instead of two.
 
