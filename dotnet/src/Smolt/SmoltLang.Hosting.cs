@@ -207,6 +207,24 @@ public sealed partial class SmoltLang
         set => interpreter.Timeout = value;
     }
 
+    /// <summary>
+    /// How scripts work out numbers: <see cref="NumberMode.Exact"/> (the default) as exact
+    /// decimals, or <see cref="NumberMode.Double"/> as IEEE doubles, as JavaScript does.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Set while a run, call or evaluation is in progress.</exception>
+    public NumberMode Numbers
+    {
+        get => interpreter.DoublesOnly ? NumberMode.Double : NumberMode.Exact;
+        set
+        {
+            if (Volatile.Read(ref busy) != 0)
+                throw new InvalidOperationException(
+                    "This SmoltLang is running a script; set Numbers before it runs."
+                );
+            interpreter.DoublesOnly = value == NumberMode.Double;
+        }
+    }
+
     /// <summary>For tests: whether timers fire during a run, which in a browser they don't.</summary>
     internal bool TimersFire
     {

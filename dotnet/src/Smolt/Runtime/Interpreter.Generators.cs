@@ -141,6 +141,10 @@ public sealed partial class Interpreter
         GlobalBinding previousGlobals = Use(generator.Globals);
         SmoltObject returning = returnValue;
         environment = generator.Environment;
+        // The host may go on with a generator after the run that made it has returned, on its own
+        // thread, so the body computes as this interpreter's scripts do whoever asks.
+        bool doublesBefore = SmoltObject.DoublesOnly;
+        SmoltObject.DoublesOnly = DoublesOnly;
         bool tracked = Debugger != null;
         if (tracked)
             frames.Add(new Frame(generator.Name, generator.File, generator.Line, environment));
@@ -163,6 +167,7 @@ public sealed partial class Interpreter
         }
         finally
         {
+            SmoltObject.DoublesOnly = doublesBefore;
             generator.Environment = environment;
             environment = previous;
             Use(previousGlobals);
