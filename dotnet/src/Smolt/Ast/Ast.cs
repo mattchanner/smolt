@@ -24,6 +24,9 @@ public abstract class Stmt
 
     /// <summary>Runs the statement: <see cref="Accept"/> without a generic method's dispatch, which is slow.</summary>
     internal abstract Interpreter.Completion Run(Interpreter interpreter);
+
+    /// <summary>The statement compiled to a closure (<see cref="Runtime.ClosureCompiler"/>); null to run it by visiting.</summary>
+    internal Func<Interpreter, Interpreter.Completion>? Compiled;
 }
 
 public abstract class Expr
@@ -32,6 +35,9 @@ public abstract class Expr
 
     /// <summary>Evaluates the expression: <see cref="Accept"/> without a generic method's dispatch, which is slow.</summary>
     internal abstract SmoltObject Evaluate(Interpreter interpreter);
+
+    /// <summary>The expression compiled to a closure (<see cref="Runtime.ClosureCompiler"/>); null to evaluate it by visiting.</summary>
+    internal Func<Interpreter, SmoltObject>? Compiled;
 }
 
 /// <summary>A node that introduces a local scope and so needs an environment of SlotCount slots.</summary>

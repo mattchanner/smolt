@@ -49,8 +49,8 @@ public sealed partial class Interpreter
     );
     private readonly List<string> importing = [];
     private string? currentDirectory;
-    private Environment? environment;
-    private SmoltObject returnValue = SmoltObject.Nil;
+    internal Environment? environment;
+    internal SmoltObject returnValue = SmoltObject.Nil;
     private int callDepth;
 
     // How many try blocks with a catch the script is inside, counting calls: an error with none is uncaught.
@@ -199,7 +199,7 @@ public sealed partial class Interpreter
     public Func<HelpLine, string>? FormatHelp { get; set; }
 
     /// <summary>The top-level expression statement running now whose value is to be shown.</summary>
-    private ExpressionStmt? showing;
+    internal ExpressionStmt? showing;
 
     /// <summary>The source of Random's numbers; Random.seed replaces it.</summary>
     public Random Random { get; set; } = new();
@@ -581,10 +581,12 @@ public sealed partial class Interpreter
         );
     }
 
-    private Completion Execute(Stmt stmt)
+    internal Completion Execute(Stmt stmt)
     {
         // Blocks aren't stopping points: the statements in them are.
-        if (Debugger == null || stmt is BlockStmt || stmt.Line == 0)
+        if (Debugger == null)
+            return stmt.Compiled is { } compiled ? compiled(this) : stmt.Run(this);
+        if (stmt is BlockStmt || stmt.Line == 0)
             return stmt.Run(this);
 
         Stmt? parent = executing;
@@ -676,14 +678,15 @@ public sealed partial class Interpreter
         return variables;
     }
 
-    private SmoltObject Evaluate(Expr expr) => expr.Evaluate(this);
+    internal SmoltObject Evaluate(Expr expr) =>
+        expr.Compiled is { } compiled ? compiled(this) : expr.Evaluate(this);
 
     /// <summary>
     /// Counts a step against <see cref="MaxSteps"/>, checks <see cref="MaxMemory"/>, and stops if
     /// the script was stopped or ran out of time.
     /// </summary>
     /// <param name="at">The loop or call being run, which a limit's error names as its place.</param>
-    private void CheckCancelled(Token? at)
+    internal void CheckCancelled(Token? at)
     {
         if (MaxSteps is { } most && ++steps > most)
             Stop($"The script took more than {most:N0} steps.", at);
@@ -2299,14 +2302,14 @@ public sealed partial class Interpreter
     }
 
     /// <summary>The label of the loop a `break` or `continue` going out names; null for the innermost.</summary>
-    private string? pendingLabel;
+    internal string? pendingLabel;
 
     /// <summary>
     /// After a loop's body ended other than normally: null to carry on (a continue for this
     /// loop), or what the loop gives, Normal for a break of this loop, or the break, continue
     /// or return going on out to an enclosing loop or function.
     /// </summary>
-    private Completion? LoopExit(Completion completion, Token? label)
+    internal Completion? LoopExit(Completion completion, Token? label)
     {
         if (completion == Completion.Return)
             return completion;
@@ -2334,7 +2337,7 @@ public sealed partial class Interpreter
         return value;
     }
 
-    private SmoltObject Read(VariableReference reference, Token name)
+    internal SmoltObject Read(VariableReference reference, Token name)
     {
         if (reference.Depth >= 0)
             return environment!.Ancestor(reference.Depth).Values[reference.Slot];
@@ -2342,7 +2345,7 @@ public sealed partial class Interpreter
         return Cell(reference, name).Value;
     }
 
-    private void Write(VariableReference reference, Token name, SmoltObject value)
+    internal void Write(VariableReference reference, Token name, SmoltObject value)
     {
         if (reference.Depth >= 0)
             environment!.Ancestor(reference.Depth).Values[reference.Slot] = value;
@@ -2475,7 +2478,7 @@ public sealed partial class Interpreter
             ),
         };
 
-    private SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
+    internal SmoltObject Apply(Token @operator, SmoltObject left, SmoltObject right)
     {
         TokenType op = @operator.Type;
 
@@ -2685,9 +2688,9 @@ public sealed partial class Interpreter
 
     // What a step of an optional chain gives once a "?." has met nil: the steps after it pass it
     // along without running, and the chain turns it into nil. A unique object, never seen by scripts.
-    private static readonly SmoltObject Skipped = new(new SmoltList([]));
+    internal static readonly SmoltObject Skipped = new(new SmoltList([]));
 
-    private static bool IsSkipped(SmoltObject value) => value.IsSameAs(Skipped);
+    internal static bool IsSkipped(SmoltObject value) => value.IsSameAs(Skipped);
 
     public SmoltObject VisitOptionalChain(OptionalChainExpr chain)
     {
@@ -2707,7 +2710,7 @@ public sealed partial class Interpreter
 
     private const string NotIndexable = "Only lists, maps and strings can be indexed.";
 
-    private static SmoltObject ReadItem(SmoltObject target, SmoltObject index, Token bracket)
+    internal static SmoltObject ReadItem(SmoltObject target, SmoltObject index, Token bracket)
     {
         try
         {
@@ -2725,7 +2728,7 @@ public sealed partial class Interpreter
         }
     }
 
-    private static void WriteItem(
+    internal static void WriteItem(
         SmoltObject target,
         SmoltObject index,
         SmoltObject value,
@@ -2759,13 +2762,20 @@ public sealed partial class Interpreter
 
     public SmoltObject VisitCall(CallExpr call)
     {
+        if (call.Callee is GetExpr get)
+            return CallMember(Evaluate(get.Object), get, call);
+
+        return CallValue(Evaluate(call.Callee), call, null);
+    }
+
+    /// <summary>"obj.name(...)", the object evaluated.</summary>
+    internal SmoltObject CallMember(SmoltObject obj, GetExpr get, CallExpr call)
+    {
         SmoltObject callee;
         // For 'text.length()': the property called, so the error can say to leave out the ().
         string? calledProperty = null;
-        if (call.Callee is GetExpr get)
         {
             // "obj.name(...)": as VisitGet, but calling an instance's method needs no bound copy of it.
-            SmoltObject obj = Evaluate(get.Object);
             if (IsSkipped(obj) || get.Optional && obj.IsNil)
                 return Skipped;
 
@@ -2805,9 +2815,13 @@ public sealed partial class Interpreter
                     Kind = ErrorKinds.Member,
                 };
         }
-        else
-            callee = Evaluate(call.Callee);
 
+        return CallValue(callee, call, calledProperty);
+    }
+
+    /// <summary>A call, its callee evaluated.</summary>
+    internal SmoltObject CallValue(SmoltObject callee, CallExpr call, string? calledProperty)
+    {
         if (IsSkipped(callee))
             return Skipped;
 
@@ -2892,7 +2906,7 @@ public sealed partial class Interpreter
         }
     }
 
-    private static void CheckArity(ISmoltCallable function, CallExpr call)
+    internal static void CheckArity(ISmoltCallable function, CallExpr call)
     {
         int count = call.Arguments.Count;
         if (
@@ -3050,7 +3064,7 @@ public sealed partial class Interpreter
     }
 
     /// <summary>As <see cref="Invoke(ISmoltCallable, Token, SmoltObject[])"/>, for a Smolt function whose arguments are already in its scope.</summary>
-    private SmoltObject Invoke(
+    internal SmoltObject Invoke(
         IScriptCallable function,
         Token paren,
         Environment scope,
@@ -3166,7 +3180,7 @@ public sealed partial class Interpreter
     /// '_name' on an instance or class is allowed only in code written inside that class or a
     /// class it inherits from (<paramref name="inside"/>, recorded by the resolver).
     /// </summary>
-    private static void CheckPrivate(SmoltObject obj, Token name, ClassStmt? inside)
+    internal static void CheckPrivate(SmoltObject obj, Token name, ClassStmt? inside)
     {
         if (!IsPrivateName(name.Lexeme))
             return;
@@ -3191,7 +3205,7 @@ public sealed partial class Interpreter
     public static string PrivateMember(string name, string className) =>
         $"'{name}' is private to {className}.";
 
-    private SmoltObject GetMember(SmoltObject obj, Token name) =>
+    internal SmoltObject GetMember(SmoltObject obj, Token name) =>
         obj.SmoltType switch
         {
             SmoltType.Instance => obj.GetSmoltInstance().Get(name, this),
@@ -3247,7 +3261,7 @@ public sealed partial class Interpreter
     /// never read back with '.'), a class with a static setter 'name', or a .NET object with a
     /// settable property 'name'.
     /// </summary>
-    private static SmoltObject Fields(SmoltObject target, Token name)
+    internal static SmoltObject Fields(SmoltObject target, Token name)
     {
         if (target.AsNative() is { } native)
         {
@@ -3302,7 +3316,7 @@ public sealed partial class Interpreter
     /// 'obj.name = value': a map's key, an instance's setter or field, or a class's static setter.
     /// A getter with no setter makes the property read-only.
     /// </summary>
-    private void SetMember(SmoltObject target, Token name, SmoltObject value)
+    internal void SetMember(SmoltObject target, Token name, SmoltObject value)
     {
         switch (target.SmoltType)
         {

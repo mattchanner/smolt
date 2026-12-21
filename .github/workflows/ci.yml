@@ -43,6 +43,13 @@ jobs:
       - name: Test
         run: dotnet test dotnet/Smolt.slnx -c Release --no-build
 
+      # Scripts run as compiled closures; the visitor they fall back to must agree with them.
+      - name: Test without compiled closures
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          SMOLT_CLOSURES: "0"
+        run: dotnet test dotnet/tests/Smolt.Tests -c Release --no-build
+
       - name: The playground publishes for the browser
         if: matrix.os == 'ubuntu-latest'
         run: dotnet publish dotnet/src/Smolt.Playground -c Release -o "$RUNNER_TEMP/playground"
