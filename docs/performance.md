@@ -9,18 +9,18 @@ each is faster and why, where that is known.
 
 In short:
 
-- **Inside a script the two are close.** On ordinary work (calls, loops, classes, text, keyed
-  lookups, sorting) each is within about 1.5 times of the other, sometimes one ahead and
-  sometimes the other. Jint is clearly faster only at fractional arithmetic (about 3 times),
-  where most of the gap is the cost of interpreting each step rather than Smolt's exact
-  decimals.
+- **Inside a script Smolt is level or ahead.** On ordinary work (calls, loops, classes, text,
+  keyed lookups, sorting, lambdas) Smolt takes between half of Jint's time and about the same.
+  Jint is clearly faster at fractional arithmetic (about 2.5 times), which is the cost of
+  Smolt's exact decimals: with doubles the two are level. JSON is about 2 times slower in
+  Smolt.
 - **Jint is faster where the host calls in.** A host calling a script function pays about half
   a microsecond more in Smolt, which hands each call to a thread with a large stack. `RunInPlace`
-  removes most of that. Scripts reading .NET properties are about 2 times
-  slower in Smolt.
-- **Smolt is faster to start again and again.** A pooled `SmoltLang` runs a short script in
-  about half the time Jint takes with a fresh engine, and Smolt's limits on time, steps and
-  memory cost nothing measurable, where Jint's cost 12 to 21 per cent (once 56).
+  removes most of that. Scripts reading .NET properties or calling .NET code are 1.1 to 1.3
+  times slower in Smolt, and looping over a .NET list is faster.
+- **Smolt is quick to start again and again.** A pooled `SmoltLang` runs a short script in
+  a little less time than Jint takes with a fresh engine, and Smolt's limits on time, steps and
+  memory cost it a few per cent (at most 13), where Jint's cost 5 to 31 per cent.
 - **Smolt allocates more** in most cases, often 2 to 3 times as much.
 
 Jint is a mature engine for a standard language. Smolt's case rests less on raw speed than on
@@ -55,12 +55,10 @@ written to these rules, so that neither engine is flattered:
 
 Everything ran on one laptop: an Intel Core Ultra 7 265H (16 cores, mixed performance and
 efficiency cores), Windows 11 25H2, .NET 10.0.16, BenchmarkDotNet 0.15.8 with 5 warm-up and 15
-measured iterations, Jint 4.18.2, and Smolt 0.18.1 with the changes listed under
-[Unreleased](../CHANGELOG.md). The suite was run three times. Results moved between runs by up
+measured iterations, Jint 4.18.2, and Smolt 0.19.3 with the compiled closures listed under
+[Unreleased](../CHANGELOG.md). Each part was run three times. Results moved between runs by up
 to about 30 per cent for some cases (a laptop's clocks and its mix of core types see to that),
-so the tables give each ratio's range over the three runs, and the charts show the last run.
-JSON changed after the first two runs, so its range is over the last run and one run of that
-case alone.
+so the tables give each ratio's range over the three runs, and the charts show the middle one.
 Ratios are Smolt's time divided by Jint's: below 1, Smolt is faster.
 
 ## Work inside the script
@@ -72,27 +70,31 @@ Each script defines `run()`, which the host calls once per measurement, so the c
 
 | Script | What it does | Smolt | Jint | Smolt ÷ Jint |
 |---|---|--:|--:|--:|
-| Recursive calls | `fib(25)`, about 250,000 calls | 18.5 ms | 24.9 ms | 0.69–0.83 |
-| Arithmetic loops | 3 million passes of `%`, `*`, `continue`, `break` | 256 ms | 192 ms | 1.34–1.43 |
-| Classes and methods | 300,000 instances, field reads, method calls | 94.7 ms | 101.7 ms | 0.86–0.93 |
-| Building and splitting text | 50,000 lines made with interpolation, joined, split | 46.2 ms | 42.1 ms | 1.10–1.15 |
-| Word counting | lower-case, split and count 40,000 words | 5.58 ms | 4.54 ms | 0.93–1.23 |
-| Keyed lookups | 100,000 string keys set and read | 49.1 ms | 59.8 ms | 0.77–0.82 |
-| Sorting records | 50,000 records by a field, stable | 75.1 ms | 84.8 ms | 0.85–1.01 |
-| `map`, `filter`, `reduce` | lambdas over 100,000 items, five times | 115 ms | 105 ms | 1.04–1.16 |
-| Fractional arithmetic | Mandelbrot set, 100 × 100 points | 109 ms | 31.7 ms | 2.93–3.45 |
-| JSON | parse 2,000 orders (620 KB), total them, write some back | 14.0 ms | 6.8 ms | 2.07–2.17 |
+| Recursive calls | `fib(25)`, about 250,000 calls | 15.0 ms | 29.3 ms | 0.49–0.52 |
+| Arithmetic loops | 3 million passes of `%`, `*`, `continue`, `break` | 143 ms | 189 ms | 0.72–1.11 |
+| Classes and methods | 300,000 instances, field reads, method calls | 72.1 ms | 111 ms | 0.65–0.66 |
+| Building and splitting text | 50,000 lines made with interpolation, joined, split | 45.0 ms | 44.5 ms | 1.00–1.06 |
+| Word counting | lower-case, split and count 40,000 words | 3.72 ms | 4.64 ms | 0.80–0.96 |
+| Keyed lookups | 100,000 string keys set and read | 43.2 ms | 62.0 ms | 0.65–0.72 |
+| Sorting records | 50,000 records by a field, stable | 78.7 ms | 84.6 ms | 0.86–1.00 |
+| `map`, `filter`, `reduce` | lambdas over 100,000 items, five times | 113 ms | 117 ms | 0.92–1.03 |
+| Fractional arithmetic | Mandelbrot set, 100 × 100 points | 101 ms | 40.8 ms | 2.31–2.60 |
+| JSON | parse 2,000 orders (620 KB), total them, write some back | 15.5 ms | 7.35 ms | 2.05–2.19 |
+
+The times are from the run whose ratio was the middle of the three. Jint's own times moved
+between these runs and the earlier ones (its `fib` took 25 ms then and 29 to 34 ms now, with
+nothing changed on its side), which is why the ratios, each from one run of both engines, are
+the figures to compare.
 
 What explains the larger gaps, as far as it has been looked into:
 
-- **Fractional arithmetic** is only partly the price of exact numbers. In Smolt
-  `0.1 + 0.2 == 0.3`, because `2.0` and `0.5` are exact decimals and arithmetic on them stays
-  exact; a step in .NET's `decimal` takes about 160 ns where a double takes 2. But the same
-  Mandelbrot script with doubles (`Math.double`) takes 82 ms instead of 109, still 2.5 times
-  Jint: most of the time goes on walking the syntax tree for each operation, which Jint does
-  more cheaply. See [Values and types](reference/values.md).
-- **Arithmetic loops**: Jint is about 1.4 times faster, though it allocates 128 MB doing it and
-  Smolt allocates nothing.
+- **Fractional arithmetic** is now the price of exact numbers. In Smolt `0.1 + 0.2 == 0.3`,
+  because `2.0` and `0.5` are exact decimals and arithmetic on them stays exact; a step in
+  .NET's `decimal` takes about 160 ns where a double takes 2. The same Mandelbrot script with
+  doubles (`Math.double`) takes 33 ms instead of 88 run on its own, level with Jint. See
+  [Values and types](reference/values.md).
+- **Arithmetic loops** moved the most between runs (143 to 213 ms for Smolt); two of the three
+  runs put Smolt ahead. Jint allocates 128 MB doing them, and Smolt allocates nothing.
 - **JSON** was 3.4 to 4.3 times slower until this round of work (see
   [below](#what-this-round-of-work-changed)). What is left is mostly memory: each JSON object
   becomes a Smolt map, an ordered dictionary of its own, and Smolt allocates 2.3 times what Jint
@@ -107,33 +109,40 @@ and scripts reading the host's objects and calling its code.
 
 | Case | Smolt | Jint | Smolt ÷ Jint |
 |---|--:|--:|--:|
-| Host calls a function that returns its argument | 507 ns | 99 ns | 5.1–7.7 |
-| …with `RunInPlace` | 187 ns | | 1.6–1.9 |
-| Host calls a pricing rule with a .NET object | 868 ns | 431 ns | 2.0–3.2 |
-| …with `RunInPlace` | 600 ns | | 1.4–1.6 |
-| Script reads a .NET property, 10,000 times | 957 µs | 481 µs | 2.0–2.5 |
-| Script calls a .NET delegate, 10,000 times | 1.27 ms | 1.10 ms | 1.15–1.45 |
-| Script loops over a .NET list of 100 records | 20.0 µs | 27.1 µs | 0.74–0.95 |
-| Parse a 360-line script | 223 µs | 251 µs | 0.89–1.23 |
-| New engine with limits, run a short script | 4.15 µs | 2.37 µs | 1.74–2.16 |
-| …Smolt leasing one from a `SmoltPool` instead | 1.18 µs | | 0.50–0.65 |
+| Host calls a function that returns its argument | 671 ns | 97 ns | 6.7–7.1 |
+| …with `RunInPlace` | 151 ns | | 1.5–1.7 |
+| Host calls a pricing rule with a .NET object | 883 ns | 326 ns | 2.6–2.9 |
+| …with `RunInPlace` | 463 ns | | 1.3–1.4 |
+| Script reads a .NET property, 10,000 times | 557 µs | 450 µs | 1.18–1.27 |
+| Script calls a .NET delegate, 10,000 times | 927 µs | 856 µs | 1.08–1.09 |
+| Script loops over a .NET list of 100 records | 15.0 µs | 23.4 µs | 0.59–0.65 |
+| Parse a 360-line script | 230 µs | 207 µs | 1.06–1.15 |
+| New engine with limits, run a short script | 3.81 µs | 1.75 µs | 2.04–2.25 |
+| …Smolt leasing one from a `SmoltPool` instead | 1.61 µs | | 0.87–0.94 |
+
+The host calls took longer in these runs than in earlier ones (507 ns for the plain call
+then); the same call measured on the commit before compiled closures took as long, so it is
+the machine on the day, not the change.
 
 - **Calls from the host** are where Jint is furthest ahead, and the reason is known. Smolt runs
   scripts on threads with a 512 MB stack, so deep recursion ends in "Stack overflow." rather
   than ending the process, and each call is handed to such a thread and back. That costs about
-  0.3 to 0.5 microseconds, which this round of work brought down from about 1
+  0.3 to 0.6 microseconds, which this round of work brought down from about 1
   ([Threads](embedding.md#threads) explains how). `RunInPlace` skips the handoff, running on
   the caller's ordinary stack, where calls (and the levels of nested values) may go 250 deep
   rather than 10,000. It matters only to a host calling a short function very many times; a rule doing real work, or a call
   made once per web request, hardly notices half a microsecond.
 - **Reading .NET properties**: a pass of the loop that reads `order.total` takes Smolt about
-  96 ns against Jint's 48. The read itself is about 27 ns of that, close to the 22 ns of
-  reading a field of a Smolt object; the rest is the loop, the same cost of interpreting each
-  step as in the arithmetic loops. (Since 0.19.3 a property holding a number, string, boolean
-  or character no longer allocates, and the loop's time fell by about 7%.)
+  56 ns against Jint's 45. It was 96 ns before compiled closures made the loop around it
+  cheaper; the read itself is about 27 ns, close to the 22 ns of reading a field of a Smolt
+  object. (Since 0.19.3 a property holding a number, string, boolean or character no longer
+  allocates.)
+- **Parsing** now includes compiling the closures, which adds about a fifth: the 360-line
+  script took 231 µs with them and 195 µs without, back to back. A host that runs a script
+  more than once compiles it once (`SmoltLang.Compile`) and pays this once.
 - **A fresh engine per run** is slower to make in Smolt, but Smolt's answer to running
   untrusted scripts one after another is a pool: `SmoltPool` leases a set-up `SmoltLang` and puts
-  it back as it was, which costs less than Jint's fresh engine. Jint has no equivalent, so that
+  it back as it was, which costs a little less than Jint's fresh engine. Jint has no equivalent, so that
   row compares with Jint's fresh engine, the nearest thing.
 
 ## Limits
@@ -144,15 +153,15 @@ figures are each engine's time with limits divided by its time without, over the
 
 | Script | Jint | Smolt |
 |---|--:|--:|
-| Recursive calls | 1.13–1.56 | 0.90–0.98 |
-| Arithmetic loops | 1.12–1.21 | 1.02–1.08 |
-| Classes and methods | 1.14–1.19 | 0.99–1.04 |
+| Recursive calls | 1.05–1.17 | 1.03–1.07 |
+| Arithmetic loops | 1.16–1.31 | 1.07–1.13 |
+| Classes and methods | 1.06–1.14 | 0.91–1.02 |
 
 Smolt checks for cancellation at every loop pass and call whether limits are set or not, so
 part of their cost is paid in every run. Setting them adds a step counter and a read of the
-thread's allocation count to that check, which didn't show above the noise here (a ratio under
-1 is that noise). Jint adds its checks only when asked, so it is faster without limits and
-pays when they are set.
+thread's allocation count to that check: a few per cent, most in the tightest loop, now that
+the rest of each pass costs less (a ratio under 1 is noise). Jint adds its checks only when
+asked, so it is faster without limits and pays more when they are set.
 
 ## Memory
 
@@ -171,7 +180,7 @@ Bytes allocated per operation, in the last run:
 | Fractional arithmetic | 72 MB | 54 MB |
 | JSON | 12.0 MB | 5.3 MB |
 | Host calls a function | 872 B | 136 B |
-| Host calls a pricing rule | 1,072 B | 208 B |
+| Host calls a pricing rule | 1,016 B | 208 B |
 | New engine with limits, run a short script | 6.3 KB | 14 KB |
 | …Smolt from a pool | 1.0 KB | |
 
@@ -221,6 +230,32 @@ After 0.19.2, two more:
   fit the arguments on every call. The order is now worked out once for each pattern of
   arguments (how many, and which are exact numbers or doubles) and kept: a loop calling `Math.abs(i)`
   went from about 336 ns a pass to 118.
+
+After 0.19.3, the biggest change to the scripts' times:
+
+- **Compiled closures.** The interpreter walked the syntax tree for every operation, asking
+  each node what it was and what to do on every visit. Each function is now turned into
+  closures once, after it is checked: one small .NET delegate per statement and expression,
+  which calls its children's delegates directly, with the common cases (adding two whole
+  numbers, reading a local two scopes out, calling a method on an instance) picked out ahead
+  of time. Run back to back on the same build, with and without them (`SMOLT_CLOSURES=0`):
+
+  | Script | Without | With | Faster by |
+  |---|--:|--:|--:|
+  | Arithmetic loops | 270 ms | 147 ms | 1.84× |
+  | Recursive calls | 20.5 ms | 13.7 ms | 1.49× |
+  | Classes and methods | 97.6 ms | 69.0 ms | 1.42× |
+  | Fractional arithmetic | 108 ms | 84.5 ms | 1.28× |
+  | Keyed lookups | 50.0 ms | 41.1 ms | 1.22× |
+  | Word counting | 4.70 ms | 3.83 ms | 1.22× |
+  | Building and splitting text | 51.0 ms | 43.8 ms | 1.16× |
+  | Sorting records | 77.6 ms | 72.8 ms | 1.07× |
+  | `map`, `filter`, `reduce` | 110 ms | 105 ms | 1.05× |
+  | JSON | 14.4 ms | 13.8 ms | 1.04× |
+
+  The scripts that spend their time in the library (sorting, lambdas given to `map`, JSON)
+  gain least. The debugger still walks the tree, so stepping is unchanged, and closures use
+  less of the stack per call than the tree walk did.
 
 ## What these numbers don't say
 
