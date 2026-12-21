@@ -39,6 +39,23 @@ public readonly partial struct SmoltObject
 
     private static readonly SmoltObject One = new(1);
 
+    [ThreadStatic]
+    private static bool doublesOnly;
+
+    /// <summary>
+    /// Set while a SmoltLang with <see cref="NumberMode.Double"/> runs script code on this thread:
+    /// arithmetic on exact numbers is done in doubles. Read only once operands are known to be
+    /// exact, so double arithmetic never pays for it.
+    /// </summary>
+    internal static bool DoublesOnly
+    {
+        get => doublesOnly;
+        set => doublesOnly = value;
+    }
+
+    /// <summary>The number as a double; itself if it is one already, or isn't a number.</summary>
+    internal SmoltObject AsDoubleForm() => IsExact ? new SmoltObject(DoubleValue) : this;
+
     /// <summary>A double: inexact, as .NET doubles are.</summary>
     public SmoltObject(double num)
         : this(SmoltType.Num, num, DoubleForm) { }
@@ -147,6 +164,16 @@ public readonly partial struct SmoltObject
     /// </summary>
     public static SmoltObject? ParseNumber(ReadOnlySpan<char> text)
     {
+        SmoltObject? parsed = ParseExactNumber(text);
+        return DoublesOnly ? parsed?.AsDoubleForm() : parsed;
+    }
+
+    /// <summary>
+    /// <see cref="ParseNumber"/> whatever the number mode: the scanner reads literals with it, so a
+    /// compiled script (cached for imports) doesn't depend on the mode of the run that parsed it.
+    /// </summary>
+    internal static SmoltObject? ParseExactNumber(ReadOnlySpan<char> text)
+    {
         if (IsWholeText(text))
             return text.Length <= 18
                 // At most 18 digits always fits a long, which is far quicker than a BigInteger.
@@ -208,7 +235,7 @@ public readonly partial struct SmoltObject
 
     internal static SmoltObject Add(SmoltObject left, SmoltObject right)
     {
-        if (left.IsSmallWhole && right.IsSmallWhole)
+        if (left.IsSmallWhole && right.IsSmallWhole && !DoublesOnly)
         {
             double sum = left.number + right.number;
             return sum is > -WholeLimit and < WholeLimit
@@ -216,7 +243,7 @@ public readonly partial struct SmoltObject
                 : new SmoltObject((decimal)(long)left.number + (long)right.number);
         }
 
-        if (left.IsExact && right.IsExact)
+        if (left.IsExact && right.IsExact && !DoublesOnly)
         {
             try
             {
@@ -233,7 +260,7 @@ public readonly partial struct SmoltObject
 
     internal static SmoltObject Subtract(SmoltObject left, SmoltObject right)
     {
-        if (left.IsSmallWhole && right.IsSmallWhole)
+        if (left.IsSmallWhole && right.IsSmallWhole && !DoublesOnly)
         {
             double difference = left.number - right.number;
             return difference is > -WholeLimit and < WholeLimit
@@ -241,7 +268,7 @@ public readonly partial struct SmoltObject
                 : new SmoltObject((decimal)(long)left.number - (long)right.number);
         }
 
-        if (left.IsExact && right.IsExact)
+        if (left.IsExact && right.IsExact && !DoublesOnly)
         {
             try
             {
@@ -258,7 +285,7 @@ public readonly partial struct SmoltObject
 
     internal static SmoltObject Multiply(SmoltObject left, SmoltObject right)
     {
-        if (left.IsSmallWhole && right.IsSmallWhole)
+        if (left.IsSmallWhole && right.IsSmallWhole && !DoublesOnly)
         {
             // Below 2^53 the double product is the exact one.
             double product = left.number * right.number;
@@ -266,7 +293,7 @@ public readonly partial struct SmoltObject
                 return Whole(product);
         }
 
-        if (left.IsExact && right.IsExact)
+        if (left.IsExact && right.IsExact && !DoublesOnly)
         {
             try
             {
@@ -295,7 +322,12 @@ public readonly partial struct SmoltObject
 
     internal static SmoltObject Divide(SmoltObject left, SmoltObject right)
     {
-        if (left.IsExact && right.IsExact && !(right.IsSmallWhole && right.number == 0))
+        if (
+            left.IsExact
+            && right.IsExact
+            && !DoublesOnly
+            && !(right.IsSmallWhole && right.number == 0)
+        )
         {
             if (left.IsSmallWhole && right.IsSmallWhole && left.number % right.number == 0)
                 return Whole(left.number / right.number);
@@ -328,10 +360,15 @@ public readonly partial struct SmoltObject
 
     internal static SmoltObject Remainder(SmoltObject left, SmoltObject right)
     {
-        if (left.IsSmallWhole && right.IsSmallWhole && right.number != 0)
+        if (left.IsSmallWhole && right.IsSmallWhole && right.number != 0 && !DoublesOnly)
             return Whole(left.number % right.number);
 
-        if (left.IsExact && right.IsExact && !(right.IsSmallWhole && right.number == 0))
+        if (
+            left.IsExact
+            && right.IsExact
+            && !DoublesOnly
+            && !(right.IsSmallWhole && right.number == 0)
+        )
         {
             try
             {
@@ -357,6 +394,7 @@ public readonly partial struct SmoltObject
             && @base.IsWhole
             && exponent.IsExact
             && exponent.IsWhole
+            && !DoublesOnly
             && BigInteger.Abs(@base.BigValue) is { IsZero: false, IsOne: false } magnitude
             && (
                 exponent.IsBig
@@ -375,6 +413,7 @@ public readonly partial struct SmoltObject
         if (
             @base.IsExact
             && exponent.IsSmallWhole
+            && !DoublesOnly
             && Math.Abs(exponent.number) <= int.MaxValue
             && !(@base.IsSmallWhole && @base.number == 0 && exponent.number < 0)
         )
@@ -412,9 +451,11 @@ public readonly partial struct SmoltObject
     internal static SmoltObject Negate(SmoltObject value) =>
         value.reference switch
         {
-            null => Whole(-value.number),
-            decimal exact => new SmoltObject(-exact),
-            BigInteger big => new SmoltObject(-big),
+            null => DoublesOnly ? new SmoltObject(-value.number) : Whole(-value.number),
+            decimal exact => DoublesOnly
+                ? new SmoltObject(-(double)exact)
+                : new SmoltObject(-exact),
+            BigInteger big => DoublesOnly ? new SmoltObject(-(double)big) : new SmoltObject(-big),
             _ => new SmoltObject(-value.number),
         };
 

@@ -583,7 +583,7 @@ public sealed partial class SmoltLang
 
         try
         {
-            RunHere(action);
+            RunHere(InNumberMode(action));
         }
         finally
         {
@@ -613,7 +613,7 @@ public sealed partial class SmoltLang
 
         try
         {
-            RunHere(action);
+            RunHere(InNumberMode(action));
         }
         finally
         {
@@ -643,6 +643,8 @@ public sealed partial class SmoltLang
             throw new InvalidOperationException(
                 "This SmoltLang is already running a script; use one per script that runs at the same time."
             );
+
+        action = InNumberMode(action);
 
         if (runInPlace)
         {
@@ -710,6 +712,29 @@ public sealed partial class SmoltLang
             action();
         else
             ScriptThreads.Run(action);
+    }
+
+    /// <summary>
+    /// The action with this SmoltLang's <see cref="Numbers"/> in force on the thread that runs it,
+    /// and whatever was there before put back after, so it doesn't reach another SmoltLang
+    /// running on that thread, before, after or around it.
+    /// </summary>
+    private Action InNumberMode(Action action)
+    {
+        bool doubles = interpreter.DoublesOnly;
+        return () =>
+        {
+            bool before = SmoltObject.DoublesOnly;
+            SmoltObject.DoublesOnly = doubles;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                SmoltObject.DoublesOnly = before;
+            }
+        };
     }
 
     private void RunHere(Action action)

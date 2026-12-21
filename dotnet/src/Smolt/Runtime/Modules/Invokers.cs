@@ -267,21 +267,21 @@ internal static class PlainValues
 
     public static SmoltObject Of(float value) => new((double)value);
 
-    public static SmoltObject Of(decimal value) => new(value);
+    public static SmoltObject Of(decimal value) => Interop.HostNumber(new(value));
 
-    public static SmoltObject Of(int value) => new(value);
+    public static SmoltObject Of(int value) => Interop.HostNumber(new(value));
 
-    public static SmoltObject Of(long value) => new(value);
+    public static SmoltObject Of(long value) => Interop.HostNumber(new(value));
 
-    public static SmoltObject Of(short value) => new((decimal)value);
+    public static SmoltObject Of(short value) => Interop.HostNumber(new((decimal)value));
 
-    public static SmoltObject Of(byte value) => new((decimal)value);
+    public static SmoltObject Of(byte value) => Interop.HostNumber(new((decimal)value));
 
-    public static SmoltObject Of(sbyte value) => new((decimal)value);
+    public static SmoltObject Of(sbyte value) => Interop.HostNumber(new((decimal)value));
 
-    public static SmoltObject Of(ushort value) => new((decimal)value);
+    public static SmoltObject Of(ushort value) => Interop.HostNumber(new((decimal)value));
 
-    public static SmoltObject Of(uint value) => new((decimal)value);
+    public static SmoltObject Of(uint value) => Interop.HostNumber(new((decimal)value));
 
-    public static SmoltObject Of(ulong value) => new((decimal)value);
+    public static SmoltObject Of(ulong value) => Interop.HostNumber(new((decimal)value));
 }

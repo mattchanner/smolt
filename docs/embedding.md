@@ -407,6 +407,15 @@ Asking for a `double` or `int` (`Call<double>`, a module parameter of type `doub
 either form; an `int` or `long` must be whole. A module function with both a `decimal` and a
 `double` overload gets the `decimal` one for an exact number and the `double` one for a double.
 
+A scientific or statistical host can set `smolt.Numbers = NumberMode.Double` (before giving it
+values (`SetGlobal`, `AddType`...) or running anything, as values converted before the switch keep
+their form; it can't change while a script runs) so scripts compute as in JavaScript: every number
+a script writes, reads from text (`num`, `Json.parse`, `Csv.parse`) or is given (`decimal`, `int`
+and `long` from `SetGlobal` and `Call`) is an IEEE double, and arithmetic gives doubles, so
+`0.1 + 0.2` is `0.30000000000000004`. Don't use it for money. The one exception: whole numbers that
+built-ins make (counts, lengths, indexes, `range` items and the like, such as `list.count`) may
+stay exact and report `isExact()`; any arithmetic on them gives a double. Compiled scripts run in either mode.
+
 A script that fails during a call throws `ScriptException`, whose `Diagnostics` say what and
 where, as `Run` would have reported them. So does asking for a global the script doesn't have
 ("The script has no global named 'discount'.") or calling one that isn't a function;
@@ -873,6 +882,40 @@ methods aren't listed, nor is a `let` whose value isn't a lambda written there.
 `AnalysisResult.Functions` gives the same for a `SmoltLang.Analyze` or the tooling's
 `Analysis`, where a script with syntax errors still lists the functions that parsed, so an editor
 can report a missing one as the user types.
+
+### Finding what a script reads
+
+A host can learn which of its globals and members a script depends on without running it, as a
+calculation engine does to decide what data to load. `LanguageService.GetFreeReads()` lists each
+read of a name the script doesn't declare, in source order. It analyses the given script only,
+not the files it imports:
+
+```csharp
+LanguageService service =
+    smolt.LanguageServiceFor(
+        "100 * plate.hcMean / CPM");
+
+foreach (FreeRead read in
+    service.GetFreeReads())
+    Console.WriteLine(
+        $"{read.Name} "
+        + $"{string.Join(".", read.Path)} "
+        + read.Kind);
+// plate hcMean Host
+// CPM  Host
+```
+
+Each `FreeRead` has the `Name`, the `Path` of members read on it, its `Kind` (`Host` for a
+global, module or type the host added, `Builtin` for a standard built-in, `Undeclared` for a
+name nothing provides) and its `Line` and `Column`.
+
+- A name read twice is listed twice, once for each read.
+- The path is the members written after the name, up to the first call or index:
+  `group.CPM.filter(...)` has the path `CPM.filter`, and `plate[0].a` has none.
+- Names the script declares, lambda parameters, map keys, argument names and names in strings
+  aren't reads, and nor is a plain assignment such as `total = 1`. `total += 1` and `total++`
+  are.
+- A script with syntax errors has no reads, since skipped code would hide some.
 
 ## Threads
 

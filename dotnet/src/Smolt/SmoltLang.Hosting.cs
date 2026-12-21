@@ -33,11 +33,26 @@ public sealed partial class SmoltLang
         using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
         try
         {
-            return Interop.FromClr(value);
+            return InNumberMode(() => Interop.FromClr(value));
         }
         catch (RuntimeError error) when (error.Kind == ErrorKinds.Refused)
         {
             throw new ArgumentException(error.Message, parameter, error);
+        }
+    }
+
+    /// <summary>The conversion done with this SmoltLang's <see cref="Numbers"/> in force, as scripts see them.</summary>
+    private T InNumberMode<T>(Func<T> convert)
+    {
+        bool before = SmoltObject.DoublesOnly;
+        SmoltObject.DoublesOnly = interpreter.DoublesOnly;
+        try
+        {
+            return convert();
+        }
+        finally
+        {
+            SmoltObject.DoublesOnly = before;
         }
     }
 
@@ -52,7 +67,7 @@ public sealed partial class SmoltLang
     private SmoltObject[] HostArguments(object?[] arguments)
     {
         using Interop.ReflectionScope _ = Interop.ConvertingFor(interpreter);
-        return arguments.Select(Interop.FromClr).ToArray();
+        return InNumberMode(() => arguments.Select(Interop.FromClr).ToArray());
     }
 
     /// <summary>
@@ -205,6 +220,24 @@ public sealed partial class SmoltLang
     {
         get => interpreter.Timeout;
         set => interpreter.Timeout = value;
+    }
+
+    /// <summary>
+    /// How scripts work out numbers: <see cref="NumberMode.Exact"/> (the default) as exact
+    /// decimals, or <see cref="NumberMode.Double"/> as IEEE doubles, as JavaScript does.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Set while a run, call or evaluation is in progress.</exception>
+    public NumberMode Numbers
+    {
+        get => interpreter.DoublesOnly ? NumberMode.Double : NumberMode.Exact;
+        set
+        {
+            if (Volatile.Read(ref busy) != 0)
+                throw new InvalidOperationException(
+                    "This SmoltLang is running a script; set Numbers before it runs."
+                );
+            interpreter.DoublesOnly = value == NumberMode.Double;
+        }
     }
 
     /// <summary>For tests: whether timers fire during a run, which in a browser they don't.</summary>
