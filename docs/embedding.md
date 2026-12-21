@@ -874,6 +874,39 @@ methods aren't listed, nor is a `let` whose value isn't a lambda written there.
 `Analysis`, where a script with syntax errors still lists the functions that parsed, so an editor
 can report a missing one as the user types.
 
+### Finding what a script reads
+
+A host can learn which of its globals and members a script depends on without running it, as a
+calculation engine does to decide what data to load. `LanguageService.GetFreeReads()` lists each
+read of a name the script doesn't declare, in source order:
+
+```csharp
+LanguageService service =
+    smolt.LanguageServiceFor(
+        "100 * plate.hcMean / CPM");
+
+foreach (FreeRead read in
+    service.GetFreeReads())
+    Console.WriteLine(
+        $"{read.Name} "
+        + $"{string.Join(".", read.Path)} "
+        + read.Kind);
+// plate hcMean Host
+// CPM  Host
+```
+
+Each `FreeRead` has the `Name`, the `Path` of members read on it, its `Kind` (`Host` for a
+global, module or type the host added, `Builtin` for a standard built-in, `Undeclared` for a
+name nothing provides) and its `Line` and `Column`.
+
+- A name read twice is listed twice, once for each read.
+- The path is the members written after the name, up to the first call or index:
+  `group.CPM.filter(...)` has the path `CPM.filter`, and `plate[0].a` has none.
+- Names the script declares, lambda parameters, map keys, argument names and names in strings
+  aren't reads, and nor is a plain assignment such as `total = 1`. `total += 1` and `total++`
+  are.
+- A script with syntax errors has no reads, since skipped code would hide some.
+
 ## Threads
 
 - A `SmoltLang` does one thing at a time: a run, a call or an evaluation. Starting another
