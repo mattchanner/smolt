@@ -101,4 +101,23 @@ public class FreeReadTests
             reads.Select(r => (r.Name, r.Line, r.Column))
         );
     }
+
+    [Fact]
+    public void Reads_of_the_same_path_are_equal()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.SetGlobal("plate", "p");
+        List<FreeRead> reads =
+        [
+            .. smolt
+                .LanguageServiceFor("let x = plate.hcMean + plate.hcMean")
+                .GetFreeReads()
+                .Select(r => r with { Line = 1, Column = 1 }),
+        ];
+
+        Assert.Equal(2, reads.Count);
+        Assert.Equal(reads[0], reads[1]);
+        Assert.Equal(reads[0].GetHashCode(), reads[1].GetHashCode());
+        Assert.Single(reads.Distinct());
+    }
 }
