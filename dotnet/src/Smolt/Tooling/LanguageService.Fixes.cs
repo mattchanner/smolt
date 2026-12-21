@@ -96,31 +96,13 @@ public sealed partial class LanguageService
             return [];
 
         List<Diagnostic> found = [];
-        HashSet<Token> hostTypeHints = new(
-            symbols
-                .ClassHints.Where(h => h.Type is VariableExpr && HostTypeOfHint(h) != null)
-                .Select(h => ((VariableExpr)h.Type).Name),
-            ReferenceEqualityComparer.Instance
-        );
+        HashSet<Token> hostTypeHints = HostTypeHintNames();
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];
             if (
-                token.Type != TokenType.IDENTIFIER
-                || IsMemberName(i)
-                || IsImportAs(i)
-                || symbols.IsSetKeyword(token)
-                || symbols.IsEnumKeyword(token)
-                || symbols.IsDataKeyword(token)
-                || symbols.IsTraitKeyword(token)
-                || symbols.IsUsingKeyword(token)
-                || symbols.IsLabel(token)
-                || symbols.IsArgumentName(token)
-                || Analysis.OldFormLambdas.Any(l => l.Lambda == token)
-                || token.Lexeme == "_"
-                || symbols.IsBuiltinHint(token)
+                !IsVariableNameToken(i)
                 || symbols.SymbolAt(token) != null
-                || symbols.IsMapKey(token)
                 || FindBuiltin(token.Lexeme) != null
                 || hostTypeHints.Contains(token)
             )
@@ -201,6 +183,38 @@ public sealed partial class LanguageService
         found.AddRange(UncoveredEnumMembers());
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
+    }
+
+    /// <summary>The names in type hints that are host types, which name no variable.</summary>
+    private HashSet<Token> HostTypeHintNames() =>
+        new(
+            symbols
+                .ClassHints.Where(h => h.Type is VariableExpr && HostTypeOfHint(h) != null)
+                .Select(h => ((VariableExpr)h.Type).Name),
+            ReferenceEqualityComparer.Instance
+        );
+
+    /// <summary>
+    /// Whether the token at an index may be a use of a variable, as opposed to a member name, a
+    /// contextual keyword, a label, an argument name, a map key or a type hint's built-in name.
+    /// </summary>
+    private bool IsVariableNameToken(int i)
+    {
+        Token token = tokens[i];
+        return token.Type == TokenType.IDENTIFIER
+            && !IsMemberName(i)
+            && !IsImportAs(i)
+            && !symbols.IsSetKeyword(token)
+            && !symbols.IsEnumKeyword(token)
+            && !symbols.IsDataKeyword(token)
+            && !symbols.IsTraitKeyword(token)
+            && !symbols.IsUsingKeyword(token)
+            && !symbols.IsLabel(token)
+            && !symbols.IsArgumentName(token)
+            && !Analysis.OldFormLambdas.Any(l => l.Lambda == token)
+            && token.Lexeme != "_"
+            && !symbols.IsBuiltinHint(token)
+            && !symbols.IsMapKey(token);
     }
 
     /// <summary>

@@ -9,6 +9,8 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
+`LanguageService.GetFreeReads()` lists the host globals, built-ins and undeclared names a script reads, with the members it reads on them.
+
 ## 0.19.4
 
 Scripts run as compiled closures, much faster on calls, loops and classes, and .NET property reads no longer allocate.
