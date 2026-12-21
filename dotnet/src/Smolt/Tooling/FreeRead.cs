@@ -25,4 +25,27 @@ public sealed record FreeRead(
     FreeReadKind Kind,
     int Line,
     int Column
-);
+)
+{
+    /// <summary>Equal when every field is, comparing the paths name by name.</summary>
+    public bool Equals(FreeRead? other) =>
+        other is not null
+        && Name == other.Name
+        && Path.SequenceEqual(other.Path)
+        && Kind == other.Kind
+        && Line == other.Line
+        && Column == other.Column;
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(Name);
+        foreach (string member in Path)
+            hash.Add(member);
+        hash.Add(Kind);
+        hash.Add(Line);
+        hash.Add(Column);
+        return hash.ToHashCode();
+    }
+}
