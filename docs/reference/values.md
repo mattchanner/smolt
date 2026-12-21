@@ -59,9 +59,9 @@ numbers behave as in JavaScript: (1) a number written in a script is a double; (
 numbers gives doubles, so `0.1 + 0.2` is `0.30000000000000004` and `1 / 3` is
 `0.3333333333333333`; (3) numbers read from text (`num`, `Json.parse`, `Csv.parse` with
 `numbers: true`) are doubles; (4) decimals and whole numbers passed in from .NET are doubles;
-(5) the exception: counts, lengths and indexes from built-ins (`list.count`, `str.length`,
-`indexOf`) may stay exact and still report `isExact()`, but any arithmetic on them gives a
-double. Whole numbers a double holds exactly (up to 2^53) print without a decimal point, as in
+(5) the exception: whole numbers that built-ins make (counts, lengths, indexes, `range` items
+and the like: `list.count`, `str.length`, `indexOf`) may stay exact and still report
+`isExact()`, but any arithmetic on them gives a double. Whole numbers a double holds exactly (up to 2^53) print without a decimal point, as in
 JavaScript.
 
 Whole numbers can also be written in hexadecimal, `0xff`, or binary, `0b1010`, up to 64 bits;

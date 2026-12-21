@@ -78,6 +78,7 @@ internal static class ClosureCompiler
         if ((doubles ? stmt.CompiledDoubles : stmt.Compiled) is { } done)
             return done;
 
+        // CompiledDoubles may be set during a run, by several threads: benign (an atomic write of equivalent closures).
         if (!stmt.HasYield && TryStatement(stmt) is { } compiled)
             return doubles ? stmt.CompiledDoubles = compiled : stmt.Compiled = compiled;
 
@@ -89,6 +90,7 @@ internal static class ClosureCompiler
         if ((doubles ? expr.CompiledDoubles : expr.Compiled) is { } done)
             return done;
 
+        // CompiledDoubles may be set during a run, by several threads: benign (an atomic write of equivalent closures).
         if (TryExpression(expr) is { } compiled)
             return doubles ? expr.CompiledDoubles = compiled : expr.Compiled = compiled;
 
