@@ -27,6 +27,9 @@ public abstract class Stmt
 
     /// <summary>The statement compiled to a closure (<see cref="Runtime.ClosureCompiler"/>); null to run it by visiting.</summary>
     internal Func<Interpreter, Interpreter.Completion>? Compiled;
+
+    /// <summary>As <see cref="Compiled"/>, for scripts that work in doubles; made the first time one runs it.</summary>
+    internal Func<Interpreter, Interpreter.Completion>? CompiledDoubles;
 }
 
 public abstract class Expr
@@ -38,6 +41,9 @@ public abstract class Expr
 
     /// <summary>The expression compiled to a closure (<see cref="Runtime.ClosureCompiler"/>); null to evaluate it by visiting.</summary>
     internal Func<Interpreter, SmoltObject>? Compiled;
+
+    /// <summary>As <see cref="Compiled"/>, for scripts that work in doubles; made the first time one runs it.</summary>
+    internal Func<Interpreter, SmoltObject>? CompiledDoubles;
 }
 
 /// <summary>A node that introduces a local scope and so needs an environment of SlotCount slots.</summary>
