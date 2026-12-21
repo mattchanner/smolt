@@ -168,7 +168,11 @@ public readonly partial struct SmoltObject
         return DoublesOnly ? parsed?.AsDoubleForm() : parsed;
     }
 
-    private static SmoltObject? ParseExactNumber(ReadOnlySpan<char> text)
+    /// <summary>
+    /// <see cref="ParseNumber"/> whatever the number mode: the scanner reads literals with it, so a
+    /// compiled script (cached for imports) doesn't depend on the mode of the run that parsed it.
+    /// </summary>
+    internal static SmoltObject? ParseExactNumber(ReadOnlySpan<char> text)
     {
         if (IsWholeText(text))
             return text.Length <= 18

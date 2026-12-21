@@ -350,7 +350,7 @@ internal static partial class Interop
     }
 
     /// <summary>An exact number from the host: a double instead when the script works in doubles.</summary>
-    private static SmoltObject HostNumber(SmoltObject number) =>
+    internal static SmoltObject HostNumber(SmoltObject number) =>
         SmoltObject.DoublesOnly ? number.AsDoubleForm() : number;
 
     /// <summary>A .NET value as a Smolt value.</summary>

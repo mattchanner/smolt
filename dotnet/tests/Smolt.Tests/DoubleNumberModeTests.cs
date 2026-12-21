@@ -173,4 +173,57 @@ public class DoubleNumberModeTests
     [Fact]
     public void Negative_zero_literal_prints_as_an_exact_mode_double_does() =>
         Assert.Equal(Exact("print(Math.double(0) * -1)"), Double("print(-0)"));
+
+    public sealed class Plate
+    {
+        public decimal HcMean { get; } = 0.1m;
+
+        public int N { get; } = 3;
+    }
+
+    [Fact]
+    public void Host_properties_arrive_as_doubles_on_every_read()
+    {
+        StringWriter output = new();
+        SmoltLang smolt = new(output, new StringWriter()) { Numbers = NumberMode.Double };
+        smolt.SetGlobal("plate", new Plate());
+        smolt.Run(
+            "for (let i = 0; i < 3; i++) print(plate.hcMean.isExact(), plate.n.isExact())\n"
+                + "fun mean() { return plate.hcMean }"
+        );
+        Assert.Empty(smolt.Diagnostics);
+        Assert.Equal(
+            ["false false", "false false", "false false"],
+            output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
+        );
+        Assert.Equal(0.1, Assert.IsType<double>(smolt.Call<object>("mean")));
+    }
+
+    [Fact]
+    public void A_decimal_argument_arrives_as_a_double()
+    {
+        StringWriter output = new();
+        SmoltLang smolt = new(output, new StringWriter()) { Numbers = NumberMode.Double };
+        smolt.Run("fun f(x) { print(x.isExact())\n return x }");
+        Assert.Empty(smolt.Diagnostics);
+        Assert.Equal(0.1, Assert.IsType<double>(smolt.Call<object>("f", 0.1m)));
+        Assert.Equal("false", output.ToString().Trim());
+    }
+
+    [Fact]
+    public async Task A_callback_the_host_calls_later_on_another_thread_computes_in_doubles()
+    {
+        Func<object>? callback = null;
+        SmoltLang smolt = new(new StringWriter(), new StringWriter())
+        {
+            Numbers = NumberMode.Double,
+        };
+        smolt.SetGlobal("register", new Action<Func<object>>(f => callback = f));
+        smolt.Run("register(() => 0.1 + 0.2)");
+        Assert.Empty(smolt.Diagnostics);
+        Assert.NotNull(callback);
+
+        object result = await Task.Run(callback);
+        Assert.Equal(0.30000000000000004, Assert.IsType<double>(result));
+    }
 }

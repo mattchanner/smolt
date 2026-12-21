@@ -409,4 +409,27 @@ public sealed class ImportTests : IDisposable
         Assert.Equal("settings", settings.Name);
         Assert.Equal(["volume = 7"], settings.Children.Select(c => $"{c.Name} = {c.Value}"));
     }
+
+    [Fact]
+    public void A_file_imported_in_double_mode_stays_exact_for_a_later_default_host()
+    {
+        Write("lib.smolt", "fun third() { return 0.1 + 0.2 }\nlet half = 0.5");
+        const string source = "import \"lib.smolt\" as lib\nprint(lib.third(), lib.half.isExact())";
+
+        StringWriter doubles = new();
+        SmoltLang first = new(doubles, new StringWriter())
+        {
+            BaseDirectory = folder,
+            Numbers = NumberMode.Double,
+        };
+        first.Run(source);
+        Assert.Empty(first.Diagnostics);
+        Assert.Equal("0.30000000000000004 false", doubles.ToString().Trim());
+
+        StringWriter exact = new();
+        SmoltLang second = new(exact, new StringWriter()) { BaseDirectory = folder };
+        second.Run(source);
+        Assert.Empty(second.Diagnostics);
+        Assert.Equal("0.3 true", exact.ToString().Trim());
+    }
 }
