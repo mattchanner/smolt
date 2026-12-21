@@ -1163,12 +1163,20 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     private void Resolve(Stmt stmt)
     {
+        Resolved?.Add(stmt);
         statementPath.Add(stmt);
         stmt.Accept(this);
         statementPath.RemoveAt(statementPath.Count - 1);
     }
 
-    private void Resolve(Expr expr) => expr.Accept(this);
+    private void Resolve(Expr expr)
+    {
+        Resolved?.Add(expr);
+        expr.Accept(this);
+    }
+
+    /// <summary>When set, every statement and expression resolved, for <see cref="ClosureCompiler"/>.</summary>
+    internal List<object>? Resolved { get; init; }
 
     private void ResolveLoopBody(Stmt body, Token? label)
     {

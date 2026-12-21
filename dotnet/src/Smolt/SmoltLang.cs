@@ -515,10 +515,16 @@ public sealed partial class SmoltLang
         {
             // Scope errors in a partial tree are mostly noise, so only report them for clean parses.
             IReporter reporter = syntaxErrors ? new DiagnosticCollector() : collector;
-            Resolver resolver = new(reporter, symbols);
+            Resolver resolver = new(reporter, symbols)
+            {
+                Resolved = collectSymbols || !ClosureCompiler.Enabled ? null : [],
+            };
             resolver.Resolve(statements);
             symbols?.LinkGlobals();
             globalCount = resolver.GlobalCount;
+            // Only a tree that will run: one with errors never does, and tooling never runs it.
+            if (resolver.Resolved != null && !collector.Diagnostics.Any(d => !d.IsWarning))
+                ClosureCompiler.Compile(resolver.Resolved);
         }
 
         return new AnalysisResult(tokens, statements, collector.Diagnostics, symbols)
