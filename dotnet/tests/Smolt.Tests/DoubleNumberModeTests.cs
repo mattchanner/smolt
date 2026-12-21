@@ -1,0 +1,143 @@
+using Smolt.Runtime;
+using Smolt.StandardLibrary;
+
+namespace Smolt.Tests;
+
+/// <summary>A host choosing <see cref="NumberMode.Double"/>: every number a script works out is an IEEE double.</summary>
+public class DoubleNumberModeTests
+{
+    private static string[] Double(string source) => Lines(source, NumberMode.Double);
+
+    private static string[] Exact(string source) => Lines(source, NumberMode.Exact);
+
+    private static string[] Lines(string source, NumberMode mode)
+    {
+        StringWriter output = new(),
+            errors = new();
+        SmoltLang smolt = new(output, errors) { Numbers = mode };
+        smolt.Run(source);
+        Assert.Empty(smolt.Diagnostics);
+        Assert.Equal("", errors.ToString());
+        return output.ToString().ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+    }
+
+    [Theory]
+    [InlineData("0.1 + 0.2", "0.30000000000000004")]
+    [InlineData("1 / 3", "0.3333333333333333")]
+    [InlineData("0.1 + 0.2 == 0.3", "false")]
+    [InlineData("10 / 2", "5")]
+    [InlineData("[1, 2, 3].count / 2", "1.5")]
+    [InlineData("[1, 2, 3].count / [1, 2].count", "1.5")]
+    [InlineData("([1, 2].count + [1].count).isExact()", "false")]
+    [InlineData("(0.5).isExact()", "false")]
+    [InlineData("(2 ** 100).isExact()", "false")]
+    [InlineData("(7 % 2.5).isExact()", "false")]
+    [InlineData("(-0.1).isExact()", "false")]
+    public void Arithmetic_is_double(string expression, string expected) =>
+        Assert.Equal([expected], Double($"print({expression})"));
+
+    [Fact]
+    public void Arithmetic_in_compiled_functions_is_double() =>
+        Assert.Equal(
+            ["0.30000000000000004"],
+            Double(
+                "fun f() { let t = 0\n for (let i = 0; i < 3; i++) t = t + 0.1\n return t }\nprint(f())"
+            )
+        );
+
+    [Fact]
+    public void The_default_stays_exact() => Assert.Equal(["0.3"], Exact("print(0.1 + 0.2)"));
+
+    [Fact]
+    public void Callbacks_and_generators_compute_in_doubles()
+    {
+        SmoltLang smolt = new(new StringWriter(), new StringWriter())
+        {
+            Numbers = NumberMode.Double,
+        };
+        smolt.Run("fun g() { yield 0.1 + 0.2 }\nfun cb(x) { return x / 3 }");
+        Assert.Empty(smolt.Diagnostics);
+
+        Assert.Equal(0.3333333333333333, Assert.IsType<double>(smolt.Call<object>("cb", 1)));
+
+        Generator generator = Assert.IsType<Generator>(smolt.Call("g"));
+        SmoltObject value = Assert.IsType<SmoltObject>(generator.Next());
+        Assert.False(value.IsExact);
+        Assert.Equal(0.30000000000000004, value.AsNumber());
+    }
+
+    [Fact]
+    public void The_mode_does_not_leak_to_another_SmoltLang_on_the_same_thread()
+    {
+        StringWriter first = new(),
+            second = new();
+        SmoltLang a = new(first, new StringWriter())
+        {
+            RunInPlace = true,
+            Numbers = NumberMode.Double,
+        };
+        SmoltLang b = new(second, new StringWriter()) { RunInPlace = true };
+
+        a.Run("print(1/3)");
+        b.Run("print(1/3)");
+
+        Assert.Equal("0.3333333333333333", first.ToString().Trim());
+        Assert.Equal("0.3333333333333333333333333333", second.ToString().Trim());
+    }
+
+    [Fact]
+    public void One_compiled_script_runs_in_each_mode()
+    {
+        SmoltScript script = SmoltLang.Compile(
+            "fun f() { let t = 0\n for (let i = 0; i < 3; i++) t = t + 0.1\n return t }\nprint(f(), 0.5.isExact())"
+        );
+        StringWriter exact = new(),
+            doubles = new();
+        new SmoltLang(doubles, new StringWriter()) { Numbers = NumberMode.Double }.Run(script);
+        new SmoltLang(exact, new StringWriter()).Run(script);
+        new SmoltLang(doubles, new StringWriter()) { Numbers = NumberMode.Double }.Run(script);
+
+        Assert.Equal("0.3 true", exact.ToString().Trim());
+        Assert.Equal(
+            "0.30000000000000004 false\n0.30000000000000004 false",
+            doubles.ToString().ReplaceLineEndings("\n").Trim()
+        );
+    }
+
+    [Fact]
+    public void The_mode_survives_a_snapshot_restore()
+    {
+        StringWriter output = new();
+        SmoltLang smolt = new(output, new StringWriter()) { Numbers = NumberMode.Double };
+        SmoltSnapshot snapshot = smolt.Snapshot();
+        smolt.Restore(snapshot);
+
+        smolt.Run("print(0.1 + 0.2)");
+
+        Assert.Equal("0.30000000000000004", output.ToString().Trim());
+    }
+
+    [Fact]
+    public async Task Changing_the_mode_while_running_is_refused()
+    {
+        using ManualResetEventSlim entered = new(),
+            release = new();
+        SmoltLang smolt = new(new StringWriter(), new StringWriter());
+        smolt.SetGlobal("wait", () =>
+        {
+            entered.Set();
+            release.Wait();
+        });
+        smolt.Run("fun slow() { wait() }");
+
+        Task call = smolt.CallAsync("slow");
+        entered.Wait();
+        Assert.Throws<InvalidOperationException>(() => smolt.Numbers = NumberMode.Double);
+        release.Set();
+        await call;
+
+        Assert.Equal(NumberMode.Exact, smolt.Numbers);
+        smolt.Numbers = NumberMode.Double;
+        Assert.Equal(NumberMode.Double, smolt.Numbers);
+    }
+}
