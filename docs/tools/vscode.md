@@ -12,7 +12,7 @@ what VS Code reports is exactly what the script will do.
 
 - Colouring, comment toggling, bracket matching and auto-closing for `.smolt` files.
 - Problems as you type: syntax and scope errors, names that aren't declared anywhere, and
-  imports that can't be found; and warnings for values that don't fit a type hint, such as a
+  imports that can't be found; code that never runs and names never used, faded; and warnings for values that don't fit a type hint, such as a
   string passed where `number` is hinted, where the type is certain, and for a named argument
   the function has no parameter for.
 - Quick fixes (Ctrl+.): change a mistyped name to a close one in scope, add a missing `)`,

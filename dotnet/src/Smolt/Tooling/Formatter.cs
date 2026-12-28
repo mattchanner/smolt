@@ -137,7 +137,8 @@ public static class Formatter
                     continue;
 
                 List<int> found = [i];
-                int depth = 1;
+                int depth = 1,
+                    functions = 0;
                 for (int j = i + 1; j < pieces.Count && depth > 0; j++)
                 {
                     TokenType type = pieces[j].Type;
@@ -151,6 +152,13 @@ public static class Formatter
                             _ => -2,
                         };
                     }
+                    // "function(number): string" as one of the types.
+                    else if (type == TokenType.LEFT_PAREN && TextOf(pieces[j - 1]) == "function")
+                        functions++;
+                    else if (type == TokenType.RIGHT_PAREN && functions > 0)
+                        functions--;
+                    else if (type == TokenType.COLON && pieces[j - 1].Type == TokenType.RIGHT_PAREN)
+                        continue;
                     else if (
                         type
                         is not (

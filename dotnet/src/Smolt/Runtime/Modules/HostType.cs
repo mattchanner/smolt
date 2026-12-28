@@ -63,7 +63,11 @@ public sealed class HostType : ISmoltCallable
         value.AsNative() is { } native
             ? ClrType.IsInstanceOfType(native.Value)
                 || native.Value is StandardLibrary.Date && Dates.Is(ClrType)
-            : value.AsEnum()?.GetType() == ClrType;
+            : value.AsEnum()?.GetType() == ClrType
+                // A script's own class that inherits from Error.
+                || ClrType == typeof(StandardLibrary.ErrorValue)
+                    && value.AsSmoltInstance() is { } instance
+                    && ErrorClass.IsError(instance);
 
     public override string ToString() => ClrType.IsEnum ? $"<enum {Name}>" : $"<class {Name}>";
 }

@@ -13,6 +13,37 @@ together under one version. The heading of each release is what its GitHub Relea
 
 `LanguageService.GetFreeReads()` lists the host globals, built-ins and undeclared names a script reads, with the members it reads on them.
 
+- `class Timeout < Error` makes an error of a script's own, with `message`, `kind`, `cause`, `line`
+  and `stack`; `catch (e: Error)` takes it. `Error(message, kind, cause)` keeps the error behind
+  one, and an `Error` a script throws now has its `stack`.
+- Match patterns take alternatives, `Day.Sat | Day.Sun =>`, and comparisons, `>= 90 =>`.
+- `sorted()`, `sorted(key)` and `sorted(compare)` give a list in order without changing the
+  original. Lists compare item by item with `<` and the like, so `people.sort(p => [p.team, p.name])`
+  sorts by two things.
+- A failed `assert(a == b)` with no message shows both values: "Assertion failed: [1, 2] == [1, 3]
+  is false." `assertThrows(function)` checks that a call fails and returns what it threw.
+- The editor warns about a `let` or `const` in a function or block that is never used, an import
+  that isn't used, and code after a `return`, `throw`, `break` or `continue`, which it fades in
+  VS Code.
+- Parameters can unpack their argument: `fun area({ width, height = 1 })`, `([key, value]) => ...`.
+- `{ name, age }` is short for `{ name: name, age: age }`. Renaming a variable written so, there or
+  in `let { name } = user`, now keeps the key: `{ name: newName }`.
+- Numbers may have a `_` between digits, `1_000_000`, and strings take `\u00e9` and `\u{1F600}`.
+- Hints can say what a function takes and gives, `function(Order): string`. The editor types an
+  arrow's parameters from it and warns about a function that doesn't fit; when the script runs the
+  value must be a function.
+- Dates in time zones: `date.inZone("Europe/London")`, `date.zone`, and a zone as the last argument of
+  `Date.of` and `Date.parse`. Days and months added keep the clock's time as the clocks change.
+- `not x`, `x not in xs` and `x is not T` say to write `!`, with a quick fix.
+- **Return hints are checked when a script runs**, as parameters' are: `fun f(): number` returning
+  a string stops with "f() should return number, but returned a string." A script whose return
+  hints were wrong ran before and now fails. `CheckHints = false` turns off both checks.
+- **Looping over a string, `chars()` and `split("")` keep an emoji whole** instead of giving its two
+  halves. `length` and indexes are unchanged.
+- `Json.stringify` writes a class's instances, as their fields without the private ones, and dates,
+  as ISO text. Both were errors.
+- A `for` loop over `range(...)` counts without making the list, so a long one takes no memory.
+
 ## 0.19.4
 
 Scripts run as compiled closures, much faster on calls, loops and classes, and .NET property reads no longer allocate.

@@ -1391,7 +1391,7 @@ public partial class MainWindowViewModel : ObservableObject
                 text.Replace(
                     text.GetOffset(location.Line, location.Column),
                     location.Length,
-                    newName
+                    location.Prefix + newName
                 );
         }
         finally

@@ -184,7 +184,7 @@ print("total:", 3 * 4)    // total: 12
 
 Type hints, such as `fun area(c: Circle): number`, help the editor check and complete, and a
 function checks its hinted parameters as it starts: `area("big")` stops with "area(c: Circle)
-was given a string." A hint can allow several types, `id: number | string`,
+was given a string." A hint can say what a function takes and gives, `function(Order): string`, or allow several types, `id: number | string`,
 and say what a collection holds, `orders: list<Order>`, so the editor completes `o.` in
 `for (let o in orders)`.
 
@@ -350,6 +350,7 @@ that prints as its message and has a `kind`, `line` and `stack`. Throw one of yo
 `throw Error("No name given", "input")` and check `e.kind` in the catch. A catch can choose
 what it takes, and a `try` can have several: `catch (e: Timeout)`, then
 `catch (e: Error if e.kind == "index")`; an error none of them takes carries on.
+`class Timeout < Error {}` makes an error type of your own.
 [Errors](reference/errors.md)
 
 ## Files and modules

@@ -38,6 +38,26 @@ internal static class HintChecks
         }
     }
 
+    /// <summary>A function's result against its return hint, read in the scope the function was declared in.</summary>
+    public static void CheckReturn(Interpreter interpreter, ReturnStmt returned, SmoltObject value)
+    {
+        ReturnCheck check = returned.Check!;
+        if (value.IsNil)
+            return;
+
+        Environment? closure = interpreter.environment;
+        for (int i = 0; i < check.Depth; i++)
+            closure = closure?.Enclosing;
+        if (!Fits(interpreter, value, check.Hint, closure, null))
+            throw new RuntimeError(
+                returned.Keyword,
+                $"{check.Function}() should return {check.Hint.Text}, but returned {Describe(value)}."
+            )
+            {
+                Kind = ErrorKinds.Type,
+            };
+    }
+
     private static bool Fits(
         Interpreter interpreter,
         SmoltObject value,

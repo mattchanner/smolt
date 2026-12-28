@@ -1,0 +1,19 @@
+// sorted() gives a new list in order and leaves the old one alone; sort() changes the list.
+// Lists compare item by item, so a key that is a list sorts by several things.
+
+let people = [
+    { name: "Grace", team: "red", age: 45 },
+    { name: "Ada", team: "blue", age: 36 },
+    { name: "Alan", team: "red", age: 41 },
+    { name: "Edsger", team: "blue", age: 52 },
+]
+
+let byTeam = people.sorted(p => [p.team, p.name])
+print(byTeam.map(p => "${p.team} ${p.name}"))
+
+// A minus sign puts a number's largest first.
+let oldest = people.sorted(p => [p.team, -p.age])
+print(oldest.map(p => "${p.team} ${p.age}"))
+
+print(people.first().name)
+print([1, 10] < [2], [1, 2] < [1, 2, 0])

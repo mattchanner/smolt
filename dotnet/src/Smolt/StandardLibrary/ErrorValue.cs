@@ -13,8 +13,9 @@ namespace Smolt.StandardLibrary;
 )]
 public sealed class ErrorValue
 {
-    public ErrorValue(string message, string kind = ErrorKinds.Error)
+    public ErrorValue(string message, string kind = ErrorKinds.Error, object? cause = null)
     {
+        Cause = cause;
         Message = message;
         Kind = kind;
     }
@@ -37,6 +38,9 @@ public sealed class ErrorValue
     )]
     public string Kind { get; }
 
+    [Doc("The error that led to this one, as given to Error, or nil.")]
+    public object? Cause { get; }
+
     [Doc("The line it happened on, or nil when it isn't known.")]
     public int? Line { get; private set; }
 
@@ -50,6 +54,13 @@ public sealed class ErrorValue
         "The calls the error passed out of on its way to the catch, innermost first, as \"area (line 3)\"."
     )]
     public List<string> Stack { get; } = [];
+
+    /// <summary>The first catch an Error a script made reaches gives it the calls it passed out of.</summary>
+    internal void Caught(RuntimeError thrown)
+    {
+        if (Stack.Count == 0)
+            Stack.AddRange(thrown.FramesLeft.Select(frame => frame.ToString()));
+    }
 
     /// <summary>An Error a script made gets the place of the 'throw' that first throws it.</summary>
     internal void ThrownAt(Parser.Token keyword)

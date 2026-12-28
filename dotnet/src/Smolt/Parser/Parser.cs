@@ -54,6 +54,7 @@ public class Parser
     private readonly SortedSet<int> statementLines = [];
     private readonly List<OldFormPrint> oldFormPrints = [];
     private readonly List<OldFormLambda> oldFormLambdas = [];
+    private readonly List<WrongNot> wrongNots = [];
 
     private int current;
 
@@ -90,6 +91,9 @@ public class Parser
 
     /// <summary>Each `lambda (x) { ... }` written the old way, for the quick fix that rewrites it as an arrow.</summary>
     public IReadOnlyList<OldFormLambda> OldFormLambdas => oldFormLambdas;
+
+    /// <summary>Each 'not' used as an operator, for the quick fix that writes '!'.</summary>
+    public IReadOnlyList<WrongNot> WrongNots => wrongNots;
 
     public List<Stmt> Parse()
     {
@@ -390,8 +394,14 @@ public class Parser
             List<Token> parameters,
             List<ParameterDefault?> defaults,
             bool hasRest,
-            List<TypeHint?> hints
+            List<TypeHint?> hints,
+            List<Stmt> unpacking
         ) = Parameters();
+        if (unpacking.Count > 0)
+            Error(
+                ((LetPatternStmt)unpacking[0]).Keyword,
+                "A data class's fields are names: it can't unpack a value into them."
+            );
         if (hasRest)
             Error(parameters[^1], "A data class's field can't be a '...' parameter.");
 
@@ -515,13 +525,14 @@ public class Parser
             List<Token> parameters,
             List<ParameterDefault?> defaults,
             bool hasRest,
-            List<TypeHint?> hints
+            List<TypeHint?> hints,
+            List<Stmt> unpacking
         ) = Parameters();
         TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
 
         if (Check(TokenType.LEFT_BRACE))
         {
-            List<Stmt> body = Block(Advance());
+            List<Stmt> body = [.. unpacking, .. Block(Advance())];
             return new FunctionStmt(name, parameters, body, defaults)
             {
                 Span = SpanFrom(name),
@@ -743,7 +754,8 @@ public class Parser
             List<Token> parameters,
             List<ParameterDefault?> defaults,
             bool hasRest,
-            List<TypeHint?> hints
+            List<TypeHint?> hints,
+            List<Stmt> unpacking
         ) = Parameters();
         TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
 
@@ -760,7 +772,7 @@ public class Parser
             };
         }
 
-        List<Stmt> body = Block(Advance());
+        List<Stmt> body = [.. unpacking, .. Block(Advance())];
         return new FunctionStmt(name, parameters, body, defaults)
         {
             Span = SpanFrom(name),
@@ -774,16 +786,23 @@ public class Parser
     /// Parameter names, each one's default value if it has one ("name = value"), whether the
     /// last is "...name", which collects the remaining arguments, and each one's type hint ("name: number").
     /// </summary>
+    /// <remarks>
+    /// A pattern, "{ width, height }" or "[x, y]", is a parameter named by its own text, which no
+    /// variable can be called, and a statement for the start of the body that unpacks it, so
+    /// nothing after the parser needs to know about them.
+    /// </remarks>
     private (
         List<Token> Names,
         List<ParameterDefault?> Defaults,
         bool HasRest,
-        List<TypeHint?> Hints
+        List<TypeHint?> Hints,
+        List<Stmt> Unpacking
     ) Parameters()
     {
         List<Token> parameters = [];
         List<ParameterDefault?> defaults = [];
         List<TypeHint?> hints = [];
+        List<Stmt> unpacking = [];
         bool hasRest = false;
         if (!Check(TokenType.RIGHT_PAREN))
         {
@@ -813,7 +832,16 @@ public class Parser
                     continue;
                 }
 
-                if (!Check(TokenType.IDENTIFIER))
+                Token name;
+                if (IsUnpackedParameterAhead())
+                {
+                    name = UnpackedParameter(unpacking);
+                }
+                else if (Check(TokenType.IDENTIFIER))
+                {
+                    name = Advance();
+                }
+                else
                 {
                     Error(
                         Peek(),
@@ -824,7 +852,6 @@ public class Parser
                     break;
                 }
 
-                Token name = Advance();
                 parameters.Add(name);
                 hints.Add(Match(TokenType.COLON) ? Hint() : null);
 
@@ -847,7 +874,48 @@ public class Parser
         }
 
         ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after parameters.", beforeBody: true);
-        return (parameters, defaults, hasRest, hints);
+        return (parameters, defaults, hasRest, hints, unpacking);
+    }
+
+    /// <summary>
+    /// Whether a pattern comes next in a parameter list. A '{' must close with what can follow a
+    /// parameter after it: in "area( {", still being written, it starts the body.
+    /// </summary>
+    private bool IsUnpackedParameterAhead()
+    {
+        if (!Check(TokenType.LEFT_BRACE))
+            return Check(TokenType.LEFT_SQUARE);
+
+        int depth = 0;
+        for (int i = current; tokens[i].Type != TokenType.EOF; i++)
+        {
+            if (tokens[i].Type == TokenType.LEFT_BRACE)
+                depth++;
+            else if (tokens[i].Type == TokenType.RIGHT_BRACE && --depth == 0)
+                return tokens[i + 1].Type
+                    is TokenType.COMMA
+                        or TokenType.RIGHT_PAREN
+                        or TokenType.COLON
+                        or TokenType.EQUAL;
+        }
+
+        return false;
+    }
+
+    /// <summary>"{ width, height }" or "[x, y]" as a parameter: its name, and the statement that unpacks it.</summary>
+    private Token UnpackedParameter(List<Stmt> unpacking)
+    {
+        int from = current;
+        Token open = Peek();
+        Pattern pattern = Nested(Pattern);
+        Token name = open with
+        {
+            Type = TokenType.IDENTIFIER,
+            Lexeme = TextOf(from, current).Replace(" :", ":"),
+        };
+        // No line of its own, so the debugger doesn't stop on it before the body.
+        unpacking.Add(new LetPatternStmt(open, pattern, new VariableExpr(name)));
+        return name;
     }
 
     /// <summary>A type after ':': one type, or several separated by '|', as "number | string | nil".</summary>
@@ -885,6 +953,8 @@ public class Parser
             );
 
         string baseText = TextOf(from, current);
+        if (baseText == "function" && Match(TokenType.LEFT_PAREN))
+            return FunctionHint(type);
         if (!Match(TokenType.LESS))
             return new TypeHint(type, baseText);
 
@@ -905,6 +975,31 @@ public class Parser
         {
             BaseText = baseText,
             Arguments = arguments,
+        };
+    }
+
+    /// <summary>"function(Order, number): string", after its '(': what the function takes, then perhaps what it gives.</summary>
+    private TypeHint FunctionHint(Expr type)
+    {
+        List<TypeHint> inputs = [];
+        if (!Check(TokenType.RIGHT_PAREN))
+        {
+            do
+            {
+                inputs.Add(Hint());
+            } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_PAREN));
+        }
+
+        ConsumeClosing(TokenType.RIGHT_PAREN, "Expect ')' after the types a function takes.");
+        TypeHint? result = Match(TokenType.COLON) ? Hint() : null;
+        string text =
+            $"function({string.Join(", ", inputs.Select(i => i.Text))})"
+            + (result == null ? "" : $": {result.Text}");
+        return new TypeHint(type, text)
+        {
+            BaseText = "function",
+            Inputs = inputs,
+            Result = result,
         };
     }
 
@@ -1369,6 +1464,102 @@ public class Parser
     /// <summary>A pattern, as in a match arm, a for-in loop or "let [a, b] = ...".</summary>
     private Pattern Pattern()
     {
+        Pattern first = OnePattern();
+        if (!Check(TokenType.BAR))
+            return first;
+
+        List<Pattern> alternatives = [first];
+        while (Match(TokenType.BAR))
+            alternatives.Add(OnePattern());
+        if (alternatives.Select(BoundName).FirstOrDefault(n => n != null) is { } bound)
+            Error(
+                bound,
+                "A pattern with '|' can't bind a name, as the others wouldn't set it; to test for a type, write 'Circle _'."
+            );
+        return new AlternativesPattern(alternatives);
+    }
+
+    /// <summary>The first name a pattern binds, or null.</summary>
+    private static Token? BoundName(Pattern pattern) =>
+        pattern switch
+        {
+            BindingPattern binding => binding.Name,
+            ListPattern list => list
+                .Items.Append(list.Rest)
+                .OfType<Pattern>()
+                .Select(BoundName)
+                .FirstOrDefault(n => n != null),
+            MapPattern map => map
+                .Entries.Select(e => e.Value)
+                .Append(map.Rest)
+                .OfType<Pattern>()
+                .Select(BoundName)
+                .FirstOrDefault(n => n != null),
+            ClassPattern @class => (@class.Fields ?? [])
+                .Append(@class.Inner)
+                .Select(BoundName)
+                .FirstOrDefault(n => n != null),
+            DefaultPattern withDefault => BoundName(withDefault.Inner),
+            _ => null,
+        };
+
+    /// <summary>
+    /// Whether a comparison starting a line is the next arm's pattern, "&lt; 5 =>", rather than the
+    /// line above carrying on: a literal, and perhaps alternatives, up to a '=>' or an 'if'.
+    /// </summary>
+    private bool IsComparisonPatternAhead()
+    {
+        if (
+            !OnNewLine()
+            || Peek().Type
+                is not (
+                    TokenType.LESS
+                    or TokenType.LESS_EQUAL
+                    or TokenType.GREATER
+                    or TokenType.GREATER_EQUAL
+                )
+        )
+            return false;
+
+        int line = Peek().Line;
+        for (int i = 1; PeekAt(i).Line == line; i++)
+        {
+            switch (PeekAt(i).Type)
+            {
+                case TokenType.ARROW or TokenType.IF:
+                    return true;
+                case TokenType.NUMBER
+                or TokenType.STRING
+                or TokenType.MINUS
+                or TokenType.BAR
+                or TokenType.LESS
+                or TokenType.LESS_EQUAL
+                or TokenType.GREATER
+                or TokenType.GREATER_EQUAL
+                or TokenType.NIL
+                or TokenType.TRUE
+                or TokenType.FALSE:
+                    continue;
+                default:
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
+    private Pattern OnePattern()
+    {
+        if (Match(TokenType.LESS, TokenType.LESS_EQUAL, TokenType.GREATER, TokenType.GREATER_EQUAL))
+        {
+            Token op = Previous();
+            bool negative = Match(TokenType.MINUS);
+            if (!Check(TokenType.NUMBER) && (negative || !Check(TokenType.STRING)))
+                throw Error(Peek(), $"Expect a number or string after '{op.Lexeme}' in a pattern.");
+            SmoltObject value = Advance().Literal!.Value;
+            return new ComparisonPattern(op, negative ? -value : value);
+        }
+
         if (Match(TokenType.NUMBER, TokenType.STRING))
             return new LiteralPattern(Previous(), Previous().Literal!.Value);
         if (Match(TokenType.TRUE))
@@ -2039,6 +2230,7 @@ public class Parser
         Token brace = Advance();
         List<string> keys = [];
         List<Token> renamed = [];
+        List<Token> shorthand = [];
         List<Expr> assignments = [];
         bool hasRest = false;
         do
@@ -2067,7 +2259,10 @@ public class Parser
                     target = Nested(Expression);
                 }
                 else
+                {
+                    shorthand.Add(key);
                     target = new VariableExpr(key);
+                }
             }
 
             DestructuredItemExpr item = new(brace, hasRest ? keys.Count : keys.Count - 1, false);
@@ -2098,6 +2293,7 @@ public class Parser
             {
                 Keys = keys,
                 RenamedKeys = renamed,
+                ShorthandKeys = shorthand,
             }
         );
     }
@@ -2230,23 +2426,95 @@ public class Parser
 
     private Expr LeftAssociative(Func<Expr> operand, params TokenType[] operators)
     {
+        Token first = Peek();
         Expr expr = operand();
 
         // "-" or "~" starting a line is a new statement's negation, not a subtraction.
         while (
-            !((Check(TokenType.MINUS) || Check(TokenType.TILDE)) && OnNewLine()) && Match(operators)
+            !((Check(TokenType.MINUS) || Check(TokenType.TILDE)) && OnNewLine())
+            && !IsComparisonPatternAhead()
+            && Match(operators)
         )
         {
             Token op = Previous();
+
+            // "x is not T".
+            Token? not =
+                op.Type == TokenType.IS && IsNotAhead(TokenType.IDENTIFIER, TokenType.NIL)
+                    ? Advance()
+                    : null;
             Expr right = operand();
             expr = new BinaryExpr(expr, op, right);
+            if (not != null)
+                expr = Negated(not, first, true, "write !(x is T).", expr);
+        }
+
+        // "x not in xs".
+        if (operators.Contains(TokenType.IN) && !OnNewLine() && IsNotAhead(TokenType.IN))
+        {
+            Token not = Advance();
+            Token op = Advance();
+            expr = new BinaryExpr(expr, op, operand());
+            expr = Negated(not, first, true, "write !(x in xs).", expr);
         }
 
         return expr;
     }
 
+    /// <summary>Whether the name 'not' comes next, with one of these tokens after it on its line.</summary>
+    private bool IsNotAhead(params TokenType[] next) =>
+        Peek() is { Type: TokenType.IDENTIFIER, Lexeme: "not" } not
+        && PeekAt(1).Line == not.Line
+        && next.Contains(PeekAt(1).Type);
+
+    /// <summary>
+    /// "not (a or b)": a call of a function called 'not', unless the file never declares one.
+    /// </summary>
+    private bool DeclaresNot() =>
+        tokens
+            .Skip(1)
+            .Where((t, i) => t.Lexeme == "not" && tokens[i].Type is TokenType.FUN or TokenType.VAR)
+            .Any();
+
+    /// <summary>Reports a 'not', and reads it as the '!' it stands for so the rest still parses.</summary>
+    private UnaryExpr Negated(Token not, Token first, bool bracketed, string advice, Expr operand)
+    {
+        Error(not, $"{WrongNot.MessageStart}; {advice}");
+        wrongNots.Add(new WrongNot(not, first, Previous(), bracketed));
+        return new UnaryExpr(not with { Type = TokenType.BANG, Lexeme = "!" }, operand);
+    }
+
     private Expr Unary()
     {
+        // "not x", which binds looser than a comparison where it is an operator, so "not a == b"
+        // is "!(a == b)".
+        if (
+            IsNotAhead(
+                TokenType.IDENTIFIER,
+                TokenType.THIS,
+                TokenType.SUPER,
+                TokenType.TRUE,
+                TokenType.FALSE,
+                TokenType.NIL,
+                TokenType.NUMBER,
+                TokenType.STRING,
+                TokenType.INTERPOLATION
+            )
+            || IsNotAhead(TokenType.LEFT_PAREN) && !DeclaresNot()
+        )
+        {
+            Token not = Advance();
+            Token first = Peek();
+            Expr operand = Equality();
+            return Negated(
+                not,
+                first,
+                operand is BinaryExpr,
+                "write '!' for it, as in !ready or !(a or b).",
+                operand
+            );
+        }
+
         if (Match(TokenType.BANG, TokenType.MINUS, TokenType.TILDE))
         {
             Token op = Previous();
@@ -2580,7 +2848,7 @@ public class Parser
                     continue;
                 }
 
-                entries.Add(MapEntryItem());
+                entries.Add(MapEntryItem(allowShorthand: true));
             } while (Match(TokenType.COMMA) && !Check(TokenType.RIGHT_BRACE));
         }
 
@@ -2647,7 +2915,11 @@ public class Parser
     }
 
     /// <summary>One "key: value" or "...map" of a map literal.</summary>
-    private MapEntry MapEntryItem()
+    /// <param name="allowShorthand">
+    /// Whether "name" alone means "name: name". Not after a for or if, where "for (let x in xs) x"
+    /// would be the same key each time.
+    /// </param>
+    private MapEntry MapEntryItem(bool allowShorthand = false)
     {
         if (Match(TokenType.ELLIPSIS))
         {
@@ -2662,6 +2934,11 @@ public class Parser
         {
             name = keyToken = Previous();
             key = new LiteralExpr(new SmoltObject(name.Lexeme));
+            if (allowShorthand && (Check(TokenType.COMMA) || Check(TokenType.RIGHT_BRACE)))
+                return new MapEntry(key, new VariableExpr(name), name, keyToken)
+                {
+                    IsShorthand = true,
+                };
         }
         else if (Match(TokenType.STRING, TokenType.NUMBER))
         {
@@ -2734,9 +3011,15 @@ public class Parser
                 int after = AfterHint(i + 2);
                 return after >= 0 && tokens[after].Type == TokenType.ARROW;
             }
+            // A '{' where a parameter goes unpacks one: "({ width, height }) => ...".
             if (
                 depth == 0
-                && type is TokenType.SEMICOLON or TokenType.LEFT_BRACE or TokenType.RIGHT_BRACE
+                && (
+                    type is TokenType.SEMICOLON or TokenType.RIGHT_BRACE
+                    || type == TokenType.LEFT_BRACE
+                        && tokens[i - 1].Type
+                            is not (TokenType.LEFT_PAREN or TokenType.COMMA or TokenType.EQUAL)
+                )
             )
                 return false;
             if (type is TokenType.LEFT_PAREN or TokenType.LEFT_SQUARE or TokenType.LEFT_BRACE)
@@ -2763,6 +3046,21 @@ public class Parser
                 i++;
             else if (tokens[i].Type == TokenType.IDENTIFIER)
             {
+                // "function(Order): string | nil": the types it takes, then its result to the end.
+                if (tokens[i].Lexeme == "function" && tokens[i + 1].Type == TokenType.LEFT_PAREN)
+                {
+                    int close = MatchingParen(i + 1);
+                    if (close < 0)
+                        return -1;
+                    i = close + 1;
+                    if (tokens[i].Type == TokenType.COLON)
+                        return AfterHint(i + 1);
+                    if (tokens[i].Type != TokenType.BAR)
+                        return i;
+                    i++;
+                    continue;
+                }
+
                 i++;
                 while (
                     tokens[i].Type == TokenType.DOT && tokens[i + 1].Type == TokenType.IDENTIFIER
@@ -2784,6 +3082,9 @@ public class Parser
                             or TokenType.NIL
                             or TokenType.DOT
                             or TokenType.COMMA
+                            or TokenType.LEFT_PAREN
+                            or TokenType.RIGHT_PAREN
+                            or TokenType.COLON
                             or TokenType.BAR => 0,
                             _ => -1000,
                         };
@@ -2815,11 +3116,12 @@ public class Parser
         List<Token> parameters;
         List<ParameterDefault?>? defaults = null;
         List<TypeHint?> hints = [];
+        List<Stmt> unpacking = [];
         bool hasRest = false;
         TypeHint? returns = null;
         if (Match(TokenType.LEFT_PAREN))
         {
-            (parameters, defaults, hasRest, hints) = Parameters();
+            (parameters, defaults, hasRest, hints, unpacking) = Parameters();
             if (Match(TokenType.COLON))
                 returns = Hint();
         }
@@ -2831,7 +3133,7 @@ public class Parser
         List<Stmt> body;
         if (Check(TokenType.LEFT_BRACE))
         {
-            body = Block(Advance());
+            body = [.. unpacking, .. Block(Advance())];
         }
         else
         {
@@ -2839,6 +3141,7 @@ public class Parser
             Expr value = Expression();
             body =
             [
+                .. unpacking,
                 Stamped(
                     new ReturnStmt(arrow, value) { Line = valueStart.Line, File = valueStart.File }
                 ),
@@ -2905,12 +3208,13 @@ public class Parser
             List<Token> parameters,
             List<ParameterDefault?> defaults,
             bool hasRest,
-            List<TypeHint?> hints
+            List<TypeHint?> hints,
+            List<Stmt> unpacking
         ) = Parameters();
         TypeHint? returns = Match(TokenType.COLON) ? Hint() : null;
         Token brace = Consume(TokenType.LEFT_BRACE, "Expect '{' before the function's body.");
         oldFormLambdas.Add(new OldFormLambda(keyword, open, brace));
-        List<Stmt> body = Block(brace);
+        List<Stmt> body = [.. unpacking, .. Block(brace)];
 
         return new LambdaExpression(keyword, parameters, body, defaults)
         {

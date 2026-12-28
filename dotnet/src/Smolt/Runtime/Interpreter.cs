@@ -956,7 +956,7 @@ public sealed partial class Interpreter
         SmoltClass? superclass = null;
         if (@class.Superclass != null)
         {
-            superclass = Evaluate(@class.Superclass).AsClass()
+            superclass = ErrorClass.SuperclassOf(Evaluate(@class.Superclass))
                 ?? throw new RuntimeError(@class.Superclass.Name, "Superclass must be a class.");
             if (superclass.IsData)
                 throw new RuntimeError(
@@ -1535,6 +1535,9 @@ public sealed partial class Interpreter
 
     public Completion VisitForIn(ForInStmt forIn)
     {
+        if (RangeItems(forIn.Collection) is { } range)
+            return ForInItems(forIn, range, null);
+
         SmoltObject value = Evaluate(forIn.Collection);
         SmoltObject collection = Iterated(value, forIn.Keyword);
         if (GeneratorOf(collection) is { } generator)
@@ -1544,15 +1547,54 @@ public sealed partial class Interpreter
                 OwnsGenerator(forIn.Collection, !collection.IsSameAs(value))
             );
 
-        List<SmoltObject> items = ItemsOf(collection, forIn.Keyword);
+        return ForInItems(
+            forIn,
+            ItemsOf(collection, forIn.Keyword),
+            forIn.Position != null ? collection.AsMap() : null
+        );
+    }
 
+    /// <summary>
+    /// For a loop written over range(...), its numbers without a list of them; null for any other
+    /// collection, of which nothing has been evaluated.
+    /// </summary>
+    private IReadOnlyList<SmoltObject>? RangeItems(Expr collection)
+    {
+        if (
+            collection
+                is not CallExpr
+                {
+                    HasSpread: false,
+                    Names: null,
+                    Callee: VariableExpr { Name.Lexeme: "range" } callee,
+                } call
+            || Evaluate(callee).AsCallable() is not NativeMethod.Bound { Method: var method }
+            || !ReferenceEquals(method, Library.Range)
+        )
+            return null;
+
+        SmoltObject[] arguments = [.. call.Arguments.Select(Evaluate)];
+        CheckCancelled(call.Paren);
+        try
+        {
+            return method.ArgumentCounts.Contains(arguments.Length)
+                ? Library.CountedRange(this, arguments)
+                : method.Invoke(this, SmoltObject.Nil, arguments).GetList().Items.ToList(); // says how many it takes
+        }
+        catch (RuntimeError error) when (error.LeftCall(call.Paren))
+        {
+            throw; // never reached: the filter gives the error its place
+        }
+    }
+
+    private Completion ForInItems(ForInStmt forIn, IReadOnlyList<SmoltObject> items, SmoltMap? map)
+    {
         Environment? previous = environment;
         // A fresh environment each pass when the body makes closures, so they keep that pass's
         // values; otherwise each pass sets every variable in the one scope.
         Environment? shared = forIn.HasClosures
             ? null
             : Environment.Scope(previous, forIn.SlotCount, forIn.SlotNames);
-        SmoltMap? map = forIn.Position != null ? collection.AsMap() : null;
         try
         {
             for (int position = 0; position < items.Count; position++)
@@ -1690,9 +1732,9 @@ public sealed partial class Interpreter
             SmoltType.List => collection.GetList().Items.ToList(),
             SmoltType.Set => collection.GetSet().Items.ToList(),
             SmoltType.Map => collection.GetMap().Keys.ToList(),
-            SmoltType.Str => collection
-                .GetString()
-                .Select(c => new SmoltObject(c.ToString()))
+            SmoltType.Str => Library
+                .Characters(collection.GetString())
+                .Select(c => new SmoltObject(c))
                 .ToList(),
             // A .NET object that holds items, such as HttpClient's headers.
             SmoltType.Native when Interop.ItemsOf(collection) is { } held => held,
@@ -1706,8 +1748,9 @@ public sealed partial class Interpreter
     /// <summary>Runs a for element's body once per item of its collection, each in the loop's scope.</summary>
     private void EachPass(ForElement element, Action body)
     {
-        SmoltObject collection = Evaluate(element.Collection);
-        List<SmoltObject> items = LoopItems(collection, element.Keyword);
+        IReadOnlyList<SmoltObject>? range = RangeItems(element.Collection);
+        SmoltObject collection = range == null ? Evaluate(element.Collection) : SmoltObject.Nil;
+        IReadOnlyList<SmoltObject> items = range ?? LoopItems(collection, element.Keyword);
         SmoltMap? map = element.Position != null ? collection.AsMap() : null;
         Environment? previous = environment;
         Environment? shared = element.HasClosures
@@ -1909,6 +1952,11 @@ public sealed partial class Interpreter
         {
             error.ThrownAt(throwStmt.Keyword);
             kind = error.Kind;
+        }
+        else if (value.AsSmoltInstance() is { } instance && ErrorClass.IsError(instance))
+        {
+            ErrorClass.ThrownAt(instance, throwStmt.Keyword);
+            kind = instance.Field("kind").AsString() ?? kind;
         }
 
         throw new ThrownError(throwStmt.Keyword, value) { Kind = kind };
@@ -2125,6 +2173,16 @@ public sealed partial class Interpreter
                 return true;
             case LiteralPattern literal:
                 return literal.Value == value;
+            case AlternativesPattern alternatives:
+                foreach (Pattern alternative in alternatives.Alternatives)
+                {
+                    if (Matches(alternative, value))
+                        return true;
+                }
+
+                return false;
+            case ComparisonPattern comparison:
+                return comparison.Fits(value);
             case BindingPattern binding:
                 DefineVariable(binding.Slot, binding.Name, value);
                 return true;
@@ -2302,6 +2360,8 @@ public sealed partial class Interpreter
     {
         returnValue =
             returnStatement.Value == null ? SmoltObject.Nil : Evaluate(returnStatement.Value);
+        if (returnStatement.Check != null && CheckHints)
+            HintChecks.CheckReturn(this, returnStatement, returnValue);
         return Completion.Return;
     }
 
@@ -2865,12 +2925,76 @@ public sealed partial class Interpreter
             return CallWith(script, call, scope);
 
         int count = call.Arguments.Count;
+        if (
+            count == 1
+            && call.Arguments[0] is BinaryExpr { BuiltinType: null } comparison
+            && function is NativeMethod.Bound { Method: var native }
+            && ReferenceEquals(native, Library.Assert)
+            && IsComparison(comparison.Operator.Type)
+        )
+            return AssertComparison(comparison, call.Paren);
 
         SmoltObject[] arguments = count == 0 ? [] : new SmoltObject[count];
         for (int i = 0; i < count; i++)
             arguments[i] = Evaluate(call.Arguments[i]);
 
         return Invoke(function, call.Paren, arguments);
+    }
+
+    private static bool IsComparison(TokenType op) =>
+        op
+            is TokenType.EQUAL_EQUAL
+                or TokenType.BANG_EQUAL
+                or TokenType.LESS
+                or TokenType.LESS_EQUAL
+                or TokenType.GREATER
+                or TokenType.GREATER_EQUAL
+                or TokenType.IN;
+
+    /// <summary>assert(a == b), with no message: when it fails, the error shows both values.</summary>
+    private SmoltObject AssertComparison(BinaryExpr comparison, Token paren)
+    {
+        SmoltObject left = Evaluate(comparison.Left);
+        SmoltObject right = Evaluate(comparison.Right);
+        if (Apply(comparison.Operator, left, right).IsTruthy())
+            return SmoltObject.Nil;
+
+        throw new RuntimeError(
+            paren,
+            $"Assertion failed: {Shown(left)} {comparison.Operator.Lexeme} {Shown(right)} is false."
+        )
+        {
+            Kind = ErrorKinds.Assertion,
+        };
+
+        static string Shown(SmoltObject value)
+        {
+            const int most = 200;
+            string text = value.Repr();
+            return text.Length <= most ? text : text[..most] + "...";
+        }
+    }
+
+    /// <summary>assertThrows(f): what calling f throws, as a catch receives it; null when it throws nothing.</summary>
+    internal SmoltObject? ThrownBy(SmoltObject function)
+    {
+        Environment? previous = environment;
+        // Counted as a try is, so the debugger doesn't take the error for one that ends the run.
+        catching++;
+        try
+        {
+            function.AsCallable()!.Call(this, []);
+            return null;
+        }
+        catch (RuntimeError error) when (!Stopping)
+        {
+            environment = previous;
+            return CaughtValue(error);
+        }
+        finally
+        {
+            catching--;
+        }
     }
 
     private static NativeType? LibraryOf(SmoltObject value) =>

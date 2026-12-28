@@ -1,0 +1,24 @@
+// A parameter can unpack a map, an instance or a list, with defaults, and { name } in a map is
+// short for { name: name }.
+
+fun area({ width, height = width }) {
+    return width * height
+}
+
+print(area({ width: 3, height: 4 }), area({ width: 5 }))
+
+// In arrows it saves naming what is only taken apart.
+let stock = { apples: 12, pears: 0, plums: 7 }
+let lines = stock.entries().map(([fruit, count]) => "${fruit}: ${count}")
+print(lines)
+
+fun order(name, quantity, { gift = false, note = nil } = {}) {
+    // The keys are the variables' names.
+    return { name, quantity, gift, note }
+}
+
+print(order("tea", 2))
+print(order("mugs", 4, { gift: true }))
+
+// Long numbers can be grouped, and \u names any character.
+print(1_000_000 / 0xff_ff > 15, "\u{2615} caf\u00e9")

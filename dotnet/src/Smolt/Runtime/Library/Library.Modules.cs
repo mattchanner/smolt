@@ -152,7 +152,7 @@ public static partial class Library
     public static NativeMethod Assert { get; } =
         Method(
             "assert",
-            "Stops with the error \"Assertion failed\" when the condition is false or nil, followed by the message if one is given. Does nothing otherwise.",
+            "Stops with the error \"Assertion failed\" when the condition is false or nil, followed by the message if one is given, or for a comparison such as a == b, both values. Does nothing otherwise.",
             ResultKind.Nil,
             (_, _, a) =>
                 a[0].IsTruthy()
@@ -167,6 +167,33 @@ public static partial class Library
                     },
             "assert(condition)",
             "assert(condition, message)"
+        );
+
+    public static NativeMethod AssertThrows { get; } =
+        Method(
+            "assertThrows",
+            "Calls a function, which must throw, and returns what it threw, as a catch would receive it: assertThrows(() => parse(\"x\")).message. Stops with the error \"Assertion failed\" (and the message, if one is given) when it throws nothing.",
+            ResultKind.Unknown,
+            (i, _, a) =>
+            {
+                if (a[0].AsCallable() is not { MinArity: 0 })
+                    throw new RuntimeError(
+                        $"assertThrows() needs a function with no parameters, as in assertThrows(() => f(1)), not {a[0].Described}."
+                    )
+                    {
+                        Kind = ErrorKinds.Type,
+                    };
+
+                return i.ThrownBy(a[0])
+                    ?? throw new RuntimeError(
+                        $"Assertion failed: {(a.Length > 1 ? a[1].ToString() : "nothing was thrown.")}"
+                    )
+                    {
+                        Kind = ErrorKinds.Assertion,
+                    };
+            },
+            "assertThrows(function)",
+            "assertThrows(function, message)"
         );
 
     private static SmoltObject PrintLine(Interpreter interpreter, SmoltObject[] values)
@@ -188,6 +215,48 @@ public static partial class Library
             );
 
         return SmoltObject.Nil;
+    }
+
+    /// <summary>
+    /// What a for loop over range(...) goes through: the same numbers range gives, counted as
+    /// the loop asks for them when they are ordinary whole numbers, so a long range costs no memory.
+    /// </summary>
+    internal static IReadOnlyList<SmoltObject> CountedRange(
+        Interpreter interpreter,
+        SmoltObject[] arguments
+    )
+    {
+        if (!SmoltObject.DoublesOnly && arguments.All(a => a.IsNumber && a.IsSmallWhole))
+        {
+            long start = arguments.Length > 1 ? (long)arguments[0].GetNumber() : 0;
+            long end = (long)arguments[arguments.Length > 1 ? 1 : 0].GetNumber();
+            long step = arguments.Length > 2 ? (long)arguments[2].GetNumber() : 1;
+            if (step != 0)
+            {
+                // Rounded up: the last step may stop short of the end.
+                long count = (end - start + step - Math.Sign(step)) / step;
+                if (count <= int.MaxValue)
+                    return new Counting(start, step, (int)Math.Max(count, 0));
+            }
+        }
+
+        return NumberRange(interpreter, arguments).GetList().Items.ToList();
+    }
+
+    private sealed class Counting(long start, long step, int count) : IReadOnlyList<SmoltObject>
+    {
+        public int Count => count;
+
+        public SmoltObject this[int index] => new(start + index * step);
+
+        public IEnumerator<SmoltObject> GetEnumerator()
+        {
+            for (int i = 0; i < count; i++)
+                yield return this[i];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() =>
+            GetEnumerator();
     }
 
     private static SmoltObject NumberRange(Interpreter interpreter, SmoltObject[] arguments)

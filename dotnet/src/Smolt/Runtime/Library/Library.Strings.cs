@@ -169,9 +169,9 @@ public static partial class Library
                 ),
                 Method(
                     "chars",
-                    "Returns the characters as a list of one-character strings.",
+                    "Returns the characters as a list of one-character strings. A character outside the basic plane, such as an emoji, stays whole, though length counts it as two.",
                     ResultKind.List,
-                    (_, s, _) => Strings(Text(s).Select(c => c.ToString())),
+                    (_, s, _) => Strings(Characters(Text(s))),
                     "chars()"
                 ),
                 Method(
@@ -473,7 +473,22 @@ public static partial class Library
     }
 
     private static IEnumerable<string> Split(string text, string separator) =>
-        separator.Length == 0 ? text.Select(c => c.ToString()) : text.Split(separator);
+        separator.Length == 0 ? Characters(text) : text.Split(separator);
+
+    /// <summary>
+    /// The text's characters, a pair of surrogates (an emoji, say) as one, which is what a for
+    /// loop, chars() and split("") go through.
+    /// </summary>
+    internal static IEnumerable<string> Characters(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && char.IsSurrogatePair(text, i))
+                yield return text.Substring(i++, 2);
+            else
+                yield return text[i].ToString();
+        }
+    }
 
     /// <summary>The code point at an index, a pair of surrogates read as one.</summary>
     private static int CodeAt(string text, SmoltObject[] arguments)

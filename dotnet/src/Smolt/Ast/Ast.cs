@@ -146,6 +146,16 @@ public sealed record TypeHint(Expr Type, string Text)
     /// </summary>
     public IReadOnlyList<TypeHint> Arguments { get; init; } = [];
 
+    /// <summary>
+    /// For "function(Order, number): string": the types it is called with; null for a plain
+    /// "function" and every other hint. As with <see cref="Arguments"/>, only the editor uses
+    /// these: at run time the value must be callable.
+    /// </summary>
+    public IReadOnlyList<TypeHint>? Inputs { get; init; }
+
+    /// <summary>What a function hint says the function gives, after its ')'; null when it doesn't say.</summary>
+    public TypeHint? Result { get; init; }
+
     /// <summary>How many types a built-in type takes in '&lt;&gt;': map 2; list, set and generator 1; others none.</summary>
     public static int ArgumentCount(string type) =>
         type switch
@@ -339,8 +349,16 @@ public class BlockStmt(List<Stmt> statements) : Stmt, IScopeNode
         interpreter.VisitBlock(this);
 }
 
+/// <summary>A return in a function with a return hint: what its value is checked against.</summary>
+/// <param name="Function">The function as the error names it.</param>
+/// <param name="Depth">How many scopes out from the return the function was declared, where its hint is read.</param>
+public sealed record ReturnCheck(TypeHint Hint, string Function, int Depth);
+
 public class ReturnStmt(Token keyword, Expr? value) : Stmt
 {
+    /// <summary>Set by the resolver when the function has a return hint to check; otherwise null.</summary>
+    public ReturnCheck? Check { get; internal set; }
+
     public Token Keyword { get; } = keyword;
     public Expr? Value { get; } = value;
 
@@ -859,6 +877,9 @@ public sealed record MapEntry(Expr Key, Expr Value, Token? Name, Token? KeyToken
     public bool IsSpread => Key is SpreadExpr;
 
     public bool IsElement => Key is ForElement or IfElement;
+
+    /// <summary>Written as the name alone, "{ name }": the value is the variable of that name.</summary>
+    public bool IsShorthand { get; init; }
 }
 
 /// <summary>{ key: value, ... }: a map with its entries in the order written.</summary>
@@ -911,6 +932,9 @@ public class DestructureAssignExpr(
 
     /// <summary>The keys written with a name after them (`email: e`), which name no variable.</summary>
     public IReadOnlyList<Token> RenamedKeys { get; init; } = [];
+
+    /// <summary>The keys written alone (`name`), each the variable it assigns too.</summary>
+    public IReadOnlyList<Token> ShorthandKeys { get; init; } = [];
 
     public override R Accept<R>(IExprVisitor<R> visitor) => visitor.VisitDestructureAssign(this);
 
@@ -1215,6 +1239,33 @@ public sealed class LiteralPattern(Token token, SmoltObject value) : Pattern
 {
     public override Token Token { get; } = token;
     public SmoltObject Value { get; } = value;
+}
+
+/// <summary>"1 | 2": matches what any of its patterns does. None of them may bind a name.</summary>
+public sealed class AlternativesPattern(List<Pattern> alternatives) : Pattern
+{
+    public override Token Token => Alternatives[0].Token;
+    public List<Pattern> Alternatives { get; } = alternatives;
+}
+
+/// <summary>
+/// ">= 90": matches a number on that side of a number, or a string of a string; anything else
+/// doesn't fit, rather than being an error.
+/// </summary>
+public sealed class ComparisonPattern(Token op, SmoltObject value) : Pattern
+{
+    public override Token Token { get; } = op;
+    public SmoltObject Value { get; } = value;
+
+    internal bool Fits(SmoltObject subject) =>
+        subject.SmoltType == Value.SmoltType
+        && Token.Type switch
+        {
+            TokenType.LESS => subject < Value,
+            TokenType.LESS_EQUAL => subject <= Value,
+            TokenType.GREATER => subject > Value,
+            _ => subject >= Value,
+        };
 }
 
 /// <summary>"_": matches anything and binds nothing.</summary>

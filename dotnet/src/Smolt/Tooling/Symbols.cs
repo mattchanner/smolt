@@ -199,6 +199,16 @@ public sealed class SymbolTable
 
     internal void AddMapKey(Token token) => mapKeys.Add(token);
 
+    private readonly HashSet<Token> shorthands = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// True for a name that is both a map's key and a variable: "{ name }" as a literal, or as a
+    /// pattern. Renaming the variable must keep the key, so it becomes "{ name: newName }".
+    /// </summary>
+    public bool IsShorthand(Token token) => shorthands.Contains(token);
+
+    internal void AddShorthand(Token token) => shorthands.Add(token);
+
     private readonly HashSet<Token> setKeywords = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>True for the 'set' starting a setter, which the scanner sees as a plain name.</summary>
@@ -240,6 +250,13 @@ public sealed class SymbolTable
     public IReadOnlyList<MatchExpr> MatchExpressions => matchExpressions;
 
     internal void AddMatch(MatchExpr match) => matchExpressions.Add(match);
+
+    private readonly List<(Token Jump, Stmt After)> unreachable = [];
+
+    /// <summary>The first statement after each return, throw, break or continue in the same block, which never runs.</summary>
+    public IReadOnlyList<(Token Jump, Stmt After)> Unreachable => unreachable;
+
+    internal void AddUnreachable(Token jump, Stmt after) => unreachable.Add((jump, after));
 
     private readonly List<MapExpr> mapLiterals = [];
     private readonly List<IndexSetExpr> indexWrites = [];

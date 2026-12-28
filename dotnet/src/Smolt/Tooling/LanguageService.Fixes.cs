@@ -181,6 +181,8 @@ public sealed partial class LanguageService
         found.AddRange(UnknownHostKeys());
         found.AddRange(HintDiagnostics());
         found.AddRange(UncoveredEnumMembers());
+        found.AddRange(UnusedNames());
+        found.AddRange(UnreachableCode());
 
         return found.OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
     }
@@ -432,18 +434,23 @@ public sealed partial class LanguageService
             bool coversAll = false;
             foreach (MatchArm arm in match.Arms.Where(a => a.Guard == null))
             {
-                switch (arm.Pattern)
-                {
-                    case WildcardPattern or BindingPattern:
-                    case ClassPattern @class when TypeOf(@class.Type).Symbol == enumSymbol:
-                        coversAll = true;
-                        break;
-                    case ValuePattern value
-                        when TypeOf(value.Value.Object) is { Kind: TypeKind.Class } type
-                            && type.Symbol == enumSymbol:
-                        covered.Add(value.Value.Name.Lexeme);
-                        break;
-                }
+                foreach (
+                    Pattern pattern in arm.Pattern is AlternativesPattern several
+                        ? several.Alternatives
+                        : [arm.Pattern]
+                )
+                    switch (pattern)
+                    {
+                        case WildcardPattern or BindingPattern:
+                        case ClassPattern @class when TypeOf(@class.Type).Symbol == enumSymbol:
+                            coversAll = true;
+                            break;
+                        case ValuePattern value
+                            when TypeOf(value.Value.Object) is { Kind: TypeKind.Class } type
+                                && type.Symbol == enumSymbol:
+                            covered.Add(value.Value.Name.Lexeme);
+                            break;
+                    }
             }
 
             List<string> missing = enumSymbol
@@ -615,6 +622,35 @@ public sealed partial class LanguageService
                 );
             return [new CodeFix("Write an arrow function", edits)];
         }
+        // "not x", "x not in xs", "x is not T": "!x", "!(x in xs)", "!(x is T)".
+        if (
+            message.StartsWith(WrongNot.MessageStart, StringComparison.Ordinal)
+            && Analysis.WrongNots.FirstOrDefault(n =>
+                n.Not.Line == diagnostic.Line && n.Not.Column == diagnostic.Column
+            )
+                is { } wrong
+        )
+        {
+            Token after = tokens[IndexOf(wrong.Not) + 1];
+            int gap =
+                after.Line == wrong.Not.Line
+                    ? after.Column - wrong.Not.Column
+                    : wrong.Not.Lexeme.Length;
+            bool leads = wrong.First == after;
+            List<TextEdit> edits = [];
+            if (!leads)
+                edits.Add(new TextEdit(wrong.First.Line, wrong.First.Column, 0, wrong.Before));
+            edits.Add(
+                new TextEdit(wrong.Not.Line, wrong.Not.Column, gap, leads ? wrong.Before : "")
+            );
+            if (wrong.Bracketed)
+            {
+                (int endLine, int endColumn) = OldFormPrint.EndOf(wrong.Last);
+                edits.Add(new TextEdit(endLine, endColumn, 0, ")"));
+            }
+            return [new CodeFix("Write '!'", edits)];
+        }
+
         if (message.StartsWith("Expect a matching '}'", StringComparison.Ordinal))
             return [new CodeFix("Add the missing '}'", [ClosingBrace(diagnostic)])];
 

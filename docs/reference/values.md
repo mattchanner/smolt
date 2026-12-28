@@ -64,6 +64,7 @@ and the like: `list.count`, `str.length`, `indexOf`) may stay exact and still re
 `isExact()`, but any arithmetic on them gives a double. Whole numbers a double holds exactly (up to 2^53) print without a decimal point, as in
 JavaScript.
 
+A `_` may separate the digits of any number, `1_000_000`.
 Whole numbers can also be written in hexadecimal, `0xff`, or binary, `0b1010`, up to 64 bits;
 both are exact. `str(n, base)` writes a whole number in a base from 2 to 36 (`str(255, 16)` is
 `"ff"`, `str(5, 2)` is `"101"`) and `num(text, base)` reads one back (`num("ff", 16)` is `255`;
@@ -74,7 +75,11 @@ that base. The [bitwise operators](operators.md#bits) work on whole numbers.
 
 A string's `length` is a property, `"hello".length` is `5`, with no brackets. Strings have the methods `upper`, `lower`, `trim`, `trimStart`, `trimEnd`, `isEmpty`, `contains`, `startsWith`, `endsWith`, `indexOf`, `lastIndexOf`, `at`, `lines` (the lines, without a last empty one), `substring` and `slice` (the same), `split`, `chars`, `replace`, `repeat`, `reverse`, `format` (below), `matches(pattern)` for a [regular expression](standard-library.md#regular-expressions), and `padStart(width, fill)` and `padEnd(width, fill)` for lining up columns (`"7".padStart(3, "0")` is `"007"`; the fill is a space if not given). `s[i]` gives a one-character string, and `s[-1]` the last. `substring`, `slice` and a list's `slice` take positions as Python does: a negative one counts from the end and one past either end stops there, so `xs.slice(0, 3)` is at most three items and `xs.slice(-2)` the last two. All of them return new strings, because strings never change.
 
+`length` and positions count UTF-16 units, as .NET and JavaScript do, so most emoji count as two: `"👍".length` is `2`. A `for` loop over a string, `chars()`, `split("")` and `reverse()` keep each one whole, so `s.chars().count` is the number of characters.
+
 `format` fills in values: `{}` takes the next value, `{0}` the first, and `{name}` a key of a map given as the only value, so `"{} has {} items".format(name, n)` and `"{name}: {total}".format(order)` both work; write `{{` and `}}` for braces. After a colon comes a [.NET format](https://learn.microsoft.com/dotnet/standard/base-types/formatting-types) for a number or date: `{0:N2}` is `1,234.50`, `{0:0.000}` three decimals, `{0:X}` hexadecimal and `{0:yyyy-MM-dd}` a date. A width after a comma pads the value, `{0,8}` on the left and `{0,-8}` on the right, which lines up columns.
+
+In a string, `\n`, `\t` and `\r` are a new line, a tab and a carriage return, and `\"`, `\\` and `\$` those characters. `\u00e9` is a character by its number, as four hexadecimal digits, and `\u{1F600}` one by up to six, which reaches every character.
 
 A raw string, `r"..."`, takes its text exactly as written: no escapes and no `${}`, so a backslash is a backslash. Use one for [regular expressions](standard-library.md#regular-expressions), `r"\d+\.\d+"`, and Windows paths, `r"C:\data\new"`. It may span lines, and can't hold a `"`. Any string may span lines; `dedent()` takes off the indent its lines share, and an empty first line, so text written indented inside a function comes out flush.
 

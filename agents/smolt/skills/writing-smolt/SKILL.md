@@ -17,15 +17,19 @@ https://smolt-lang.org/docs/<page>.md; the index is https://smolt-lang.org/llms.
 - `print(x)` is a function. `print x` is an error.
 - Arrow lambdas only: `x => x * 2`, `(a, b) => { return a + b }`. No `function` expressions and
   no `lambda`.
-- `**` is power; `^` is an error. Logic is `and`, `or`, `!`.
+- `**` is power; `^` is an error. Logic is `and`, `or`, `!`: no `not`, so `!(x in xs)`.
 - `Set([1, 2])` and `Map()` take a list or nothing, not loose arguments.
 - `type(true)` is `"boolean"`.
 - A list's size is `xs.count`, a string's `s.length`: properties, no `()`.
-- `match` arms take one pattern each (no `1 | 2`); a `match` used as a value must have an arm
+- A `match` arm may be `1 | 2 =>` or `>= 90 =>`; there is no range pattern. A `match` used as a value must have an arm
   that fits or it is an error, so end with `_ =>`.
 - A statement ends at the end of its line. Don't start a line with `(`, `[` or `-` meaning to
   continue the line before.
 - Numbers are exact decimals: `0.1 + 0.2 == 0.3`. Don't add rounding workarounds.
+- Parameters unpack with `fun f({ width, height = 1 })` or `([k, v]) => ...`, and `{ name }` is a map
+  with that key. A function's hint is `function(Order): string`, not `(Order) => string`.
+- Your own error types inherit from `Error`: `class Timeout < Error {}`.
+- `xs.sort()` changes the list; `xs.sorted()` returns a new one.
 - Members starting with `_` are private to their class or module.
 - Built-ins a host withholds (often `File`, `Http`, `Env`, `Shell`) fail with "'File' isn't
   available to this script." If the script runs inside an application, use what the host gives
@@ -40,7 +44,8 @@ reasoning about whether code works:
 - `smolt script.smolt` runs a script. Exit code 65 is a syntax or scope error, 70 a runtime
   error.
 - `smolt test script.smolt` runs every top-level `fun test...()` in the file; write tests that
-  way, with `assert(condition, "message")`.
+  way, with `assert(a == b)`, whose failure shows both values, and `assertThrows(() => f())`,
+  which returns the error.
 - `smolt fmt script.smolt` formats in place; `smolt fmt --check folder` lists files it would
   change. Format what you write.
 - `help(value)` and `dir(value)` describe a value from inside a script or the REPL (`smolt`).

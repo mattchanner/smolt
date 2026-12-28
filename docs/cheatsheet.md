@@ -17,6 +17,8 @@ let x = 0.1 + 0.2    // 0.3 exactly
 let big = 2 ** 100   // whole numbers grow
 let s = "a ${n} b"   // interpolation
 let r = r"C:\raw"    // no escapes
+let u = "\u{1F600}"  // any character
+let big = 1_000_000
 let ok = true
 let none = nil
 let xs = [1, 2, 3]
@@ -74,13 +76,16 @@ outer: for (let x in xs) {
 
 let label = match (n) {
     0 => "none",
+    1 | 2 => "a few",
+    >= 100 => "lots",
     number k if k > 9 => "many",
     _ => "some",
 }
 ```
 
 `match` patterns: literals, `_`, a name, `[a, b]`, `{ key }`, `Circle c`, `number n`,
-`Status.Shipped`, `Line(p, q)` for data classes, each with an optional `if` guard. A `match`
+`Status.Shipped`, `Line(p, q)` for data classes, `p | q` (binding no names), `>= 90`, each with an
+optional `if` guard. A `match`
 starting a statement has statement arms (`=> { ... }`). [Control flow](reference/control-flow.md)
 
 ## Functions
@@ -97,7 +102,11 @@ let both = (a) => {
 }
 
 fun total(...items) {
-    return items |> sum
+    return items.sum()
+}
+
+fun size({ w, h = w }) {   // unpacks a map
+    return { w, h }        // { w: w, h: h }
 }
 
 area(3)
@@ -106,8 +115,9 @@ total(...xs)         // spread
 [for (let x in xs) if (x > 1) x * 2]
 ```
 
-Hints (`: number`, `: list<Order>`, `: string | nil`, a class name) are checked when a function
-is called. Closures capture variables. `print(...)` is a function, not a statement.
+Hints (`: number`, `: list<Order>`, `: string | nil`, `: function(Order): string`, a
+class name) are checked when a function
+is called and as it returns. Closures capture variables. `print(...)` is a function, not a statement.
 [Functions](reference/functions.md)
 
 ## Classes, traits, enums
@@ -162,6 +172,9 @@ try {
     cleanUp()
 }
 
+class Timeout < Error {}     // your own
+// throw Timeout("slow", cause: e)
+
 using (let f = open()) { }   // disposed
 
 fun evens() {
@@ -190,9 +203,9 @@ A file's globals are its exports, except names starting with `_`.
 
 | | |
 |---|---|
-| Functions | `print`, `str`, `num`, `char`, `type`, `range`, `input`, `assert`, `help`, `dir`, `clock`, `sleep`, `Set`, `Map`, `Error` |
+| Functions | `print`, `str`, `num`, `char`, `type`, `range`, `input`, `assert`, `assertThrows`, `help`, `dir`, `clock`, `sleep`, `Set`, `Map`, `Error` |
 | Strings | `length`, `upper`, `lower`, `trim`, `split`, `lines`, `replace`, `contains`, `startsWith`, `endsWith`, `indexOf`, `substring`, `slice`, `padStart`, `format`, `matches`, `repeat`, `reverse` |
-| Lists | `count`, `add`, `insert`, `remove`, `pop`, `map`, `filter`, `reduce`, `forEach`, `find`, `findIndex`, `any`, `all`, `sort`, `groupBy`, `sum`, `min`, `max`, `unique`, `chunk`, `zip`, `join`, `slice`, `take`, `skip` |
+| Lists | `count`, `add`, `insert`, `remove`, `pop`, `map`, `filter`, `reduce`, `forEach`, `find`, `findIndex`, `any`, `all`, `sort`, `sorted`, `groupBy`, `sum`, `min`, `max`, `unique`, `chunk`, `zip`, `join`, `slice`, `take`, `skip` |
 | Maps | `count`, `keys`, `values`, `entries`, `has`, `get`, `set`, `remove`; `m.key` reads a key |
 | Sets | `count`, `add`, `contains`, `remove`, `union`, `intersect`, `difference`; `a + b`, `a - b` |
 | Modules | `Math`, `Random`, `Date`, `Json`, `Csv`, `Regex`, `Hash`, `Bytes`, `Compress`, `Path`, `File`, `Dir`, `Env`, `Shell`, `Http`, `OAuth`, `Log` |
@@ -204,7 +217,9 @@ A file's globals are its exports, except names starting with `_`.
 
 ```js
 fun testTotals() {
-    assert(total(1, 2) == 3, "adds")
+    assert(total(1, 2) == 3)
+    let e = assertThrows(() => total("a"))
+    assert(e.kind == "type")
 }
 ```
 

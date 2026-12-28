@@ -1,0 +1,36 @@
+// A match arm can take one of several patterns with '|', and compare with <, <=, > and >=.
+
+enum Day { Mon, Tue, Wed, Thu, Fri, Sat, Sun }
+
+fun plan(day) {
+    return match (day) {
+        Day.Sat | Day.Sun => "rest"
+        Day.Fri => "finish up"
+        _ => "work"
+    }
+}
+
+fun grade(score) {
+    return match (score) {
+        >= 90 => "A"
+        >= 75 => "B"
+        >= 50 => "C"
+        number _ => "try again"
+        _ => "not a score"
+    }
+}
+
+print(Day.values().map(plan))
+print([95, 80, 50, 12, "late"].map(grade))
+
+// They nest inside other patterns.
+fun where(point) {
+    return match (point) {
+        [0, 0] => "the middle"
+        [0, _] | [_, 0] => "on an axis"
+        [> 0, > 0] => "top right"
+        _ => "somewhere else"
+    }
+}
+
+print([[0, 0], [0, 4], [2, 3], [-1, 3]].map(where))
