@@ -23,7 +23,10 @@ public record SignatureHelp(
 /// <summary>A region the editor can fold: from a '{' to its '}', 1-based.</summary>
 public record FoldingRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
 
-/// <param name="Locations">Every occurrence to replace; empty when there is an error.</param>
+/// <param name="Locations">
+/// Every occurrence to replace, by its <see cref="SourceLocation.Prefix"/> and the new name; empty
+/// when there is an error.
+/// </param>
 /// <param name="Error">Why the rename can't be done, or null.</param>
 public record RenameResult(IReadOnlyList<SourceLocation> Locations, string? Error)
 {
@@ -239,6 +242,18 @@ public sealed partial class LanguageService
             }
         }
 
+        if (type is { Kind: TypeKind.HintedFunction, Hinted: { } hint })
+        {
+            List<string> inputs = hint.Inputs!.Select(i => i.Text).ToList();
+            return
+            [
+                new SignatureInfo(
+                    Call(name.Lexeme, inputs) + Resolver.HintText(hint.Result),
+                    inputs
+                ),
+            ];
+        }
+
         // Built-ins: module functions, standard library methods and global functions such as clock.
         if (callee != null && NativeCallee(callee, out _) is { } method)
             return method.Signatures.Select(s => ParseSignature(s, method.Documentation)).ToList();
@@ -326,6 +341,7 @@ public sealed partial class LanguageService
             .Cast<Token>()
             .OrderBy(t => t.Line)
             .ThenBy(t => t.Column)
+            .Where(t => t.File != ErrorClass.File)
             .Select(LocationOf)
             .ToList();
     }
@@ -361,6 +377,11 @@ public sealed partial class LanguageService
             );
         }
 
+        if (symbol.Declaration?.File == ErrorClass.File)
+            return RenameResult.Failed(
+                $"'{symbol.Name}' is built-in, as part of Error, so it can't be renamed."
+            );
+
         if (ServiceOf(symbol.Declaration) != this)
             return RenameResult.Failed(
                 $"'{symbol.Name}' is declared in {Path.GetFileName(symbol.Declaration!.File)}; rename it there."
@@ -369,7 +390,24 @@ public sealed partial class LanguageService
         if (newName != symbol.Name && IsTaken(symbol, newName) is { } where)
             return RenameResult.Failed($"'{newName}' is already declared {where}.");
 
-        return new RenameResult(ReferencesOf(symbol), null);
+        // "{ name }" is a key too, which stays: "{ name: newName }".
+        HashSet<(int, int)> shorthands = tokens
+            .Where(symbols.IsShorthand)
+            .Select(t => (t.Line, t.Column))
+            .ToHashSet();
+        return new RenameResult(
+            ReferencesOf(symbol)
+                .Select(l =>
+                    l.File == null && shorthands.Contains((l.Line, l.Column))
+                        ? l with
+                        {
+                            Prefix = $"{symbol.Name}: ",
+                        }
+                        : l
+                )
+                .ToList(),
+            null
+        );
     }
 
     /// <returns>Where the new name would clash, or null if it's free.</returns>

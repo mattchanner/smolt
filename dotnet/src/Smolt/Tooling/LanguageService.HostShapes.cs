@@ -60,12 +60,73 @@ public sealed partial class LanguageService
         }
 
         // A function's or method's '(' follows its name, so only a lambda's value position finds a shape.
-        return
-            ShapeAt(start - 1) is { Callback: { } callback }
-            && index < callback.Count
-            && callback[index] is { } type
-            ? new InferredType(TypeKind.Module, Module: type.Value)
-            : InferredType.Unknown;
+        if (ShapeAt(start - 1) is { Callback: { } callback })
+            return index < callback.Count && callback[index] is { } type
+                ? new InferredType(TypeKind.Module, Module: type.Value)
+                : InferredType.Unknown;
+
+        // A script's own hint: "fun each(f: function(Order))", or "let f: function(Order) = o => ...".
+        TypeHint? hint = HintAt(start);
+        if (hint is { IsUnion: true })
+            hint = hint.Options.Where(o => o.Inputs != null).ToList() is [var only] ? only : null;
+        return TypeInHint(hint?.Inputs?.ElementAtOrDefault(index));
+    }
+
+    /// <summary>The hint of what a value starting at a token is given to: a parameter of a script's function, or a 'let'.</summary>
+    private TypeHint? HintAt(int start)
+    {
+        if (start < 1)
+            return null;
+
+        if (tokens[start - 1].Type == TokenType.EQUAL)
+            return AllSymbols(symbols.Global)
+                .FirstOrDefault(s =>
+                    s is { Hint: not null, Initializer: LambdaExpression lambda }
+                    && ReferenceEquals(lambda.Keyword, tokens[start])
+                )
+                ?.Hint;
+
+        int open = EnclosingOpen(start - 1, out int segment, out int index);
+        if (
+            open < 1
+            || tokens[open].Type != TokenType.LEFT_PAREN
+            || !IsCallParen(open)
+            || ParseChain(open - 1) is not { } callee
+        )
+            return null;
+
+        string? named = null;
+        if (start == segment)
+        {
+            if (
+                ChainStart(open - 1) is var chain and > 0
+                && tokens[chain - 1].Type == TokenType.PIPE
+            )
+                index++;
+        }
+        else if (IsKeyed(segment, start))
+            named = tokens[segment].Lexeme;
+        else
+            return null;
+
+        InferredType type = TypeOf(callee);
+        if (type is { Kind: TypeKind.HintedFunction, Hinted: { } hinted })
+            return named == null ? hinted.Inputs!.ElementAtOrDefault(index) : null;
+
+        IFunctionNode? function = type switch
+        {
+            { Kind: TypeKind.Lambda } => type.Lambda,
+            { Kind: TypeKind.Function } => type.Symbol!.Function,
+            { Kind: TypeKind.Class, Symbol: { } made } => ServiceOf(made.Declaration)
+                .FindMember(made, "init")
+                ?.Function,
+            _ => null,
+        };
+        if (function == null)
+            return null;
+        if (named != null)
+            index = function.Parameters.FindIndex(p => p.Lexeme == named);
+        return index < 0 ? null : function.ParameterHints.ElementAtOrDefault(index);
     }
 
     /// <summary>The shape expected for a value whose first token is at <paramref name="start"/>.</summary>
@@ -213,7 +274,7 @@ public sealed partial class LanguageService
             _ => null,
         };
 
-    /// <summary>The tokens of the keys written in the map literal a '{' opens: names or strings before a ':'.</summary>
+    /// <summary>The tokens of the keys written in the map literal a '{' opens: names or strings before a ':', and names alone, "{ name }".</summary>
     private IEnumerable<Token> KeyTokens(int brace)
     {
         int depth = 0;
@@ -225,7 +286,11 @@ public sealed partial class LanguageService
                 depth == 0
                 && segmentStart
                 && i + 1 < tokens.Count
-                && tokens[i + 1].Type == TokenType.COLON
+                && (
+                    tokens[i + 1].Type == TokenType.COLON
+                    || token.Type == TokenType.IDENTIFIER
+                        && tokens[i + 1].Type is TokenType.COMMA or TokenType.RIGHT_BRACE
+                )
                 && KeyName(token) != null
             )
                 yield return token;

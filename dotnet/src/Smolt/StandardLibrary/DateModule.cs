@@ -27,21 +27,26 @@ public static class DateModule
         return new(new DateTimeOffset(midnight, script.Time.LocalTimeZone.GetUtcOffset(midnight)));
     }
 
-    [Doc("The date and time given, in UTC. Months count from 1 (January) and days from 1.")]
+    [Doc(
+        "The date and time given, in UTC or in a time zone such as \"Europe/London\". Months count from 1 (January) and days from 1."
+    )]
     public static Date Of(
         int year,
         int month,
         int day,
         int hour = 0,
         int minute = 0,
-        int second = 0
+        int second = 0,
+        string? zone = null
     )
     {
+        TimeZoneInfo? at = zone == null ? null : Zones.Find(zone);
         try
         {
-            return new Date(
-                new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.Zero)
-            );
+            DateTime time = new(year, month, day, hour, minute, second);
+            return at == null
+                ? new Date(new DateTimeOffset(time, TimeSpan.Zero))
+                : Zones.At(time, at);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -52,16 +57,43 @@ public static class DateModule
     }
 
     [Doc(
-        "Reads a date from text, such as \"2026-12-10\", \"2026-12-10T14:30:00Z\" or \"10 Dec 2026 14:30\". Without an offset the time is taken as UTC."
+        "Reads a date from text, such as \"2026-12-10\", \"2026-12-10T14:30:00Z\" or \"10 Dec 2026 14:30\". Without an offset the time is taken as UTC, or as in the time zone given."
     )]
-    public static Date Parse(string text) =>
+    public static Date Parse(string text, string? zone = null)
+    {
+        if (zone == null)
+            return new Date(Read(text, DateTimeStyles.AssumeUniversal));
+
+        // An offset in the text says when it is; without one it is a time on the zone's clocks.
+        TimeZoneInfo at = Zones.Find(zone);
+        DateTime wall = ReadWall(text, out bool hasOffset);
+        return hasOffset
+            ? new Date(Read(text, DateTimeStyles.AssumeUniversal), at)
+            : Zones.At(wall, at);
+    }
+
+    /// <summary>The time as written, and whether the text gave an offset with it.</summary>
+    private static DateTime ReadWall(string text, out bool hasOffset)
+    {
+        Read(text, DateTimeStyles.None);
+        DateTime read = DateTime.Parse(
+            text,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind
+        );
+        // Text without an offset is the only kind that reads as no particular zone's time.
+        hasOffset = read.Kind != DateTimeKind.Unspecified;
+        return read;
+    }
+
+    private static DateTimeOffset Read(string text, DateTimeStyles styles) =>
         DateTimeOffset.TryParse(
             text,
             CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal,
+            styles,
             out DateTimeOffset value
         )
-            ? new Date(value)
+            ? value
             : throw new ScriptError(
                 $"\"{text}\" isn't a date that can be read. Try \"2026-12-10\" or \"2026-12-10T14:30:00Z\"."
             );
@@ -73,11 +105,56 @@ public static class DateModule
         new(DateTimeOffset.UnixEpoch.AddSeconds(seconds));
 }
 
-/// <summary>A date and time with its offset from UTC. Never changes: the add methods return a new one.</summary>
-[Doc("A date and time. It never changes: the add methods return a new Date.")]
-public sealed class Date(DateTimeOffset value)
+/// <summary>Time zones by name, and the moments their clocks show a time.</summary>
+internal static class Zones
 {
-    internal DateTimeOffset Value { get; } = value;
+    public static TimeZoneInfo Find(string name)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(name);
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            throw new ScriptError(
+                $"There is no time zone \"{name}\". Use a name such as \"Europe/London\" or \"America/New_York\"."
+            );
+        }
+    }
+
+    /// <summary>
+    /// When a zone's clocks show a time. As they go back it is shown twice, and this is the first;
+    /// a time they skip as they go forward is as far after the change as it was meant to be.
+    /// </summary>
+    public static Date At(DateTime wall, TimeZoneInfo zone)
+    {
+        wall = DateTime.SpecifyKind(wall, DateTimeKind.Unspecified);
+        TimeSpan offset = zone.IsAmbiguousTime(wall)
+            ? zone.GetAmbiguousTimeOffsets(wall).Max()
+            : zone.GetUtcOffset(wall);
+        return new Date(new DateTimeOffset(wall, offset), zone);
+    }
+}
+
+/// <summary>A date and time with its offset from UTC. Never changes: the add methods return a new one.</summary>
+/// <remarks>
+/// In a time zone (<paramref name="zone"/>), adding days or months keeps the clock's time, and
+/// adding hours or less counts real time, with the offset following the zone's clocks.
+/// </remarks>
+[Doc("A date and time. It never changes: the add methods return a new Date.")]
+public sealed class Date(DateTimeOffset value, TimeZoneInfo? zone = null)
+{
+    internal DateTimeOffset Value { get; } =
+        zone == null ? value : TimeZoneInfo.ConvertTime(value, zone);
+
+    /// <summary>This date some real time later, in its zone.</summary>
+    internal Date Later(TimeSpan time) => new(Value.Add(time), zone);
+
+    private Date OnClock(DateTimeOffset moved) =>
+        zone == null ? new Date(moved) : Zones.At(moved.DateTime, zone);
+
+    [Doc("The time zone inZone put the date in, such as \"Europe/London\", or nil.")]
+    public string? Zone => zone?.Id;
 
     [Doc("The year, such as 2026.")]
     public int Year => Value.Year;
@@ -127,21 +204,21 @@ public sealed class Date(DateTimeOffset value)
             : Value.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
 
     [Doc("Returns the date that many days later; a negative number goes back.")]
-    public Date AddDays(double days) => new(Value.AddDays(days));
+    public Date AddDays(double days) => OnClock(Value.AddDays(days));
 
     [Doc("Returns the date that many hours later; a negative number goes back.")]
-    public Date AddHours(double hours) => new(Value.AddHours(hours));
+    public Date AddHours(double hours) => new(Value.AddHours(hours), zone);
 
     [Doc("Returns the date that many minutes later; a negative number goes back.")]
-    public Date AddMinutes(double minutes) => new(Value.AddMinutes(minutes));
+    public Date AddMinutes(double minutes) => new(Value.AddMinutes(minutes), zone);
 
     [Doc("Returns the date that many seconds later; a negative number goes back.")]
-    public Date AddSeconds(double seconds) => new(Value.AddSeconds(seconds));
+    public Date AddSeconds(double seconds) => new(Value.AddSeconds(seconds), zone);
 
     [Doc(
         "Returns the date that many months later, on the same day or the last day of a shorter month."
     )]
-    public Date AddMonths(int months) => new(Value.AddMonths(months));
+    public Date AddMonths(int months) => OnClock(Value.AddMonths(months));
 
     [Doc("The number of seconds from this date to the other: negative when the other is earlier.")]
     public double SecondsUntil(Date other) => (other.Value - Value).TotalSeconds;
@@ -159,6 +236,11 @@ public sealed class Date(DateTimeOffset value)
 
     [Doc("True if both are the same moment, whatever their time zones.")]
     public bool IsSame(Date other) => Value == other.Value;
+
+    [Doc(
+        "The same moment as clocks in a time zone show it: date.inZone(\"America/New_York\"). Days and months added to it keep the clock's time when the clocks change."
+    )]
+    public Date InZone(string zone) => new(Value, Zones.Find(zone));
 
     [Doc("The same moment in UTC.")]
     public Date Utc() => new(Value.ToUniversalTime());

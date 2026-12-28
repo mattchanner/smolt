@@ -321,15 +321,12 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             }
         }
 
-        while (IsDigit(Peek()))
-            Advance();
+        Digits();
 
         if (Peek() == '.' && IsDigit(PeekNext()))
         {
             Advance();
-
-            while (IsDigit(Peek()))
-                Advance();
+            Digits();
         }
 
         // An exponent: 1e3, 2.5E-3. Only when digits follow, so "2e" stays a number then a name.
@@ -346,12 +343,11 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             Advance();
             if (Peek() is '+' or '-')
                 Advance();
-            while (IsDigit(Peek()))
-                Advance();
+            Digits();
         }
 
         if (
-            SmoltObject.ParseExactNumber(source.AsSpan(start, current - start)) is not { } number
+            SmoltObject.ParseExactNumber(source[start..current].Replace("_", "")) is not { } number
             || !number.IsExact && double.IsInfinity(number.GetNumber())
         )
         {
@@ -359,6 +355,13 @@ public class Scanner(string source, IReporter reporter, string? file = null)
             number = default;
         }
         AddToken(TokenType.NUMBER, number);
+    }
+
+    /// <summary>The rest of a run of digits, which a single '_' may separate: "1_000_000".</summary>
+    private void Digits()
+    {
+        while (IsDigit(Peek()) || Peek() == '_' && IsDigit(PeekNext()))
+            Advance();
     }
 
     /// <summary>"0xff" or "0b1010": a whole number in hexadecimal or binary, up to 64 bits.</summary>
@@ -371,6 +374,8 @@ public class Scanner(string source, IReporter reporter, string? file = null)
         while (IsAlphanumeric(Peek()))
         {
             char c = Advance();
+            if (c == '_' && DigitValue(Peek()) < radix)
+                continue;
             if (DigitValue(c) is not int digit || digit >= radix)
             {
                 wrong ??= c;
@@ -468,6 +473,9 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 case '$':
                     value.Append('$');
                     break;
+                case 'u':
+                    UnicodeEscape(value);
+                    break;
                 default:
                     if (escaped == '\n')
                         NewLine();
@@ -478,7 +486,7 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                             line,
                             current - 1 - lineStart,
                             2,
-                            $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\", \\\\ or \\$."
+                            $"Unknown escape sequence '\\{escaped}'. Use \\n, \\t, \\r, \\\", \\\\, \\$ or \\u{{...}}."
                         )
                     );
                     value.Append(escaped);
@@ -512,6 +520,50 @@ public class Scanner(string source, IReporter reporter, string? file = null)
                 startColumn
             )
         );
+    }
+
+    /// <summary>
+    /// The character a "\u" names, after the 'u': four hexadecimal digits, "\u00e9", or up to six
+    /// in braces, "\u{1F600}", which reach every character.
+    /// </summary>
+    private void UnicodeEscape(StringBuilder value)
+    {
+        int from = current;
+        int code = 0;
+        bool valid;
+        if (Match('{'))
+        {
+            while (DigitValue(Peek()) is int digit && current - from <= 6)
+            {
+                code = code * 16 + digit;
+                Advance();
+            }
+            valid = current > from + 1 && Match('}') && Rune.IsValid(code);
+            if (valid)
+                value.Append(char.ConvertFromUtf32(code));
+        }
+        else
+        {
+            while (DigitValue(Peek()) is int digit && current - from < 4)
+            {
+                code = code * 16 + digit;
+                Advance();
+            }
+            valid = current == from + 4;
+            if (valid)
+                value.Append((char)code);
+        }
+
+        if (!valid)
+            reporter.Report(
+                new Diagnostic(
+                    DiagnosticKind.Syntax,
+                    line,
+                    from - 1 - lineStart,
+                    current - from + 2,
+                    "'\\u' needs a character's number: four hexadecimal digits, as \\u00e9, or up to six in braces, as \\u{1F600}."
+                )
+            );
     }
 
     /// <summary>

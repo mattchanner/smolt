@@ -35,6 +35,10 @@ ages["ada"]++
 print(ages["nobody"])
 // or give a default
 print(ages.get("nobody", 0))
+// a name alone is its key and its value:
+// { name: name, city: "Leeds" }
+let name = "Ada"
+print({ name, city: "Leeds" })
 // other keys: computed in square brackets,
 // or quoted
 print({ [1 + 1]: "two", "a b": 3 })
@@ -51,7 +55,13 @@ print(user.phone ?? "none")
 
 ### List methods
 
-A list's `count` is a property, `[1, 2].count` is `2`, as is a set's and a map's. Lists have the methods `add`, `at`, `remove`, `pop` (removes the last item and returns it, so `add` and `pop` make a stack), `insert`, `clear`, `isEmpty`, `contains`, `indexOf`, `slice`, `join`, `reverse` and `sort` (`reverse` and `sort` change the list in place and return it; `sort` puts strings in character-code order, so `"Z"` before `"a"`, and takes a key, a function of one item, `people.sort(p => p.age)` or `words.sort(w => w.lower())`, or a comparison of two, `(a, b) => b - a`), and `map`, `filter`, `reduce`, `forEach`, `any`, `all`, `find` and `findIndex`, which take a function.
+A list's `count` is a property, `[1, 2].count` is `2`, as is a set's and a map's. Lists have the methods `add`, `at`, `remove`, `pop` (removes the last item and returns it, so `add` and `pop` make a stack), `insert`, `clear`, `isEmpty`, `contains`, `indexOf`, `slice`, `join`, `reverse` and `sort` (`reverse` and `sort` change the list in place and return it; `sort` puts strings in character-code order, so `"Z"` before `"a"`, and takes a key, a function of one item, `people.sort(p => p.age)` or `words.sort(w => w.lower())`, or a comparison of two, `(a, b) => b - a`), `sorted` (as `sort`, but gives a new list and leaves this one alone), and `map`, `filter`, `reduce`, `forEach`, `any`, `all`, `find` and `findIndex`, which take a function.
+
+Lists compare item by item, the first difference deciding, and a list that runs out first is the smaller: `[1, 9] < [2]` and `[1] < [1, 0]`. So a key that is a list sorts by several things, and a minus sign puts a number's largest first:
+
+```js
+people.sorted(p => [p.team, -p.age])
+```
 
 `sum()` adds up numbers (`0` for an empty list). `min()` and `max()` give the smallest and largest item, or `nil` for an empty list, and take a key to compare by: `words.max(w => w.length)` is the longest word. `unique()` drops repeated items, keeping the first of each. `chunk(size)` splits a list into lists of that size, the last perhaps shorter. `xs.zip(ys)` pairs items up as `[x, y]` lists, as far as the shorter goes. `repeat(count)` repeats the items, so `[0].repeat(8)` is eight zeros; it doesn't copy them, so `[[]].repeat(3)` holds one list three times. Make a grid with `range(rows).map(_ => [0].repeat(columns))`.
 

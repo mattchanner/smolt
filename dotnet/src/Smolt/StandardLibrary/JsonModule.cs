@@ -33,7 +33,7 @@ public static class JsonModule
     }
 
     [Doc(
-        "Writes a value as JSON text: maps (with string keys) become objects, lists and sets arrays, and nil null. With an indent, each item goes on its own line, indented by that many spaces."
+        "Writes a value as JSON text: maps (with string keys) become objects, lists and sets arrays, and nil null. An instance is written as an object of its fields, without the private ones, and a date as its ISO text. With an indent, each item goes on its own line, indented by that many spaces."
     )]
     public static string Stringify(object? value, int indent = 0)
     {
@@ -190,8 +190,11 @@ public static class JsonModule
             case SmoltType.Num:
                 WriteNumber(writer, value);
                 return;
-            case SmoltType.List or SmoltType.Set or SmoltType.Map:
+            case SmoltType.List or SmoltType.Set or SmoltType.Map or SmoltType.Instance:
                 WriteCollection(writer, value, open);
+                return;
+            case SmoltType.Native when value.AsNative()!.Value is Date date:
+                writer.WriteStringValue(date.Iso());
                 return;
             default:
                 Write(writer, Interop.ToObject(value), open);
@@ -202,7 +205,7 @@ public static class JsonModule
     /// <summary>How deep <see cref="Utf8JsonWriter"/> writes when its options don't say.</summary>
     private const int JsonWriterDepth = 1000;
 
-    /// <summary>A list, set or map, a level deeper (<see cref="Nesting"/>).</summary>
+    /// <summary>A list, set, map or instance (its fields, but not private ones), a level deeper (<see cref="Nesting"/>).</summary>
     private static void WriteCollection(
         Utf8JsonWriter writer,
         SmoltObject value,
@@ -231,6 +234,20 @@ public static class JsonModule
                     WriteValue(writer, item, open);
                 writer.WriteEndArray();
                 return;
+            case SmoltType.Instance:
+                SmoltInstance instance = value.AsSmoltInstance()!;
+                Open(instance, open, $"An instance of {instance.Class.Name}");
+                writer.WriteStartObject();
+                foreach ((string name, SmoltObject field) in instance.Fields)
+                {
+                    if (Interpreter.IsPrivateName(name))
+                        continue;
+                    writer.WritePropertyName(name);
+                    WriteValue(writer, field, open);
+                }
+                writer.WriteEndObject();
+                open.Remove(instance);
+                return;
             default:
                 SmoltMap map = value.AsMap()!;
                 Open(map, open);
@@ -251,10 +268,10 @@ public static class JsonModule
         }
     }
 
-    private static void Open(object collection, HashSet<object> open)
+    private static void Open(object collection, HashSet<object> open, string what = "A list or map")
     {
         if (!open.Add(collection))
-            throw new ScriptError("A list or map that holds itself can't be written as JSON.");
+            throw new ScriptError($"{what} that holds itself can't be written as JSON.");
     }
 
     private static void WriteNumber(Utf8JsonWriter writer, SmoltObject number)
@@ -324,7 +341,20 @@ public static class JsonModule
         }
 
         if (value is not (IDictionary<string, object?> or IEnumerable))
-            throw new ScriptError($"A {Interop.FromClr(value).TypeName} can't be written as JSON.");
+        {
+            // Inside a .NET collection: a script's instance, or a date.
+            SmoltObject held = Interop.FromClr(value);
+            if (held.AsSmoltInstance() != null || held.AsNative()?.Value is Date)
+            {
+                WriteValue(writer, held, open);
+                return;
+            }
+
+            string what = held.Described;
+            throw new ScriptError(
+                $"{char.ToUpperInvariant(what[0])}{what[1..]} can't be written as JSON."
+            );
+        }
 
         object identity = (object?)Interop.FromClr(value).AsList()
             ?? Interop.FromClr(value).AsMap()

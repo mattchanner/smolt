@@ -25,7 +25,8 @@ dotnet run -c Release \
     -- --filter '*'
 ```
 
-`CLAUDE.md` describes the architecture in depth.
+The [`architecture/`](../architecture/) folder describes how each part works in depth, and `CLAUDE.md`
+lists the rules that span them.
 
 ### Formatting C#
 

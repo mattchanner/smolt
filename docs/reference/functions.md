@@ -56,6 +56,20 @@ print([...words, "c"])   // ["a", "b", "c"]
 let settings = { ...defaults, ...options }
 ```
 
+A parameter can unpack its argument with a pattern, as [`let`](variables.md) does: `{ ... }` takes a map's keys or an instance's fields, and `[ ... ]` a list's items. The names inside may have defaults, and so may the whole parameter:
+
+```js
+fun area({ width, height = width }) {
+    return width * height
+}
+area({ width: 3, height: 4 })
+let ages = { ada: 36, grace: 45 }
+ages.entries().map(([name, age]) => age)
+fun send(text, { retries = 3 } = {}) { }
+```
+
+Such a parameter has no name of its own, so a named argument can't give it, and another parameter's default can't use the names it unpacks.
+
 A function declared inside another may call one declared after it in the same block, as functions at the top level may, as long as the call happens once both declarations have run:
 
 ```js
@@ -89,11 +103,13 @@ let label = (id): string => "#${id}"
 Hints are checked:
 
 - **In the editor**, as you type. A call whose argument doesn't fit the parameter's hint, a `return` that doesn't fit the function's hint, and a hinted `let` given a value of another type are warnings: `area("big")` shows "area(c: Circle) is given a string." The editor only warns where it is sure of the value's type: a literal, a constructor call, a hinted parameter or function, a variable that is never given another value. Anything it can't tell, such as what an unhinted parameter holds, isn't warned about.
-- **When the script runs**, as a function starts: each hinted parameter's value is checked, and one that doesn't fit stops the script there with an error naming the parameter, `area(c: Circle) was given a string.`, which `try` can catch. Parameters without hints, and scripts without them, run as before. Return hints and `let` hints aren't checked when the script runs.
+- **When the script runs**, as a function starts: each hinted parameter's value is checked, and one that doesn't fit stops the script there with an error naming the parameter, `area(c: Circle) was given a string.`, which `try` can catch. A function with a return hint is checked as it returns too: `area() should return number, but returned a string.` Functions without hints cost nothing extra. Hints on a `let` and on a class's fields aren't checked when the script runs.
 
 A hint can name several types with `|`, and a value fits when it fits any of them: `fun label(id: number | string)`, `fun area(shape: Circle | Square)`. `| nil` says that nil is expected: `fun find(name: string): Square | nil`. A union whose only other part is one type, as `string | nil`, completes and types as that type in the editor.
 
 A list, set or generator hint can say what its items are, and a map hint its keys' and values' types, in `<>`: `fun total(orders: list<Order>)`, `let ages: map<string, number> = {}`, `list<list<number>>`. The editor uses them: `for (let o in orders) o.` completes `Order`'s members, as does `orders[0].`, and with `map<string, Order>` a loop's key and value are typed. At run time only the outer type is checked, that `orders` is a list, not what is in it, which would mean going through every item at each call.
+
+`function(Order, number): string` says what a function takes and gives: here an `Order` and a number, and a string. What it gives may be left out. The editor uses it to complete an arrow's parameters, as in `report(orders, o => o.`, to check calls of it, and to warn about a function that takes a different number of arguments or gives something else. When the script runs, the value must only be something that can be called. A `|` after the `)` belongs to what the function gives, so write `nil | function(Order)` for a function that may be missing.
 
 A subclass fits its superclass's hint, and `nil` fits every hint whether or not it says so: `fun find(name: string)` can be given `nil`. A `...rest` parameter's hint isn't checked, as it is always a list. A hint that names nothing, or something that isn't a type, is listed under Problems and isn't checked when the script runs. A host can turn the run-time check off with `CheckHints` (see [Embedding](../embedding.md#type-hints)).
 

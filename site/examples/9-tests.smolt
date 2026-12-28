@@ -9,5 +9,10 @@ fun testSlugJoinsWords() {
 }
 
 fun testSlugTrims() {
-    assert(slug("  Tea ") == "tea", "trims")
+    assert(slug("  Tea ") == "tea")
+}
+
+fun testSlugNeedsText() {
+    let error = assertThrows(() => slug(5))
+    assert(error.kind == "member")
 }

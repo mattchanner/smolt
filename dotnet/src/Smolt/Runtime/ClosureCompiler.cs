@@ -256,6 +256,15 @@ internal static class ClosureCompiler
             };
 
         Func<Interpreter, SmoltObject> value = Expression(stmt.Value);
+        if (stmt.Check != null)
+            return i =>
+            {
+                i.returnValue = value(i);
+                if (i.CheckHints)
+                    HintChecks.CheckReturn(i, stmt, i.returnValue);
+                return Completion.Return;
+            };
+
         return i =>
         {
             i.returnValue = value(i);

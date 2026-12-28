@@ -78,7 +78,7 @@ public class QuickFixTests
             try { throw 1; } catch (e) { print(e); }
             match (Circle(1)) { Circle c => print(c.r); _ => print(a + b); }
             let twice = (n, m = n) => n * m;
-            print(str(twice(2)) + clock());
+            print(str(twice(2)) + clock(), shapes);
             """
         );
 

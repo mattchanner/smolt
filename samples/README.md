@@ -41,12 +41,18 @@ dotnet run --project dotnet/src/Smolt.Cli -- samples/web/weather.smolt Edinburgh
 | `features/finally.smolt` | `try` with `finally`, with and without `catch`. |
 | `features/iterate.smolt` | Looping over your own classes with `iterate()`. |
 | `features/setters.smolt` | Setters, `set name(value)`, paired with getters: converting, checking, inherited through `base`, and static. |
+| `features/custom-errors.smolt` | `class OrderError < Error`: errors of your own with more to say, and `cause`. |
+| `features/pattern-choices.smolt` | Match arms with alternatives, `Day.Sat \| Day.Sun`, and comparisons, `>= 90`. |
+| `features/sorting.smolt` | `sorted()`, and sorting by several things with a list as the key. |
+| `features/unpacking-parameters.smolt` | Parameters that unpack a map or list, `{ name }` in a map, `1_000_000` and `\u{2615}`. |
+| `features/function-hints.smolt` | Hints for functions, `function(Order, number): string`. |
+| `features/time-zones.smolt` | Dates in a time zone, across a change of the clocks. |
 | `features/match-patterns.smolt` | Match patterns naming a class from an imported module (`geometry.smolt`). |
 | `features/private-names.smolt` | Names starting with `_` kept private to their module. |
 | `features/type-hints.smolt` | Type hints on parameters, variables and results, and what the editor does with them. |
 | `features/print-function.smolt` | `print` as a function: several values, in a lambda, passed to `forEach` and at the end of a pipeline. |
 | `features/help-and-dir.smolt` | `help` and `dir`, and doc comments. |
-| `features/testing.smolt` | `assert`, and tests run with `smolt test samples/features/testing.smolt`. |
+| `features/testing.smolt` | `assert`, `assertThrows`, and tests run with `smolt test samples/features/testing.smolt`. |
 | `features/constants.smolt` | `const` names that can't be assigned again, in destructuring and `for` loops, holding a list that still changes. |
 | `features/instances.smolt` | Fields declared in the class body, and instances with a printed form from `toString()`, private `_` members guarded by a setter, and `equals` and `hash` comparing by value. |
 | `features/shell.smolt` | Scripts in the shell: a `#!` line, `Shell.sh` and `Shell.run`, `Env.set`, piped input with `Env.stdinLines` and `Env.exit`. |

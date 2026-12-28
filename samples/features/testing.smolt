@@ -1,5 +1,7 @@
 // assert(condition, message) stops with "Assertion failed: message" when
-// the condition is false or nil.
+// the condition is false or nil. With no message, a comparison such as
+// a == b shows both values. assertThrows(function) checks that a call
+// fails, and returns what it threw.
 //
 // Run this file's tests with:
 //
@@ -41,4 +43,9 @@ fun testKeepsNumbers() {
 
 fun testEmptyTitle() {
     assert(slug("") == "")
+}
+
+fun testNeedsText() {
+    let error = assertThrows(() => slug(nil))
+    assert(error is Error)
 }

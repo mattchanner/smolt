@@ -78,6 +78,12 @@ public record SourceLocation(int Line, int Column, int Length)
 {
     /// <summary>The full path of the imported file the position is in; null for the script itself.</summary>
     public string? File { get; init; }
+
+    /// <summary>
+    /// For a rename: text to write before the new name, "name: " where "{ name }" is a map's key as
+    /// well as the variable renamed. Empty anywhere else.
+    /// </summary>
+    public string Prefix { get; init; } = "";
 }
 
 /// <summary>
@@ -195,7 +201,20 @@ public sealed partial class LanguageService
 
     /// <summary>The service for the file a token came from: this one, or that of an imported file.</summary>
     private LanguageService ServiceOf(Token? token) =>
-        token?.File is { } file && file != ownFile ? imports.ServiceFor(file) ?? this : this;
+        token?.File is not { } file || file == ownFile ? this
+        : file == ErrorClass.File ? ErrorService.Value
+        : imports.ServiceFor(file) ?? this;
+
+    /// <summary>The class a script's own errors inherit from when they name Error, as if it were in a file of its own.</summary>
+    private static readonly Lazy<LanguageService> ErrorService = new(() =>
+        new LanguageService(
+            ErrorClass.Source,
+            SmoltLang.Analyze(ErrorClass.Source, ErrorClass.File)
+        )
+    );
+
+    private static Symbol ErrorSymbol =>
+        ErrorService.Value.symbols.Global.Symbols.Single(s => s.Kind == SymbolKind.Class);
 
     /// <summary>
     /// The full path of the file an import names, found as it is when the script runs; null if
@@ -1001,7 +1020,10 @@ public sealed partial class LanguageService
     {
         Token? declaration = SymbolAtPosition(line, column)?.Declaration
             ?? MapKeyAtPosition(line, column);
-        return declaration == null ? null : LocationOf(declaration);
+        // The members every error class has from Error are declared in no file there is to open.
+        return declaration == null || declaration.File == ErrorClass.File
+            ? null
+            : LocationOf(declaration);
     }
 
     /// <summary>For 'map.key' at a position, where the map literal the map came from writes the key.</summary>

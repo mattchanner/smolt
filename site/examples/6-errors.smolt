@@ -1,12 +1,12 @@
 // Throw any value, and catch it by its type
 trait Retryable {}
 data class Busy(secs) with Retryable
-data class Missing(path: string)
+class Missing < Error {}
 
 fun fetch(path) {
     match (path) {
         "/busy" => throw Busy(30)
-        "/gone" => throw Missing(path)
+        "/gone" => throw Missing("no page")
         "/bug" => return [][3]
         _ => return "page at ${path}"
     }
@@ -19,7 +19,7 @@ for (let path in paths) {
     } catch (e: Retryable) {
         print("${path}: try in ${e.secs}s")
     } catch (e: Missing) {
-        print("${e.path}: no such page")
+        print("${path}: ${e}")
     } catch (e: Error) {
         // what Smolt raises itself
         print("${path}: ${e.kind} error")

@@ -75,8 +75,27 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         bool topLevel = scopes.Count == 0;
         if (!topLevel)
             DeclareFunctionsAhead(statements);
+        Token? jump = null;
         foreach (Stmt statement in statements)
+        {
+            // Functions are declared ahead, so one written after a return can still be called.
+            if (jump != null && statement is not FunctionStmt)
+            {
+                symbols?.AddUnreachable(jump, statement);
+                jump = null;
+            }
+
             Resolve(statement);
+            jump = statement switch
+            {
+                ReturnStmt returned => returned.Keyword,
+                ThrowStmt thrown => thrown.Keyword,
+                BreakStmt broken => broken.Keyword,
+                ContinueStmt continued => continued.Keyword,
+                FunctionStmt => jump,
+                _ => null,
+            };
+        }
 
         if (!topLevel)
             return;
@@ -357,7 +376,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
 
     private void ResolveEntry(MapEntry entry)
     {
-        if (entry.Name != null)
+        if (entry.IsShorthand)
+            symbols?.AddShorthand(entry.Name!);
+        else if (entry.Name != null)
             symbols?.AddMapKey(entry.Name);
 
         // { count: 1 }: m.count is then the map's count, not the key, so say so when it runs too.
@@ -442,6 +463,14 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 Error(returnStatement.Keyword, "Can't return a value from an initializer.");
 
             Resolve(returnStatement.Value);
+            returnStatement.Check =
+                currentFunctionNode?.ReturnHint is { } hint && hint.Text != "any"
+                    ? new ReturnCheck(
+                        hint,
+                        currentFunctionNode is FunctionStmt named ? named.Name.Lexeme : "lambda",
+                        scopes.Count - functionScopeStart
+                    )
+                    : null;
             currentFunctionSymbol?.Returns.Add(returnStatement.Value);
             if (currentFunctionSymbol?.Hint != null)
                 symbols?.AddHintedReturn(currentFunctionSymbol, returnStatement);
@@ -686,6 +715,8 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         Resolve(destructure.Value);
         foreach (Token key in destructure.RenamedKeys)
             symbols?.AddMapKey(key);
+        foreach (Token key in destructure.ShorthandKeys)
+            symbols?.AddShorthand(key);
         foreach (Expr assignment in destructure.Assignments)
             Resolve(assignment);
         return null;
@@ -744,7 +775,15 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 foreach (MapPatternEntry entry in map.Entries)
                 {
                     // A renamed key is a key, not a use of a variable.
-                    if (entry.Value is not BindingPattern { Name: var bound } || bound != entry.Key)
+                    Pattern target = entry.Value is DefaultPattern { Inner: var inner }
+                        ? inner
+                        : entry.Value;
+                    if (
+                        target is BindingPattern { Name: var bound }
+                        && ReferenceEquals(bound, entry.Key)
+                    )
+                        symbols?.AddShorthand(entry.Key);
+                    else
                         symbols?.AddMapKey(entry.Key);
                     DeclarePattern(entry.Value);
                 }
@@ -762,6 +801,10 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
                 break;
             case ValuePattern value:
                 Resolve(value.Value);
+                break;
+            case AlternativesPattern alternatives:
+                foreach (Pattern alternative in alternatives.Alternatives)
+                    DeclarePattern(alternative);
                 break;
             case DefaultPattern withDefault:
                 DeclarePattern(withDefault.Inner);
@@ -1208,6 +1251,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
     // The for-in loops being resolved, innermost last.
     private readonly List<IPassScope> openForIns = [];
 
+    // How many scopes were open where the function being resolved was declared.
+    private int functionScopeStart;
+
     /// <returns>The number of slots the function's environment needs.</returns>
     private int ResolveFunctionBody(
         IFunctionNode function,
@@ -1240,6 +1286,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         int enclosingLoopDepth = loopDepth;
         List<string?> enclosingLoopLabels = loopLabels;
         int enclosingPathStart = functionPathStart;
+        int enclosingScopeStart = functionScopeStart;
         IFunctionNode? enclosingFunctionNode = currentFunctionNode;
         List<Token> enclosingValueReturns = valueReturns;
         currentFunction = functionType;
@@ -1247,6 +1294,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         loopDepth = 0;
         loopLabels = [];
         functionPathStart = statementPath.Count;
+        functionScopeStart = scopes.Count;
         currentFunctionNode = function;
         valueReturns = [];
         function.IsGenerator = false;
@@ -1287,6 +1335,7 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         loopDepth = enclosingLoopDepth;
         loopLabels = enclosingLoopLabels;
         functionPathStart = enclosingPathStart;
+        functionScopeStart = enclosingScopeStart;
         currentFunctionNode = enclosingFunctionNode;
         valueReturns = enclosingValueReturns;
         return slotCount;
@@ -1493,6 +1542,9 @@ public class Resolver(IReporter reporter, SymbolTable? symbols = null)
         symbols?.AddHint(hint);
         foreach (TypeHint argument in hint.Arguments)
             ResolveHint(argument);
+        foreach (TypeHint input in hint.Inputs ?? [])
+            ResolveHint(input);
+        ResolveHint(hint.Result);
     }
 
     /// <returns>The number of slots the scope used.</returns>

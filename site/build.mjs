@@ -386,14 +386,14 @@ function buildMarkdown() {
 // its tour, below.
 const examples = [
   { file: "1-data-classes.smolt", title: "Data classes and traits", caption: "A data class is a value: its init, ==, hashing, printing and with() come free. compare() makes anything sort and work with < and >, and a trait lends methods to any class that takes it." },
-  { file: "2-matching.smolt", title: "Pattern matching", caption: "Take values apart by class, fields and shape, with a guard where one pattern isn't enough, and match every member of an enum." },
+  { file: "2-matching.smolt", title: "Pattern matching", caption: "Take values apart by class, fields and shape, with a guard where one pattern isn't enough, match every member of an enum, or compare and list alternatives." },
   { file: "3-generators.smolt", title: "Generators", caption: "A function with yield in it hands out values one at a time, as they're wanted, so it can go on for ever and chain with others." },
   { file: "4-dotnet.smolt", title: ".NET libraries, one import away", caption: "Import any .NET namespace for what the standard library leaves out, such as cultures and time zones, with completion in the editor." },
   { file: "5-numbers.smolt", title: "Numbers that add up", caption: "Decimals are exact and whole numbers have no limit, so money and big counts come out right without a special type." },
-  { file: "6-errors.smolt", title: "Errors, caught by type", caption: "Throw any value, then catch by class, trait or kind, with several catches to a try, and the errors Smolt raises itself arrive as an Error." },
+  { file: "6-errors.smolt", title: "Errors, caught by type", caption: "Throw any value, or an Error of your own, then catch by class, trait or kind, with several catches to a try, and the errors Smolt raises itself arrive as an Error." },
   { file: "7-maps.smolt", title: "Maps and destructuring", caption: "Map literals whose keys read and write with a dot, destructuring that takes what you need and keeps the rest, and spread to copy with changes." },
   { file: "8-pipelines.smolt", title: "Pipelines and lambdas", caption: "Arrow functions are values: store them, return them from functions, hand them to list methods, and pass the result on with |>." },
-  { file: "9-tests.smolt", title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, and VS Code lists them in its Test Explorer." },
+  { file: "9-tests.smolt", title: "Tests", caption: "Every fun test...() is a test: smolt test runs them, a failed assert shows both values, and VS Code lists them in its Test Explorer." },
 ];
 
 const chevron = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

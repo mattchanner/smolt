@@ -322,7 +322,32 @@ public readonly partial struct SmoltObject : IEquatable<SmoltObject>
         if (right.reference is SmoltInstance second && second.CompareTo(left) is { } reversed)
             return -reversed;
 
+        if (left.IsList && right.IsList)
+            return CompareLists(op, left.GetList(), right.GetList());
+
         throw OperandError(op, left, right);
+    }
+
+    /// <summary>Two lists by their first items that differ; when one runs out first, it comes first.</summary>
+    private static int CompareLists(string op, SmoltList left, SmoltList right)
+    {
+        using Nesting level = Nesting.Enter("compare");
+        int shared = Math.Min(left.Items.Count, right.Items.Count);
+        for (int i = 0; i < shared; i++)
+        {
+            SmoltObject a = left.Items[i],
+                b = right.Items[i];
+            // Equal items need no order, so two keys may share a nil or a boolean.
+            if (a.IsList && b.IsList)
+            {
+                if (CompareLists(op, a.GetList(), b.GetList()) is var inner and not 0)
+                    return inner;
+            }
+            else if (a != b && Compare(op, a, b) is var order and not 0)
+                return order;
+        }
+
+        return left.Items.Count.CompareTo(right.Items.Count);
     }
 
     private static RuntimeError OperandError(string op, SmoltObject left, SmoltObject right) =>

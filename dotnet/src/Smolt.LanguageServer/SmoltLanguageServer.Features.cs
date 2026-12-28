@@ -211,7 +211,7 @@ public sealed partial class SmoltLanguageServer
         return WorkspaceEdit(
             document,
             result.Locations.Select(l =>
-                (l.File, new TextEdit(l.Line, l.Column, l.Length, newName))
+                (l.File, new TextEdit(l.Line, l.Column, l.Length, l.Prefix + newName))
             )
         );
     }

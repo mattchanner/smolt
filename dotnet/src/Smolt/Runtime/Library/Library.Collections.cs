@@ -147,6 +147,20 @@ public static partial class Library
                     "sort(compare)"
                 ),
                 Method(
+                    "sorted",
+                    "Returns a new list in order, leaving this one as it was. It takes what sort takes: people.sorted(p => p.age). To sort by several things, return a list of them: people.sorted(p => [p.city, p.name]).",
+                    ResultKind.Same,
+                    (i, l, a) =>
+                    {
+                        List<SmoltObject> copy = [.. L(l).Items];
+                        Sort(i, copy, a);
+                        return new SmoltObject(new SmoltList(copy));
+                    },
+                    "sorted()",
+                    "sorted(key)",
+                    "sorted(compare)"
+                ),
+                Method(
                     "map",
                     "Returns a new list of f(item) for each item.",
                     ResultKind.List,

@@ -208,6 +208,6 @@ public class FeatureSampleTests
         StringWriter output = new(),
             errors = new();
         Assert.Equal(0, TestRunner.Run(Path.Combine(Folder, "testing.smolt"), output, errors));
-        Assert.EndsWith("4 passed", output.ToString().TrimEnd());
+        Assert.EndsWith("5 passed", output.ToString().TrimEnd());
     }
 }
