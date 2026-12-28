@@ -9,10 +9,16 @@ together under one version. The heading of each release is what its GitHub Relea
 
 ## Unreleased
 
-`SmoltLang.Numbers = NumberMode.Double` makes every number a script produces an IEEE double, for scientific hosts. Counts and lengths from built-ins may stay exact until used in arithmetic.
+## 0.20.0
 
-`LanguageService.GetFreeReads()` lists the host globals, built-ins and undeclared names a script reads, with the members it reads on them.
+Errors of your own, wider match patterns, parameters that unpack, hints for functions, dates in time zones, and return hints checked when a script runs.
 
+- `SmoltLang.Numbers = NumberMode.Double` makes every number a script produces an IEEE double, for
+  scientific hosts. Counts and lengths from built-ins may stay exact until used in arithmetic.
+- `LanguageService.GetFreeReads()` lists the host globals, built-ins and undeclared names a script
+  reads, with the members it reads on them.
+- A host's editor that calls `LanguageService.Rename` must write each location's new
+  `SourceLocation.Prefix` before the new name.
 - `class Timeout < Error` makes an error of a script's own, with `message`, `kind`, `cause`, `line`
   and `stack`; `catch (e: Error)` takes it. `Error(message, kind, cause)` keeps the error behind
   one, and an `Error` a script throws now has its `stack`.
