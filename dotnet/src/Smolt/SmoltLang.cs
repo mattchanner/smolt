@@ -47,6 +47,9 @@ public record AnalysisResult(
     /// <summary>Each `lambda (x) { ... }` written the old way, which the quick fix rewrites as an arrow.</summary>
     public IReadOnlyList<OldFormLambda> OldFormLambdas { get; init; } = [];
 
+    /// <summary>Each 'not' used as an operator, which the quick fix rewrites as '!'.</summary>
+    public IReadOnlyList<WrongNot> WrongNots { get; init; } = [];
+
     /// <summary>How many global names the resolved statements use; 0 when they weren't resolved.</summary>
     internal int GlobalCount { get; init; }
 
@@ -533,6 +536,7 @@ public sealed partial class SmoltLang
             StatementLines = parser.StatementLines,
             OldFormPrints = parser.OldFormPrints,
             OldFormLambdas = parser.OldFormLambdas,
+            WrongNots = parser.WrongNots,
             GlobalCount = globalCount,
         };
     }

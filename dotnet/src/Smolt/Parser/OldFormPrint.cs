@@ -10,14 +10,14 @@ public sealed record OldFormPrint(Token Print, Token First, Token Last)
     public const string Message = "print is a function: write print(x).";
 
     /// <summary>The 1-based line and column just after the value's last character.</summary>
-    public (int Line, int Column) End
+    public (int Line, int Column) End => EndOf(Last);
+
+    /// <summary>The 1-based line and column just after a token, which a string may end lines later.</summary>
+    internal static (int Line, int Column) EndOf(Token token)
     {
-        get
-        {
-            int newLine = Last.Lexeme.LastIndexOf('\n');
-            return newLine < 0
-                ? (Last.Line, Last.Column + Last.Lexeme.Length)
-                : (Last.Line + Last.Lexeme.Count(c => c == '\n'), Last.Lexeme.Length - newLine);
-        }
+        int newLine = token.Lexeme.LastIndexOf('\n');
+        return newLine < 0
+            ? (token.Line, token.Column + token.Lexeme.Length)
+            : (token.Line + token.Lexeme.Count(c => c == '\n'), token.Lexeme.Length - newLine);
     }
 }

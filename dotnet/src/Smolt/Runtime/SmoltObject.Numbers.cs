@@ -108,7 +108,7 @@ public readonly partial struct SmoltObject
     /// <summary>True for a number that is exact, false for a double (and anything that isn't a number).</summary>
     public bool IsExact => IsNumber && reference != DoubleForm;
 
-    private bool IsSmallWhole => reference == null;
+    internal bool IsSmallWhole => reference == null;
 
     /// <summary>An exact whole number too big for a decimal.</summary>
     private bool IsBig => reference is BigInteger;

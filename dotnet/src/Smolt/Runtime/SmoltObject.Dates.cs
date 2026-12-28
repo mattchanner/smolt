@@ -23,7 +23,7 @@ public readonly partial struct SmoltObject
             double seconds = add ? right.GetNumber() : -right.GetNumber();
             try
             {
-                return Interop.FromClr(new Date(date.Value.AddTicks(Ticks(seconds))));
+                return Interop.FromClr(date.Later(TimeSpan.FromTicks(Ticks(seconds))));
             }
             catch (ArgumentOutOfRangeException)
             {

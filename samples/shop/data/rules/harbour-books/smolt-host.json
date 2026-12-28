@@ -616,6 +616,14 @@
           "returns": "string"
         },
         {
+          "name": "inZone",
+          "doc": "The same moment as clocks in a time zone show it: date.inZone(\"America/New_York\"). Days and months added to it keep the clock's time when the clocks change.",
+          "signatures": [
+            "inZone(zone)"
+          ],
+          "returnsType": "Smolt.StandardLibrary.Date"
+        },
+        {
           "name": "isAfter",
           "doc": "True if this date is later than the other.",
           "signatures": [
@@ -704,6 +712,11 @@
           "name": "year",
           "doc": "The year, such as 2026.",
           "returns": "number"
+        },
+        {
+          "name": "zone",
+          "doc": "The time zone inZone put the date in, such as \"Europe/London\", or nil.",
+          "returns": "string"
         }
       ]
     }

@@ -55,7 +55,7 @@ const smolt = StreamLanguage.define({
         state.stack.pop();
         return 'string';
       }
-      if (stream.match(/^\\./)) return 'escape';
+      if (stream.match(/^\\(u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}|.)/)) return 'escape';
       if (!stream.match(/^(?:[^"\\$]|\$(?!\{))+/)) stream.next();
       return 'string';
     }
@@ -89,7 +89,7 @@ const smolt = StreamLanguage.define({
         return 'punctuation';
       }
     }
-    if (stream.match(/^(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+(\.\d+)?([eE][+-]?\d+)?)/)) return 'number';
+    if (stream.match(/^(0[xX][0-9a-fA-F]+(_[0-9a-fA-F]+)*|0[bB][01]+(_[01]+)*|\d+(_\d+)*(\.\d+(_\d+)*)?([eE][+-]?\d+(_\d+)*)?)/)) return 'number';
 
     const word = stream.match(/^[A-Za-z_][A-Za-z0-9_]*/);
     if (word) {

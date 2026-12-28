@@ -25,7 +25,8 @@ public sealed partial class LanguageService
         string? Builtin = null,
         Symbol? Class = null,
         NativeType? Host = null,
-        IReadOnlyList<Expected>? Options = null
+        IReadOnlyList<Expected>? Options = null,
+        TypeHint? Function = null
     );
 
     private HashSet<Symbol>? reassigned;
@@ -52,7 +53,7 @@ public sealed partial class LanguageService
                 yield return Warning(
                     at,
                     ExpressionEnd(at),
-                    $"'{function.Name}' is hinted to return {expected.Text}, but this is {Describe(type)}."
+                    $"'{function.Name}' is hinted to return {expected.Text}, but this is {Describe(type, expected)}."
                 );
         }
 
@@ -80,14 +81,24 @@ public sealed partial class LanguageService
                 yield return Warning(
                     at,
                     at,
-                    $"'{variable.Name}' is hinted {expected.Text}, but is given {Describe(type)}."
+                    $"'{variable.Name}' is hinted {expected.Text}, but is given {Describe(type, expected)}."
                 );
         }
     }
 
     private IEnumerable<Diagnostic> CallHintDiagnostics(CallExpr call)
     {
-        if (call.HasSpread || CalleeOf(call.Callee) is not { } callee)
+        if (call.HasSpread)
+            yield break;
+
+        if (KnownTypeOf(call.Callee) is { Kind: TypeKind.HintedFunction, Hinted: { } hinted })
+        {
+            foreach (Diagnostic problem in HintedCallDiagnostics(call, hinted))
+                yield return problem;
+            yield break;
+        }
+
+        if (CalleeOf(call.Callee) is not { } callee)
             yield break;
 
         (IFunctionNode function, LanguageService owner, string name) = callee;
@@ -132,7 +143,36 @@ public sealed partial class LanguageService
                 yield return Warning(
                     written[i].Start,
                     written[i].End,
-                    $"{name}({function.Parameters[slot].Lexeme}: {expected.Text}) is given {Describe(type)}."
+                    $"{name}({function.Parameters[slot].Lexeme}: {expected.Text}) is given {Describe(type, expected)}."
+                );
+        }
+    }
+
+    /// <summary>A call of a parameter or variable hinted "function(Order): string": its arguments against those types.</summary>
+    private IEnumerable<Diagnostic> HintedCallDiagnostics(CallExpr call, TypeHint hint)
+    {
+        if (call.Names != null)
+            yield break;
+
+        List<(int Start, int End)> written = ArgumentTokens(call);
+        if (written.Count != call.Arguments.Count)
+            yield break;
+
+        string name = call.Callee switch
+        {
+            VariableExpr variable => variable.Name.Lexeme,
+            GetExpr get => get.Name.Lexeme,
+            _ => "The function",
+        };
+        for (int i = 0; i < Math.Min(call.Arguments.Count, hint.Inputs!.Count); i++)
+        {
+            TypeHint input = hint.Inputs[i];
+            InferredType type = KnownTypeOf(call.Arguments[i]);
+            if (OwnerOf(input).ExpectedOf(input) is { } expected && Fits(type, expected) == false)
+                yield return Warning(
+                    written[i].Start,
+                    written[i].End,
+                    $"{name} is hinted {hint.Text}, but is given {Describe(type, expected)}."
                 );
         }
     }
@@ -262,7 +302,11 @@ public sealed partial class LanguageService
         }
 
         if (hint.IsBuiltin)
-            return new Expected(hint.Text, Builtin: hint.Base);
+            return new Expected(
+                hint.Text,
+                Builtin: hint.Base,
+                Function: hint.Inputs == null ? null : hint
+            );
 
         if (HostTypeOfHint(hint) is { } host)
             return new Expected(hint.Text, Host: host);
@@ -293,6 +337,9 @@ public sealed partial class LanguageService
             return fits;
         }
 
+        if (expected.Function is { } function && FunctionMismatch(type, function) != null)
+            return false;
+
         if (expected.Builtin is { } builtin)
         {
             return builtin switch
@@ -303,7 +350,11 @@ public sealed partial class LanguageService
                 "list" => type.Kind == TypeKind.List,
                 "set" => type.Kind == TypeKind.Set,
                 "map" => type.Kind == TypeKind.Map,
-                "function" => type.Kind is TypeKind.Function or TypeKind.Lambda or TypeKind.Class,
+                "function" => type.Kind
+                    is TypeKind.Function
+                        or TypeKind.Lambda
+                        or TypeKind.Class
+                        or TypeKind.HintedFunction,
                 "generator" => type.Kind == TypeKind.Module
                     && type.Module?.ClrType == typeof(StandardLibrary.Generator),
                 _ => null,
@@ -320,6 +371,13 @@ public sealed partial class LanguageService
                 : false;
         }
 
+        // A class of the script's own that inherits from Error.
+        if (
+            type is { Kind: TypeKind.Instance, Symbol: { } errorClass }
+            && expected.Host!.ClrType == typeof(StandardLibrary.ErrorValue)
+        )
+            return ServiceOf(errorClass.Declaration).IsOrTakes(errorClass, ErrorSymbol);
+
         // A host type is matched by its .NET type, a derived type fitting; by name when either has none.
         if (type is not { Kind: TypeKind.Module, Module: { } module })
             return false;
@@ -329,12 +387,60 @@ public sealed partial class LanguageService
             : module.Name == expected.Host!.Name || module.Bases.Contains(expected.Host.Name);
     }
 
+    /// <summary>
+    /// Why a function can't be one a hint such as "function(Order): string" describes: it can't be
+    /// called with that many arguments, or certainly gives something else. Null when it may be.
+    /// </summary>
+    private string? FunctionMismatch(InferredType type, TypeHint hint)
+    {
+        IFunctionNode? function = type switch
+        {
+            { Kind: TypeKind.Lambda } => type.Lambda,
+            { Kind: TypeKind.Function } => type.Symbol!.Function,
+            _ => null,
+        };
+        if (function == null)
+            return null;
+
+        int given = hint.Inputs!.Count,
+            most = function.Parameters.Count,
+            least = Runtime.Parameters.FixedCount(most, function.Defaults, function.HasRest);
+        if (given < least || given > most && !function.HasRest)
+            return most == 0
+                ? "a function that takes no arguments"
+                : $"a function that takes {(least == most ? "" : given < least ? "at least " : "at most ")}{(given < least ? least : most)} argument{((given < least ? least : most) == 1 ? "" : "s")}";
+
+        if (hint.Result == null || OwnerOf(hint.Result).ExpectedOf(hint.Result) is not { } expected)
+            return null;
+
+        InferredType result = type.Lambda is { } lambda
+            ? KnownLambdaResult(lambda)
+            : KnownResultOf(type);
+        return Fits(result, expected) == false
+            ? $"a function that returns {Describe(result, expected)}"
+            : null;
+    }
+
+    /// <summary>What an arrow certainly gives: its return hint, or the type of the one value it returns.</summary>
+    private InferredType KnownLambdaResult(LambdaExpression lambda) =>
+        ServiceOf(lambda.Keyword) is var owner && owner != this ? owner.KnownLambdaResult(lambda)
+        : lambda.ReturnHint is { } hint ? TypeOfHint(hint)
+        : lambda.Body is [.. var before, ReturnStmt { Value: { } value }]
+        && before.All(s => s is LetPatternStmt)
+            ? KnownTypeOf(value)
+        : InferredType.Unknown;
+
+    /// <summary>The value for a message about what a hint expected, saying how a function differs.</summary>
+    private string Describe(InferredType type, Expected expected) =>
+        (expected.Function is { } function ? FunctionMismatch(type, function) : null)
+        ?? Describe(type);
+
     private static string Describe(InferredType type) =>
         type.Kind switch
         {
             TypeKind.Instance => HintChecks.WithArticle(type.Symbol!.Name),
             TypeKind.Class => $"the class {type.Symbol!.Name}",
-            TypeKind.Function or TypeKind.Lambda => "a function",
+            TypeKind.Function or TypeKind.Lambda or TypeKind.HintedFunction => "a function",
             TypeKind.Module => HintChecks.WithArticle(type.Module!.Name),
             TypeKind.Import => "a module",
             _ => HintChecks.WithArticle(type.Description ?? "value"),
@@ -588,6 +694,9 @@ public sealed partial class LanguageService
             return callee.Symbol?.Kind == SymbolKind.Enum
                 ? InferredType.Unknown
                 : new InferredType(TypeKind.Instance, callee.Symbol);
+
+        if (callee is { Kind: TypeKind.HintedFunction, Hinted: { } hinted })
+            return TypeInHint(hinted.Result);
 
         if (callee is not { Kind: TypeKind.Function, Symbol: { } function })
             return InferredType.Unknown;

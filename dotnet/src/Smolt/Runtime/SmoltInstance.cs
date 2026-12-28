@@ -53,6 +53,11 @@ public class SmoltInstance(SmoltClass @class)
 
     public void Set(Token name, SmoltObject value) => fields[name.Lexeme] = value;
 
+    /// <summary>A field's value, or nil when it isn't set.</summary>
+    internal SmoltObject Field(string name) => fields.GetValueOrDefault(name);
+
+    internal void SetField(string name, SmoltObject value) => fields[name] = value;
+
     /// <summary>A copy of the fields, for a snapshot.</summary>
     internal KeyValuePair<string, SmoltObject>[] CopyFields() => [.. fields];
 
@@ -91,6 +96,7 @@ public class SmoltInstance(SmoltClass @class)
         && Interpreter.Running is { } interpreter
             ? interpreter.TextOf(this, method)
         : @class.IsData ? DataText
+        : ErrorClass.IsError(this) ? ErrorClass.TextOf(this)
         : PlainText;
 
     /// <summary>

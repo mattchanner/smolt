@@ -1,0 +1,43 @@
+// A class that inherits from Error is an error of your own: it has a message, kind, line and
+// stack, 'catch (e: Error)' takes it, and it can carry more. 'cause' keeps the error behind it.
+
+class OrderError < Error {
+    init(message, order, cause = nil) {
+        base.init(message, "order", cause)
+        self.order = order
+    }
+}
+
+// With no init of its own, it takes Error's: message, kind and cause.
+class OutOfStock < OrderError {}
+
+fun priceOf(order) {
+    try {
+        return order.price * order.quantity
+    } catch (e: Error if e.kind == "type") {
+        throw OrderError("order ${order.id} has no price", order, cause: e)
+    }
+}
+
+fun place(order) {
+    if (order.quantity > 10) {
+        throw OutOfStock("only 10 left", order)
+    }
+    return priceOf(order)
+}
+
+for (let order in [
+    { id: 1, price: 4, quantity: 2 },
+    { id: 2, price: 4, quantity: 20 },
+    { id: 3, price: nil, quantity: 1 },
+]) {
+    try {
+        print("order ${order.id} costs ${place(order)}")
+    } catch (e: OutOfStock) {
+        print("order ${e.order.id} must wait: ${e}")
+    } catch (e: Error) {
+        print("${e.kind} error: ${e.message}")
+        print("  because: ${e.cause}")
+        print("  passed through ${e.stack}")
+    }
+}

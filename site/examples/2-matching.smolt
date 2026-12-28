@@ -27,3 +27,13 @@ fun next(light) {
     }
 }
 print(next(Light.Green))       // Amber
+
+fun grade(score) {
+    return match (score) {
+        >= 90 => "top"
+        >= 50 => "pass"
+        0 | nil => "missing"
+        _ => "fail"
+    }
+}
+print([95, 60, 0].map(grade))

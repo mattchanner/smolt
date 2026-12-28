@@ -23,15 +23,11 @@ try {
     print(e.kind, e.line)      // index 20
 }
 
-// Any value can be thrown, such as an instance,
+// Inherit from Error to make errors of your own,
 // and a catch can say which type it takes. The
 // first catch that fits runs; if none does, the
 // error carries on to the next try out.
-class PaymentError {
-    init(reason) {
-        self.reason = reason
-    }
-}
+class PaymentError < Error {}
 class Declined < PaymentError {}
 
 fun pay(amount) {
@@ -45,13 +41,16 @@ for (let amount in [20, 500, -5, 0]) {
     try {
         print(pay(amount))
     } catch (e: Declined) {
-        print("declined: ${e.reason}")
+        print("declined: ${e.message}")
     } catch (e: PaymentError) {
-        print("failed: ${e.reason}")
+        print("failed: ${e.message}")
     } catch (e: Error if e.kind == "input") {
         print("bad input: ${e}")
     }
 }
+
+// assertThrows gives back what a call throws
+print(assertThrows(() => pay(500)).message)
 
 // assert stops the script when something isn't so
 assert(withdraw(5, 5) == 0, "should leave nothing")

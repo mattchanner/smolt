@@ -96,6 +96,7 @@
       <Word>help</Word>
       <Word>dir</Word>
       <Word>assert</Word>
+      <Word>assertThrows</Word>
       <Word>Math</Word>
       <Word>Random</Word>
       <Word>File</Word>
@@ -139,6 +140,6 @@
     <!-- 'dotnet' is a keyword only right after 'import', so it stays an ordinary name elsewhere. -->
     <Rule color="Declaration">(?&lt;=\bimport\s+)dotnet\b</Rule>
 
-    <Rule color="Number">\b(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?)\b</Rule>
+    <Rule color="Number">\b(0[xX][0-9a-fA-F]+(_[0-9a-fA-F]+)*|0[bB][01]+(_[01]+)*|[0-9]+(_[0-9]+)*(\.[0-9]+(_[0-9]+)*)?([eE][+-]?[0-9]+(_[0-9]+)*)?)\b</Rule>
   </RuleSet>
 </SyntaxDefinition>

@@ -1,0 +1,20 @@
+// Dates in a time zone, by its name in the tz database, such as "Europe/London".
+
+let london = "Europe/London"
+
+// 9 o'clock on London's clocks, on the day before they go forward.
+let standup = Date.of(2026, 3, 28, 9, zone: london)
+print(standup, standup.zone)
+
+// A day later is still 9 o'clock there, though only 23 hours have passed.
+let next = standup.addDays(1)
+print(next, (next - standup) / 3600)
+print(standup.addHours(24).format("HH:mm"))
+
+// The same moment on other clocks.
+for (let zone in ["America/New_York", "Asia/Tokyo"]) {
+    print("${zone}: ${next.inZone(zone).format("ddd HH:mm")}")
+}
+
+// Text with no offset is read as a time there.
+print(Date.parse("2026-07-01 09:00", london).utc())

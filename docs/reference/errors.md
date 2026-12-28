@@ -32,6 +32,7 @@ The interpreter's own errors, such as an index past the end of a list or a call 
 | `e.kind` | What sort of error: `"type"` (the wrong type of value), `"name"` (an undefined name), `"member"` (a missing, private or read-only property or method), `"index"`, `"arguments"` (the wrong number), `"assertion"`, `"module"` (a module function failed, such as reading a missing file), `"import"`, `"refused"` (something the host doesn't allow, such as an Http request its policy refuses), or `"error"` for anything else. |
 | `e.line`, `e.column` | Where it happened, or `nil` if that isn't known. |
 | `e.file` | The full path of the imported file it happened in, or `nil` for the script being run. |
+| `e.cause` | The error that led to this one, if it was given one, or `nil`. |
 | `e.stack` | The calls it passed out of on its way to the `catch`, innermost first: `["parse (line 3)", "load (line 9)"]`. |
 
 `type(e)` is `"error"` and `e is Error` is true. Check `kind` rather than matching the message, as messages may be reworded:
@@ -44,18 +45,36 @@ try {
 }
 ```
 
-`Error(message)` makes one to throw, and `Error(message, kind)` gives it a kind of your own; `line` and `column` are those of the `throw`. A value thrown that isn't an `Error`, such as a string, reaches the `catch` as it was thrown. Rethrowing an `Error` keeps where it first happened.
+`Error(message)` makes one to throw, `Error(message, kind)` gives it a kind of your own, and `Error(message, cause: e)` keeps the error that led to it; `line` and `column` are those of the `throw`. A value thrown that isn't an `Error`, such as a string, reaches the `catch` as it was thrown. Rethrowing an `Error` keeps where it first happened.
+
+## Errors of your own
+
+A class that inherits from `Error` is an error that can carry more than a message. It has everything in the table above, prints as its message, and `catch (e: Error)` takes it:
+
+```js
+class PaymentError < Error {
+    init(message, order, cause = nil) {
+        base.init(message, "payment", cause)
+        self.order = order
+    }
+}
+
+try {
+    throw PaymentError("card refused", 42)
+} catch (e: PaymentError) {
+    // card refused (order 42)
+    print("${e} (order ${e.order})")
+}
+```
+
+Without an `init`, the class takes `Error`'s: a message, a kind and a cause, all optional. Any other value can be thrown too, but only an `Error` knows where it came from.
 
 ## Choosing what to catch
 
 A catch may name the type of error it takes after a `:`, as a [type hint](functions.md) does, and add a condition after `if`. A `try` may have several catches: the first whose type and condition fit the error runs, and when none does, the error carries on as if there were no catch, after any `finally`.
 
 ```js
-class NetworkError {
-    init(message) {
-        self.message = message
-    }
-}
+class NetworkError < Error {}
 class Timeout < NetworkError {}
 
 try {

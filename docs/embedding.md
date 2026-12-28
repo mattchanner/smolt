@@ -206,7 +206,8 @@ enum added with `AddType` works too: `fun percent(tier: Tier)`. The editor tooli
 `order.` (or `tier.`) inside the function and warns where a call passes something else (an
 object of a derived type fits). A function checks its hinted parameters as it
 starts (see [Functions](reference/functions.md)), so `discount("x")` stops with
-"discount(order: Order) was given a string." Hosts that run scripts written before hints were
+"discount(order: Order) was given a string.", and a function with a return hint checks what it
+returns. Hosts that run scripts written before hints were
 checked can turn that off:
 
 ```csharp
@@ -330,7 +331,7 @@ A `Date` goes back to a parameter or property of any of the three types:
 |---|---|---|
 | `DateOnly` | midnight UTC that day, as `Date.of(y, m, d)` | the day it shows, in its own offset |
 | `DateTime` | UTC, unless its `Kind` is `Local` | the same moment, `Kind` `Utc` |
-| `DateTimeOffset` | the same moment and offset | the same moment and offset |
+| `DateTimeOffset` | the same moment and offset | the same moment and offset, without its time zone's name |
 
 A value made in a script from a .NET namespace's `DateTime` (`sys.DateTime(2026, 12, 31)`) is a
 `Date` too, so it has `Date`'s members, not `DateTime`'s; `is sys.DateTime` and a hint naming
@@ -568,7 +569,7 @@ smolt.Locator = new ModuleLocator(null, []);
 ```
 
 `Builtins.Safe` is `print`, `clock`, `str`, `num`, `char`, `type`, `Set`, `Map`, `range`,
-`help`, `dir`, `assert`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Csv`, `Hash`,
+`help`, `dir`, `assert`, `assertThrows`, `sleep`, `Error`, `Math`, `Random`, `Path`, `Json`, `Csv`, `Hash`,
 `Regex`, `Date`, `Bytes`, `Compress` and `Log`, so it leaves out `File`, `Dir`, `Env`, `Shell`,
 `Http`, `OAuth` and `input`. `UseBuiltins` takes any list of standard names, and never removes
 what the host added. A script that uses one left out stops with "'File' isn't available to this

@@ -29,6 +29,9 @@ internal enum TypeKind
     /// <summary>The lambda in <see cref="InferredType.Lambda"/>.</summary>
     Lambda,
 
+    /// <summary>A function known only by its hint, "function(Order): string", in <see cref="InferredType.Hinted"/>.</summary>
+    HintedFunction,
+
     /// <summary>An imported file, named by the import's symbol in <see cref="InferredType.Symbol"/>.</summary>
     Import,
 
@@ -66,6 +69,7 @@ internal readonly record struct InferredType(
             TypeKind.String => "string",
             TypeKind.Set => "set",
             TypeKind.Map => "map",
+            TypeKind.HintedFunction => Hinted!.Text,
             _ => null,
         };
 }
@@ -429,6 +433,9 @@ public sealed partial class LanguageService
         )
             return hinted;
 
+        if (callee is { Kind: TypeKind.HintedFunction, Hinted: { } function })
+            return TypeInHint(function.Result);
+
         if (callee.Kind != TypeKind.Function || !inferring.Add(callee.Symbol!))
             return InferredType.Unknown;
 
@@ -442,7 +449,7 @@ public sealed partial class LanguageService
         }
     }
 
-    /// <summary>The type a hint names: a kind of value, an instance of a class, or a host object. "any" and "function" say nothing more.</summary>
+    /// <summary>The type a hint names: a kind of value, an instance of a class, or a host object. "any" and a "function" without its types say nothing more.</summary>
     private InferredType TypeOfHint(TypeHint? hint)
     {
         if (hint == null)
@@ -466,6 +473,10 @@ public sealed partial class LanguageService
                 "set" => new InferredType(TypeKind.Set, Hinted: hinted),
                 "map" => new InferredType(TypeKind.Map, Hinted: hinted),
                 "generator" => GeneratorType with { Hinted = hinted },
+                "function" when hint.Inputs != null => new InferredType(
+                    TypeKind.HintedFunction,
+                    Hinted: hint
+                ),
                 _ => InferredType.Unknown,
             };
         }
@@ -518,13 +529,15 @@ public sealed partial class LanguageService
     /// <summary>One of a hint's types in '&lt;&gt;', typed by the service of the file the hint is written in.</summary>
     private InferredType TypeOfHintArgument(TypeHint hint, int index)
     {
-        if (index >= hint.Arguments.Count)
-            return InferredType.Unknown;
-
-        TypeHint argument = hint.Arguments[index];
-        LanguageService owner = FirstTokenOf(argument.Type) is { } token ? ServiceOf(token) : this;
-        return owner.TypeOfHint(argument);
+        return TypeInHint(hint.Arguments.ElementAtOrDefault(index));
     }
+
+    /// <summary>The type a hint inside another names, by the service of the file it is written in.</summary>
+    private InferredType TypeInHint(TypeHint? hint) =>
+        hint == null ? InferredType.Unknown : OwnerOf(hint).TypeOfHint(hint);
+
+    private LanguageService OwnerOf(TypeHint hint) =>
+        FirstTokenOf(hint.Type) is { } token ? ServiceOf(token) : this;
 
     private static Token? FirstTokenOf(Expr expr) =>
         expr switch
@@ -605,10 +618,12 @@ public sealed partial class LanguageService
         EnclosingClass(token) is { } owner ? SuperclassOf(owner) : null;
 
     private Symbol? SuperclassOf(Symbol classSymbol) =>
-        classSymbol.Superclass is { } name
-        && SymbolFor(name) is { Kind: SymbolKind.Class } superclass
-            ? superclass
-            : null;
+        classSymbol.Superclass is not { } name ? null
+        : SymbolFor(name) is { } found
+            ? found.Kind == SymbolKind.Class ? found
+                : null
+        : name.Lexeme == "Error" && FindBuiltin("Error") != null ? ErrorSymbol
+        : null;
 
     /// <summary>A class followed by its superclasses, stopping if the chain loops.</summary>
     private IEnumerable<Symbol> ClassChain(Symbol classSymbol)

@@ -1,0 +1,25 @@
+// function(Order, number): string is the hint of a function that takes an Order and a number and
+// gives a string. The editor then knows what an arrow's parameters are, and warns about a function
+// that takes or gives something else.
+
+class Order {
+    init(name, total) {
+        self.name = name
+        self.total = total
+    }
+}
+
+fun report(orders: list<Order>, line: function(Order, number): string) {
+    for (let i, order in orders) print(line(order, i + 1))
+}
+
+let orders = [Order("tea", 12), Order("mugs", 48)]
+report(orders, (order, place) => "${place}. ${order.name} for ${order.total}")
+
+// What it gives may be left out, and a function can give a function.
+fun discount(percent: number): function(number): number {
+    return price => price * (100 - percent) / 100
+}
+
+let sale: function(number): number = discount(25)
+print(orders.map(o => sale(o.total)))

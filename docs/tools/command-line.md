@@ -126,7 +126,8 @@ reads plain lines, with no colour.
 `smolt test script.smolt` runs the script's tests: each function whose name starts with `test`
 and that takes no arguments, in the order they are written. The script runs again before each
 test, so every test starts from fresh globals. A test passes when it ends without an error, so
-`assert` is the usual way to check something. A failed test shows its error and what it printed,
+`assert` is the usual way to check something, and
+`assertThrows(function)` checks that a call fails. A failed test shows its error and what it printed,
 and the exit code is `1` when any test failed.
 
 ```js

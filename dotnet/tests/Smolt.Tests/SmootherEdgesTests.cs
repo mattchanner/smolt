@@ -27,11 +27,11 @@ public class SmootherEdgesTests
             fun isEven(k) {
                 return k == 0 ? true : isOdd(k - 1)
             }
-            let unused = 1
+            let start = n
             fun isOdd(k) {
                 return k == 0 ? false : isEven(k - 1)
             }
-            return isEven(n)
+            return isEven(start)
         }
         print(outer(10), outer(7))
         """;

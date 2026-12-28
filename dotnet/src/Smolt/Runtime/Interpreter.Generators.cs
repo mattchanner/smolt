@@ -396,13 +396,14 @@ public sealed partial class Interpreter
 
     private IEnumerable<SmoltObject> ForInSteps(ForInStmt forIn, Outcome outcome)
     {
-        SmoltObject start = Evaluate(forIn.Collection);
-        SmoltObject collection = Iterated(start, forIn.Keyword);
+        IReadOnlyList<SmoltObject>? range = RangeItems(forIn.Collection);
+        SmoltObject start = range == null ? Evaluate(forIn.Collection) : SmoltObject.Nil;
+        SmoltObject collection = range == null ? Iterated(start, forIn.Keyword) : start;
         Generator? generator = GeneratorOf(collection);
         bool owned =
             generator != null && OwnsGenerator(forIn.Collection, !collection.IsSameAs(start));
-        IEnumerable<SmoltObject> items =
-            generator != null ? Lazily(generator) : ItemsOf(collection, forIn.Keyword);
+        IEnumerable<SmoltObject> items = range
+            ?? (generator != null ? Lazily(generator) : ItemsOf(collection, forIn.Keyword));
 
         Environment? previous = environment;
         Environment? shared = forIn.HasClosures
@@ -600,8 +601,18 @@ public sealed partial class Interpreter
     }
 
     /// <summary>What a catch receives: a thrown value as it was thrown, the interpreter's own errors as an Error.</summary>
-    private static SmoltObject CaughtValue(RuntimeError error) =>
-        error is ThrownError thrown ? thrown.Value : Interop.FromClr(new ErrorValue(error));
+    private static SmoltObject CaughtValue(RuntimeError error)
+    {
+        if (error is not ThrownError thrown)
+            return Interop.FromClr(new ErrorValue(error));
+
+        // An error a script made gets its stack from the first catch it reaches.
+        if (thrown.Value.AsNative()?.Value is ErrorValue made)
+            made.Caught(error);
+        else if (thrown.Value.AsSmoltInstance() is { } instance && ErrorClass.IsError(instance))
+            ErrorClass.Caught(instance, error);
+        return thrown.Value;
+    }
 
     private IEnumerable<SmoltObject> UsingSteps(UsingStmt usingStmt, Outcome outcome)
     {

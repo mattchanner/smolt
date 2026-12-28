@@ -210,9 +210,15 @@ public sealed partial class LanguageService
                     or TokenType.NIL;
     }
 
-    /// <summary>"by" from a parameter as signatures show it: "by", "by: number" or "by = 1".</summary>
+    /// <summary>
+    /// "by" from a parameter as signatures show it: "by", "by: number" or "by = 1"; empty for one
+    /// that unpacks its value, "{ width, height }", which has no name.
+    /// </summary>
     private static string ParameterName(string parameter)
     {
+        if (parameter.StartsWith('{') || parameter.StartsWith('['))
+            return "";
+
         int end = parameter.IndexOfAny([':', '=', ' ']);
         return end < 0 ? parameter : parameter[..end];
     }

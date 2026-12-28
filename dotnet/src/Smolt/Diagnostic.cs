@@ -37,6 +37,9 @@ public record Diagnostic(
     /// </summary>
     public bool IsWarning { get; init; }
 
+    /// <summary>True for a warning about code that could be removed, which an editor may show faded.</summary>
+    public bool IsUnnecessary { get; init; }
+
     /// <summary>
     /// For a runtime error: the script's calls in progress when it happened, innermost first,
     /// ending with the script's top level when that made the outermost call. Empty for other kinds.

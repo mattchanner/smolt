@@ -15,8 +15,15 @@ print(total(1, 2, 3))          // 6
 let prices = [4, 5]
 print(total(...prices))        // 9: ... spreads a list into a call
 
-// Type hints are checked when the function is called:
-// try area("3", 4)
+// { } takes a map's keys apart as it comes in,
+// and [ ] a list's items
+fun label({ name, size = "M" }) {
+    return "${name} (${size})"
+}
+print(label({ name: "Shirt" }))  // Shirt (M)
+
+// Type hints are checked when the function is called
+// and when it returns: try area("3", 4)
 fun area(width: number, height: number): number {
     return width * height
 }

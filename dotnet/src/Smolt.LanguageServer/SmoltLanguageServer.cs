@@ -368,19 +368,16 @@ public sealed partial class SmoltLanguageServer
         JsonArray diagnostics = [];
         foreach (Diagnostic problem in Problems(service))
         {
-            diagnostics.Add(
-                new JsonObject
-                {
-                    ["range"] = Lsp.Range(
-                        problem.Line,
-                        problem.Column,
-                        Math.Max(problem.Length, 1)
-                    ),
-                    ["severity"] = problem.IsWarning ? 2 : 1,
-                    ["source"] = "smolt",
-                    ["message"] = problem.Message,
-                }
-            );
+            JsonObject shown = new()
+            {
+                ["range"] = Lsp.Range(problem.Line, problem.Column, Math.Max(problem.Length, 1)),
+                ["severity"] = problem.IsWarning ? 2 : 1,
+                ["source"] = "smolt",
+                ["message"] = problem.Message,
+            };
+            if (problem.IsUnnecessary)
+                shown["tags"] = new JsonArray(1); // DiagnosticTag.Unnecessary: shown faded
+            diagnostics.Add(shown);
         }
 
         if (

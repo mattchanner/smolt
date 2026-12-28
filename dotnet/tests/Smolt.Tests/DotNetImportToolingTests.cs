@@ -145,6 +145,7 @@ public class DotNetImportToolingTests
             fun size(b: text.StringBuilder) { return b.length }
             size("abc")
             size(text.StringBuilder())
+            print(sys)
             """
         );
 
